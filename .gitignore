@@ -43,3 +43,7 @@ ATLAS-phone.apk
 
 # the tour video and the phone data it is made from (the student's own data)
 /tour/
+
+# Graphify knowledge graph (local; holds machine paths)
+graphify-out/
+.graphify/
