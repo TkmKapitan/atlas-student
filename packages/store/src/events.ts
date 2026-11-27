@@ -18,7 +18,7 @@ import {
   type EventId,
 } from '@atlas/contracts';
 import type { Db, SqlValue } from './db.ts';
-import { DATA_CLASS } from './schema/data-class.ts';
+import { DATA_CLASS, NEVER_EXPORTED } from './schema/data-class.ts';
 
 export interface AtlasEvent {
   readonly seq: number;
@@ -72,7 +72,9 @@ export class EventWriter {
     return this.db.transaction(() => {
       const result = write();
       const seq = this.append(ctx, spec);
-      if (spec.snapshot && DATA_CLASS[spec.entityKind] === 'identity') {
+      // Never for a table that must not leave the machine: a paired phone's row is the link's key,
+      // and a snapshot of it in the history would travel wherever the history does.
+      if (spec.snapshot && DATA_CLASS[spec.entityKind] === 'identity' && !NEVER_EXPORTED.has(spec.entityKind)) {
         this.snapshot(spec.entityKind, spec.entityId, spec.version ?? 1, spec.snapshot, seq, ctx.now);
       }
       return result;

@@ -222,7 +222,7 @@ const GTFS_MAX_ENTRY_BYTES = 512 * 1024 * 1024;
 
 /** The portal's download, fetched like a pasted link: never inside this network, size capped. */
 export async function downloadFeed(url: string): Promise<Uint8Array> {
-  return (await safeFetch(url, { maxBytes: GTFS_MAX_BYTES, timeoutMs: 120_000 })).bytes;
+  return (await safeFetch(url, { maxBytes: GTFS_MAX_BYTES, timeoutMs: 120_000, deadlineMs: 15 * 60_000 })).bytes;
 }
 
 export async function syncTransitFeed(

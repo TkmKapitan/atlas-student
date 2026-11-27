@@ -28,7 +28,7 @@ import {
 import type { Store } from './store.ts';
 import { Db } from './db.ts';
 import { columnsOf } from './repository.ts';
-import { DATA_CLASS, isExported } from './schema/data-class.ts';
+import { DATA_CLASS, isExported, NEVER_EXPORTED } from './schema/data-class.ts';
 import { SCHEMA_VERSION } from './schema/migrate.ts';
 import { createTar, readTar, type TarEntry } from './tar.ts';
 import { encryptBundle, decryptBundle, isEncryptedBundle } from './crypto.ts';
@@ -70,6 +70,10 @@ export interface ExportOptions {
  * this device's sync identity, the choice about AI. They never leave in a bundle and are never
  * taken from one — a bundle carrying them would act on the desk that imports it.
  */
+/** History rows (versions, events) about a table that never leaves: they carry its contents too. */
+const isAboutNeverExported = (table: string, row: Record<string, unknown>): boolean =>
+  (table === 'entity_version' || table === 'event_log') && NEVER_EXPORTED.has(String(row.entity_kind));
+
 const isDeviceSetting = (table: string, row: Record<string, unknown>): boolean =>
   table === 'setting' && (row.scope === 'device' || ['pairing_offer', 'network.phone', 'device_id', 'ai.declined'].includes(String(row.key)));
 
@@ -88,7 +92,7 @@ export function exportBundle(
     const blobHashes = new Set<string>();
 
     for (const table of tables) {
-      const rows = store.db.all<Record<string, unknown>>(`SELECT * FROM ${table}`).filter((row) => !isDeviceSetting(table, row));
+      const rows = store.db.all<Record<string, unknown>>(`SELECT * FROM ${table}`).filter((row) => !isDeviceSetting(table, row) && !isAboutNeverExported(table, row));
       counts[table] = rows.length;
       for (const row of rows) {
         lines.push(JSON.stringify({ t: table, r: serialiseRow(row) }));
@@ -287,6 +291,7 @@ export function importBundle(
         if (!isExported(t)) continue;
         if (typeof r !== 'object' || r === null || Array.isArray(r)) continue;
         if (isDeviceSetting(t, r as Record<string, unknown>)) continue;
+        if (isAboutNeverExported(t, r as Record<string, unknown>)) continue;
 
         let columns = columnCache.get(t);
         if (!columns) {

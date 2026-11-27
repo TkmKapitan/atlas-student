@@ -5,12 +5,11 @@ pocket, and nothing that does not: reading a textbook and writing notes belong a
 
 ## Two ways to run it, and the difference matters
 
-**From the desk, in a browser.** The core already listens on the home network (the logon
-launcher and `restart.cmd` start it with `--bind 0.0.0.0`). Open `http://<this machine>:4317/mobile/`
-on the phone and add it to the home screen. Pairing, the day's plan, the notes, Snap and trip
-logging all work. What does **not** work is an alarm that rings while the application is closed —
-a web page cannot ask the operating system to wake it, and the setup screen says so rather than
-implying otherwise.
+**From the desk, in a browser.** With the core listening on the home network (`ATLAS_BIND=0.0.0.0`),
+`http://<this machine>:4317/mobile/` opens on the phone — but it cannot pair. Every request to
+the desk is sealed, and a browser offers WebCrypto only to a secure context, which a page over
+plain HTTP is not; rather than fall back to sending a secret in the clear, the page says so and
+stops. It is useful for seeing the screens, not for using them.
 
 From another machine on the network only the phone's own routes, the pairing redemption and this
 page answer; the desk itself answers only to the computer it runs on.
@@ -67,29 +66,34 @@ except the device token issued at pairing. "Forget this desk" on the Desk screen
 
 ## Pairing
 
-The desk shows an eight-character code, good for ten minutes and usable once. The phone sends it
-with the desk's address and receives a long-lived token in exchange; the desk stores only the
-hash of that token. Revoking the phone on the desktop's Phone screen stops it on its next
-request — nothing to do on the phone, which is the point when the phone is the thing that was
-lost.
+The desk shows a sixteen-character code, good for ten minutes and usable once. The phone never
+sends it: it sends its public key with a proof that it knows the code, the desk answers with its
+own key and a proof back, and both derive the same long token by ECDH — so the token never
+crosses the network either. The desk stores only the token's hash, and the link's key is derived
+from that hash, which is why the desk's database is encrypted and never exports the paired
+phones. Revoking the phone on the desktop's Phone screen stops it on its next request — nothing
+to do on the phone, which is the point when the phone is the thing that was lost.
 
-## What is not encrypted, and what that means
+## What is sealed, and what is not
 
 The phone talks to the desk over plain HTTP on the home network. `allowMixedContent` in
 `capacitor.config.json` is what lets a packaged app — which runs from `https://localhost` — reach
-an `http://192.168.x.x` desk at all.
+an `http://192.168.x.x` desk at all. What travels over it is sealed: every request carries a
+ticket encrypted with AES-256-GCM under the link's key (method, path, time and a fresh nonce, so
+it cannot be moved or replayed), and every body and answer is sealed and bound to that ticket.
+The token is never sent; sent in the clear, it is refused.
 
-So on the network the phone and the desk share, somebody who is already on that network could
-read one day's plan in transit and, worse, the device token. That is the honest description; the
-mitigations are the same ones the rest of the system relies on:
+What somebody on the same network can still see is that the phone and the desk talk, when, and
+how much. What they cannot get is the plan, the notes or anything that lets them be the phone.
+
+What the sealing does not give is **forward secrecy**: the key lasts as long as the pairing, so
+somebody who later gets the desk's database or the phone's storage could open traffic they
+recorded before. The mitigations are the ones the rest of the system relies on:
 
 - the desk is only reachable at all when it is deliberately started with `ATLAS_BIND`, and the
   default is loopback, where nothing outside the machine can see it;
-- a device token opens the phone's routes and nothing else — no export, no question bank, no
+- the link opens the phone's routes and nothing else — no export, no question bank, no
   settings;
-- revoking the phone on the desktop invalidates the token immediately.
+- revoking the phone on the desktop ends it immediately, and pairing again makes a new key.
 
-It is not a public-internet security model and does not pretend to be. A phone and a desk on one
-home Wi-Fi is the threat model, and for anything more the answer would be a certificate the
-phone trusts — which is a real cost to set up and worth doing only if the network stops being
-one the student controls.
+A phone and a desk on one home Wi-Fi is the threat model this was built for.

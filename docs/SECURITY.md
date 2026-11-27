@@ -123,15 +123,32 @@ The phone is the second client, and it needed a second credential. The browser s
 regenerated on every start and handed to anything that can reach the port — correct for a page
 served from this machine, wrong for a device that has to work tomorrow morning from a bus stop.
 
-**Pairing.** The desktop shows an eight-character code drawn from an alphabet with no
-ambiguous characters, hashed before it is stored, valid for ten minutes and consumed by the
-first device to present it. In exchange the phone receives 32 random bytes; the machine keeps
-only the SHA-256 of that token, so a stolen database, backup or export contains nothing
-replayable. Every refusal returns the same message, because "wrong code", "expired code" and
-"no code offered" are three answers to somebody guessing. Redeeming a code is the only
-unauthenticated write in the application and has a rate limiter of its own.
+**Pairing.** The desktop shows a sixteen-character code (eighty bits, from an alphabet with no
+ambiguous characters, in four groups of four), hashed before it is stored, valid for ten minutes,
+consumed by the first device to present it and thrown away after five wrong proofs. The code
+itself is never sent: the phone sends its P-256 public key with an HMAC of that key under the
+code's hash, and the desk answers with its own public key and a confirmation the phone checks,
+so each side knows the other knew the code. Both then derive the same long token by ECDH — it
+never crosses the network, not even once — and the machine keeps only its SHA-256. Eighty bits
+is what keeps a proof recorded off the Wi-Fi from being worked back to the code offline. Every
+refusal returns the same message, because "wrong code", "expired code" and "no code offered" are
+three answers to somebody guessing. Redeeming a code is the only unauthenticated write in the
+application and has a rate limiter of its own.
 
-**What the token opens.** `/api/mobile/*` and nothing else: the day’s bundle and the trips the
+**The stored hash is key material.** The sealed link's key is derived (HKDF) from the token's
+hash, so the database is enough to speak as the phone. That is why the database is encrypted at
+rest, why `paired_device` and its history never leave in an export or a backup, and why a lost
+phone is revoked on the desk rather than waited out.
+
+**The link is sealed.** After pairing nothing secret crosses the network again. Every request
+carries a ticket — method, path, time, a fresh nonce — sealed with AES-256-GCM under that key;
+the method and path must be the request's own, the time within five minutes, and the nonce new,
+so a ticket cannot be moved to another route or played again. Bodies and answers are sealed too,
+each bound to the ticket's nonce, so nothing can be read on the way or swapped for another
+answer, and an answer only the real desk could seal is the phone's proof that it reached its own
+desk. The token sent in the clear is refused.
+
+**What the link opens.** `/api/mobile/*` and nothing else: the day’s bundle and the trips the
 phone reports. Not the export, the question bank, the documents or the provider settings. The
 desktop’s session token does not open those routes either — the two credentials are for two
 different clients and neither substitutes for the other.
@@ -149,8 +166,10 @@ machine can reach the application at all. `ATLAS_BIND` opens it to the home netw
 then are this machine’s own addresses added to the host allowlist — the rebinding defence would
 otherwise refuse the phone along with the attacker it was written for.
 
-**What is not protected.** The traffic is plain HTTP on the home network. Somebody already on
-that network could read a day’s plan and the device token in transit. The mitigations are the
-ones above — loopback by default, a narrow blast radius, immediate revocation — and the answer
-for a network the student does not control would be a certificate the phone trusts. See
-`apps/mobile/README.md`.
+**What is not protected.** The transport is still plain HTTP; the sealing is what protects the
+contents. Somebody on the network sees that the phone talks to the desk, when, and roughly how
+much — not what. There is **no forward secrecy**: the key is fixed for the life of a pairing, so
+whoever later obtains the database (or the phone's storage) can open traffic recorded earlier.
+The answer is the same as for a lost phone: revoke it and pair again. Pairing from the desk's
+page in a browser is refused — over plain HTTP a browser offers no WebCrypto, so it could not
+seal — and only the packaged app pairs. See `apps/mobile/README.md`.

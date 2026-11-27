@@ -110,6 +110,9 @@ const path = (url: string): string => {
   }
 };
 
+/** The same reading, for the server's other decisions about a path (caching, for one). */
+export const routePath = path;
+
 /**
  * Whether a peer address is this machine. Read from the socket (`trustProxy` is off), so a
  * forwarded-for header cannot claim it.

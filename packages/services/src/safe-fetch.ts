@@ -124,7 +124,10 @@ export interface Fetched {
 
 export interface SafeFetchOptions {
   readonly maxBytes: number;
+  /** How long the other end may stay silent. */
   readonly timeoutMs: number;
+  /** How long the whole fetch may take, redirects and body included. Five silences by default. */
+  readonly deadlineMs?: number;
   readonly accept?: string;
   readonly maxRedirects?: number;
 }
@@ -145,8 +148,11 @@ function checkUrl(raw: string): URL {
   return url;
 }
 
-function once(url: URL, options: SafeFetchOptions): Promise<IncomingMessage> {
+const tooSlow = (): FetchRefused => new FetchRefused('that address did not answer in time', 'timeout');
+
+function once(url: URL, options: SafeFetchOptions, deadline: AbortSignal): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
+    if (deadline.aborted) return reject(tooSlow());
     const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
     const req = send(
       url,
@@ -158,7 +164,12 @@ function once(url: URL, options: SafeFetchOptions): Promise<IncomingMessage> {
       },
       resolve,
     );
-    req.on('timeout', () => req.destroy(new FetchRefused('that address did not answer in time', 'timeout')));
+    const onDeadline = (): void => {
+      req.destroy(tooSlow());
+    };
+    deadline.addEventListener('abort', onDeadline, { once: true });
+    req.on('close', () => deadline.removeEventListener('abort', onDeadline));
+    req.on('timeout', () => req.destroy(tooSlow()));
     req.on('error', (e: NodeJS.ErrnoException) => {
       if (e instanceof FetchRefused) return reject(e);
       if (e.code === 'EPRIVATE') return reject(new FetchRefused('that address is inside this network, and ATLAS will not fetch it for you', 'private'));
@@ -168,21 +179,35 @@ function once(url: URL, options: SafeFetchOptions): Promise<IncomingMessage> {
   });
 }
 
-function readBody(res: IncomingMessage, maxBytes: number): Promise<Uint8Array> {
+function readBody(res: IncomingMessage, maxBytes: number, deadline: AbortSignal): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
+    let settled = false;
+    const fail = (e: FetchRefused): void => {
+      if (settled) return;
+      settled = true;
+      deadline.removeEventListener('abort', onDeadline);
+      res.destroy();
+      reject(e);
+    };
+    const onDeadline = (): void => fail(tooSlow());
+    if (deadline.aborted) return fail(tooSlow());
+    deadline.addEventListener('abort', onDeadline, { once: true });
     res.on('data', (chunk: Buffer) => {
       total += chunk.length;
-      if (total > maxBytes) {
-        res.destroy();
-        reject(new FetchRefused('that page is too large to read', 'too_large'));
-        return;
-      }
+      if (total > maxBytes) return fail(new FetchRefused('that page is too large to read', 'too_large'));
       chunks.push(chunk);
     });
-    res.on('end', () => resolve(new Uint8Array(Buffer.concat(chunks))));
-    res.on('error', () => reject(new FetchRefused('could not reach that address', 'network')));
+    res.on('end', () => {
+      if (settled) return;
+      settled = true;
+      deadline.removeEventListener('abort', onDeadline);
+      resolve(new Uint8Array(Buffer.concat(chunks)));
+    });
+    res.on('error', () => fail(new FetchRefused('could not reach that address', 'network')));
+    // Cut off without an error (the socket simply closed): not a page, and not a wait forever.
+    res.on('close', () => fail(new FetchRefused('could not reach that address', 'network')));
   });
 }
 
@@ -190,8 +215,20 @@ function readBody(res: IncomingMessage, maxBytes: number): Promise<Uint8Array> {
 export async function safeFetch(raw: string, options: SafeFetchOptions): Promise<Fetched> {
   let url = checkUrl(raw);
   const max = options.maxRedirects ?? 5;
+  const clock = new AbortController();
+  const timer = setTimeout(() => clock.abort(), options.deadlineMs ?? options.timeoutMs * 5);
+  timer.unref?.();
+  try {
+    return await follow(url, options, max, clock.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function follow(start: URL, options: SafeFetchOptions, max: number, deadline: AbortSignal): Promise<Fetched> {
+  let url = start;
   for (let hop = 0; ; hop += 1) {
-    const res = await once(url, options);
+    const res = await once(url, options, deadline);
     const status = res.statusCode ?? 0;
     if (status >= 300 && status < 400 && res.headers.location) {
       res.resume();
@@ -208,7 +245,7 @@ export async function safeFetch(raw: string, options: SafeFetchOptions): Promise
       res.destroy();
       throw new FetchRefused('that page is too large to read', 'too_large');
     }
-    const bytes = await readBody(res, options.maxBytes);
+    const bytes = await readBody(res, options.maxBytes, deadline);
     const contentType = String(res.headers['content-type'] ?? '').split(';')[0]!.trim();
     return { url: url.href, bytes, contentType };
   }

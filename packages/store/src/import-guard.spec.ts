@@ -12,6 +12,8 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { Store } from './store.ts';
 import { exportBundle, importBundle } from './export.ts';
 import { createTar, readTar } from './tar.ts';
+import { studentContext } from './events.ts';
+import { instant } from '@atlas/contracts';
 
 const dirs: string[] = [];
 const fresh = () => {
@@ -68,6 +70,22 @@ describe('importing a bundle', () => {
     expect(target.db.get<{ n: number }>('SELECT count(*) AS n FROM provider_config')?.n).toBe(0);
     expect(target.db.all("SELECT key FROM setting WHERE key IN ('pairing_offer', 'network.phone', 'device_id')")).toEqual([]);
     target.close();
+  });
+
+  it('carries no trace of a paired phone, not even in the history of changes', () => {
+    const source = open(fresh());
+    const tokenHash = 'f'.repeat(16) + 'e'.repeat(48);
+    const ctx = studentContext(instant('2030-01-01T00:00:00.000Z'));
+    const made = source.repo('paired_device').insert(ctx, { name: 'Phone', platform: 'phone', token_hash: tokenHash } as never);
+    expect(made.ok).toBe(true);
+    if (made.ok) source.repo('paired_device').softDelete(ctx, String(made.value.id));
+    expect(source.db.get<{ n: number }>("SELECT count(*) AS n FROM entity_version WHERE entity_kind = 'paired_device'")?.n).toBe(0);
+
+    const bundlePath = join(fresh(), 'phone.atlasbundle');
+    expect(exportBundle(source, bundlePath).ok).toBe(true);
+    source.close();
+    const data = readTar(gunzipSync(readFileSync(bundlePath))).find((e) => e.name === 'data.jsonl')!;
+    expect(Buffer.from(data.data).toString('utf8')).not.toContain(tokenHash);
   });
 
   it('refuses a bundle that is not encrypted unless asked to take it', () => {

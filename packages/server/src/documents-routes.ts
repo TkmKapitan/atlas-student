@@ -236,13 +236,16 @@ export function registerDocumentRoutes(
 
     // A page fetched from the web is served back on this origin. Sandboxed, it runs in an origin
     // of its own and cannot script the application that stored it, whatever it contains.
-    if (!/^(image\/(png|jpeg)|application\/pdf)$/i.test(file.value.mime)) {
-      reply.header('content-security-policy', "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
-    }
+    const mime = file.value.mime;
+    const shown = /^(image\/(png|jpeg)|application\/pdf)$/i.test(mime);
+    if (!shown) reply.header('content-security-policy', "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+    // Anything that is not one of those, a web page or plain text (an SVG, an XML file, a type
+    // nobody checked) is handed over as bytes to save, never as something to render here.
+    const readable = shown || /^text\/(html|plain)$/i.test(mime);
 
     return reply
-      .header('content-type', file.value.mime)
-      .header('content-disposition', 'inline')
+      .header('content-type', readable ? mime : 'application/octet-stream')
+      .header('content-disposition', readable ? 'inline' : 'attachment')
       .header('cache-control', 'private, no-store')
       .header('x-content-type-options', 'nosniff')
       .send(Buffer.from(file.value.bytes));

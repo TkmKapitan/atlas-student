@@ -23,6 +23,7 @@ import {
   guard,
   applyAppCors,
   securityHeaders,
+  routePath,
   sessionToken,
   RateLimiter,
   SESSION_TOKEN_HEADER,
@@ -168,7 +169,9 @@ export async function createServer(
     }
     // The term's notes, grades and files: never into the browser's disk cache, which sits
     // unencrypted in the profile folder whatever the data folder is.
-    if (request.url.startsWith('/api/') || request.url.startsWith('/mobile/')) reply.header('cache-control', 'no-store');
+    // Classified as the router reads the path, so "/%61pi/…" is no exception.
+    const target = routePath(request.url);
+    if (target.startsWith('/api/') || target.startsWith('/mobile/')) reply.header('cache-control', 'no-store');
     return undefined;
   });
 

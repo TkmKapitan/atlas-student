@@ -19,7 +19,8 @@
 import { execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { ok, err, atlasError, type Result, type AtlasError } from '@atlas/contracts';
 
 export const KEY_FILE = 'atlas.key';
@@ -43,7 +44,17 @@ interface KeyFile {
 
 const SCRYPT = { N: 1 << 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 } as const;
 
-const isTest = (): boolean => process.env.VITEST !== undefined || process.env.ATLAS_TEST_KEYS === '1';
+/**
+ * The key kept in plain hex is for the test suite only: DPAPI takes a PowerShell start per call,
+ * which thousands of tests cannot afford. So it needs both a test run and a folder under the
+ * system's temporary directory — a stray environment variable on a real install cannot turn
+ * the real folder's key into plain text.
+ */
+const isTest = (dataDir: string): boolean => {
+  if (process.env.VITEST === undefined) return false;
+  const inside = relative(resolve(tmpdir()), resolve(dataDir));
+  return inside.length > 0 && !inside.startsWith('..') && !isAbsolute(inside);
+};
 
 function powershell(): string {
   return `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
@@ -81,8 +92,8 @@ function writeKeyFile(dataDir: string, file: KeyFile): void {
   }
 }
 
-function hold(key: Buffer): Pick<KeyFile, 'holder' | 'held'> {
-  if (isTest()) return { holder: 'test', held: key.toString('hex') };
+function hold(dataDir: string, key: Buffer): Pick<KeyFile, 'holder' | 'held'> {
+  if (isTest(dataDir)) return { holder: 'test', held: key.toString('hex') };
   if (process.platform === 'win32') return { holder: 'dpapi', held: dpapi('protect', key.toString('base64')) };
   return { holder: 'file', held: key.toString('hex') };
 }
@@ -120,7 +131,7 @@ export function dataKey(dataDir: string): Result<{ key: Buffer; created: boolean
   }
   const key = randomBytes(32);
   try {
-    writeKeyFile(dataDir, { v: 1, ...hold(key) });
+    writeKeyFile(dataDir, { v: 1, ...hold(dataDir, key) });
   } catch (e) {
     return err(atlasError('storage_failure', 'could not keep the data key', { cause: e }));
   }
@@ -197,7 +208,7 @@ export function unlockWithPassword(dataDir: string, password: string): Result<tr
   const key = openWith(password, file.recovery);
   if (!key) return err(atlasError('forbidden', 'that recovery password does not open this data folder'));
   try {
-    writeKeyFile(dataDir, { ...file, ...hold(key) });
+    writeKeyFile(dataDir, { ...file, ...hold(dataDir, key) });
   } catch (e) {
     return err(atlasError('storage_failure', 'could not keep the data key', { cause: e }));
   }
