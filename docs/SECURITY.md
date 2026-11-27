@@ -125,7 +125,7 @@ served from this machine, wrong for a device that has to work tomorrow morning f
 
 **Pairing.** The desktop shows a sixteen-character code (eighty bits, from an alphabet with no
 ambiguous characters, in four groups of four), hashed before it is stored, valid for ten minutes,
-consumed by the first device to present it and thrown away after five wrong proofs. The code
+consumed by the first device to present it and thrown away after fifty wrong proofs. The code
 itself is never sent: the phone sends its P-256 public key with an HMAC of that key under the
 code's hash, and the desk answers with its own public key and a confirmation the phone checks,
 so each side knows the other knew the code. Both then derive the same long token by ECDH — it
@@ -148,10 +148,15 @@ each bound to the ticket's nonce, so nothing can be read on the way or swapped f
 answer, and an answer only the real desk could seal is the phone's proof that it reached its own
 desk. The token sent in the clear is refused.
 
-**What the link opens.** `/api/mobile/*` and nothing else: the day’s bundle and the trips the
-phone reports. Not the export, the question bank, the documents or the provider settings. The
-desktop’s session token does not open those routes either — the two credentials are for two
-different clients and neither substitutes for the other.
+**What the link opens.** `/api/mobile/*` and nothing else — but that is a lot of the student's
+term, and it is described here as it is: the day's bundle and the trips the phone reports; the
+notes, predictions and study sessions the phone mirrors (read and write); search across the
+library; and the library's PDFs, which the phone reads. Not the export, the question bank's
+answers, the backup, the provider settings or the AI keys. So a lost phone, until it is revoked
+on the desk, carries the student's material, not one day's plan — which is why revoking is one
+button and takes effect on the next request. The desktop’s session token does not open those
+routes either — the two credentials are for two different clients and neither substitutes for
+the other.
 
 **Why those routes drop the origin checks.** Origin and fetch-metadata defences protect
 *ambient* authority: a request a browser makes on the student’s behalf because it happens to be
@@ -161,10 +166,13 @@ everything else. So the mobile routes require the token on every request, read o
 bundle is the student’s day and their notes, and a phone on the same café Wi-Fi must not be able
 to fetch it by knowing the address.
 
-**Binding beyond loopback is deliberate.** The default is 127.0.0.1, where nothing outside the
-machine can reach the application at all. `ATLAS_BIND` opens it to the home network, and only
-then are this machine’s own addresses added to the host allowlist — the rebinding defence would
-otherwise refuse the phone along with the attacker it was written for.
+**Binding beyond loopback is deliberate.** The core on its own binds 127.0.0.1, where nothing
+outside the machine can reach the application at all. The window, the logon entry and
+`restart.cmd` start it with `ATLAS_BIND=0.0.0.0` so a phone can reach it — and then the phone
+switch decides: until a code is shown or a phone is paired, and whenever it is turned off on the
+Phone screen, the network gets nothing but a refusal. Only on a non-loopback binding are this
+machine’s own addresses added to the host allowlist — the rebinding defence would otherwise
+refuse the phone along with the attacker it was written for.
 
 **What is not protected.** The transport is still plain HTTP; the sealing is what protects the
 contents. Somebody on the network sees that the phone talks to the desk, when, and roughly how

@@ -26,6 +26,7 @@
 
 import { z } from 'zod';
 import { ok, err, isErr, atlasError, type Result, type AtlasError, type AiTask } from '@atlas/contracts';
+import { readCapped } from './safe-fetch.ts';
 import { studentContext } from '@atlas/store';
 import {
   PUZZLE_BAND,
@@ -73,9 +74,8 @@ async function fetchText(url: string): Promise<string | null> {
       headers: { accept: 'text/html, application/json', 'accept-language': 'en' },
     });
     if (!response.ok) return null;
-    const body = await response.arrayBuffer();
-    if (body.byteLength > MAX_BODY_BYTES) return null;
-    return new TextDecoder('utf-8').decode(body);
+    const body = await readCapped(response, MAX_BODY_BYTES);
+    return body === null ? null : new TextDecoder('utf-8').decode(body);
   } catch {
     return null;
   }

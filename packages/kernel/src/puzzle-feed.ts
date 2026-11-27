@@ -13,6 +13,8 @@
  * difficulty on one scale.
  */
 
+import { dropElements, elements, mapTags, stripTags } from '@atlas/contracts';
+
 // --- the band --------------------------------------------------------------------------------
 
 /** The default band, on the Codeforces scale. */
@@ -193,18 +195,22 @@ export function mathInText(text: string): string {
  * A page's HTML as plain text: paragraphs and list items on their own lines, `<var>` and inline
  * LaTeX made readable, code blocks dropped (the feed is mathematics, not programs).
  */
+const NOISE: ReadonlySet<string> = new Set(['script', 'style', 'noscript', 'svg']);
+const PRE: ReadonlySet<string> = new Set(['pre']);
+const LINE_ENDS: ReadonlySet<string> = new Set(['p', 'div', 'li', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'section', 'blockquote', 'tr', 'table']);
+
 export function htmlToText(html: string, options: { keepPre?: boolean } = {}): string {
-  let s = html
-    .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ');
-  s = options.keepPre ? s.replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gi, (_, body: string) => `\n${body}\n`) : s.replace(/<pre[\s\S]*?<\/pre>/gi, '\n');
-  s = s
-    .replace(/<var>([\s\S]*?)<\/var>/gi, (_, m: string) => `\\(${m}\\)`)
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '\n• ')
-    .replace(/<\/(p|div|li|ul|ol|h[1-6]|section|blockquote|tr|table)>/gi, '\n')
-    .replace(/<hr[^>]*>/gi, '\n')
-    .replace(/<[^>]*>/g, '');
+  // One pass each (contracts' markup.ts): a page that never closes its tags cannot stall the core.
+  let s = dropElements(html, NOISE, ' ');
+  if (!options.keepPre) s = dropElements(s, PRE, '\n');
+  s = mapTags(s, (t) => {
+    if (t.name === 'pre') return '\n';
+    if (t.name === 'var') return t.closing ? '\\)' : '\\(';
+    if (t.closing) return LINE_ENDS.has(t.name) ? '\n' : '';
+    if (t.name === 'br' || t.name === 'hr') return '\n';
+    if (t.name === 'li') return '\n• ';
+    return '';
+  });
   s = decodeEntities(s);
   s = mathInText(s);
   return s
@@ -253,7 +259,7 @@ export function parseAtcoderTask(html: string): ContestTask | null {
     const input = sections.get(`Sample Input ${n}`);
     const output = sections.get(`Sample Output ${n}`);
     if (input === undefined || output === undefined) break;
-    const pre = (body: string) => decodeEntities((/<pre[^>]*>([\s\S]*?)<\/pre>/.exec(body)?.[1] ?? '').replace(/<[^>]*>/g, '')).trim();
+    const pre = (body: string) => decodeEntities(stripTags(elements(body, ['pre'], 1)[0] ?? '')).trim();
     samples.push({ input: pre(input), output: pre(output) });
   }
   return {

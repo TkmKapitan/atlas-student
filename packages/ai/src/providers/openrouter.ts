@@ -357,7 +357,8 @@ export class OpenRouterProvider implements Provider {
     const timer = setTimeout(() => controller.abort(), this.#timeoutMs);
 
     try {
-      const response = await this.#fetch(`${this.#baseUrl}${path}`, { ...init, signal: controller.signal });
+      // A redirect would carry the key to wherever it points.
+      const response = await this.#fetch(`${this.#baseUrl}${path}`, { ...init, redirect: 'error', signal: controller.signal });
 
       if (response.status === 429) {
         const detail = await this.#reason(response);

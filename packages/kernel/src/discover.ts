@@ -22,6 +22,7 @@
  * **The request count has a ceiling.** Not a performance number — a blast radius.
  */
 
+import { stripTags } from '@atlas/contracts';
 import { parseFeed } from './feeds.ts';
 import { guessSubject, scoreFind, searchTerms, type Subject } from './subjects.ts';
 
@@ -164,8 +165,7 @@ export function linkFits(provider: ProviderId, url: string): boolean {
 /** Provider text, at a length a card can show. Markup — including markup a feed escaped — removed. */
 export function cleanText(raw: unknown, max: number): string | null {
   if (typeof raw !== 'string') return null;
-  const text = raw
-    .replace(/<[^>]*>/g, ' ')
+  const text = stripTags(raw, ' ')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')

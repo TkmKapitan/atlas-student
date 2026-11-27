@@ -31,6 +31,8 @@
  * anything that does not resolve is returned as unparsed rather than guessed at.
  */
 
+import { elements, stripTags } from '@atlas/contracts';
+
 /** One programme in the catalogue: a name and the page that lists its courses. */
 export interface CatalogueProgramme {
   /** The catalogue's own id, e.g. `1210` — stable across years, and the key for the URL. */
@@ -122,17 +124,17 @@ export function decodeEntities(text: string): string {
 
 /** Tags out, entities decoded, whitespace collapsed. The only text extraction in this file. */
 export function textOf(html: string): string {
-  return decodeEntities(html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return decodeEntities(stripTags(html, ' ')).replace(/\s+/g, ' ').trim();
 }
 
-const rowsOf = (html: string): string[] => [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => m[1] ?? '');
+// Rows and cells read in one pass (contracts' markup.ts): the pages come from the university's
+// site, but a page is still input, and a table that never closes must not stall the core.
+const rowsOf = (html: string): string[] => elements(html, ['tr']);
 
-const cellsOf = (row: string): string[] =>
-  [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((m) => textOf(m[1] ?? ''));
+const cellsOf = (row: string): string[] => elements(row, ['td', 'th']).map(textOf);
 
 /** A cell's raw HTML rather than its text, for the one place a link matters. */
-const rawCellsOf = (row: string): string[] =>
-  [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((m) => m[1] ?? '');
+const rawCellsOf = (row: string): string[] => elements(row, ['td', 'th']);
 
 const num = (text: string): number | null => {
   const n = Number.parseFloat(text.replace(',', '.'));

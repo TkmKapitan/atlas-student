@@ -211,6 +211,40 @@ function readBody(res: IncomingMessage, maxBytes: number, deadline: AbortSignal)
   });
 }
 
+/**
+ * A fetch() answer's body, read with a ceiling as it arrives: past `maxBytes` the stream is
+ * cancelled and null is returned. `arrayBuffer()` and then a size check would already have read
+ * whatever a host chose to send.
+ */
+export async function readCapped(response: Response, maxBytes: number): Promise<Uint8Array | null> {
+  const declared = Number(response.headers.get('content-length') ?? NaN);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  if (response.body === null) return new Uint8Array(0);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return out;
+}
+
 /** GET an address chosen by someone else, following redirects one checked hop at a time. Throws `FetchRefused`. */
 export async function safeFetch(raw: string, options: SafeFetchOptions): Promise<Fetched> {
   let url = checkUrl(raw);

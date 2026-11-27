@@ -29,6 +29,7 @@
 
 import { z } from 'zod';
 import { ok, err, isErr, atlasError, type Result, type AtlasError } from '@atlas/contracts';
+import { readCapped } from './safe-fetch.ts';
 import { studentContext, systemContext } from '@atlas/store';
 import {
   admit,
@@ -81,9 +82,8 @@ async function deskGet(url: string): Promise<string | null> {
       headers: { accept: 'application/json, application/xml, text/xml, */*' },
     });
     if (!response.ok) return null;
-    const body = await response.arrayBuffer();
-    if (body.byteLength > MAX_BODY_BYTES) return null;
-    return new TextDecoder('utf-8').decode(body);
+    const body = await readCapped(response, MAX_BODY_BYTES);
+    return body === null ? null : new TextDecoder('utf-8').decode(body);
   } catch {
     return null;
   } finally {

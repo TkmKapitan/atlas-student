@@ -9,6 +9,7 @@
  * week-by-week extraction depends on.
  */
 
+import { mapTags } from '@atlas/contracts';
 import { readZipFile, readZipMatching, listZipEntries } from '../zip.ts';
 import { normaliseText, type ParsedDocument, type ParsedPage } from './types.ts';
 
@@ -35,13 +36,13 @@ export function parseDocx(data: Uint8Array): ParsedDocument {
   };
 }
 
-/** `<w:p>` is a paragraph, `<w:br/>` and `<w:tab/>` are breaks; everything else is inline. */
+/**
+ * `<w:p>` is a paragraph, `<w:br/>` and `<w:tab/>` are breaks; everything else is inline. Read
+ * in one pass (see `markup.ts` in contracts): the file came from anywhere, and a regular
+ * expression over 64 MB of unclosed `<` holds the core for as long as anyone cares to wait.
+ */
 function paragraphsFrom(xml: string): string {
-  return xml
-    .replace(/<w:tab\b[^>]*\/?>/g, ' ')
-    .replace(/<w:br\b[^>]*\/?>/g, '\n')
-    .replace(/<\/w:p>/g, '\n')
-    .replace(/<[^>]+>/g, '')
+  return mapTags(xml, (t) => (t.closing ? (t.name === 'w:p' ? '\n' : '') : t.name === 'w:tab' ? ' ' : t.name === 'w:br' ? '\n' : ''))
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -82,10 +83,7 @@ export function parsePptx(data: Uint8Array): ParsedDocument {
 
 /** `<a:p>` is a text paragraph inside a shape; `<a:t>` holds the runs. */
 function slideText(xml: string): string {
-  return xml
-    .replace(/<a:br\b[^>]*\/?>/g, '\n')
-    .replace(/<\/a:p>/g, '\n')
-    .replace(/<[^>]+>/g, '')
+  return mapTags(xml, (t) => (t.closing ? (t.name === 'a:p' ? '\n' : '') : t.name === 'a:br' ? '\n' : ''))
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')

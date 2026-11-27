@@ -12,9 +12,10 @@
  *   `/api/devices*`        — the desktop's own: offer a code, list what is paired, revoke one.
  *                            Session token, like the rest of the application.
  *
- * The phone reads one bundle and posts what it recorded. There is deliberately no way for it to
- * read a question bank, export anything, or reach the provider settings: if the phone in a
- * student's pocket is lost, what leaves with it is one day's plan.
+ * The phone reads its bundle, the notes it mirrors, the library's PDFs and search, and posts what
+ * it recorded. There is deliberately no way for it to export anything, reach the backup, or touch
+ * the provider settings and keys. A lost phone still carries the student's material until it is
+ * revoked on the desk — which is why revoking takes effect on the next request.
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';

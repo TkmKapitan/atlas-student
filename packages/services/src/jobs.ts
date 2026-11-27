@@ -21,7 +21,7 @@ import type { AtlasApp } from './app.ts';
 import { notePresence } from './presence.ts';
 import { defineTask } from './scheduler.ts';
 import { importStops } from './commute.ts';
-import { safeFetch } from './safe-fetch.ts';
+import { readCapped, safeFetch } from './safe-fetch.ts';
 
 /** A city's whole timetable is tens of megabytes; ten times that is not a timetable. */
 const GTFS_MAX_BYTES = 300 * 1024 * 1024;
@@ -116,10 +116,14 @@ export async function checkTransitFeed(app: AtlasApp): Promise<string> {
   try {
     const response = await fetch(PORTAL_SEARCH, {
       signal: controller.signal,
+      // A redirect is an address nobody chose; a listing is small.
+      redirect: 'error',
       headers: { accept: 'application/json' },
     });
     if (!response.ok) throw new Error(`portal answered ${response.status}`);
-    body = await response.json();
+    const bytes = await readCapped(response, 4 * 1024 * 1024);
+    if (bytes === null) throw new Error('the portal answered with far more than a dataset listing');
+    body = JSON.parse(new TextDecoder('utf-8').decode(bytes));
   } finally {
     clearTimeout(timer);
   }

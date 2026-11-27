@@ -211,6 +211,10 @@ export class GitRemote implements Remote {
     this.#workDir = resolve(options.workDir);
     this.#url = options.url;
     this.#branch = options.branch ?? 'main';
+    // Passed to git as a word of its own: one that starts with "-" would be read as an option.
+    if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$/.test(this.#branch) || this.#branch.includes('..')) {
+      throw new Error('the backup branch name is not one git accepts');
+    }
     this.name = options.name ?? 'git';
     this.#dataDir = join(this.#workDir, 'batches');
     this.#filesDir = join(this.#workDir, 'files');

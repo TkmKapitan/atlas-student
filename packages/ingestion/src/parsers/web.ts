@@ -7,6 +7,7 @@
  * that to an extraction model buys nothing but tokens and noise.
  */
 
+import { dropElements, findTag } from '@atlas/contracts';
 import { normaliseText, type ParsedDocument } from './types.ts';
 
 const BLOCK_TAGS =
@@ -16,44 +17,13 @@ const BLOCK_TAGS =
 const DROP_NAMES = new Set(['script', 'style', 'noscript', 'svg', 'iframe', 'nav', 'form', 'template']);
 
 /**
- * Comments and the dropped elements, removed in one forward pass.
+ * Comments and the dropped elements, removed in one forward pass (`dropElements`, contracts).
  *
- * Written as a scan rather than as `<(script|…)>[\s\S]*?</\1>`: on a page with thousands of
- * unclosed `<style>` or `<!--`, that regex retries the rest of the page from every one of them
- * and a few megabytes hold the process for minutes. Here every search starts where the last one
- * ended; an element that never closes takes the rest of the page with it.
+ * Not `<(script|…)>[\s\S]*?</\1>`, and not `<([a-z]+)\b[^>]*>` either: on a page of unclosed
+ * `<style>`, `<!--` or `<a `, both retry the rest of the page from every one of them, and a few
+ * megabytes hold the process for minutes. An element that never closes takes the rest with it.
  */
-function stripNoise(raw: string): string {
-  const out: string[] = [];
-  const open = /<!--|<([a-z]+)\b[^>]*>/gi;
-  let at = 0;
-  for (;;) {
-    open.lastIndex = at;
-    const m = open.exec(raw);
-    if (!m) break;
-    if (m[0] === '<!--') {
-      out.push(raw.slice(at, m.index));
-      const end = raw.indexOf('-->', open.lastIndex);
-      if (end === -1) return out.join(' ');
-      at = end + 3;
-      continue;
-    }
-    const name = (m[1] ?? '').toLowerCase();
-    if (!DROP_NAMES.has(name)) {
-      out.push(raw.slice(at, open.lastIndex));
-      at = open.lastIndex;
-      continue;
-    }
-    out.push(raw.slice(at, m.index), ' ');
-    const close = new RegExp(`</${name}\\s*>`, 'gi');
-    close.lastIndex = open.lastIndex;
-    const c = close.exec(raw);
-    if (!c) return out.join('');
-    at = close.lastIndex;
-  }
-  out.push(raw.slice(at));
-  return out.join('');
-}
+const stripNoise = (raw: string): string => dropElements(raw, DROP_NAMES, ' ');
 
 /**
  * Every remaining tag replaced, in one pass: a heading opens two new lines (so the structure
@@ -80,9 +50,9 @@ function tagsToText(html: string): string {
 
 /** The page's title: the first `<title>`, up to its closing tag (searched once, forwards). */
 function titleOf(raw: string): string | null {
-  const open = /<title\b[^>]*>/i.exec(raw);
+  const open = findTag(raw, ['title']);
   if (!open) return null;
-  const from = open.index + open[0].length;
+  const from = open.end;
   const close = /<\/title\s*>/gi;
   close.lastIndex = from;
   const c = close.exec(raw);

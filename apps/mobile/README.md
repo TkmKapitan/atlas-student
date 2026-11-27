@@ -92,8 +92,9 @@ recorded before. The mitigations are the ones the rest of the system relies on:
 
 - the desk is only reachable at all when it is deliberately started with `ATLAS_BIND`, and the
   default is loopback, where nothing outside the machine can see it;
-- the link opens the phone's routes and nothing else — no export, no question bank, no
-  settings;
+- the link opens the phone's routes and nothing else — no export, no backup, no settings, no AI
+  keys. Those routes still reach a good deal (the notes, the library's PDFs, search), so a lost
+  phone should be revoked;
 - revoking the phone on the desktop ends it immediately, and pairing again makes a new key.
 
 A phone and a desk on one home Wi-Fi is the threat model this was built for.

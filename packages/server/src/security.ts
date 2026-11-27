@@ -74,7 +74,7 @@ export const isMobilePath = (url: string): boolean => path(url).startsWith('/api
 /**
  * The one route that cannot require a credential, because it is where a credential comes from.
  *
- * Protected by the pairing code itself — eight characters from a thirty-two symbol alphabet,
+ * Protected by the pairing code itself — sixteen characters from a thirty-two symbol alphabet,
  * single use, ten minutes — and by a limiter of its own, because this is the only unauthenticated
  * write in the application.
  */
@@ -297,9 +297,11 @@ export function guard(
     if (options.phoneAllowed && !options.phoneAllowed()) return { ok: false, status: 403, message: 'phone access is off on this computer' };
     const url = path(request.url);
     // Dot segments are refused outright rather than trusted to be normalised the same way twice.
+    // The raw URL to the path checks, which decode it themselves: decoding twice would let
+    // `%2565` become `e` here while the router still sees `%65`.
     const phoneOnly =
       !/\.\.|%2e/i.test(url) &&
-      (isMobilePath(url) || isPairingPath(url) || isHelloPath(url) || url === '/mobile' || url.startsWith('/mobile/'));
+      (isMobilePath(request.url) || isPairingPath(request.url) || isHelloPath(request.url) || url === '/mobile' || url.startsWith('/mobile/'));
     if (!phoneOnly) return { ok: false, status: 403, message: 'only this computer can open the desk' };
   }
 

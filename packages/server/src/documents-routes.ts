@@ -168,7 +168,7 @@ export function registerDocumentRoutes(
     if (!params.success) {
       return reply.code(400).send({ error: 'validation_failed', message: 'no such asset' });
     }
-    if (params.data.file.includes('..')) {
+    if (params.data.file.includes('..') || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(params.data.file)) {
       return reply.code(400).send({ error: 'validation_failed', message: 'no such asset' });
     }
 

@@ -42,6 +42,7 @@
 
 import { z } from 'zod';
 import { ok, err, isErr, atlasError, type Result, type AtlasError } from '@atlas/contracts';
+import { readCapped } from './safe-fetch.ts';
 import { studentContext } from '@atlas/store';
 import {
   BOLOGNA_HOST,
@@ -151,8 +152,8 @@ async function fetchApi(
       return err(atlasError('provider_unavailable', `the catalogue answered ${response.status}`));
     }
 
-    const payload = await response.arrayBuffer();
-    if (payload.byteLength > maxBytes) {
+    const payload = await readCapped(response, maxBytes);
+    if (payload === null) {
       return err(atlasError('validation_failed', 'that answer is far larger than a catalogue page'));
     }
 

@@ -24,6 +24,8 @@
  *   an accident into an out-of-memory.
  */
 
+import { elements, findTag, stripTags, unwrapCdata } from '@atlas/contracts';
+
 /** Items past this are ignored. Every real feed is far under it; nothing legitimate is lost. */
 const MAX_ITEMS = 200;
 
@@ -61,22 +63,11 @@ export function parseFeed(xml: string): FeedItem[] {
   return items;
 }
 
-/** Every `<name>…</name>` region, without recursing — feeds do not nest items inside items. */
-function blocks(xml: string, name: string): string[] {
-  const out: string[] = [];
-  const open = new RegExp(`<${name}(?:\\s[^>]*)?>`, 'gi');
-  let match = open.exec(xml);
-
-  while (match !== null && out.length < MAX_ITEMS) {
-    const from = match.index + match[0].length;
-    const close = xml.indexOf(`</${name}`, from);
-    if (close === -1) break;
-    out.push(xml.slice(from, close));
-    open.lastIndex = close;
-    match = open.exec(xml);
-  }
-  return out;
-}
+/**
+ * Every `<name>…</name>` region, without recursing — feeds do not nest items inside items. Read in
+ * one pass (contracts' markup.ts), so a feed of unclosed `<item ` cannot stall the core.
+ */
+const blocks = (xml: string, name: string): string[] => elements(xml, [name], MAX_ITEMS);
 
 function readItem(block: string): FeedItem | null {
   const title = text(tag(block, 'title'));
@@ -116,8 +107,9 @@ function readLink(block: string): string | null {
   const plain = text(tag(block, 'link'));
   if (plain.startsWith('http')) return plain.slice(0, 500);
 
-  const hrefs = [...block.matchAll(/<link\b([^>]*)>/gi)];
-  for (const [, attrs = ''] of hrefs) {
+  const hrefs: string[] = [];
+  for (let at = findTag(block, ['link']); at !== null && hrefs.length < 50; at = findTag(block, ['link'], at.end)) hrefs.push(at.attrs);
+  for (const attrs of hrefs) {
     if (/rel\s*=\s*["'](?:self|enclosure|edit|replies)["']/i.test(attrs)) continue;
     const href = /href\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1];
     if (href !== undefined && href.startsWith('http')) return decode(href).slice(0, 500);
@@ -126,11 +118,7 @@ function readLink(block: string): string | null {
 }
 
 /** The contents of the first `<name>` element, or empty. Namespaced names are matched literally. */
-function tag(block: string, name: string): string {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const found = new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)</${escaped}\\s*>`, 'i').exec(block);
-  return found?.[1] ?? '';
-}
+const tag = (block: string, name: string): string => elements(block, [name], 1)[0] ?? '';
 
 /**
  * A feed field as plain text.
@@ -142,9 +130,7 @@ function tag(block: string, name: string): string {
  */
 function text(raw: string): string {
   return decode(
-    raw
-      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-      .replace(/<[^>]*>/g, ' '),
+    stripTags(unwrapCdata(raw), ' '),
   )
     .replace(/\s+/g, ' ')
     .trim();
