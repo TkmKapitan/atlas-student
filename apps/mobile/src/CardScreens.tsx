@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { cardStore, dueNow, nextDue, preview, answer, syncCards, canUndo, undo, forecast, type PhoneCard, deleteCard } from './cards.ts';
+import { cardStore, dueNow, nextDue, preview, answer, syncCards, canUndo, undo, forecast, type PhoneCard, deleteCard, editCard } from './cards.ts';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
 import { deskBytes, deskPost, unreachable } from './link.ts';
 import { Card, useDesk } from './DeskScreens.tsx';
@@ -81,9 +81,29 @@ function Review() {
   const [, setTick] = useState(0);
   const shownAt = useRef(Date.now());
 
-  const queue = dueNow();
+  // One course's cards, or all of them; and the cards put off for now, which wait at the back.
+  const [course, setCourse] = useState('');
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const courses = [...new Set(store.cards.map((c) => c.courseLabel ?? '').filter(Boolean))].sort();
+  const inCourse = dueNow().filter((c) => course === '' || (c.courseLabel ?? '') === course);
+  const queue = [
+    ...inCourse.filter((c) => !skipped.includes(c.id)),
+    ...skipped.map((id) => inCourse.find((c) => c.id === id)).filter((c): c is PhoneCard => c !== undefined),
+  ];
   const current: PhoneCard | undefined = queue[0];
   const soon = current ? null : nextDue();
+
+  // Editing the words of the card on screen.
+  const [editing, setEditing] = useState<{ front: string; back: string | null } | null>(null);
+  useEffect(() => setEditing(null), [current?.id]);
+  const saveEdit = async () => {
+    if (!current || !editing) return;
+    setBusy(true);
+    const result = await editCard(current.id, editing.front.trim(), editing.back === null ? null : editing.back.trim());
+    setBusy(false);
+    setMessage(result.ok ? result.message : unreachable(result.message) ? 'Editing needs the desk. Try again at home.' : result.message);
+    if (result.ok) setEditing(null);
+  };
 
   useEffect(() => {
     shownAt.current = Date.now();
@@ -116,6 +136,14 @@ function Review() {
         <button className="btn small" disabled={busy} onClick={() => void sync()}>{busy ? '…' : 'Sync cards'}</button>
       </div>
       {message && <p className="small muted">{message}</p>}
+      {courses.length > 1 && (
+        <select className="input" style={{ marginBottom: 8 }} value={course} onChange={(e) => { setCourse(e.target.value); setSkipped([]); }}>
+          <option value="">All courses</option>
+          {courses.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+      )}
       {store.cards.length > 0 && (
         <p className="small muted" style={{ marginTop: 0 }}>
           {forecast().map((d) => `${d.label} ${d.due}`).join(' · ')}
@@ -150,7 +178,35 @@ function Review() {
               <p className="small muted" style={{ textAlign: 'center' }}>Tap to see the answer</p>
             )}
           </div>
-          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
+          {editing && (
+            <div className="card" style={{ marginTop: 8 }}>
+              <label className="small muted">Question</label>
+              <textarea className="input" rows={3} maxLength={2000} value={editing.front} onChange={(e) => setEditing({ ...editing, front: e.target.value })} />
+              {editing.back !== null ? (
+                <>
+                  <label className="small muted">Answer</label>
+                  <textarea className="input" rows={5} maxLength={20000} value={editing.back} onChange={(e) => setEditing({ ...editing, back: e.target.value })} />
+                </>
+              ) : (
+                <p className="small muted">The answer has a picture: change it at the desk.</p>
+              )}
+              <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                <button className="btn small" onClick={() => setEditing(null)}>Cancel</button>
+                <button className="btn small primary" disabled={busy || editing.front.trim() === '' || editing.back?.trim() === ''} onClick={() => void saveEdit()}>Save</button>
+              </div>
+            </div>
+          )}
+          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6, gap: 6 }}>
+            {queue.length > 1 && (
+              <button className="btn small" title="Not now: to the back, unanswered" onClick={() => setSkipped((s) => [...s.filter((x) => x !== current.id), current.id])}>
+                Skip ⇥
+              </button>
+            )}
+            {!editing && (
+              <button className="btn small" onClick={() => setEditing({ front: current.front, back: /!\[[^\]\n]*\]\(/.test(current.back) ? null : current.back })}>
+                Edit
+              </button>
+            )}
             <button
               className={`btn small${armed === current.id ? ' danger' : ''}`}
               onClick={() => {

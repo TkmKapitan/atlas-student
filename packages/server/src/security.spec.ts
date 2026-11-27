@@ -655,6 +655,18 @@ describe('a paired phone', () => {
     expect(swapped.sealed).toBe(true);
   });
 
+  it('edits the words of a card from the phone, sealed', async () => {
+    const device = await phone();
+    const made = await phoneCall(device, '/api/mobile/cards', { json: { front: 'What is a limit?', back: 'The value approached.' } });
+    expect(made.status).toBe(200);
+    const cardId = String(made.body?.id);
+    const edited = await phoneCall(device, '/api/mobile/cards/edit', { json: { cardId, front: 'Define a limit.' } });
+    expect(edited.status).toBe(200);
+    expect(edited.body?.front).toBe('Define a limit.');
+    expect(edited.body?.back).toBe('The value approached.');
+    expect((await phoneCall(device, '/api/mobile/cards/edit', { json: { cardId, front: '' } })).status).toBe(400);
+  });
+
   it('does not open anything else', async () => {
     const device = await phone();
     // The rest of the application still wants the session token, and a phone does not have one.

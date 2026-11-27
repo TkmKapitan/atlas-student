@@ -95,6 +95,22 @@ export function registerCardRoutes(server: FastifyInstance, app: AtlasApp, send:
     return send(reply, deleteCard(app, body.data.cardId));
   });
 
+  /**
+   * A card's words changed on the phone. Only the words: a picture is changed at the desk, and
+   * the phone's pack carries pictures inlined, which are not what the card stores.
+   */
+  server.post('/api/mobile/cards/edit', async (request, reply) => {
+    const body = z
+      .object({
+        cardId: z.string().regex(/^[0-9a-fA-F-]{36}$/),
+        front: z.string().trim().min(1).max(2000),
+        back: z.string().trim().min(1).max(20_000).optional(),
+      })
+      .safeParse(request.body);
+    if (!body.success) return invalid(reply, 'that is not a change to a card');
+    return send(reply, updateCard(app, body.data.cardId, { front: body.data.front, ...(body.data.back !== undefined ? { back: body.data.back } : {}) }));
+  });
+
   // --- the desk's own: the list, a change, a removal -------------------------------------------
   server.get('/api/cards', async (request) => ({ cards: listCards(app, request.query) }));
   server.post('/api/cards/:id', async (request, reply) => {

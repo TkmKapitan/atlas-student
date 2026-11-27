@@ -211,6 +211,21 @@ export function forecast(): { label: string; due: number }[] {
 }
 
 /**
+ * A card's words changed here. It needs the desk (the change is the desk's to keep); on success
+ * the pack's copy changes too. A back with a picture in it keeps its back: the picture is changed
+ * at the desk, and the pack's copy of it is inlined, not what the card stores.
+ */
+export async function editCard(cardId: string, front: string, back: string | null): Promise<{ ok: boolean; message: string }> {
+  const result = await deskPost('/api/mobile/cards/edit', { cardId, front, ...(back !== null ? { back } : {}) });
+  if (!result.ok) return { ok: false, message: result.message };
+  commit({
+    ...state,
+    cards: state.cards.map((c) => (c.id === cardId ? { ...c, front, ...(back !== null ? { back } : {}) } : c)),
+  });
+  return { ok: true, message: 'Saved on the desk.' };
+}
+
+/**
  * A card taken out of the deck here: gone from the phone at once (and its answers still waiting
  * with it), deleted at the desk when it is reached — to the desk's trash, where it can be restored.
  */

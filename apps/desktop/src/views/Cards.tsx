@@ -267,9 +267,20 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
     }
   };
 
+  /** Not now: to the back of this session's queue, unanswered — nothing is recorded or rescheduled. */
+  const skip = () => {
+    if (!current) return;
+    setQueue((q) => [...(q ?? []).filter((c) => c.id !== current.id), current]);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (editing || (e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)))) return;
+      if (current && e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        skip();
+        return;
+      }
       if (last && ((e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) || e.key.toLowerCase() === 'u')) {
         e.preventDefault();
         void undo();
@@ -307,6 +318,11 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
           </button>
         )}
         <span className="small muted">{done} done · {left} left</span>
+        {current && left > 1 && (
+          <button className="btn small ghost" title="Not now: to the back of the queue, unanswered (S)" onClick={skip}>
+            Skip ⇥
+          </button>
+        )}
         {current && <button className="btn small ghost" title="Edit this card" onClick={() => setEditing(current)}>✎</button>}
       </div>
 
