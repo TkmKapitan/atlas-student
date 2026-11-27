@@ -28,12 +28,15 @@
     "phone:dev": "pnpm --filter @atlas/mobile dev",
     "ui:dev": "pnpm --filter @atlas/desktop dev",
     "sync": "node packages/sync/src/cli.ts",
-    "ai:benchmark": "node tools/hw-probe/src/cli.ts --benchmark"
+    "ai:benchmark": "node tools/hw-probe/src/cli.ts --benchmark",
+    "package": "node tools/package/build.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
     "@types/node": "^24.3.0",
     "@vitest/coverage-v8": "^3.2.4",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
     "eslint": "^9.34.0",
     "prettier": "^3.6.2",
     "typescript": "^5.9.2",

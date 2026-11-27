@@ -47,3 +47,6 @@ ATLAS-phone.apk
 # Graphify knowledge graph (local; holds machine paths)
 graphify-out/
 .graphify/
+
+# installers made by tools/package/build.mjs
+release/

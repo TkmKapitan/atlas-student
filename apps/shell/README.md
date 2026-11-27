@@ -66,6 +66,33 @@ Electron runs its main process itself and cannot strip types the way Node 24 doe
 and `policy.js` are JavaScript. They are still type-checked — `checkJs` in `tsconfig.json`, with
 JSDoc annotations — so the discipline is the same even though the syntax is not.
 
+## Installed: Setup.exe and the zip
+
+`pnpm package` (`tools/package/build.mjs`) turns this window into something a student installs
+without Node, pnpm or a terminal. The window is the same file; `app.isPackaged` is the only switch.
+Installed, it finds beside itself, in `resources/`:
+
+- `core/atlas-core.mjs` — the whole core, bundled by esbuild, started with
+  `runtime/atlas-core.exe` (the Node runtime the repository is tested on, renamed so the installer
+  can stop exactly this process when it updates or removes ATLAS, and no other Node);
+- `core/atlas-data.mjs` — the data tool, for when the core will not start;
+- `core/node_modules/` — only the database engine and pdf.js, which cannot be bundled;
+- `ui/desktop`, `ui/phone` — the built pages, which the core is told about in its environment.
+
+Three things change when installed, each for a reason:
+
+- **The core's output goes to `core.log`** in the window's own folder, because when the core
+  refuses to start that is the only place the reason exists.
+- **When it refuses to start, the window offers the newest backup.** It explains what the core
+  said (without the terminal commands), and restoring keeps a copy of the current database first.
+  This replaces "run `pnpm data restore`", which an installed copy has no terminal for.
+- **It attaches only to an installed core.** A copy run from source on the same port is somebody
+  else's data folder; the window says so instead of showing it.
+
+The build turns off the Electron switches an application like this never needs (running the
+executable as Node, `NODE_OPTIONS`, the inspector flags) and checks the integrity of its own
+code archive. It never reads a `.env`: four folders above an installed core is not a repository.
+
 ## If the shortcut stops working
 
 It points at the Electron binary inside `node_modules`, whose exact path pnpm decides. If a

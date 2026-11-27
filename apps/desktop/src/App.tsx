@@ -209,13 +209,10 @@ export function App() {
       <div className="center-screen">
         <div className="setup">
           <div className="card">
-            <h1 style={{ marginBottom: 12 }}>ATLAS cannot continue</h1>
+            <h1 style={{ marginBottom: 12 }}>{t('fatal.title')}</h1>
             <p className="muted" style={{ marginTop: 0 }}>{fatal}</p>
-            <p className="small muted">
-              If this mentions missing data, stop and run <code className="mono">pnpm data info</code> before
-              doing anything else — it will show which backups exist.
-            </p>
-            <button className="btn" onClick={() => window.location.reload()}>Retry</button>
+            <p className="small muted">{t('fatal.missing')}</p>
+            <button className="btn" onClick={() => window.location.reload()}>{t('fatal.retry')}</button>
           </div>
         </div>
       </div>

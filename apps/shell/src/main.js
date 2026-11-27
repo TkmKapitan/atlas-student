@@ -30,17 +30,24 @@
  * security posture rather than a weakened version of it.
  */
 
-import { app, BrowserWindow, Menu, dialog, session, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, nativeTheme, session, shell } from 'electron';
 import { spawn, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coreBinding, externalTarget, isSameApp } from './policy.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** The repository root: `apps/shell/src` → three levels up. */
+/** The repository root: `apps/shell/src` → three levels up. Meaningless once installed. */
 const REPO = resolve(here, '..', '..', '..');
+
+/**
+ * Installed by Setup.exe or unpacked from the zip, there is no repository: the core is one bundled
+ * file beside a Node runtime of its own, and the pages it serves are in the resources folder too.
+ * `tools/package/build.mjs` is what puts them there.
+ */
+const INSTALLED = app.isPackaged;
 
 const PORT = Number(process.env.ATLAS_PORT ?? 4317);
 
@@ -69,18 +76,26 @@ const START_TIMEOUT_MS = 40_000;
  *
  * @param {number} timeoutMs
  */
-async function coreIsUp(timeoutMs = 1500) {
+async function coreState(timeoutMs = 1500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${ORIGIN}/api/session`, { signal: controller.signal });
-    return response.ok;
+    if (!response.ok) return 'down';
+    if (!INSTALLED) return 'up';
+    // Installed, the window shows only the installed core: a copy of ATLAS run from its source
+    // code on the same port is somebody else's data folder.
+    const session = await response.json().catch(() => null);
+    return session?.installed === true ? 'up' : 'foreign';
   } catch {
-    return false;
+    return 'down';
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** @param {number} [timeoutMs] */
+const coreIsUp = async (timeoutMs) => (await coreState(timeoutMs)) === 'up';
 
 /**
  * Where Node is.
@@ -113,27 +128,148 @@ function findNode() {
  * must not stop the thing the phone talks to, and must not stop the backup that pushes on a
  * timer — a student who shuts a window has not asked for either.
  */
+function coreCommand() {
+  if (INSTALLED) {
+    const res = process.resourcesPath;
+    return {
+      data: join(res, 'core', 'atlas-data.mjs'),
+      // Its own name, so an installer can stop exactly this process and no other Node.
+      node: join(res, 'runtime', 'atlas-core.exe'),
+      entry: join(res, 'core', 'atlas-core.mjs'),
+      cwd: join(res, 'core'),
+      env: {
+        ATLAS_PACKAGED: '1',
+        ATLAS_CLIENT_DIR: join(res, 'ui', 'desktop'),
+        ATLAS_PHONE_DIR: join(res, 'ui', 'phone'),
+      },
+    };
+  }
+  return { data: null, node: findNode(), entry: join(REPO, 'tools', 'atlas-run', 'src', 'cli.ts'), cwd: REPO, env: {} };
+}
+
+/** What the installed core last said, kept so a failure to start can be explained. */
+const coreLog = () => join(app.getPath('userData'), 'core.log');
+
 async function startCore() {
-  const node = findNode();
-  const entry = join(REPO, 'tools', 'atlas-run', 'src', 'cli.ts');
+  const { node, entry, cwd, env } = coreCommand();
 
-  if (!node || !existsSync(entry)) return false;
+  if (!node || !existsSync(node) || !existsSync(entry)) return false;
 
+  // Installed, its output goes to a file in the window's own folder: when it will not start, that
+  // is the only place the reason exists. From source, the terminal it was started from has it.
+  let out = null;
+  if (INSTALLED) {
+    try {
+      mkdirSync(dirname(coreLog()), { recursive: true });
+      out = openSync(coreLog(), 'w');
+    } catch {
+      out = null;
+    }
+  }
   const child = spawn(node, [entry], {
-    cwd: REPO,
+    cwd,
     detached: true,
-    stdio: 'ignore',
+    stdio: out === null ? 'ignore' : ['ignore', out, out],
     windowsHide: true,
-    env: { ...process.env, ATLAS_BIND: BIND },
+    env: { ...process.env, ...env, ATLAS_BIND: BIND },
   });
   child.unref();
+  if (out !== null) closeSync(out);
+  // A core that refuses to start exits at once; there is no point waiting out the timeout.
+  let exited = false;
+  child.once('exit', () => {
+    exited = true;
+  });
 
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (Date.now() < deadline) {
     await new Promise((done) => setTimeout(done, 700));
     if (await coreIsUp()) return true;
+    if (exited) return false;
   }
   return false;
+}
+
+// --- when the installed core will not start ----------------------------------------
+
+/** The reason the core gave, from the end of its log: the lines after "could not start". */
+function startFailure() {
+  try {
+    const text = readFileSync(coreLog(), 'utf8');
+    const at = text.lastIndexOf('could not start');
+    const tail = (at >= 0 ? text.slice(at + 'could not start'.length) : text.slice(-600)).trim();
+    // The core's message is written for a terminal: the sentences that say what happened stay,
+    // the ones that name commands to run (there is no terminal here) and long folder lists go.
+    return tail
+      .replace(/\s+/g, ' ')
+      .split(/(?<=\.)\s+/)
+      .filter((s) => !/\brun\b|pnpm|ATLAS_ALLOW_EMPTY|backup\(s\) found/i.test(s))
+      .slice(0, 3)
+      .join(' ');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * The data tool, run with the installed runtime. Returns its standard output, or null.
+ *
+ * @param {string[]} args
+ */
+function dataTool(args) {
+  const { node, data, cwd, env } = coreCommand();
+  if (!node || !data || !existsSync(node) || !existsSync(data)) return null;
+  try {
+    return execFileSync(node, [data, ...args], {
+      cwd,
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 120_000,
+      env: { ...process.env, ...env },
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The core would not start. If the data tool finds a backup, say what went wrong and offer the
+ * newest one — restoring keeps a copy of the current database first, so it can itself be undone.
+ * Resolves to true when a backup was restored and starting again is worth trying.
+ */
+async function offerRestore() {
+  const reason = startFailure();
+  let info = null;
+  try {
+    info = JSON.parse(dataTool(['info', '--json']) ?? 'null');
+  } catch {
+    info = null;
+  }
+  const newest = info?.backups?.[0];
+  if (!newest) return false;
+
+  const when = String(newest.createdAt ?? '').replace('T', ' ').slice(0, 16);
+  const choice = await dialog.showMessageBox({
+    type: 'warning',
+    title: 'ATLAS',
+    message: 'ATLAS could not open its data.',
+    detail:
+      (reason ? `${reason}\n\n` : '') +
+      `The newest backup is from ${when} (${newest.eventHead} changes). Restoring it keeps a copy of ` +
+      'the current database first, so this can be undone.',
+    buttons: ['Restore this backup', 'Not now'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (choice.response !== 0) return false;
+
+  const restored = dataTool(['restore', String(newest.file)]);
+  if (restored === null) {
+    await dialog.showMessageBox({ type: 'error', title: 'ATLAS', message: 'The backup could not be restored.', buttons: ['OK'] });
+    return false;
+  }
+  return true;
 }
 
 // --- where the window was last time ----------------------------------------------
@@ -185,6 +321,13 @@ function openOutside(url) {
 /** @param {string} url */
 const isThisApp = (url) => isSameApp(url, ORIGIN);
 
+/**
+ * The interface's own background, so opening a window is not a flash of the wrong colour before
+ * the page has painted. The page follows Windows' light or dark setting unless the student chose
+ * otherwise, so that setting is the best guess here.
+ */
+const ground = () => (nativeTheme.shouldUseDarkColors ? '#0b0d12' : '#f4f5fa');
+
 function createWindow() {
   const saved = rememberedBounds();
 
@@ -196,9 +339,7 @@ function createWindow() {
     minHeight: 620,
     title: 'ATLAS',
     icon: join(here, '..', 'assets', 'atlas.png'),
-    // The interface's own background, so opening the window is not a flash of white at seven in
-    // the morning before the page has painted.
-    backgroundColor: '#0b0d12',
+    backgroundColor: ground(),
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -245,7 +386,7 @@ function harden(win) {
           minHeight: 520,
           title: 'ATLAS — Calendar',
           icon: join(here, '..', 'assets', 'atlas.png'),
-          backgroundColor: '#0b0d12',
+          backgroundColor: ground(),
           autoHideMenuBar: true,
           webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
         },
@@ -333,18 +474,41 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(permission === 'notifications'));
     session.defaultSession.setPermissionCheckHandler((_contents, permission) => permission === 'notifications');
 
+    while ((await coreState()) === 'foreign') {
+      const choice = await dialog.showMessageBox({
+        type: 'warning',
+        title: 'ATLAS',
+        message: `Another copy of ATLAS is using port ${PORT}.`,
+        detail:
+          'It is a copy run from its source code, with its own data folder, not this installed one. ' +
+          'Close it, then try again.',
+        buttons: ['Try again', 'Quit'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+      if (choice.response === 1) {
+        app.quit();
+        return;
+      }
+    }
+
     let up = await coreIsUp();
     if (!up) up = await startCore();
+    if (!up && INSTALLED && (await offerRestore())) up = await startCore();
 
     while (!up) {
       const choice = await dialog.showMessageBox({
         type: 'warning',
         title: 'ATLAS',
         message: 'The ATLAS core is not running.',
-        detail:
-          `Nothing answered on ${ORIGIN}.\n\n` +
-          'It normally starts by itself when you log in. If it has been turned off, start it ' +
-          `by double-clicking restart.cmd (or running "atlas restart") in ${REPO}, then try again.`,
+        detail: INSTALLED
+          ? `Nothing answered on ${ORIGIN}, and the core could not be started.\n\n` +
+            'Try again in a moment. If it keeps happening, another program may be using port ' +
+            `${PORT}, or the data folder may be locked by a second copy of ATLAS.`
+          : `Nothing answered on ${ORIGIN}.\n\n` +
+            'It normally starts by itself when you log in. If it has been turned off, start it ' +
+            `by double-clicking restart.cmd (or running "atlas restart") in ${REPO}, then try again.`,
         buttons: ['Try again', 'Quit'],
         defaultId: 0,
         cancelId: 1,

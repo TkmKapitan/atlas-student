@@ -31,7 +31,12 @@ import { everyInterval, pullBeforeServing, remoteFor } from './sync-loop.ts';
  * key pasted into that file did nothing, silently. Loaded here rather than inside the server so
  * that tests, which set their own environment, never pick up a developer’s file.
  */
-const envFile = loadEnvFile(resolve(fileURLToPath(import.meta.url), '..', '..', '..', '..'));
+// Installed (ATLAS_PACKAGED), there is no repository and so no .env: four folders up from the
+// installed core is somebody else's folder, and a file planted there must not become settings.
+const envFile =
+  process.env.ATLAS_PACKAGED === '1'
+    ? { path: null, applied: [], skipped: [] }
+    : loadEnvFile(resolve(fileURLToPath(import.meta.url), '..', '..', '..', '..'));
 
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => {

@@ -264,8 +264,14 @@ export async function createServer(
   };
 }
 
+/**
+ * Where the built pages are. In the repository they sit beside the source; installed, the core is
+ * one bundled file and the window that starts it says where the pages went.
+ */
 function resolveClientDir(explicit?: string): string | null {
   if (explicit) return resolve(explicit);
+  const installed = process.env.ATLAS_CLIENT_DIR?.trim();
+  if (installed) return existsSync(installed) ? resolve(installed) : null;
   const here = dirname(fileURLToPath(import.meta.url));
   const candidate = resolve(here, '../../../apps/desktop/dist');
   return existsSync(candidate) ? candidate : null;
@@ -273,6 +279,8 @@ function resolveClientDir(explicit?: string): string | null {
 
 function resolvePhoneDir(explicit?: string): string | null {
   if (explicit) return resolve(explicit);
+  const installed = process.env.ATLAS_PHONE_DIR?.trim();
+  if (installed) return existsSync(installed) ? resolve(installed) : null;
   const here = dirname(fileURLToPath(import.meta.url));
   const candidate = resolve(here, '../../../apps/mobile/dist');
   return existsSync(candidate) ? candidate : null;

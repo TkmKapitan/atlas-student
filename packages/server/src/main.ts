@@ -15,7 +15,12 @@ import { unlockFromTerminal } from './unlock.ts';
 
 // Settings before anything reads one. Not inside `createServer`, so a test that starts a
 // server never inherits whatever happens to be in a gitignored file.
-const envFile = loadEnvFile(resolve(fileURLToPath(import.meta.url), '..', '..', '..', '..'));
+// Installed (ATLAS_PACKAGED), there is no repository and so no .env: four folders up from the
+// installed core is somebody else's folder, and a file planted there must not become settings.
+const envFile =
+  process.env.ATLAS_PACKAGED === '1'
+    ? { path: null, applied: [], skipped: [] }
+    : loadEnvFile(resolve(fileURLToPath(import.meta.url), '..', '..', '..', '..'));
 
 let running = await createServer({ logger: false });
 // A data folder locked to another computer or Windows user: its recovery password opens it here.

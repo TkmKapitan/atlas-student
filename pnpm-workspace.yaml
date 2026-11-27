@@ -17,3 +17,6 @@ allowBuilds:
   # (prebuilds/<platform>.node, Node-API, so one file serves every Node version): nothing to build,
   # so its install step is refused like everyone else's.
   better-sqlite3-multiple-ciphers: false
+  # Pulled in by electron-builder for the Squirrel installer, which ATLAS does not make (NSIS and a
+  # zip): its install script is not needed and is refused.
+  electron-winstaller: false

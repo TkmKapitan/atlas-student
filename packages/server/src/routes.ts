@@ -297,6 +297,9 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
     schemaVersion: app.store.schemaVersion,
     warnings: app.warnings,
     startupBackup: app.startupBackup?.file ?? null,
+    // The installed window attaches only to an installed core, never to a copy run from source
+    // that happens to hold the same port.
+    installed: process.env.ATLAS_PACKAGED === '1',
   }));
 
   server.get('/api/health', async () => {

@@ -40,8 +40,9 @@ universities and cities can be added.
 ## Getting started
 
 **Students:** installers will be on the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
-page — a Windows setup program (recommended, updates itself) and a portable zip — together with the
-Android app. Setup takes four screens: language, department, courses, AI.
+page — a Windows setup program (recommended) and a portable zip, neither of which needs Node or a
+terminal — together with the Android app. Neither is code-signed yet, so Windows SmartScreen will
+ask once whether to run it. Setup takes four screens: language, department, courses, AI.
 
 **Developers:**
 
@@ -52,6 +53,7 @@ pnpm typecheck
 pnpm test
 pnpm start            # the core on http://127.0.0.1:4317
 pnpm ui:dev           # the desktop client with hot reload
+pnpm package          # ATLAS-Setup-<version>.exe and a portable zip, in release/
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the layout of the code, the tests, and the rules every

@@ -186,18 +186,9 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
         <div className="grid">
           <Card title={t('data.deleted')}>
             <ol className="small muted" style={{ paddingLeft: 18, marginTop: 0, lineHeight: 1.8 }}>
-              <li>ATLAS will refuse to start and tell you what it last saw.</li>
-              <li>
-                Run <code className="mono">pnpm data info</code> to list the backups it can find.
-              </li>
-              <li>
-                Restore with <code className="mono">pnpm data restore &lt;file&gt;</code> — the current
-                database is snapshotted first, so a mistaken restore is itself reversible.
-              </li>
-              <li>
-                If the whole folder is gone, import your exported bundle instead:{' '}
-                <code className="mono">pnpm data import &lt;bundle&gt;</code>.
-              </li>
+              <li>{t('data.deleted.1')}</li>
+              <li>{t('data.deleted.2')}</li>
+              <li>{t('data.deleted.3')}</li>
             </ol>
           </Card>
 
