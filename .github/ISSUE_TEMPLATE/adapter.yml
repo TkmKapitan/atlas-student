@@ -1,0 +1,31 @@
+name: University / city adapter — Üniversite / şehir bağdaştırıcısı
+description: Add your university's catalogue and calendar, or your city's public transit. / Üniversitenin kataloğunu ve takvimini ya da şehrinin toplu taşımasını ekle.
+labels: [adapter]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind? / Ne tür?
+      options:
+        - University (catalogue + academic calendar) / Üniversite (katalog + akademik takvim)
+        - City transit (GTFS) / Şehir toplu taşıması (GTFS)
+        - Language / Dil
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Which one? / Hangisi?
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Public sources / Herkese açık kaynaklar
+      description: Links to the course catalogue, the academic calendar, or the GTFS feed. Only public pages. / Ders kataloğu, akademik takvim ya da GTFS verisi bağlantıları. Yalnızca herkese açık sayfalar.
+  - type: checkboxes
+    id: helping
+    attributes:
+      label: Help / Yardım
+      options:
+        - label: I can help build or test it. / Yapmaya ya da denemeye yardım edebilirim.

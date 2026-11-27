@@ -1,0 +1,14 @@
+name: Idea / Öneri
+description: Something that would make studying with ATLAS better. / ATLAS ile çalışmayı daha iyi yapacak bir şey.
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What gets in your way today? / Bugün seni ne zorluyor?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help? / Ne yardımcı olurdu?

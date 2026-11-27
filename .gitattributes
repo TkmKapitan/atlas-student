@@ -1,0 +1,18 @@
+# Text is stored with LF in the repository, whatever the platform.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary files are never diffed or converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.apk binary
+*.jks binary
+*.node binary
+*.mp3 binary
+*.mp4 binary

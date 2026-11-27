@@ -1,0 +1,37 @@
+name: Bug report / Hata bildirimi
+description: Something does not work as it should. / Bir şey olması gerektiği gibi çalışmıyor.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not include personal data:** no names, student numbers, real timetables, grades or screenshots that show them.
+        **Kişisel veri ekleme:** ad, öğrenci numarası, gerçek ders programı, not ya da bunları gösteren ekran görüntüsü yok.
+        Security problems go to SECURITY.md, not here. / Güvenlik sorunları buraya değil, SECURITY.md'deki adrese.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Ne oldu?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / Ne bekliyordun?
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Nasıl tekrarlanır
+      placeholder: "1. …\n2. …"
+  - type: input
+    id: version
+    attributes:
+      label: ATLAS version / sürümü
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where? / Nerede?
+      options:
+        - Desktop / Masaüstü
+        - Phone / Telefon
+        - Both / İkisi de

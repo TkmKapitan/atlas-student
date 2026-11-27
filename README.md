@@ -1,8 +1,74 @@
 # ATLAS
 
-A free, open-source study assistant for university students — starting with Dokuz Eylül University (DEÜ).
+**A free, open-source study system for university students — local-first, private, and built for
+how a term actually goes.** It starts with Dokuz Eylül University (DEÜ) and is designed so other
+universities and cities can be added.
 
-> This repository is being prepared for its first public release. Installation guides, documentation
-> and tutorial videos (Turkish and English) will be here before it opens.
+[Türkçe](README.tr.md)
 
-Licence: AGPL-3.0-or-later. Not an official DEÜ application.
+> **Status: pre-release.** The first public version is being prepared. Installers, the user guide
+> and tutorial videos (Turkish and English) will be published with it. Not an official DEÜ
+> application.
+
+## What it does
+
+- **Knows your term.** Pick your university and programme; ATLAS reads your courses, their weekly
+  topics and the term dates from the university's own catalogue and academic calendar — shown with
+  their source and marked unchecked until you confirm them.
+- **Plans the day.** A daily mission from your timetable, exams and what you are behind on; the
+  commute and the wake-up time worked out from your own trips.
+- **Reads what you give it.** Lecture notes, textbooks, photos of the board, announcements: filed
+  under the right course and week, exam dates put in the calendar (unconfirmed until you say so).
+- **Helps you learn, not just read.** A PDF reader whose links work, cards with spaced repetition,
+  practice questions in your lecturer's style, past papers, a possible exam, short interactive
+  lessons, and a coach that says where the gaps are.
+- **Goes with you.** An Android app paired to your computer over your home network with an
+  end-to-end sealed link: the day's plan, cards and reading on the bus; trips logged as they happen.
+
+## Privacy
+
+- **Everything stays on your computer.** There is no ATLAS server and no account.
+- **Encrypted at rest.** The database, your files and the backups are encrypted; a copy of the data
+  folder is useless without its key, which is held by your Windows account (and, if you set one,
+  a recovery password).
+- **AI on your terms.** ATLAS works best with a model running on your own computer (Ollama, LM
+  Studio, llama.cpp…). You can also connect OpenRouter's free models or any OpenAI-compatible API
+  with your own key — what is sent is coursework, never your name or schedule — or go without AI.
+- **Backups you control.** Encrypted copies to a folder you choose (a USB stick, OneDrive, Google
+  Drive) or a private git remote.
+
+## Getting started
+
+**Students:** installers will be on the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
+page — a Windows setup program (recommended, updates itself) and a portable zip — together with the
+Android app. Setup takes four screens: language, department, courses, AI.
+
+**Developers:**
+
+```bash
+# Node.js 24+ and pnpm 11
+pnpm install
+pnpm typecheck
+pnpm test
+pnpm start            # the core on http://127.0.0.1:4317
+pnpm ui:dev           # the desktop client with hot reload
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the layout of the code, the tests, and the rules every
+change follows — above all: no personal data in the repository, ever.
+
+## Adding your university or city
+
+ATLAS keeps universities, transit systems and languages as adapters. DEÜ (catalogue and academic
+calendar) and İzmir's ESHOT (GTFS) come first. Another university needs its catalogue reader and its
+calendar; another city needs its public GTFS feed. Open an issue with the *University / city
+adapter* template to start one.
+
+## Security
+
+Please report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
+
+## Licence
+
+[GNU Affero General Public License v3.0 or later](LICENSE). You may use, study, change and share
+ATLAS; if you run a changed version for others, you share its source too.

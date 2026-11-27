@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Typecheck, tests and privacy scan (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        run: npm install --global pnpm@11.25.0 --ignore-scripts
+
+      - name: Install dependencies (lockfile only, no scripts)
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: node node_modules/typescript/bin/tsc -b
+
+      - name: Typecheck the clients
+        run: |
+          node node_modules/typescript/bin/tsc -p apps/desktop --noEmit
+          node node_modules/typescript/bin/tsc -p apps/mobile --noEmit
+
+      - name: Tests
+        run: node node_modules/vitest/vitest.mjs run
+
+      # Generic patterns only on CI: personal markers never leave a maintainer's machine.
+      - name: Privacy scan
+        run: node tools/privacy-scan/scan.mjs
