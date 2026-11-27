@@ -635,7 +635,7 @@ export function decodeBatch(data: Uint8Array, passphrase: string): Result<Batch,
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(Buffer.from(gunzipSync(decrypted.value)).toString('utf8'));
+    parsed = JSON.parse(Buffer.from(gunzipSync(decrypted.value, { maxOutputLength: 256 * 1024 * 1024 })).toString('utf8'));
   } catch (e) {
     return err(atlasError('corrupt_data', 'batch is not readable', { cause: e }));
   }

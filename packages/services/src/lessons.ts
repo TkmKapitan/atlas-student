@@ -56,7 +56,7 @@ const HOSTS = ['www.youtube.com', 'www.googleapis.com'];
 const TIMEOUT_MS = 15_000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
-async function fetchText(url: string): Promise<string | null> {
+async function fetchText(url: string, extraHeaders: Record<string, string> = {}): Promise<string | null> {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -70,7 +70,7 @@ async function fetchText(url: string): Promise<string | null> {
     const response = await fetch(parsed.href, {
       signal: controller.signal,
       redirect: 'error',
-      headers: { accept: 'application/json, application/xml, text/xml, text/html', 'accept-language': 'en' },
+      headers: { accept: 'application/json, application/xml, text/xml, text/html', 'accept-language': 'en', ...extraHeaders },
     });
     if (!response.ok) return null;
     const body = await response.arrayBuffer();
@@ -96,7 +96,8 @@ async function youtube(path: string, params: Record<string, string>, budget: { l
   const key = apiKey();
   if (key === null || budget.left <= 0) return null;
   budget.left--;
-  const body = await fetchText(`https://www.googleapis.com/youtube/v3/${path}?${new URLSearchParams({ ...params, key })}`);
+  // The key in a header, not the address: addresses end up in logs and error messages.
+  const body = await fetchText(`https://www.googleapis.com/youtube/v3/${path}?${new URLSearchParams(params)}`, { 'x-goog-api-key': key });
   if (body === null) return null;
   const parsed = parseJson<unknown>(body, null);
   return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : null;

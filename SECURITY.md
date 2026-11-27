@@ -27,6 +27,17 @@ Out of scope: attacks that need the student's unlocked Windows account (they can
 everything), denial of service against your own machine, and third-party services ATLAS can be
 connected to (Ollama, OpenRouter, other APIs) except where ATLAS misuses them.
 
+## Known limitations (to be fixed before 1.0)
+
+- **Other accounts on the same computer.** While ATLAS runs, its local API answers on
+  `127.0.0.1`, which every Windows account on that computer can reach: on a shared or lab PC with
+  fast user switching, another account could read the open term and act on it. The data at rest
+  stays encrypted to your account; this is about the running session. A per-account secret
+  between the desktop window and the core is planned. Until then, do not leave ATLAS running on a
+  computer other people log in to.
+- **The phone's link token** is kept in the app's private storage rather than the Android
+  Keystore, and there is no app lock yet. Both are planned for the beta.
+
 ## Supported versions
 
 Only the latest release receives security fixes during the pre-1.0 period.

@@ -22,6 +22,10 @@ describe('an OpenAI-compatible endpoint', () => {
     expect(isLoopbackUrl('http://[::1]:8080/v1')).toBe(true);
     expect(isLoopbackUrl('https://api.example.com/v1')).toBe(false);
     expect(isLoopbackUrl('http://192.168.1.50:1234/v1')).toBe(false);
+    // Names that only look local, and resolve wherever a network says.
+    expect(isLoopbackUrl('https://127.attacker.example/v1')).toBe(false);
+    expect(isLoopbackUrl('http://127.0.0.1.nip.io/v1')).toBe(false);
+    expect(isLoopbackUrl('http://lmstudio.localhost:1234/v1')).toBe(false);
   });
 
   it('lists what the server offers, local when the server is', async () => {

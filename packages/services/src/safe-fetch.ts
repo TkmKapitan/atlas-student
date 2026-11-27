@@ -21,12 +21,24 @@ import { isIP } from 'node:net';
 /** Addresses that must never be fetched on the student's behalf: loopback, private ranges, link-local (cloud metadata), CGNAT, multicast. */
 export function isPrivateAddress(ip: string): boolean {
   if (isIP(ip) === 6) {
-    const v6 = ip.toLowerCase();
-    if (v6 === '::1' || v6 === '::') return true;
-    if (v6.startsWith('fe80') || v6.startsWith('fc') || v6.startsWith('fd')) return true;
-    // IPv4 written inside IPv6, which is how a guard gets walked past.
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
-    return mapped ? isPrivateAddress(mapped[1] ?? '') : false;
+    const bytes = ipv6Bytes(ip);
+    if (!bytes) return true;
+    const zero = (from: number, to: number) => bytes.slice(from, to).every((x) => x === 0);
+    // IPv4 inside IPv6 — mapped (::ffff:a.b.c.d), compatible (::a.b.c.d) and NAT64 (64:ff9b::a.b.c.d),
+    // in whatever notation the URL parser rewrote it to — is judged as the IPv4 it carries.
+    const embedded =
+      (zero(0, 10) && bytes[10] === 0xff && bytes[11] === 0xff) ||
+      (zero(0, 12) && !zero(12, 16)) ||
+      (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && zero(4, 12));
+    if (embedded) return isPrivateAddress(bytes.slice(12, 16).join('.'));
+    if (zero(0, 15) && (bytes[15] === 0 || bytes[15] === 1)) return true; // :: and ::1
+    const first = bytes[0]!;
+    const second = bytes[1]!;
+    if (first === 0xfe && (second & 0xc0) === 0x80) return true; // fe80::/10 link-local
+    if (first === 0xfe && (second & 0xc0) === 0xc0) return true; // fec0::/10 site-local
+    if ((first & 0xfe) === 0xfc) return true; // fc00::/7 unique local
+    if (first === 0xff) return true; // ff00::/8 multicast
+    return false;
   }
   const parts = ip.split('.').map((p) => Number.parseInt(p, 10));
   if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p))) return true;
@@ -38,6 +50,34 @@ export function isPrivateAddress(ip: string): boolean {
   if (a === 100 && b >= 64 && b <= 127) return true;
   if (a >= 224) return true;
   return false;
+}
+
+/** An IPv6 address as its sixteen bytes, or null when it is not one. */
+function ipv6Bytes(ip: string): number[] | null {
+  let text = ip.toLowerCase().replace(/^\[|\]$/g, '');
+  const zone = text.indexOf('%');
+  if (zone >= 0) text = text.slice(0, zone);
+  // A trailing dotted IPv4 counts as the last two groups.
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (dotted) {
+    const parts = dotted.slice(1).map(Number);
+    if (parts.some((n) => n > 255)) return null;
+    text = text.slice(0, dotted.index) + ((parts[0]! << 8) | parts[1]!).toString(16) + ':' + ((parts[2]! << 8) | parts[3]!).toString(16);
+  }
+  const halves = text.split('::');
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(':') : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
+  const groups = [...head, ...Array<string>(halves.length === 2 ? missing : 0).fill('0'), ...tail];
+  const bytes: number[] = [];
+  for (const g of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+    const v = Number.parseInt(g, 16);
+    bytes.push(v >> 8, v & 0xff);
+  }
+  return bytes.length === 16 ? bytes : null;
 }
 
 export type RefusalReason = 'private' | 'scheme' | 'credentials' | 'redirects' | 'too_large' | 'status' | 'timeout' | 'network';

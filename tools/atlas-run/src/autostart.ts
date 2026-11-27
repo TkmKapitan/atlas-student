@@ -59,7 +59,8 @@ if (process.platform !== 'win32') {
 function powershell(script: string): { ok: boolean; message: string } {
   const wrapped = `try { ${script}; Write-Output 'ATLAS-OK' } catch { Write-Output "ATLAS-FAILED: $($_.Exception.Message)" }`;
   try {
-    const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', wrapped], {
+    // By full path: a bare name is looked for in the current directory first on Windows.
+    const out = execFileSync(`${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`, ['-NoProfile', '-NonInteractive', '-Command', wrapped], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,

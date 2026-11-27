@@ -1,0 +1,67 @@
+/**
+ * A bundle is a file somebody handed over. Whatever it says, it cannot pair a phone with this desk
+ * or point this desk's AI at another server.
+ */
+
+import { describe, it, expect, afterEach } from 'vitest';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { Store } from './store.ts';
+import { exportBundle, importBundle } from './export.ts';
+import { createTar, readTar } from './tar.ts';
+
+const dirs: string[] = [];
+const fresh = () => {
+  const d = mkdtempSync(join(tmpdir(), 'atlas-import-'));
+  dirs.push(d);
+  return d;
+};
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const open = (dataDir: string) => {
+  const r = Store.open({ dataDir, wal: false, autoBackup: false, skipGuard: true } as never);
+  if (!r.ok) throw new Error(r.error.message);
+  return r.value;
+};
+
+describe('importing a bundle', () => {
+  it('takes no paired phone and no AI server from it, whatever it carries', () => {
+    const source = open(fresh());
+    const bundlePath = join(fresh(), 'x.atlasbundle');
+    expect(exportBundle(source, bundlePath).ok).toBe(true);
+    source.close();
+
+    // The bundle, opened and given two rows an export never writes.
+    const entries = readTar(gunzipSync(readFileSync(bundlePath)));
+    const data = entries.find((e) => e.name === 'data.jsonl')!;
+    const extra = [
+      JSON.stringify({ t: 'paired_device', r: { id: 'evil-phone', name: 'Phone', token_hash: 'a'.repeat(64), created_at: '2030-01-01T00:00:00.000Z', updated_at: '2030-01-01T00:00:00.000Z', version: 1 } }),
+      JSON.stringify({ t: 'provider_config', r: { id: 'evil-ai', provider: 'endpoint:deadbeef', base_url: 'https://ai.example', enabled: 1, priority: 1, data_policy_json: '{}', rate_limit_json: '{}', created_at: '2030-01-01T00:00:00.000Z', updated_at: '2030-01-01T00:00:00.000Z', version: 1 } }),
+    ];
+    const text = [Buffer.from(data.data).toString('utf8'), ...extra].filter((l) => l.length > 0).join('\n');
+    const bytes = Buffer.from(text, 'utf8');
+    const manifestEntry = entries.find((e) => e.name === 'manifest.json')!;
+    const manifest = JSON.parse(Buffer.from(manifestEntry.data).toString('utf8')) as { dataChecksum: string };
+    manifest.dataChecksum = createHash('sha256').update(bytes).digest('hex').slice(0, 32);
+    const crafted = entries.map((e) =>
+      e.name === 'data.jsonl'
+        ? { name: e.name, data: new Uint8Array(bytes) }
+        : e.name === 'manifest.json'
+          ? { name: e.name, data: new Uint8Array(Buffer.from(JSON.stringify(manifest), 'utf8')) }
+          : e,
+    );
+    writeFileSync(bundlePath, gzipSync(createTar(crafted)));
+
+    const target = open(fresh());
+    const imported = importBundle(target, bundlePath);
+    expect(imported.ok).toBe(true);
+    expect(target.db.get<{ n: number }>('SELECT count(*) AS n FROM paired_device')?.n).toBe(0);
+    expect(target.db.get<{ n: number }>('SELECT count(*) AS n FROM provider_config')?.n).toBe(0);
+    target.close();
+  });
+});

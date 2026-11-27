@@ -9,8 +9,69 @@
  * stick or an S3 bucket without any of them being a security decision.
  */
 
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
+import { delimiter, isAbsolute } from 'node:path';
+
+/*
+ * Never start a program from the current directory by its bare name.
+ *
+ * On Windows a child started as "git" is looked for in its working directory before the PATH,
+ * and the sync clone's working directory is filled from the remote. A git.exe committed to the
+ * remote would then run as the student on the next sync. Two defences: git is found once, by its
+ * absolute path, from the PATH's absolute entries only; and the lookup of the current directory is
+ * switched off for this process and everything it starts.
+ */
+process.env.NoDefaultCurrentDirectoryInExePath = '1';
+
+let gitExe: string | null = null;
+
+/** git's absolute path: ATLAS_GIT if set, else the first git on the PATH's absolute entries. */
+export function resolveGit(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+  const configured = env.ATLAS_GIT?.trim();
+  if (configured && isAbsolute(configured) && existsSync(configured)) return configured;
+  const names = platform === 'win32' ? ['git.exe'] : ['git'];
+  const dirs = (env.PATH ?? env.Path ?? '').split(delimiter).filter((d) => d.length > 0 && isAbsolute(d));
+  if (platform === 'win32') dirs.push('C:\\Program Files\\Git\\cmd', 'C:\\Program Files\\Git\\bin');
+  for (const dir of dirs) {
+    for (const name of names) {
+      const candidate = join(dir, name);
+      try {
+        if (statSync(candidate).isFile()) return candidate;
+      } catch {
+        /* not here */
+      }
+    }
+  }
+  throw new Error('git was not found on the PATH; install Git, or set ATLAS_GIT to git.exe');
+}
+
+const git = (): string => (gitExe ??= resolveGit());
+
+/**
+ * What a sync repository may hold: the README, sealed batches and sealed files — plain files, no
+ * links, no submodules, nothing else. Anything more did not come from ATLAS, and the tree is not
+ * written out.
+ */
+export function unexpectedEntries(lsTree: string): string[] {
+  const bad: string[] = [];
+  for (const line of lsTree.split('\n')) {
+    if (line.trim() === '') continue;
+    const m = /^(\d{6}) (\w+) [0-9a-f]+\t(.+)$/.exec(line);
+    if (!m) {
+      bad.push(line.slice(0, 120));
+      continue;
+    }
+    const [, mode, type, path] = m as unknown as [string, string, string, string];
+    const fine =
+      (mode === '100644' || mode === '100755') &&
+      type === 'blob' &&
+      (path === 'README.md' || /^(batches|files)\/[A-Za-z0-9._-]{1,200}$/.test(path)) &&
+      !/\.(exe|com|bat|cmd|ps1|dll|scr|lnk|vbs|js)$/i.test(path);
+    if (!fine) bad.push(path);
+  }
+  return bad;
+}
 
 /**
  * How git is started so that no window ever appears — not git's, and not its helpers'.
@@ -28,7 +89,7 @@ export const HIDDEN_STDIO: ['inherit', 'pipe', 'pipe'] = ['inherit', 'pipe', 'pi
 /** git, asynchronously, with its helpers' consoles hidden too. */
 export function gitAsync(cwd: string, args: readonly string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', [...args], { cwd, env: { ...process.env, ...GIT_ENV }, windowsHide: true, stdio: HIDDEN_STDIO });
+    const child = spawn(git(), [...args], { cwd, env: { ...process.env, ...GIT_ENV }, windowsHide: true, stdio: HIDDEN_STDIO });
     let out = '';
     let errText = '';
     child.stdout.on('data', (chunk: Buffer) => {
@@ -183,7 +244,7 @@ export class GitRemote implements Remote {
   }
 
   #git(args: string[]): string {
-    return execFileSync('git', args, {
+    return execFileSync(git(), args, {
       cwd: this.#workDir,
       encoding: 'utf8',
       // stdin inherited so git's own helpers share a hidden console (see HIDDEN_STDIO).
@@ -203,12 +264,15 @@ export class GitRemote implements Remote {
       if (!existsSync(join(this.#workDir, '.git'))) {
         mkdirSync(this.#workDir, { recursive: true });
         try {
-          execFileSync('git', ['clone', '--depth', '50', '-b', this.#branch, this.#url, '.'], {
+          // Cloned without writing anything out: the tree is checked first (see `#checkTree`).
+          execFileSync(git(), ['clone', '--no-checkout', '--depth', '50', '-b', this.#branch, this.#url, '.'], {
             cwd: this.#workDir,
             stdio: HIDDEN_STDIO,
             env: { ...process.env, ...GIT_ENV },
             windowsHide: true,
           });
+          this.#checkTree('HEAD');
+          this.#git(['reset', '-q', '--hard', 'HEAD']);
         } catch {
           // A freshly created repository has no branches, so `clone -b main` fails. That is the
           // normal state on first use, not an error — start a local history and point it at the
@@ -248,6 +312,7 @@ export class GitRemote implements Remote {
     if (!cloned.ok) return cloned;
     try {
       await this.#gitNet(['fetch', '--depth', '50', 'origin', this.#branch]);
+      this.#checkTree(`origin/${this.#branch}`);
       // Batches are append-only, so a hard reset to the remote head can never lose local work:
       // anything of ours is already in the local database and will simply be re-published.
       this.#git(['reset', '--hard', `origin/${this.#branch}`]);
@@ -263,6 +328,14 @@ export class GitRemote implements Remote {
           retryable: true,
         }),
       );
+    }
+  }
+
+  /** Refuse a remote tree holding anything ATLAS never writes, before any of it reaches the disk. */
+  #checkTree(ref: string): void {
+    const bad = unexpectedEntries(this.#git(['ls-tree', '-r', ref]));
+    if (bad.length > 0) {
+      throw new Error(`the sync repository holds files ATLAS never writes, so nothing was taken from it: ${bad.slice(0, 5).join(', ')}`);
     }
   }
 

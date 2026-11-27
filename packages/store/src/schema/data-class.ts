@@ -227,11 +227,14 @@ export const isHardDeletable = (table: string): boolean => DATA_CLASS[table] ===
 export const isEgressForbidden = (table: string): boolean => DATA_CLASS[table] === 'identity';
 
 /**
- * Tables that never leave in an export, whatever their class. `paired_device` holds what the
- * sealed link's key is derived from: an export carrying it would let whoever holds the file speak
- * to this desk as the phone. A restored machine pairs its phone again instead.
+ * Tables that never leave in an export, and are never taken from a bundle, whatever their class.
+ * `paired_device` holds what the sealed link's key is derived from: an export carrying it would
+ * let whoever holds the file speak to this desk as the phone, and a crafted bundle carrying one
+ * would pair a stranger's phone. `provider_config` names where AI requests go: a bundle must not
+ * point this desk at someone else's server. A restored machine pairs its phone and connects its
+ * AI again instead.
  */
-export const NEVER_EXPORTED: ReadonlySet<string> = new Set(['paired_device', 'seal_nonce']);
+export const NEVER_EXPORTED: ReadonlySet<string> = new Set(['paired_device', 'seal_nonce', 'provider_config']);
 
 /** Tables included in a portable export. `derived` is rebuildable and omitted by default. */
 export const isExported = (table: string): boolean => DATA_CLASS[table] !== 'derived' && !NEVER_EXPORTED.has(table);

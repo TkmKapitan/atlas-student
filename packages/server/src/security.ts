@@ -86,7 +86,20 @@ export const isPairingPath = (url: string): boolean => path(url) === '/api/pair'
  */
 export const isHelloPath = (url: string): boolean => path(url) === '/api/pair/hello';
 
-const path = (url: string): string => url.split('?')[0] ?? '';
+/**
+ * The path as the router reads it. Fastify decodes percent-escapes before it matches a route, so
+ * "/%61pi/courses" reaches "/api/courses"; a guard that classified the raw string would wave it
+ * through as "not the API". Decoded once, as the router does; a path that will not decode is kept
+ * raw (the router refuses it too).
+ */
+const path = (url: string): string => {
+  const raw = url.split('?')[0] ?? '';
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+};
 
 /**
  * Whether a peer address is this machine. Read from the socket (`trustProxy` is off), so a
@@ -326,7 +339,7 @@ export function guard(
     return { ok: false, status: 429, message: `rate limited; retry in ${rate.retryAfterSec}s` };
   }
 
-  const isApi = request.url.startsWith('/api/');
+  const isApi = path(request.url).startsWith('/api/');
   if (isApi && MUTATING.has(request.method) && !tokenMatches(request.headers[SESSION_TOKEN_HEADER])) {
     return { ok: false, status: 403, message: 'missing or invalid session token' };
   }

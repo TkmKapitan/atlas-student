@@ -21,6 +21,10 @@ import type { AtlasApp } from './app.ts';
 import { notePresence } from './presence.ts';
 import { defineTask } from './scheduler.ts';
 import { importStops } from './commute.ts';
+import { safeFetch } from './safe-fetch.ts';
+
+/** A city's whole timetable is tens of megabytes; ten times that is not a timetable. */
+const GTFS_MAX_BYTES = 300 * 1024 * 1024;
 import { evaluateAchievements } from './achievements.ts';
 import { buildMission } from './mission.ts';
 import { syncAlarms } from './travel.ts';
@@ -216,7 +220,15 @@ const GTFS_FILES = {
  */
 const GTFS_MAX_ENTRY_BYTES = 512 * 1024 * 1024;
 
-export async function syncTransitFeed(app: AtlasApp): Promise<Result<TimetableImport, AtlasError>> {
+/** The portal's download, fetched like a pasted link: never inside this network, size capped. */
+export async function downloadFeed(url: string): Promise<Uint8Array> {
+  return (await safeFetch(url, { maxBytes: GTFS_MAX_BYTES, timeoutMs: 120_000 })).bytes;
+}
+
+export async function syncTransitFeed(
+  app: AtlasApp,
+  download: (url: string) => Promise<Uint8Array> = downloadFeed,
+): Promise<Result<TimetableImport, AtlasError>> {
   const status = readFeedStatus(app);
   if (status.url === null) {
     return err(
@@ -229,9 +241,8 @@ export async function syncTransitFeed(app: AtlasApp): Promise<Result<TimetableIm
 
   let archive: Uint8Array;
   try {
-    const response = await fetch(status.url);
-    if (!response.ok) throw new Error(`the portal answered ${response.status}`);
-    archive = new Uint8Array(await response.arrayBuffer());
+    // The address comes from the portal's search results, so it is somebody else's choice.
+    archive = await download(status.url);
   } catch (e) {
     return err(
       atlasError('provider_unavailable', `could not download the feed: ${(e as Error).message}`, {

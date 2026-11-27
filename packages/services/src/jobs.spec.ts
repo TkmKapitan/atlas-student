@@ -111,12 +111,7 @@ describe('syncing a known feed', () => {
 
   it('downloads, imports, and marks itself up to date', async () => {
     withKnownFeed();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(feedZip(), { status: 200 })),
-    );
-
-    const result = await syncTransitFeed(app);
+    const result = await syncTransitFeed(app, async () => new Uint8Array(feedZip()));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.departures).toBeGreaterThan(0);
@@ -144,8 +139,7 @@ describe('syncing a known feed', () => {
     sweepNotices(app);
     expect(inbox(app).notices.some((n) => n.kind === 'timetable_stale')).toBe(true);
 
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(feedZip(), { status: 200 })));
-    const result = await syncTransitFeed(app);
+    const result = await syncTransitFeed(app, async () => new Uint8Array(feedZip()));
     expect(result.ok).toBe(true);
 
     expect(inbox(app).notices.some((n) => n.kind === 'timetable_stale')).toBe(false);
@@ -153,12 +147,9 @@ describe('syncing a known feed', () => {
 
   it('reports a failed download rather than leaving the timetable half-changed', async () => {
     withKnownFeed();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('', { status: 503 })),
-    );
-
-    const result = await syncTransitFeed(app);
+    const result = await syncTransitFeed(app, async () => {
+      throw new Error('the portal answered 503');
+    });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.kind).toBe('provider_unavailable');
@@ -166,12 +157,7 @@ describe('syncing a known feed', () => {
 
   it('refuses a feed that is not actually a zip', async () => {
     withKnownFeed();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('<html>not a feed</html>', { status: 200 })),
-    );
-
-    const result = await syncTransitFeed(app);
+    const result = await syncTransitFeed(app, async () => new Uint8Array(Buffer.from('<html>not a feed</html>')));
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.kind).toBe('schema_violation');

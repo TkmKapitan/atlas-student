@@ -11,6 +11,7 @@
  * weights on every single call — turning a quick grade into a long wait.
  */
 
+import { isLoopbackUrl } from './openai-compatible.ts';
 import {
   ok,
   err,
@@ -47,7 +48,8 @@ interface OllamaTag {
 
 export class OllamaProvider implements Provider {
   readonly id: string;
-  readonly local = true;
+  /** Local when its address is this machine; an Ollama elsewhere is a cloud provider like any other. */
+  readonly local: boolean;
   readonly capabilities: ReadonlySet<Capability> = new Set([
     'text',
     'structured',
@@ -68,6 +70,7 @@ export class OllamaProvider implements Provider {
       process.env.OLLAMA_BASE_URL ??
       'http://127.0.0.1:11434'
     ).replace(/\/$/, '');
+    this.local = isLoopbackUrl(this.#baseUrl);
     this.#keepAlive = options.keepAlive ?? '10m';
     this.#timeoutMs = options.timeoutMs ?? 120_000;
     this.#fetch = options.fetchImpl ?? globalThis.fetch;
@@ -97,7 +100,7 @@ export class OllamaProvider implements Provider {
   async listModels(): Promise<Result<readonly ModelDescriptor[], AtlasError>> {
     const res = await this.#request<{ models?: OllamaTag[] }>('GET', '/api/tags');
     if (!res.ok) return res;
-    const models = (res.value.models ?? []).map((t) => describeModel(this.id, t));
+    const models = (res.value.models ?? []).map((t) => describeModel(this.id, t, this.local));
     return ok(models);
   }
 
@@ -241,7 +244,7 @@ interface OllamaChatResponse {
  * `hw-probe` overwrites these with measured values, and a guess must never outrank a
  * measurement taken on the actual GPU.
  */
-export function describeModel(provider: string, tag: OllamaTag): ModelDescriptor {
+export function describeModel(provider: string, tag: OllamaTag, local = true): ModelDescriptor {
   const name = tag.name;
   const lower = name.toLowerCase();
 
@@ -270,7 +273,7 @@ export function describeModel(provider: string, tag: OllamaTag): ModelDescriptor
     roles,
     capabilities,
     contextTokens: 32_768,
-    local: true,
+    local,
     costInPerMTok: 0,
     costOutPerMTok: 0,
   };

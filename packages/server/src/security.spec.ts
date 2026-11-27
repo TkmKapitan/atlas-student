@@ -183,6 +183,10 @@ describe('session token', () => {
     });
     expect(noToken.status).toBe(403);
 
+    // The same path percent-encoded is the same route, and needs the same token.
+    const encoded = await api('/%61pi/courses', { method: 'POST', body: JSON.stringify({ title: 'Encoded' }) });
+    expect(encoded.status).toBe(403);
+
     const withToken = await api('/api/courses', {
       method: 'POST',
       headers: { 'x-atlas-token': token },

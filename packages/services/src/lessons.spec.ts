@@ -164,8 +164,8 @@ describe('with the YouTube key', () => {
     expect(api.length).toBeGreaterThan(0);
     // The statistics playlist was not read: it is not one of the student's courses.
     expect(api.some((u) => u.includes('PLstat'))).toBe(false);
-    // The key goes to Google's API host and nowhere else.
-    expect(urls.filter((u) => u.includes(KEY)).every((u) => new URL(u).hostname === 'www.googleapis.com')).toBe(true);
+    // The key goes in a header, so no address carries it — not even Google's own.
+    expect(urls.some((u) => u.includes(KEY))).toBe(false);
     // No request names a syllabus topic.
     expect(api.some((u) => /bernoulli|riccati|laplace/i.test(decodeURIComponent(u)))).toBe(false);
   });

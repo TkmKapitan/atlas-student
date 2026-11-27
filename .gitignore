@@ -36,6 +36,10 @@ Thumbs.db
 # machine-local editor/agent config
 .claude/settings.local.json
 ATLAS-phone.apk
+# Signing keys never enter the repository.
+*.jks
+*.keystore
+*.p12
 
 # the tour video and the phone data it is made from (the student's own data)
 /tour/

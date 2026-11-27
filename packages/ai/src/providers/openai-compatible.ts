@@ -36,6 +36,7 @@ import {
   type ModelDescriptor,
   type ModelRole,
 } from '@atlas/contracts';
+import { isIP } from 'node:net';
 
 export interface OpenAICompatibleOptions {
   /** Stable id for the registry, e.g. `endpoint:lm-studio`. */
@@ -53,11 +54,19 @@ export interface OpenAICompatibleOptions {
 const DEFAULT_TIMEOUT_MS = 180_000;
 const LIST_TTL_MS = 10 * 60_000;
 
-/** Whether an address is this machine. */
+/**
+ * Whether an address is this machine: the name `localhost`, or an IP literal in 127/8 or ::1.
+ * Nothing that needs a name looked up counts — "127.example.com", "127.0.0.1.nip.io" and
+ * "x.localhost" all resolve through DNS, which a hostile network answers as it likes, and a server
+ * taken for local sees everything unredacted.
+ */
 export function isLoopbackUrl(url: string): boolean {
   try {
     const host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
-    return host === 'localhost' || host === '::1' || /^127\./.test(host) || host.endsWith('.localhost');
+    if (host === 'localhost') return true;
+    if (isIP(host) === 4) return host.startsWith('127.');
+    if (isIP(host) === 6) return host === '::1';
+    return false;
   } catch {
     return false;
   }

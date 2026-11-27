@@ -185,7 +185,8 @@ export function importBundle(
 
   let entries: TarEntry[];
   try {
-    entries = readTar(gunzipSync(raw));
+    // A bundle that inflates past this is not a term's work but a decompression bomb.
+    entries = readTar(gunzipSync(raw, { maxOutputLength: 4 * 1024 * 1024 * 1024 - 1 }));
   } catch (e) {
     return err(
       atlasError('corrupt_data', `${bundlePath} is not a readable ATLAS bundle`, { cause: e }),
@@ -261,6 +262,9 @@ export function importBundle(
         // The table name comes from the bundle, so it is only ever used after matching an
         // entry in the known schema — never interpolated as given.
         if (typeof t !== 'string' || !DATA_CLASS[t]) continue;
+        // Nor what an export never carries (a paired phone, an AI server): a bundle is a file
+        // somebody handed over, and those rows would act on this desk's behalf.
+        if (!isExported(t)) continue;
         if (typeof r !== 'object' || r === null || Array.isArray(r)) continue;
 
         let columns = columnCache.get(t);
