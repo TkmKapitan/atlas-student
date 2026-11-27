@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Session, type BackupList, type AiStatusView } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Data safety.
@@ -48,86 +49,79 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
     <>
       <div className="page-head">
         <div>
-          <h1>Data safety</h1>
-          <div className="page-sub">Where your work lives, and how to get it back.</div>
+          <h1>{t('data.title')}</h1>
+          <div className="page-sub">{t('data.sub')}</div>
         </div>
       </div>
 
       <div className="banner">
-        <strong>Nothing can be rebuilt from the AI models.</strong> They answer a question and
-        forget it — no provider keeps a copy of your history. Swapping models loses nothing;
-        losing this database loses everything. Keep an exported bundle somewhere else.
+        <strong>{t('data.banner.strong')}</strong> {t('data.banner.body')}
       </div>
 
       <div className="grid cols-2">
         <div className="grid">
-          <Card title="Where your data is">
+          <Card title={t('data.where')}>
             <div className="list">
               <div className="list-row">
-                <span className="muted small">Database</span>
+                <span className="muted small">{t('data.database')}</span>
                 <div className="spacer" />
                 <span className="mono small">{session.dataDir}</span>
               </div>
               <div className="list-row">
-                <span className="muted small">Exports</span>
+                <span className="muted small">{t('data.exports')}</span>
                 <div className="spacer" />
                 <span className="mono small">{data?.exportDir ?? '—'}</span>
               </div>
               <div className="list-row">
-                <span className="muted small">Recorded events</span>
+                <span className="muted small">{t('data.events')}</span>
                 <div className="spacer" />
                 <span className="mono small">{health?.events ?? '—'}</span>
               </div>
               <div className="list-row">
-                <span className="muted small">Integrity</span>
+                <span className="muted small">{t('data.integrity')}</span>
                 <div className="spacer" />
                 {health
-                  ? <Pill tone={health.ok ? 'ok' : 'danger'}>{health.ok ? 'healthy' : 'problem detected'}</Pill>
-                  : <Pill>checking…</Pill>}
+                  ? <Pill tone={health.ok ? 'ok' : 'danger'}>{health.ok ? t('data.healthy') : t('data.problem')}</Pill>
+                  : <Pill>{t('data.checking')}</Pill>}
               </div>
             </div>
 
             <p className="small muted" style={{ marginTop: 14, marginBottom: 0 }}>
-              Deliberately not in <code className="mono">%APPDATA%</code> and not inside OneDrive.
-              If this folder is ever emptied, ATLAS refuses to start with a blank database rather
-              than pretending it is a fresh install.
+              {t('data.where.note')}
             </p>
           </Card>
 
-          <Card title="Encryption on this computer">
+          <Card title={t('data.enc.title')}>
             <div className="list">
               <div className="list-row">
-                <span className="muted small">Data folder</span>
+                <span className="muted small">{t('data.enc.folder')}</span>
                 <div className="spacer" />
-                {enc ? <Pill tone={enc.encrypted ? 'ok' : 'danger'}>{enc.encrypted ? 'encrypted' : 'not encrypted'}</Pill> : <Pill>checking…</Pill>}
+                {enc ? <Pill tone={enc.encrypted ? 'ok' : 'danger'}>{enc.encrypted ? t('data.enc.encrypted') : t('data.enc.notEncrypted')}</Pill> : <Pill>{t('data.checking')}</Pill>}
               </div>
               <div className="list-row">
-                <span className="muted small">Key held by</span>
+                <span className="muted small">{t('data.enc.keyBy')}</span>
                 <div className="spacer" />
-                <span className="small">{enc?.holder === 'dpapi' ? 'your Windows account' : enc?.holder === 'file' ? 'a file in the data folder' : '—'}</span>
+                <span className="small">{enc?.holder === 'dpapi' ? t('data.enc.windows') : enc?.holder === 'file' ? t('data.enc.file') : '—'}</span>
               </div>
               <div className="list-row">
-                <span className="muted small">Recovery password</span>
+                <span className="muted small">{t('data.enc.recovery')}</span>
                 <div className="spacer" />
-                {enc ? <Pill tone={enc.recovery ? 'ok' : 'warn'}>{enc.recovery ? 'set' : 'not set'}</Pill> : <Pill>checking…</Pill>}
+                {enc ? <Pill tone={enc.recovery ? 'ok' : 'warn'}>{enc.recovery ? t('data.enc.set') : t('data.enc.notSet')}</Pill> : <Pill>{t('data.checking')}</Pill>}
               </div>
             </div>
 
             <p className="small muted" style={{ marginTop: 12 }}>
-              The database, your files and the backups beside them are encrypted. A copy of the
-              folder opens only on this computer, under your Windows account — or anywhere with
-              the recovery password. Without that password, a new computer or a reinstalled
-              Windows cannot open this folder, and nobody can recover it for you.
+              {t('data.enc.note')}
             </p>
 
             <div className="grid cols-2" style={{ gap: 8 }}>
               <label className="field">
-                {enc?.recovery ? 'New recovery password' : 'Recovery password'}
+                {enc?.recovery ? t('data.enc.new') : t('data.enc.recovery')}
                 <input type="password" autoComplete="new-password" value={recovery} minLength={10} maxLength={512}
-                       onChange={(e) => setRecovery(e.target.value)} placeholder="at least 10 characters" />
+                       onChange={(e) => setRecovery(e.target.value)} placeholder={t('data.enc.min')} />
               </label>
               <label className="field">
-                Again
+                {t('data.enc.again')}
                 <input type="password" autoComplete="new-password" value={recoveryAgain} minLength={10} maxLength={512}
                        onChange={(e) => setRecoveryAgain(e.target.value)} />
               </label>
@@ -137,45 +131,42 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
                       onClick={() => void run(async () => {
                         await api.setRecoveryPassword(recovery);
                         setRecovery(''); setRecoveryAgain('');
-                      }, 'Recovery password set. Write it down somewhere safe.')}>
-                {enc?.recovery ? 'Change recovery password' : 'Set recovery password'}
+                      }, t('data.enc.done'))}>
+                {enc?.recovery ? t('data.enc.change') : t('data.enc.setBtn')}
               </button>
-              {recoveryAgain.length > 0 && recovery !== recoveryAgain && <span className="small" style={{ color: 'var(--danger)' }}>The two do not match.</span>}
+              {recoveryAgain.length > 0 && recovery !== recoveryAgain && <span className="small" style={{ color: 'var(--danger)' }}>{t('data.enc.mismatch')}</span>}
             </div>
           </Card>
 
-          <Card title="Backups and exports">
+          <Card title={t('data.backups')}>
             <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
               <button className="btn" disabled={busy}
-                      onClick={() => void run(api.createBackup, 'Backup created.')}>
-                Back up now
+                      onClick={() => void run(api.createBackup, t('data.backup.done'))}>
+                {t('data.backup.now')}
               </button>
               <button className="btn primary" disabled={busy || passphrase.length < 10}
-                      onClick={() => void run(() => api.exportBundle(passphrase), 'Encrypted bundle exported.')}>
-                Export encrypted copy
+                      onClick={() => void run(() => api.exportBundle(passphrase), t('data.export.done'))}>
+                {t('data.export.btn')}
               </button>
             </div>
 
             <label className="field" style={{ marginBottom: 12 }}>
-              Export passphrase
+              {t('data.export.passphrase')}
               <input type="password" value={passphrase} minLength={10} maxLength={512}
                      onChange={(e) => setPassphrase(e.target.value)}
-                     placeholder="at least 10 characters" />
+                     placeholder={t('data.enc.min')} />
               <span className="small" style={{ color: 'var(--dim)' }}>
                 {/* The default export target is OneDrive, so an unencrypted bundle would sync
                     a complete academic history to a third party. */}
-                The bundle is encrypted with AES-256-GCM before it is written. Without this
-                passphrase the file is useless — to you as well, so keep it somewhere safe.
+                {t('data.export.note')}
               </span>
             </label>
 
             <p className="small muted" style={{ marginTop: 0 }}>
-              <strong>Backups</strong> sit beside the database and guard against corruption or a
-              mistake. <strong>Exports</strong> are written outside it — that is the copy that
-              survives losing the folder or the machine.
+              {t('data.backups.note')}
             </p>
 
-            {!data || data.backups.length === 0 ? <Empty>No backups yet.</Empty> : (
+            {!data || data.backups.length === 0 ? <Empty>{t('data.backups.none')}</Empty> : (
               <div className="list">
                 {data.backups.slice(0, 8).map((b) => (
                   <div key={b.file} className="list-row">
@@ -193,7 +184,7 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
         </div>
 
         <div className="grid">
-          <Card title="If the folder is deleted">
+          <Card title={t('data.deleted')}>
             <ol className="small muted" style={{ paddingLeft: 18, marginTop: 0, lineHeight: 1.8 }}>
               <li>ATLAS will refuse to start and tell you what it last saw.</li>
               <li>
@@ -211,33 +202,31 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
           </Card>
 
           <Card
-            title="AI models"
+            title={t('data.ai')}
             action={
               <button
                 className="btn sm"
                 disabled={busy}
-                onClick={() => void run(() => api.refreshAi(), 'Looked again.')}
+                onClick={() => void run(() => api.refreshAi(), t('data.ai.looked'))}
               >
-                Look again
+                {t('data.ai.look')}
               </button>
             }
           >
             <p className="small muted" style={{ marginTop: 0 }}>
-              ATLAS works with none of these. What they add is reading photographed pages, writing
-              practice questions, and marking free text — never a mastery number, which is always
-              arithmetic.
+              {t('data.ai.note')}
             </p>
 
             {ai === null ? (
-              <Empty>Checking…</Empty>
+              <Empty>{t('data.checking')}</Empty>
             ) : (
               <>
                 <div className="row wrap" style={{ marginBottom: 10 }}>
                   <Pill tone={ai.canReason ? 'ok' : 'warn'}>
-                    {ai.canReason ? 'can reason' : 'no reasoning model'}
+                    {ai.canReason ? t('data.ai.canReason') : t('data.ai.noReason')}
                   </Pill>
                   <Pill tone={ai.canRead ? 'ok' : 'warn'}>
-                    {ai.canRead ? 'can read pages' : 'no vision model'}
+                    {ai.canRead ? t('data.ai.canRead') : t('data.ai.noVision')}
                   </Pill>
                 </div>
 
@@ -262,20 +251,20 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
                 {ai.note && <p className="small muted">{ai.note}</p>}
 
                 <p className="small muted">
-                  Providers:{" "}
+                  {t('data.ai.providers')}{" "}
                   {ai.providers.length === 0
-                    ? 'none reachable'
+                    ? t('data.ai.noneReachable')
                     : ai.providers.map((p) => `${p.id}${p.local ? ' (local)' : ' (cloud)'}`).join(', ')}
                 </p>
               </>
             )}
           </Card>
 
-          <Card title="Recent decisions">
+          <Card title={t('data.decisions')}>
             <p className="small muted" style={{ marginTop: 0 }}>
-              Every significant automatic change is recorded with its reason.
+              {t('data.decisions.note')}
             </p>
-            {audit.length === 0 ? <Empty>Nothing recorded yet.</Empty> : (
+            {audit.length === 0 ? <Empty>{t('data.decisions.none')}</Empty> : (
               <div className="list">
                 {audit.slice(0, 10).map((d, i) => (
                   <div key={`${d.created_at}-${i}`} className="list-row" style={{ alignItems: 'flex-start' }}>
