@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { api, connect, ApiError, type Session, type Dashboard } from './api.ts';
+import { api, connect, ApiError, type Session, type Dashboard, type TermSourceView } from './api.ts';
 import { Icon } from './icons.tsx';
 import { Setup } from './views/Setup.tsx';
+import { setLang, t, useLang } from './i18n.ts';
 import { Today } from './views/Today.tsx';
 import { Courses } from './views/Courses.tsx';
 import { Study } from './views/Study.tsx';
@@ -32,7 +33,7 @@ import { Palette, type PaletteChoice } from './palette.tsx';
 export type View =
   | 'today' | 'day' | 'focus' | 'courses' | 'map' | 'import'
   | 'notes' | 'study' | 'exams' | 'progress' | 'phone' | 'data' | 'inbox' | 'discover' | 'intake' | 'library' | 'cards' | 'practice'
-  | 'prepare' | 'possible' | 'calendar' | 'coach' | 'gym' | 'bites' | 'paths' | 'play';
+  | 'prepare' | 'possible' | 'calendar' | 'coach' | 'gym' | 'bites' | 'paths' | 'play' | 'ai';
 
 /** Opened as `/#calendar`: the calendar alone, in a window of its own. */
 const STANDALONE_CALENDAR = window.location.hash === '#calendar';
@@ -41,7 +42,10 @@ export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   // Where the student was when ATLAS was last closed: the screen, and the topic being studied.
+  const lang = useLang();
   const [view, setViewState] = useState<View>(() => resumeState().view ?? 'today');
+  // Whether an AI is connected, or knowingly declined: until one or the other, setup asks.
+  const [aiSettled, setAiSettled] = useState<boolean | null>(null);
   const [studyNode, setStudyNodeState] = useState<{ nodeId: string; taskId: string | null; title: string; mode?: 'read' | 'test' } | null>(
     () => resumeState().study ?? null,
   );
@@ -102,6 +106,10 @@ export function App() {
   const refresh = useCallback(async () => {
     try {
       setDashboard(await api.dashboard());
+      api
+        .aiChoice()
+        .then((c) => setAiSettled(c.ready || c.declined))
+        .catch(() => setAiSettled(true));
     } catch (e) {
       const message = e instanceof ApiError ? e.message : String(e);
       // A failure here usually means the core stopped, which the student needs to know
@@ -233,6 +241,9 @@ export function App() {
   if (dashboard.courseCount === 0) {
     return <Setup onDone={() => void refresh()} notify={notify} />;
   }
+  if (aiSettled === false) {
+    return <Setup start="ai" onDone={() => void refresh()} notify={notify} />;
+  }
 
   const openStudy = (nodeId: string, taskId: string | null, title: string, mode: 'read' | 'test' = 'read') => {
     setStudyNode({ nodeId, taskId, title, mode });
@@ -247,54 +258,55 @@ export function App() {
   const groups: NavGroupSpec[] = [
     {
       key: 'day',
-      label: 'My day',
+      label: t('nav.myDay'),
       items: [
-        { id: 'today', label: 'Today', count: dashboard.mission?.tasks.length ?? 0 },
-        { id: 'day', label: 'Day' },
-        { id: 'calendar', label: 'Calendar' },
-        { id: 'focus', label: 'Focus' },
+        { id: 'today', label: t('nav.today'), count: dashboard.mission?.tasks.length ?? 0 },
+        { id: 'day', label: t('nav.day') },
+        { id: 'calendar', label: t('nav.calendar') },
+        { id: 'focus', label: t('nav.focus') },
       ],
     },
     {
       key: 'learn',
-      label: 'Learn',
+      label: t('nav.learn'),
       items: [
-        { id: 'study', label: 'Study' },
-        { id: 'play', label: 'Play' },
-        { id: 'cards', label: 'Cards', count: cardsDue },
-        { id: 'practice', label: 'Practice', count: mistakesOpen },
-        { id: 'notes', label: 'Notes' },
-        { id: 'prepare', label: 'Prepare' },
-        { id: 'coach', label: 'Coach' },
-        { id: 'map', label: 'Knowledge map' },
+        { id: 'study', label: t('nav.study') },
+        { id: 'play', label: t('nav.play') },
+        { id: 'cards', label: t('nav.cards'), count: cardsDue },
+        { id: 'practice', label: t('nav.practice'), count: mistakesOpen },
+        { id: 'notes', label: t('nav.notes') },
+        { id: 'prepare', label: t('nav.prepare') },
+        { id: 'coach', label: t('nav.coach') },
+        { id: 'map', label: t('nav.map') },
       ],
     },
     {
       key: 'courses',
-      label: 'Courses & exams',
+      label: t('nav.coursesExams'),
       items: [
-        { id: 'courses', label: 'Courses', count: dashboard.courseCount },
-        { id: 'exams', label: 'Exams', count: dashboard.upcomingAssessments.length },
-        { id: 'possible', label: 'Possible exam' },
-        { id: 'progress', label: 'Progress' },
+        { id: 'courses', label: t('nav.courses'), count: dashboard.courseCount },
+        { id: 'exams', label: t('nav.exams'), count: dashboard.upcomingAssessments.length },
+        { id: 'possible', label: t('nav.possible') },
+        { id: 'progress', label: t('nav.progress') },
       ],
     },
     {
       key: 'find',
-      label: 'Find & add',
+      label: t('nav.findAdd'),
       items: [
         // Every way of adding a file, and every file added, in one place.
-        { id: 'library', label: 'Library' },
-        { id: 'discover', label: 'Discover' },
+        { id: 'library', label: t('nav.library') },
+        { id: 'discover', label: t('nav.discover') },
       ],
     },
     {
       key: 'system',
-      label: 'This computer',
+      label: t('nav.thisComputer'),
       items: [
-        { id: 'inbox', label: 'Inbox', count: unread },
-        { id: 'phone', label: 'Phone' },
-        { id: 'data', label: 'Data safety' },
+        { id: 'inbox', label: t('nav.inbox'), count: unread },
+        { id: 'phone', label: t('nav.phone') },
+        { id: 'data', label: t('nav.data') },
+        { id: 'ai', label: t('nav.ai') },
       ],
     },
   ];
@@ -342,6 +354,12 @@ export function App() {
           <NavGroup key={group.key} group={group} view={view} set={setView} />
         ))}
 
+        <div className="lang-switch" role="group" aria-label={t('nav.language')}>
+          {(['tr', 'en'] as const).map((l) => (
+            <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+          ))}
+        </div>
+
         <div className="sidebar-foot">
           <div className="level-chip"><span className="level-n">{dashboard.level.level}</span><span>{dashboard.level.title}</span></div>
           <div style={{ margin: '6px 0' }}>
@@ -356,6 +374,7 @@ export function App() {
         {dashboard.warnings.map((w) => (
           <div key={w} className="banner warn">{w}</div>
         ))}
+        <TermSourceBanner notify={notify} />
 
         <Fragment key={RELOADS.has(view) ? `${view}-${dataStamp}` : view}>
         {view === 'today' && (
@@ -402,6 +421,7 @@ export function App() {
           />
         )}
         {view === 'data' && <Data session={session} notify={notify} />}
+        {view === 'ai' && <Setup start="ai" embedded onDone={() => setView('today')} notify={notify} />}
         </Fragment>
       </main>
 
@@ -416,6 +436,36 @@ export function App() {
 const RELOADS = new Set<View>(['today', 'cards', 'practice', 'exams', 'calendar', 'progress', 'coach', 'gym', 'inbox', 'day']);
 
 /** Other words for a screen, so the palette finds it by what it does. */
+/**
+ * The term's dates, when they came from the university's calendar and nobody has looked yet: the
+ * source, and one click to say they are right. Gone once confirmed.
+ */
+function TermSourceBanner({ notify }: { notify: (t: string, danger?: boolean) => void }) {
+  useLang();
+  const [source, setSource] = useState<TermSourceView | null>(null);
+  useEffect(() => {
+    void api.termSource().then((r) => setSource(r.source)).catch(() => setSource(null));
+  }, []);
+  if (!source || source.confirmed) return null;
+  return (
+    <div className="banner warn">
+      {t('term.banner', { title: source.title })}{' '}
+      <a href={source.url} target="_blank" rel="noopener noreferrer">{t('term.banner.check')}</a>{' '}
+      <button
+        className="btn small"
+        onClick={() =>
+          void api
+            .confirmTermSource()
+            .then(setSource)
+            .catch((e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true))
+        }
+      >
+        {t('common.confirm')}
+      </button>
+    </div>
+  );
+}
+
 const ALSO: Partial<Record<View, string>> = {
   today: 'home dashboard plan next',
   day: 'timetable travel alarms places',

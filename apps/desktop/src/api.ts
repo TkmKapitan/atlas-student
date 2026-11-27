@@ -190,6 +190,8 @@ export interface DiscoveredCourseRow {
   ogrBirimKod: number;
   dersKod: number;
   alreadyAdded: boolean;
+  /** "1. Yarıyıl", or the elective pool a course sits in. */
+  group?: string;
 }
 
 export interface DiscoveryResult {
@@ -497,6 +499,53 @@ export interface AdoptionReportView {
     note: string;
   }[];
   line: string;
+}
+
+/** The term proposed from the university's academic calendar. */
+export interface TermProposalView {
+  university: string;
+  name: string;
+  kind: 'fall' | 'spring';
+  startsOn: string;
+  endsOn: string;
+  week1StartsOn: string;
+  classesEnd: string;
+  examsStart: string;
+  examsEnd: string;
+  source: { title: string; url: string; scope: string };
+}
+
+export interface TermSourceView {
+  termId: string;
+  title: string;
+  url: string;
+  examsStart: string;
+  examsEnd: string;
+  confirmed: boolean;
+}
+
+export interface EndpointView {
+  id: string;
+  kind: 'openai_compatible' | 'openrouter';
+  label: string;
+  baseUrl: string;
+  local: boolean;
+  hasKey: boolean;
+  models: string[];
+}
+
+export interface AiChoiceView {
+  ready: boolean;
+  declined: boolean;
+  endpoints: EndpointView[];
+}
+
+export interface EndpointInput {
+  kind: 'openai_compatible' | 'openrouter';
+  label?: string;
+  baseUrl?: string;
+  apiKey?: string;
+  models?: string[];
 }
 
 export interface AiStatusView {
@@ -2297,6 +2346,15 @@ export const api = {
   sources: () => get<{ sources: { id: string; title: string; uri: string | null; domain: string | null; retrievedAt: string | null; official: boolean; trust: number | null; state: string }[] }>('/api/sources'),
 
   ai: () => get<AiStatusView>('/api/ai'),
+  aiChoice: () => get<AiChoiceView>('/api/ai/choice'),
+  testEndpoint: (body: EndpointInput) => post<{ models: string[]; local: boolean }>('/api/ai/endpoints/test', body),
+  addEndpoint: (body: EndpointInput) => post<EndpointView>('/api/ai/endpoints', body),
+  removeEndpoint: (id: string) => del<true>(`/api/ai/endpoints/${encodeURIComponent(id)}`),
+  declineAi: (declined: boolean) => post<AiChoiceView>('/api/ai/decline', { declined }),
+  termProposal: (university: string) => get<{ proposal: TermProposalView | null }>(`/api/term/proposal?university=${encodeURIComponent(university)}`),
+  adoptTerm: (university: string) => post<{ termId: string; proposal: TermProposalView }>('/api/term/adopt', { university }),
+  termSource: () => get<{ source: TermSourceView | null }>('/api/term/source'),
+  confirmTermSource: () => post<TermSourceView>('/api/term/source/confirm'),
   refreshAi: () =>
     post<{ providers: { id: string; status: string; detail: string | null }[]; models: unknown[]; note: string }>(
       '/api/ai/refresh',

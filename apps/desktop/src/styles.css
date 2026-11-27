@@ -1386,3 +1386,22 @@ kbd { font: 11px var(--mono); border: 1px solid var(--line); border-bottom-width
 .hero-streak { float: right; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--dim); }
 .result-weight { width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
 .result-sep { margin-right: 14px; }
+
+/* Setup wizard: lists to pick from, the term card, and the deliberate hold. */
+.setup .dim, .dim { color: var(--dim); }
+.setup details.advanced > summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.setup-list { max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; }
+.setup-pick { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); cursor: pointer; padding: 7px 10px; font: inherit; font-size: 13px; }
+.setup-pick:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.setup-pick:disabled { opacity: 0.5; cursor: default; }
+.setup-term { margin-top: 14px; padding: 10px 12px; border: 1px dashed var(--accent-dim); border-radius: 8px; }
+.setup-course { gap: 8px; cursor: pointer; }
+.setup-option { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.link-btn { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 2px; font: inherit; }
+.noai-list { margin: 14px 0; padding-left: 18px; line-height: 1.7; }
+.hold-btn { position: relative; overflow: hidden; background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 45%, transparent) var(--hold, 0%), transparent var(--hold, 0%)); user-select: none; touch-action: none; }
+.setup-embedded { max-width: 720px; }
+.setup-embedded .setup { width: auto; }
+.lang-switch { display: flex; gap: 4px; margin: 10px 0 0; }
+.lang-switch button { flex: 1; background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); cursor: pointer; font-size: 11px; padding: 3px 0; }
+.lang-switch button.on { border-color: var(--accent); color: var(--text); }
