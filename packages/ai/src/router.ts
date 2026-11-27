@@ -1,0 +1,226 @@
+/**
+ * Capability router.
+ *
+ * Resolves a *task* to a concrete (provider, model) using health, benchmarks, data policy and
+ * budget — in that order of veto power. Data policy is checked before budget deliberately: a
+ * payload that may not leave the machine must be refused even if there is money to spend.
+ */
+
+import {
+  ok,
+  err,
+  atlasError,
+  instant,
+  type Result,
+  type AtlasError,
+  type AiTaskKind,
+  type ModelRole,
+  type RouteHints,
+  type IsoInstant,
+  type Capability,
+} from '@atlas/contracts';
+import { ProviderRegistry, type ModelEntry } from './registry.ts';
+import { checkPolicy } from './redaction.ts';
+import { BudgetGovernor } from './budget.ts';
+
+/** Which model role each task wants by default, and what it fundamentally requires. */
+export const TASK_ROUTING: Readonly<
+  Record<AiTaskKind, { role: ModelRole; requires: readonly Capability[] }>
+> = {
+  classify_error: { role: 'reasoning', requires: ['structured'] },
+  extract_syllabus: { role: 'reasoning', requires: ['structured', 'long_context'] },
+  extract_document_structure: { role: 'reasoning', requires: ['structured', 'long_context'] },
+  ocr_handwriting: { role: 'vision_ocr', requires: ['vision'] },
+  grade_steps: { role: 'reasoning', requires: ['structured'] },
+  generate_question: { role: 'reasoning', requires: ['structured'] },
+  score_question_quality: { role: 'light', requires: ['structured'] },
+  explain_concept: { role: 'reasoning', requires: ['text'] },
+  evaluate_teach_back: { role: 'reasoning', requires: ['structured'] },
+  tag_chunk: { role: 'light', requires: ['structured'] },
+  summarise_source: { role: 'light', requires: ['text'] },
+  discover_academic_info: { role: 'deep_reasoning', requires: ['text', 'web_search'] },
+  recommend_resource: { role: 'reasoning', requires: ['structured'] },
+  embed_chunk: { role: 'embedding', requires: ['embedding'] },
+  build_knowledge_edges: { role: 'reasoning', requires: ['structured'] },
+};
+
+export interface ResolvedRoute {
+  readonly providerId: string;
+  readonly model: string;
+  readonly role: ModelRole;
+  readonly local: boolean;
+  readonly why: string;
+  readonly estimatedCostUsd: number;
+  readonly entry: ModelEntry;
+}
+
+export interface RoutePlan {
+  readonly primary: ResolvedRoute;
+  /** Tried in order if the primary fails. Ends the ladder; after this, the job is queued. */
+  readonly fallbacks: readonly ResolvedRoute[];
+  readonly rejected: readonly { model: string; reason: string }[];
+}
+
+export class Router {
+  readonly #registry: ProviderRegistry;
+  readonly #budget: BudgetGovernor;
+
+  constructor(registry: ProviderRegistry, budget: BudgetGovernor) {
+    this.#registry = registry;
+    this.#budget = budget;
+  }
+
+  async route(
+    task: AiTaskKind,
+    hints: RouteHints,
+    now: IsoInstant = instant(Date.now()),
+  ): Promise<Result<RoutePlan, AtlasError>> {
+    const routing = TASK_ROUTING[task];
+    const requires = [...new Set([...routing.requires, ...hints.requires])];
+
+    // Roles are tried in order: the task's own role first, then a stronger one if quality
+    // demands it. `deep_*` roles are cloud-only escalations.
+    const roles = rolesFor(routing.role, hints);
+    const rejected: { model: string; reason: string }[] = [];
+    const viable: ResolvedRoute[] = [];
+
+    for (const role of roles) {
+      for (const entry of this.#registry.candidatesFor(role, requires)) {
+        const label = `${entry.provider}/${entry.model}`;
+        const registered = this.#registry.get(entry.provider);
+        if (!registered) {
+          rejected.push({ model: label, reason: 'provider not registered' });
+          continue;
+        }
+
+        // 1. Data policy — the hardest veto. A payload that may not leave the machine is
+        //    refused regardless of health, budget or quality.
+        const policy = checkPolicy(registered.policy, hints.sensitivity);
+        if (!policy.allowed) {
+          rejected.push({ model: label, reason: policy.reason });
+          continue;
+        }
+
+        // 2. Health.
+        const health = await this.#registry.healthOf(entry.provider, now);
+        if (health.status === 'down') {
+          rejected.push({ model: label, reason: `provider down: ${health.reason}` });
+          continue;
+        }
+
+        // 3. Quality bar, where one was measured.
+        const quality = entry.quality?.[role];
+        if (hints.minQuality !== undefined && quality !== undefined && quality < hints.minQuality) {
+          rejected.push({
+            model: label,
+            reason: `benchmark quality ${quality.toFixed(2)} below required ${hints.minQuality}`,
+          });
+          continue;
+        }
+
+        // 4. Budget.
+        const tokens = hints.estimatedTokens ?? 2000;
+        const estimate = BudgetGovernor.estimate(
+          tokens,
+          Math.ceil(tokens / 3),
+          entry.costInPerMTok,
+          entry.costOutPerMTok,
+        );
+        const verdict = this.#budget.check(estimate, now, entry.local);
+        if (!verdict.allowed) {
+          rejected.push({ model: label, reason: verdict.reason });
+          continue;
+        }
+
+        viable.push({
+          providerId: entry.provider,
+          model: entry.model,
+          role,
+          local: entry.local,
+          estimatedCostUsd: estimate,
+          entry,
+          why: describe(entry, role, quality, hints),
+        });
+      }
+    }
+
+    if (viable.length === 0) {
+      return err(
+        atlasError(
+          'no_route_available',
+          `no provider can serve "${task}"` +
+            (rejected.length ? `: ${rejected.map((r) => `${r.model} (${r.reason})`).join('; ')}` : ''),
+          { details: { task, rejected }, retryable: true },
+        ),
+      );
+    }
+
+    const [primary, ...fallbacks] = orderPreference(viable, hints);
+    return ok({ primary: primary!, fallbacks, rejected });
+  }
+}
+
+/**
+ * A task may escalate from its default role to a stronger one when the caller demands quality
+ * the local models cannot meet — hardcore exam generation and ambiguous handwriting are the
+ * two cases where an 8 GB ceiling genuinely bites (AI_ARCHITECTURE §2).
+ */
+function rolesFor(role: ModelRole, hints: RouteHints): ModelRole[] {
+  if (hints.preferLocal) return [role];
+  if (role === 'reasoning') return ['reasoning', 'deep_reasoning'];
+  if (role === 'vision_ocr') return ['vision_ocr', 'deep_vision'];
+  return [role];
+}
+
+/** What a payload may carry and still be called public: the course's material and the student's answers to it. */
+const PUBLIC_SENSITIVITY: ReadonlySet<string> = new Set(['coursework', 'student_response']);
+
+/**
+ * Whether a payload is public work: it declares what it carries, and all of it is coursework or
+ * the student's answers to it — nothing about who they are, where they are or how they learn.
+ */
+export function isPublicWork(hints: RouteHints): boolean {
+  return hints.sensitivity.length > 0 && hints.sensitivity.every((s) => PUBLIC_SENSITIVITY.has(s));
+}
+
+/**
+ * Local first, unless the work is public: then the best *measured* model, wherever it runs. An
+ * unmeasured model ranks below every measured one, and on a tie the local model goes first — so
+ * until the benchmark has spoken, public work stays on this computer exactly as before. Private
+ * work never reaches this question: the data policy has already removed every cloud route.
+ */
+/**
+ * Below this a measurement says the model is poor, and it ranks as if unmeasured: a cloud model
+ * that got half the mathematics wrong must not take public work from the model on this computer.
+ */
+export const MIN_TRUSTED_QUALITY = 0.6;
+
+function trusted(route: ResolvedRoute): number {
+  const q = route.entry.quality?.[route.role];
+  return q === undefined || q < MIN_TRUSTED_QUALITY ? -1 : q;
+}
+
+function orderPreference(routes: ResolvedRoute[], hints: RouteHints): ResolvedRoute[] {
+  const preferLocal = hints.preferLocal ?? !isPublicWork(hints);
+  return [...routes].sort((a, b) => {
+    if (preferLocal && a.local !== b.local) return a.local ? -1 : 1;
+    const qa = trusted(a);
+    const qb = trusted(b);
+    if (qa !== qb) return qb - qa;
+    if (a.local !== b.local) return a.local ? -1 : 1;
+    return a.estimatedCostUsd - b.estimatedCostUsd;
+  });
+}
+
+function describe(
+  entry: ModelEntry,
+  role: ModelRole,
+  quality: number | undefined,
+  hints: RouteHints,
+): string {
+  const bits = [`${entry.local ? 'local' : 'cloud'} model for role "${role}"`];
+  if (quality !== undefined) bits.push(`benchmarked quality ${quality.toFixed(2)}`);
+  else bits.push('not yet benchmarked on this machine');
+  if (!entry.local) bits.push(`sensitivity: ${hints.sensitivity.join(', ') || 'none declared'}`);
+  return bits.join('; ');
+}

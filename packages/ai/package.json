@@ -1,0 +1,18 @@
+{
+  "name": "@atlas/ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Provider abstraction, capability router, budget governor, redaction, durable job queue, schema-validated structured output.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@atlas/contracts": "workspace:*",
+    "zod": "^4.1.5"
+  }
+}

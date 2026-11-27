@@ -1,0 +1,308 @@
+/**
+ * Document routes.
+ *
+ * Upload is multipart because a syllabus is a file, and base64 in JSON would inflate a 20 MB
+ * PDF past any sane body limit. The limits below are enforced by the parser itself, so an
+ * oversized upload is refused while it streams rather than after it has been buffered.
+ */
+
+import { readFile } from 'node:fs/promises';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { z } from 'zod';
+import { isErr, type AtlasError } from '@atlas/contracts';
+import { pdfjsAssetDirs } from '@atlas/ingestion';
+import {
+  AtlasApp,
+  importDocument,
+  listDocuments,
+  listConflicts,
+  resolveConflict,
+  ocrStatus,
+  runOcr,
+  aiStatus,
+  discoverModels,
+  confirmDocument,
+  pageImage,
+  documentFile,
+  removeDocument,
+  moveDocument,
+  setDocumentRole,
+} from '@atlas/services';
+
+const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
+
+const idPattern = /^[0-9a-fA-F-]{36}$/;
+
+export function registerDocumentRoutes(
+  server: FastifyInstance,
+  app: AtlasApp,
+  send: <T>(reply: FastifyReply, result: { ok: true; value: T } | { ok: false; error: AtlasError }) => FastifyReply,
+): void {
+  server.get('/api/documents', async (request) => {
+    const query = z.object({ courseId: z.string().regex(idPattern).optional() }).safeParse(request.query);
+    return listDocuments(app, query.success ? query.data.courseId : undefined);
+  });
+
+  server.post('/api/documents', async (request, reply) => {
+    if (!request.isMultipart()) {
+      return reply
+        .code(400)
+        .send({ error: 'validation_failed', message: 'upload the file as multipart/form-data' });
+    }
+
+    const file = await request.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+    if (!file) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'no file was uploaded' });
+    }
+
+    let data: Buffer;
+    try {
+      data = await file.toBuffer();
+    } catch {
+      // Thrown by the parser when the stream passes the limit, so the file was never fully
+      // buffered in memory.
+      return reply.code(413).send({
+        error: 'validation_failed',
+        message: `file is larger than the ${MAX_UPLOAD_BYTES / 1024 / 1024} MB limit`,
+      });
+    }
+
+    // Field values arrive as strings from a form; treat them as untrusted like any other input.
+    const fields = file.fields as Record<string, { value?: unknown } | undefined>;
+    const rawCourseId = fields.courseId?.value;
+    const courseId = typeof rawCourseId === 'string' && idPattern.test(rawCourseId) ? rawCourseId : null;
+    const rawExtract = fields.extract?.value;
+    const extract = rawExtract !== 'false';
+
+    // The filename comes from the client and is only ever stored and displayed — never used
+    // to build a path, and never trusted for format detection.
+    const filename = sanitiseFilename(file.filename);
+
+    return send(
+      reply,
+      await importDocument(app, {
+        data: new Uint8Array(data),
+        filename,
+        courseId,
+        extract,
+      }),
+    );
+  });
+
+  /** What a document is to its course: the book, the lecturer's notes, a past paper, the student's notes. */
+  server.post('/api/documents/:id/role', async (request, reply) => {
+    const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
+    return send(reply, setDocumentRole(app, params.data.id, request.body));
+  });
+
+  // --- OCR -----------------------------------------------------------------
+  //
+  // Driven one page at a time from the client rather than as a single long request. A local
+  // vision model can take a minute a page, and a forty-page book read in one call would be a
+  // request no browser keeps open — with every page lost when it dropped. Page by page, each
+  // committed as it lands, the work survives a closed laptop.
+
+  server.get('/api/documents/:id/ocr', async (request, reply) => {
+    const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
+    }
+    return send(reply, ocrStatus(app, params.data.id));
+  });
+
+  server.post('/api/documents/:id/ocr', async (request, reply) => {
+    const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
+    }
+    const body = z
+      .object({ limit: z.number().int().min(1).max(10).optional() })
+      .safeParse(request.body ?? {});
+    if (!body.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'limit must be 1-10' });
+    }
+    return send(
+      reply,
+      await runOcr(app, {
+        documentId: params.data.id,
+        ...(body.data.limit !== undefined ? { limit: body.data.limit } : {}),
+      }),
+    );
+  });
+
+  server.post('/api/documents/:id/confirm', async (request, reply) => {
+    const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
+    }
+    return send(reply, await confirmDocument(app, params.data.id));
+  });
+
+  /**
+   * The font and CMap data pdf.js needs to draw a page properly.
+   *
+   * Without these, a PDF whose fonts are not embedded — which is a great many textbooks, and
+   * nearly every set of lecture slides exported from Word — renders with the wrong glyphs or
+   * none at all, and maths renders as boxes. The files ship inside the installed `pdfjs-dist`,
+   * so they are served off disk rather than fetched from the CDN pdf.js would otherwise reach
+   * for: this application does not talk to the internet to draw a page of the student's own book.
+   *
+   * One flat filename from one of two known directories, and nothing else. The regex is the whole
+   * guard: no slashes, no dots in sequence, no traversal. A path assembled from a request is the
+   * classic way to serve `../../../.ssh/id_rsa`, and the way not to is to refuse anything that is
+   * not a plain name.
+   */
+  server.get('/api/pdf-assets/:kind/:file', async (request, reply) => {
+    const params = z
+      .object({
+        kind: z.enum(['standard_fonts', 'cmaps']),
+        file: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/),
+      })
+      .safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'no such asset' });
+    }
+    if (params.data.file.includes('..')) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'no such asset' });
+    }
+
+    const dirs = pdfjsAssetDirs();
+    if (dirs === null) {
+      return reply.code(404).send({ error: 'not_found', message: 'pdf.js assets are not installed' });
+    }
+
+    const base = params.data.kind === 'cmaps' ? dirs.cmaps : dirs.fonts;
+    let bytes: Buffer;
+    try {
+      bytes = await readFile(`${base}${params.data.file}`);
+    } catch {
+      return reply.code(404).send({ error: 'not_found', message: 'no such asset' });
+    }
+
+    return reply
+      .header('content-type', 'application/octet-stream')
+      // Static, versioned with the installed package, and read on every page turn.
+      .header('cache-control', 'private, max-age=86400')
+      .header('x-content-type-options', 'nosniff')
+      .send(bytes);
+  });
+
+  /** Take a document out of the library. What was already read out of it stays on its course. */
+  server.post('/api/documents/:id/course', async (request, reply) => {
+    const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
+    const body = z.object({ courseId: z.string().regex(idPattern).nullable() }).safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'validation_failed', message: 'pick a course, or none' });
+    return send(reply, moveDocument(app, params.data.id, body.data.courseId));
+  });
+
+  server.delete('/api/documents/:id', async (request, reply) => {
+    const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
+    }
+    return send(reply, removeDocument(app, params.data.id));
+  });
+
+  /**
+   * The original file, for the reader to render.
+   *
+   * A GET, so the client can fetch it the same way it fetches a page image, and same-origin only
+   * because the security layer refuses every cross-origin preflight. Never cached: it is the
+   * student's own material.
+   *
+   * Rendering happens in the client rather than here. Rasterising every page on import would mean
+   * hours of work on a 900-page book, a gigabyte of PNGs beside the file they came from, and a
+   * page the student cannot select text out of.
+   *
+   * `nosniff` alongside the declared type, because these bytes came from a file somebody
+   * downloaded off the internet and the browser must not go looking for a more interesting
+   * interpretation of them.
+   */
+  server.get('/api/documents/:id/file', async (request, reply) => {
+    const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
+    }
+
+    const file = documentFile(app, params.data.id);
+    if (isErr(file)) return send(reply, file);
+
+    // A page fetched from the web is served back on this origin. Sandboxed, it runs in an origin
+    // of its own and cannot script the application that stored it, whatever it contains.
+    if (!/^(image\/(png|jpeg)|application\/pdf)$/i.test(file.value.mime)) {
+      reply.header('content-security-policy', "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+    }
+
+    return reply
+      .header('content-type', file.value.mime)
+      .header('content-disposition', 'inline')
+      .header('cache-control', 'private, no-store')
+      .header('x-content-type-options', 'nosniff')
+      .send(Buffer.from(file.value.bytes));
+  });
+
+  // The image a page was read from. Served so the student can hold the transcription against
+  // the original — the whole review flow is meaningless without it.
+  server.get('/api/documents/:id/pages/:pageNo/image', async (request, reply) => {
+    const params = z
+      .object({ id: z.string().regex(idPattern), pageNo: z.coerce.number().int().min(1).max(10_000) })
+      .safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'invalid page' });
+    }
+
+    const image = pageImage(app, params.data.id, params.data.pageNo);
+    if (isErr(image)) return send(reply, image);
+
+    return reply
+      .header('content-type', 'image/png')
+      // Never rendered as a document in its own right, and never cached beyond this session:
+      // it is a page of the student's own material.
+      .header('content-disposition', 'inline')
+      .header('cache-control', 'private, no-store')
+      .send(Buffer.from(image.value));
+  });
+
+  // What the machine can currently do. The interface needs this to say "no vision model
+  // installed" instead of showing a Read button that fails a minute later.
+  server.get('/api/ai', async () => aiStatus(app));
+
+  server.post('/api/ai/refresh', async (_request, reply) => send(reply, await discoverModels(app)));
+
+  server.get('/api/conflicts', async () => listConflicts(app));
+
+  server.post('/api/conflicts/:id/resolve', async (request, reply) => {
+    const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
+    }
+    const body = z.object({ factId: z.string().regex(idPattern) }).safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: 'validation_failed', message: 'factId is required' });
+    }
+    const resolved = resolveConflict(app, params.data.id, body.data.factId);
+    return isErr(resolved) ? send(reply, resolved) : reply.send({ ok: true });
+  });
+}
+
+/**
+ * Keep a readable name, drop anything path-like.
+ *
+ * The name is only ever stored and shown, but a value that looks like a path invites a future
+ * change to join it onto a directory — so it is neutralised at the boundary rather than
+ * depended on to stay unused.
+ */
+export function sanitiseFilename(raw: string | undefined): string {
+  const base = (raw ?? 'upload').split(/[/\\]/).pop() ?? 'upload';
+  // Stripping control characters is the point: they are part of what makes a filename
+  // dangerous. Written as escapes rather than literal bytes so the file stays readable to every
+  // text tool that touches it — a lesson from the time the literal version made this source
+  // read as binary.
+  // eslint-disable-next-line no-control-regex
+  const cleaned = base.replace(/[\x00-\x1f<>:"|?*]/g, '').trim();
+  return cleaned.length > 0 ? cleaned.slice(0, 180) : 'upload';
+}
+
+export { MAX_UPLOAD_BYTES };

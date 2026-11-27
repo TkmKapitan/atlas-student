@@ -1,0 +1,2 @@
+apps/shell/assets/atlas.ico
+apps/shell/assets/atlas.png

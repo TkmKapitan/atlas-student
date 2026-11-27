@@ -1,0 +1,519 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, type ExamSession, type ExamQuestion } from '../api.ts';
+import { Card, Pill, Empty, Bar, pct } from '../ui.tsx';
+import { MathText } from '../math.tsx';
+
+/**
+ * Sitting a paper, and reading it afterwards.
+ *
+ * The screen deliberately looks less helpful than the rest of the application. No mastery bars,
+ * no tier badges, no hints, nothing about how the student is doing — because the value of a
+ * simulation comes from its resemblance to a room where none of that is available either. The
+ * only thing on screen that is not on a real paper is the clock, which is on the wall.
+ *
+ * The timer counts down locally for smoothness and is *not* authoritative: the server recomputes
+ * the deadline from the stored start time on every write and refuses late answers whatever this
+ * component believes. A paused tab does not buy a minute.
+ */
+export function ExamRoom({
+  sessionId,
+  onClose,
+  notify,
+  refresh,
+}: {
+  sessionId: string;
+  onClose: () => void;
+  notify: (text: string, danger?: boolean) => void;
+  refresh: () => Promise<void>;
+}) {
+  const [session, setSession] = useState<ExamSession | null>(null);
+  const [current, setCurrent] = useState(1);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  // Asked at hand-in, before any marking is seen: the mark the student expects.
+  const [asking, setAsking] = useState(false);
+  const [expected, setExpected] = useState('');
+  const [seconds, setSeconds] = useState<number | null>(null);
+  const enteredAt = useRef(Date.now());
+  // Each question opens at its top, not where the last one was scrolled to.
+  const topRef = useRef<HTMLDivElement | null>(null);
+  const sessionKey = session?.id ?? null;
+  useEffect(() => {
+    topRef.current?.scrollIntoView({ block: 'start' });
+  }, [current, sessionKey]);
+
+  const fail = useCallback(
+    (e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true),
+    [notify],
+  );
+
+  const load = useCallback(async () => {
+    try {
+      const loaded = await api.exam(sessionId);
+      setSession(loaded);
+      setSeconds(loaded.secondsRemaining);
+      return loaded;
+    } catch (e) {
+      fail(e);
+      return null;
+    }
+  }, [sessionId, fail]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // A display tick only. The number it shows is refreshed from the server on every answer, so
+  // it cannot drift far, and it is never what decides whether an answer is in time.
+  useEffect(() => {
+    if (seconds === null || session?.state !== 'in_progress') return;
+    const timer = window.setInterval(() => setSeconds((s) => (s === null ? null : Math.max(0, s - 1))), 1000);
+    return () => window.clearInterval(timer);
+  }, [seconds === null, session?.state]);
+
+  const question = session?.questions.find((q) => q.ord === current) ?? null;
+
+  useEffect(() => {
+    setDraft(question?.responseText ?? '');
+    enteredAt.current = Date.now();
+  }, [question?.ord, question?.responseText]);
+
+  if (!session) {
+    return (
+      <Card title="Exam">
+        <Empty>Loading…</Empty>
+      </Card>
+    );
+  }
+
+  const live = session.state === 'in_progress';
+
+  const answer = async (patch: Record<string, unknown>) => {
+    setBusy(true);
+    try {
+      const updated = await api.answerExam(sessionId, {
+        ord: current,
+        timeSpentMs: Date.now() - enteredAt.current,
+        ...patch,
+      });
+      setSession(updated);
+      setSeconds(updated.secondsRemaining);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const move = async (to: number) => {
+    if (to < 1 || to > session.questions.length) return;
+    // A typed answer is saved on the way out, so moving on never silently discards working.
+    if (live && question && question.kind !== 'mcq' && draft !== (question.responseText ?? '')) {
+      await answer({ responseText: draft });
+    }
+    setCurrent(to);
+  };
+
+  const submit = async (expectedPct: number | null = null) => {
+    setBusy(true);
+    try {
+      if (live && question && question.kind !== 'mcq' && draft !== (question.responseText ?? '')) {
+        await api.answerExam(sessionId, { ord: current, responseText: draft });
+      }
+      const result = await api.submitExam(sessionId, expectedPct);
+      setAsking(false);
+      setSession(result);
+      await refresh();
+      notify(
+        result.pct === null || result.pct === undefined
+          ? 'Handed in. Nothing could be marked automatically — mark your answers below.'
+          : `Handed in. ${pct(result.pct)} over the questions that could be marked.`,
+      );
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mark = async (ord: number, score: number) => {
+    setBusy(true);
+    try {
+      setSession(await api.markExamAnswer(sessionId, ord, score));
+      await refresh();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div ref={topRef} />
+      <Card title={live ? `${session.mode} — in progress` : `${session.mode} — marked`}>
+        <div className="row wrap" style={{ marginBottom: 10 }}>
+          <div>
+            <div>{session.courseTitle}</div>
+            <div className="small" style={{ color: 'var(--dim)' }}>
+              {session.questions.length} questions · {session.totalPoints} marks
+              {session.rules.timed ? ` · ${session.durationMin} minutes` : ' · untimed'}
+            </div>
+          </div>
+          <div className="spacer" />
+          {live && seconds !== null && <Clock seconds={seconds} />}
+          <button className="btn sm ghost" onClick={onClose}>
+            {live ? 'Leave' : 'Close'}
+          </button>
+        </div>
+
+        {session.note && <div className="banner warn">{session.note}</div>}
+
+        {live ? (
+          <>
+            <div className="bar" style={{ marginBottom: 12 }}>
+              <i style={{ width: `${(session.answeredCount / Math.max(1, session.questions.length)) * 100}%` }} />
+            </div>
+            <div className="qnav">
+              {session.questions.map((q) => (
+                <button
+                  key={q.ord}
+                  className={`qnav-item${q.ord === current ? ' on' : ''}${q.answered ? ' done' : ''}${q.flagged ? ' flag' : ''}`}
+                  disabled={!session.rules.allowNavigation && q.ord !== current}
+                  onClick={() => void move(q.ord)}
+                  title={q.flagged ? 'flagged' : q.answered ? 'answered' : 'not answered'}
+                >
+                  {q.ord}
+                </button>
+              ))}
+            </div>
+            {!session.rules.allowNavigation && (
+              <p className="small muted" style={{ marginBottom: 0 }}>
+                This paper does not allow going back. Answer, then move on — which is the habit
+                the mode exists to build.
+              </p>
+            )}
+          </>
+        ) : (
+          <Verdict session={session} />
+        )}
+      </Card>
+
+      {live && asking && (
+        <Card title="Before it is marked">
+          <p className="small" style={{ marginTop: 0 }}>
+            What mark do you expect on this paper, out of 100? Say it before you see the marking. The gap between what you
+            expect and what you get is the most honest measure of how well you know what you know.
+          </p>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <input
+              className="input sm"
+              style={{ width: 90 }}
+              inputMode="numeric"
+              autoFocus
+              placeholder="e.g. 65"
+              value={expected}
+              onChange={(e) => setExpected(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+              onKeyDown={(e) => e.key === 'Enter' && expected !== '' && Number(expected) <= 100 && void submit(Number(expected))}
+            />
+            <span className="muted">%</span>
+            <button className="btn primary" disabled={busy || expected === '' || Number(expected) > 100} onClick={() => void submit(Number(expected))}>
+              Hand in
+            </button>
+            <button className="btn" disabled={busy} onClick={() => void submit(null)}>Hand in without guessing</button>
+            <div className="spacer" />
+            <button className="btn ghost" disabled={busy} onClick={() => setAsking(false)}>Back to the paper</button>
+          </div>
+        </Card>
+      )}
+
+      {live && question && !asking && (
+        <LiveQuestion
+          question={question}
+          total={session.questions.length}
+          busy={busy}
+          draft={draft}
+          setDraft={setDraft}
+          allowFlagging={session.rules.allowFlagging}
+          onAnswer={answer}
+          onMove={move}
+          onSubmit={async () => setAsking(true)}
+        />
+      )}
+
+      {!live &&
+        session.questions.map((q) => (
+          <MarkedQuestion key={q.ord} question={q} busy={busy} onMark={(score) => void mark(q.ord, score)} />
+        ))}
+    </>
+  );
+}
+
+function Clock({ seconds }: { seconds: number }) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  const tone = seconds <= 300 ? 'danger' : seconds <= 900 ? 'warn' : undefined;
+  return (
+    <span className={`exam-clock${tone ? ` ${tone}` : ''}`}>
+      {minutes}:{String(rest).padStart(2, '0')}
+    </span>
+  );
+}
+
+function LiveQuestion({
+  question,
+  total,
+  busy,
+  draft,
+  setDraft,
+  allowFlagging,
+  onAnswer,
+  onMove,
+  onSubmit,
+}: {
+  question: ExamQuestion;
+  total: number;
+  busy: boolean;
+  draft: string;
+  setDraft: (v: string) => void;
+  allowFlagging: boolean;
+  onAnswer: (patch: Record<string, unknown>) => Promise<void>;
+  onMove: (to: number) => Promise<void>;
+  onSubmit: () => Promise<void>;
+}) {
+  return (
+    <Card title={`Question ${question.ord} of ${total}`}>
+      <div className="row wrap" style={{ marginBottom: 12 }}>
+        <Pill>{question.points} mark{question.points === 1 ? '' : 's'}</Pill>
+        <span className="small" style={{ color: 'var(--dim)' }}>{question.topic}</span>
+        {question.past && <Pill tone="warn">asked before · {question.past}</Pill>}
+        <div className="spacer" />
+        {allowFlagging && (
+          <button
+            className={`btn sm${question.flagged ? ' primary' : ' ghost'}`}
+            disabled={busy}
+            onClick={() => void onAnswer({ flagged: !question.flagged })}
+          >
+            {question.flagged ? 'Flagged' : 'Flag for review'}
+          </button>
+        )}
+      </div>
+
+      <p className="exam-prompt"><MathText question text={question.prompt} /></p>
+
+      {question.kind === 'mcq' ? (
+        <div className="grid" style={{ gap: 8 }}>
+          {question.options.map((option) => (
+            <button
+              key={option.id}
+              className={`choice${question.responseOptionId === option.id ? ' on' : ''}`}
+              disabled={busy}
+              onClick={() => void onAnswer({ responseOptionId: option.id })}
+            >
+              <MathText text={option.text} />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <label className="field">
+          Your answer, with your working
+          <textarea
+            rows={10}
+            value={draft}
+            disabled={busy}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Show the steps. Partial credit is given for correct reasoning."
+          />
+        </label>
+      )}
+
+      <div className="row wrap" style={{ marginTop: 14 }}>
+        <button className="btn" disabled={busy || question.ord === 1} onClick={() => void onMove(question.ord - 1)}>
+          Back
+        </button>
+        <button className="btn" disabled={busy || question.ord === total} onClick={() => void onMove(question.ord + 1)}>
+          Next
+        </button>
+        <div className="spacer" />
+        <button className="btn primary" disabled={busy} onClick={() => void onSubmit()}>
+          Hand in
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+function Verdict({ session }: { session: ExamSession }) {
+  const analysis = session.analysis;
+  const marked = session.pct !== null && session.pct !== undefined;
+
+  return (
+    <>
+      <div className="row wrap" style={{ gap: 20, marginBottom: 12 }}>
+        <div>
+          <div className="stat">{marked ? pct(session.pct!) : '—'}</div>
+          <div className="stat-sub">
+            {marked ? `${session.scored} of ${session.outOf} marks` : 'nothing could be marked yet'}
+          </div>
+        </div>
+        {(session.unmarked ?? 0) > 0 && (
+          <div>
+            <div className="stat" style={{ fontSize: 22 }}>{session.unmarked}</div>
+            <div className="stat-sub">awaiting your marking</div>
+          </div>
+        )}
+        {analysis && (
+          <div>
+            <div className="stat" style={{ fontSize: 22 }}>
+              {Math.round(analysis.time.totalMin)}/{analysis.time.allowedMin}
+            </div>
+            <div className="stat-sub">minutes used</div>
+          </div>
+        )}
+      </div>
+
+      {(session.unmarked ?? 0) > 0 && (
+        <div className="banner warn">
+          {session.unmarked} answer(s) could not be marked automatically, so they are left out of
+          the percentage entirely rather than counted as wrong. Mark them below and the score
+          updates.
+        </div>
+      )}
+
+      {analysis && <div className="banner">{analysis.verdict}</div>}
+
+      {marked && session.expectedPct !== null && session.expectedPct !== undefined && (
+        <div className="banner">{calibrationLine(session.expectedPct, Math.round(session.pct! * 100))}</div>
+      )}
+
+      {analysis?.strategy && analysis.strategy.perQuestion.some((q) => q.minutes > 0) && (
+        <>
+          <h3 style={{ marginTop: 16 }}>How the time went</h3>
+          <ul className="small" style={{ marginTop: 0 }}>
+            {analysis.strategy.advice.map((line, i) => <li key={i}>{line}</li>)}
+          </ul>
+          <div className="list small">
+            {analysis.strategy.perQuestion.map((q) => (
+              <div key={q.ord} className="list-row">
+                <span className="mono" style={{ width: 34 }}>Q{q.ord}</span>
+                <span style={{ width: 70 }}>{q.points} pt</span>
+                <span style={{ width: 130 }}>{q.answered ? `${q.minutes} / ${q.budgetMin} min` : 'blank'}</span>
+                <span>{q.pct === null ? '' : `${Math.round(q.pct * 100)}%`}</span>
+                <div className="spacer" />
+                <span className={`pill${q.pace === 'stuck' || q.pace === 'blank' ? ' danger' : q.pace === 'slow' ? ' warn' : q.pace === 'quick' ? ' ok' : ''}`}>
+                  {q.pace === 'on_time' ? 'on time' : q.pace}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="small muted">For a paper like this, take them in this order: {analysis.strategy.order.map((o) => `Q${o}`).join(' → ')}.</p>
+        </>
+      )}
+
+      {analysis && analysis.topics.length > 0 && (
+        <>
+          <h3 style={{ marginTop: 16 }}>By topic</h3>
+          <div className="dims">
+            {analysis.topics.map((topic) => (
+              <div className="dim-row" key={topic.nodeId}>
+                <span className="small">{topic.label}</span>
+                <Bar value={topic.pct} tone={topic.pct >= 0.75 ? 'ok' : topic.pct >= 0.5 ? 'warn' : 'danger'} />
+                <span className="mono small">{pct(topic.pct)}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {analysis && analysis.levels.length > 0 && (
+        <>
+          <h3 style={{ marginTop: 16 }}>By difficulty</h3>
+          <div className="dims">
+            {analysis.levels.map((level) => (
+              <div className="dim-row" key={level.level}>
+                <span className="small">{level.level.replace('_', ' ')}</span>
+                <Bar value={level.pct} tone={level.pct >= 0.75 ? 'ok' : level.pct >= 0.5 ? 'warn' : 'danger'} />
+                <span className="mono small">{pct(level.pct)}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function MarkedQuestion({
+  question,
+  busy,
+  onMark,
+}: {
+  question: ExamQuestion;
+  busy: boolean;
+  onMark: (score: number) => void;
+}) {
+  const unmarked = question.score === null;
+
+  return (
+    <Card title={`Question ${question.ord} · ${question.topic}`}>
+      <div className="row wrap" style={{ marginBottom: 10 }}>
+        {unmarked ? (
+          <Pill tone="warn">not marked</Pill>
+        ) : (
+          <Pill tone={question.score! >= 0.99 ? 'ok' : question.score! > 0 ? 'warn' : 'danger'}>
+            {pct(question.score!)} of {question.points}
+          </Pill>
+        )}
+        {question.gradedBy && (
+          <span className="small" style={{ color: 'var(--dim)' }}>marked by {question.gradedBy}</span>
+        )}
+      </div>
+
+      <p className="exam-prompt"><MathText question text={question.prompt} /></p>
+
+      <div className="grid cols-2" style={{ gap: 14 }}>
+        <div>
+          <h3>You wrote</h3>
+          <p className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}>
+            <MathText text={question.responseText ??
+              question.options.find((o) => o.id === question.responseOptionId)?.text ??
+              '(left blank)'} />
+          </p>
+        </div>
+        <div>
+          <h3>The answer</h3>
+          <p className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}><MathText text={question.answerKey ?? '—'} /></p>
+          {question.expectedSteps.length > 0 && (
+            <ol className="small muted" style={{ paddingLeft: 18 }}>
+              {question.expectedSteps.map((step, i) => (
+                <li key={`${i}-${step}`}><MathText text={step} /></li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
+
+      {question.graderNote && <div className="banner" style={{ marginTop: 12 }}><MathText text={question.graderNote} /></div>}
+
+      {unmarked && (
+        <div className="row wrap" style={{ marginTop: 12 }}>
+          <span className="small muted">Mark it yourself:</span>
+          <button className="btn sm" disabled={busy} onClick={() => onMark(0)}>Wrong</button>
+          <button className="btn sm" disabled={busy} onClick={() => onMark(0.5)}>Partly right</button>
+          <button className="btn sm" disabled={busy} onClick={() => onMark(1)}>Right</button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Expected against got, said plainly. Within a few points either way is knowing what one knows. */
+function calibrationLine(expected: number, got: number): string {
+  const gap = expected - got;
+  const head = `You expected ${expected}% and got ${got}%`;
+  if (Math.abs(gap) <= 7) return `${head} — you know what you know. That is worth as much as the mark.`;
+  if (gap > 0) {
+    return `${head}: ${gap} points less than you thought. What felt known was recognised, not recalled — before the next paper, test yourself with the notes closed rather than rereading.`;
+  }
+  return `${head}: ${-gap} points more than you thought. You are harder on yourself than the marker is.`;
+}

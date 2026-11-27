@@ -1,0 +1,324 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { cardStore, dueNow, nextDue, preview, answer, syncCards, canUndo, undo, forecast, type PhoneCard, deleteCard } from './cards.ts';
+import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
+import { deskBytes, deskPost, unreachable } from './link.ts';
+import { Card, useDesk } from './DeskScreens.tsx';
+import { MathText } from './math.tsx';
+
+/**
+ * Flashcards on the phone: review what the pack holds (with or without the desk), and add a card —
+ * a photo, a few words — when the desk can be reached, with its question suggested.
+ */
+
+const RATINGS = [
+  { rating: 'again', label: 'Again' },
+  { rating: 'hard', label: 'Hard' },
+  { rating: 'good', label: 'Good' },
+  { rating: 'easy', label: 'Easy' },
+] as const;
+
+/** A pack picture: only the data the desk inlined, exactly a PNG in base64. */
+const PICTURE = /!\[[^\]\n]*\]\((data:image\/png;base64,[A-Za-z0-9+/=]+)\)/g;
+
+/** A back as the phone shows it: its pictures, and its words with their mathematics. */
+export function Back({ source }: { source: string }) {
+  const parts: { kind: 'text' | 'image'; value: string }[] = [];
+  let at = 0;
+  for (const m of source.matchAll(PICTURE)) {
+    if ((m.index ?? 0) > at) parts.push({ kind: 'text', value: source.slice(at, m.index) });
+    parts.push({ kind: 'image', value: m[1] ?? '' });
+    at = (m.index ?? 0) + m[0].length;
+  }
+  if (at < source.length) parts.push({ kind: 'text', value: source.slice(at) });
+  return (
+    <div className="flash-back">
+      {parts.map((p, i) =>
+        p.kind === 'image' ? (
+          <img key={i} src={p.value} alt="" className="flash-picture" />
+        ) : (
+          <p key={i} className="flash-text">
+            <MathText text={p.value.replace(/!\[[^\]\n]*\]\([^)]*\)/g, '(picture — at the desk)').replace(/\*\*|__|\+\+|~~|==|\{[^}\n]*\}|\{\/\}|\{:[^}\n]*\}/g, '').trim()} />
+          </p>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** The first picture a back carries, when the desk put it inside the pack. */
+export const firstPicture = (back: string): string | null => /!\[[^\]\n]*\]\((data:image\/png;base64,[A-Za-z0-9+/=]+)\)/.exec(back)?.[1] ?? null;
+
+/** A picture with parts of it covered: the question side of a card made from a clipped theorem. */
+export function Masked({ src, masks }: { src: string; masks: NonNullable<PhoneCard['masks']> }) {
+  return (
+    <div className="masked">
+      <img src={src} alt="" className="flash-picture" />
+      {masks.map((m, i) => (
+        <span key={i} className="mask" style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: `${m.w * 100}%`, height: `${m.h * 100}%` }} />
+      ))}
+    </div>
+  );
+}
+
+export function CardsScreen() {
+  const [tab, setTab] = useState<'review' | 'add'>('review');
+  return (
+    <>
+      <div className="row" style={{ gap: 6, marginBottom: 10 }}>
+        <button className={`btn small${tab === 'review' ? ' primary' : ''}`} onClick={() => setTab('review')}>Review</button>
+        <button className={`btn small${tab === 'add' ? ' primary' : ''}`} onClick={() => setTab('add')}>＋ Add a card</button>
+      </div>
+      {tab === 'review' ? <Review /> : <AddCard onAdded={() => setTab('review')} />}
+    </>
+  );
+}
+
+function Review() {
+  const store = useSyncExternalStore(cardStore.subscribe, cardStore.get);
+  const [shown, setShown] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [, setTick] = useState(0);
+  const shownAt = useRef(Date.now());
+
+  const queue = dueNow();
+  const current: PhoneCard | undefined = queue[0];
+  const soon = current ? null : nextDue();
+
+  useEffect(() => {
+    shownAt.current = Date.now();
+    setShown(false);
+  }, [current?.id, current?.dueAt]);
+  useEffect(() => {
+    if (soon === null) return;
+    const t = setInterval(() => setTick((n) => n + 1), 15_000);
+    return () => clearInterval(t);
+  }, [soon]);
+
+  // Deleting asks twice: the first tap arms the button, the second (on the same card) deletes.
+  const [armed, setArmed] = useState<string | null>(null);
+  useEffect(() => setArmed(null), [current?.id]);
+
+  const sync = async () => {
+    setBusy(true);
+    const result = await syncCards();
+    setMessage(result.ok ? result.message : unreachable(result.message) ? 'Away from the desk — the answers wait on the phone.' : result.message);
+    setBusy(false);
+  };
+
+  return (
+    <>
+      <div className="row small" style={{ gap: 8, marginBottom: 8 }}>
+        <span>{queue.length} to review</span>
+        {canUndo() && <button className="btn small" title="Take the last answer back" onClick={() => undo()}>↶ Undo</button>}
+        {store.queue.length > 0 && <span className="muted">· {store.queue.length} answer{store.queue.length === 1 ? '' : 's'} waiting for the desk</span>}
+        <span className="spacer" />
+        <button className="btn small" disabled={busy} onClick={() => void sync()}>{busy ? '…' : 'Sync cards'}</button>
+      </div>
+      {message && <p className="small muted">{message}</p>}
+      {store.cards.length > 0 && (
+        <p className="small muted" style={{ marginTop: 0 }}>
+          {forecast().map((d) => `${d.label} ${d.due}`).join(' · ')}
+        </p>
+      )}
+
+      {!current ? (
+        <Card>
+          {store.cards.length === 0 ? (
+            <p>No cards on the phone yet. Sync at home, and the cards due in the next days come with you.</p>
+          ) : soon ? (
+            <p>The cards you are learning come back in {Math.max(1, Math.ceil((soon - Date.now()) / 60_000))} min.</p>
+          ) : (
+            <p><strong>Done.</strong> Nothing else is due on the phone right now.</p>
+          )}
+        </Card>
+      ) : (
+        <>
+          <div className="flash-card" onClick={() => !shown && setShown(true)}>
+            <div className="small muted">
+              {current.courseLabel ?? ''}{current.nodeLabel ? ` · ${current.nodeLabel.slice(0, 50)}` : ''}{current.state === 'new' ? ' · new' : ''}
+            </div>
+            <div className={`flash-front${shown && hasCloze(current.front) ? ' filled' : ''}`}>
+              <MathText text={shown ? clozeFull(current.front) : clozeFront(current.front)} />
+            </div>
+            {!shown && (current.masks?.length ?? 0) > 0 && firstPicture(current.back) && (
+              <Masked src={firstPicture(current.back)!} masks={current.masks ?? []} />
+            )}
+            {shown ? (
+              current.back.trim() === clozeFull(current.front).trim() ? null : <Back source={current.back} />
+            ) : (
+              <p className="small muted" style={{ textAlign: 'center' }}>Tap to see the answer</p>
+            )}
+          </div>
+          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
+            <button
+              className={`btn small${armed === current.id ? ' danger' : ''}`}
+              onClick={() => {
+                if (armed !== current.id) {
+                  setArmed(current.id);
+                  return;
+                }
+                deleteCard(current.id);
+                setArmed(null);
+                setMessage('Card deleted. At the desk it goes to the trash, where it can be brought back.');
+              }}
+            >
+              {armed === current.id ? 'Tap again to delete' : 'Delete card'}
+            </button>
+          </div>
+          {shown && (
+            <div className="flash-rate">
+              {RATINGS.map((r) => {
+                const when = preview(current)[r.rating];
+                return (
+                  <button key={r.rating} className={r.rating} onClick={() => answer(current, r.rating, Date.now() - shownAt.current)}>
+                    <strong>{r.label}</strong>
+                    <span>{when}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+interface PhoneCourse {
+  id: string;
+  code: string | null;
+  title: string;
+}
+
+/** A photo as a PNG no wider than 1280 px, which is what a card's picture is stored as. */
+async function photoPng(file: File): Promise<Uint8Array<ArrayBuffer>> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('the photo could not be read');
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+function AddCard({ onAdded }: { onAdded: () => void }) {
+  const courses = useDesk<PhoneCourse[]>('/api/mobile/courses', 'courses');
+  const [courseId, setCourseId] = useState('');
+  const [front, setFront] = useState('');
+  const [backText, setBackText] = useState('');
+  const [picture, setPicture] = useState<{ url: string; preview: string } | null>(null);
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const frontRef = useRef<HTMLTextAreaElement>(null);
+
+  /** Wrap what is selected in the front as a hidden part: the card then asks for exactly that. */
+  const hideSelection = () => {
+    const el = frontRef.current;
+    if (!el || el.selectionStart === el.selectionEnd) {
+      setMessage('Write the whole sentence as the front, select the part to recall, then press […].');
+      return;
+    }
+    const a = el.selectionStart;
+    const b = el.selectionEnd;
+    setFront(`${front.slice(0, a)}{{c::${front.slice(a, b)}}}${front.slice(b)}`);
+  };
+
+  const back = (): string => [backText.trim(), picture ? `![image](${picture.url})` : ''].filter(Boolean).join('\n\n');
+
+  const say = (m: string) => setMessage(unreachable(m) ? 'Cards are added when the desk can be reached.' : m);
+
+  const takePhoto = async (file: File) => {
+    setBusy('Sending the picture…');
+    try {
+      const bytes = await photoPng(file);
+      const sent = await deskBytes<{ mediaAssetId: string; url: string }>('/api/mobile/cards/image', bytes, 'card.png');
+      if (!sent.ok || !sent.value) {
+        say(sent.message);
+        return;
+      }
+      setPicture({ url: sent.value.url, preview: URL.createObjectURL(file) });
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const suggest = async () => {
+    if (!back()) return;
+    setBusy('Writing a question…');
+    const made = await deskPost<{ front: string }>('/api/mobile/cards/suggest', { back: back(), courseId: courseId || null });
+    setBusy(null);
+    if (made.ok && made.value) setSuggestion(made.value.front);
+    else say(made.message);
+  };
+
+  const save = async () => {
+    const text = front.trim() || suggestion?.trim() || '';
+    // A sentence with a hidden part is its own answer.
+    if (!text || (!back() && !hasCloze(text))) {
+      setMessage('A card needs a question and an answer (words or a picture) — or a sentence with a part hidden.');
+      return;
+    }
+    setBusy('Adding…');
+    const made = await deskPost('/api/mobile/cards', { front: text, back: back(), origin: picture ? 'image' : 'manual', courseId: courseId || null });
+    setBusy(null);
+    if (!made.ok) {
+      say(made.message);
+      return;
+    }
+    setFront('');
+    setBackText('');
+    setPicture(null);
+    setSuggestion(null);
+    setMessage('Card added. It comes with the next sync.');
+    void syncCards();
+    onAdded();
+  };
+
+  return (
+    <Card title="A new card">
+      <label className="small muted">Course</label>
+      <select className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+        <option value="">No course</option>
+        {(courses.data ?? []).map((c) => (
+          <option key={c.id} value={c.id}>{c.code ?? c.title}</option>
+        ))}
+      </select>
+
+      <label className="small muted" style={{ marginTop: 10, display: 'block' }}>Back — the answer</label>
+      <textarea className="input" rows={4} value={backText} maxLength={5000} placeholder="Words, a formula in $…$ — or just a photo" onChange={(e) => setBackText(e.target.value)} />
+      <label className="btn small" style={{ marginTop: 6 }}>
+        📷 {picture ? 'Another photo' : 'Add a photo'}
+        <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void takePhoto(file);
+        }} />
+      </label>
+      {picture && <img src={picture.preview} alt="" className="flash-picture" style={{ marginTop: 8 }} />}
+
+      <label className="small muted" style={{ marginTop: 12, display: 'block' }}>Front — the question</label>
+      <textarea ref={frontRef} className="input" rows={2} value={front} maxLength={2000} placeholder={suggestion ?? 'Your question — or a whole sentence, with a part hidden'} onChange={(e) => setFront(e.target.value)} />
+      {hasCloze(front) && <p className="small muted" style={{ margin: '4px 0 0' }}>Asks: <MathText text={clozeFront(front)} /></p>}
+      <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+        <button className="btn small" disabled={!!busy || !back()} onClick={() => void suggest()}>✨ Suggest</button>
+        <button className="btn small" disabled={!!busy || !front} onMouseDown={(e) => e.preventDefault()} onClick={hideSelection}>[…] Hide selection</button>
+        {suggestion && !front && (
+          <button className="btn small" onClick={() => setFront(suggestion)}>Use: {suggestion.slice(0, 60)}{suggestion.length > 60 ? '…' : ''}</button>
+        )}
+      </div>
+
+      <div className="row" style={{ marginTop: 12 }}>
+        <span className="small muted">{busy ?? message ?? ''}</span>
+        <span className="spacer" />
+        <button className="btn primary" disabled={!!busy} onClick={() => void save()}>Add card</button>
+      </div>
+    </Card>
+  );
+}

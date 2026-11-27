@@ -1,0 +1,426 @@
+/**
+ * Lessons: for each course, the lesson to watch for what the class is on — your favourite
+ * teacher's first, with every video they have on the topic — how much of the course each teacher
+ * covers, and who else to try.
+ *
+ * One teacher per topic. A second teacher appears when the first did not land ("Partly" or "Not"),
+ * or when asked for; nothing here asks for a test per teacher. A teacher can be set aside for one
+ * topic, one course, or everywhere — the narrowest by default, because a teacher who is wrong for
+ * one topic is often right for the rest.
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  api,
+  ApiError,
+  type CourseLessonsView,
+  type LessonTeacherView,
+  type LessonTopicView,
+  type LessonVerdict,
+  type LessonVideoView,
+  type LessonsView,
+  type RejectReason,
+} from '../api.ts';
+import { Card, Empty, Pill } from '../ui.tsx';
+
+const WHY: Record<NonNullable<LessonTopicView['why']>, string> = {
+  now: 'this week',
+  next: 'next class',
+  weak: 'weak',
+};
+
+const REASONS: readonly { id: RejectReason; label: string }[] = [
+  { id: 'too_slow', label: 'too slow' },
+  { id: 'too_fast', label: 'too fast' },
+  { id: 'too_basic', label: 'too basic' },
+  { id: 'too_advanced', label: 'too advanced' },
+  { id: 'not_my_style', label: 'not my style' },
+  { id: 'other', label: 'other' },
+];
+
+const isYouTube = (id: string): boolean => /^[A-Za-z0-9_-]{11}$/.test(id);
+
+type Run = (label: string, work: () => Promise<LessonsView | void>, done?: string) => Promise<void>;
+
+export function Lessons({ notify }: { notify: (text: string, danger?: boolean) => void }) {
+  const [view, setView] = useState<LessonsView | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [ref, setRef] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setView(await api.lessons());
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : 'Could not read the lessons.', true);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const run: Run = async (label, work, done) => {
+    setBusy(label);
+    try {
+      const next = await work();
+      if (next) setView(next);
+      else await load();
+      if (done) notify(done);
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : 'That did not work.', true);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const add = () =>
+    run('Adding…', async () => {
+      const next = await api.addFavouriteTeacher(ref.trim());
+      setRef('');
+      return next;
+    }, 'Added — it comes first in every course it teaches.');
+
+  const sync = () =>
+    run('Reading…', async () => {
+      const r = await api.syncLessons();
+      notify(r.line);
+      return r.view;
+    });
+
+  if (view === null) return <Card title="Lessons"><Empty>Reading…</Empty></Card>;
+
+  // Courses with something to watch now first; the rest keep the catalogue's order.
+  const watchable = (c: CourseLessonsView): number => (c.now.some((t) => t.teachers.length > 0) ? 0 : 1);
+  const teachable = view.courses.filter((c) => c.teachable).sort((a, b) => watchable(a) - watchable(b));
+  const untaught = view.courses.filter((c) => !c.teachable);
+
+  return (
+    <>
+      <Card
+        title="Your teachers"
+        action={
+          <button className="btn sm" disabled={busy !== null} onClick={() => void sync()}>
+            {busy ?? 'Read channels now'}
+          </button>
+        }
+      >
+        <div className="row wrap" style={{ gap: 8, marginBottom: 10 }}>
+          {view.favourites.length === 0 && <span className="small muted">No favourite yet — add the teacher you like best.</span>}
+          {view.favourites.map((f) => (
+            <span key={f.channelId} className="pill ok">
+              ★ {f.name} · {f.videos} video{f.videos === 1 ? '' : 's'}
+              <button
+                className="btn sm ghost"
+                style={{ marginLeft: 6, padding: '0 6px' }}
+                title="No longer a favourite"
+                onClick={() => void run('…', () => api.setTeacher({ channelId: f.channelId, state: 'known' }))}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="row wrap" style={{ gap: 8 }}>
+          <input
+            className="input"
+            style={{ flex: 1, minWidth: 220 }}
+            placeholder="Add a favourite: YouTube channel link or @handle"
+            value={ref}
+            onChange={(e) => setRef(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && ref.trim().length > 1) void add();
+            }}
+          />
+          <button className="btn sm primary" disabled={busy !== null || ref.trim().length < 2} onClick={() => void add()}>
+            Add
+          </button>
+        </div>
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          {view.keyReady
+            ? 'YouTube key: on — each teacher’s course playlists are read in full, with video lengths.'
+            : 'No YouTube key yet, so only each channel’s latest 15 uploads are read. With the key (YOUTUBE_API_KEY in .env) ATLAS reads every course playlist.'}
+          {view.lastSync ? ` ${view.lastSync.line}` : ''}
+        </p>
+      </Card>
+
+      {teachable.map((course) => (
+        <CourseLessons key={course.courseId} course={course} keyReady={view.keyReady} busy={busy} run={run} notify={notify} reload={load} />
+      ))}
+
+      {untaught.length > 0 && (
+        <p className="small muted">
+          No teaching channel covers {untaught.map((c) => c.title).join(', ')} yet (no weekly topics, or no channel teaches it).{' '}
+          {untaught.map((c) => (
+            <button key={c.courseId} className="btn sm ghost" onClick={() => void run('…', () => api.hideLessonCourse(c.courseId, true))}>
+              Hide {c.title}
+            </button>
+          ))}
+        </p>
+      )}
+      {view.hiddenCourses.length > 0 && (
+        <p className="small muted">
+          Hidden from Lessons:{' '}
+          {view.hiddenCourses.map((c) => (
+            <button key={c.courseId} className="btn sm ghost" onClick={() => void run('…', () => api.hideLessonCourse(c.courseId, false))}>
+              {c.title} — show
+            </button>
+          ))}
+        </p>
+      )}
+      {view.rejected.length > 0 && (
+        <p className="small muted">
+          Turned down everywhere:{' '}
+          {view.rejected.map((r) => (
+            <button key={r.channelId} className="btn sm ghost" onClick={() => void run('…', () => api.setTeacher({ channelId: r.channelId, state: 'known' }))}>
+              {r.name}{r.reason ? ` (${r.reason.replace(/_/g, ' ')})` : ''} — bring back
+            </button>
+          ))}
+        </p>
+      )}
+    </>
+  );
+}
+
+function ReasonPicker({ onPick, onCancel }: { onPick: (reason: RejectReason) => void; onCancel: () => void }) {
+  return (
+    <select
+      className="input"
+      defaultValue=""
+      onChange={(e) => onPick(e.target.value as RejectReason)}
+      onBlur={onCancel}
+      autoFocus
+    >
+      <option value="" disabled>Why not?</option>
+      {REASONS.map((r) => (
+        <option key={r.id} value={r.id}>{r.label}</option>
+      ))}
+    </select>
+  );
+}
+
+function CourseLessons({
+  course,
+  keyReady,
+  busy,
+  run,
+  notify,
+  reload,
+}: {
+  course: CourseLessonsView;
+  keyReady: boolean;
+  busy: string | null;
+  run: Run;
+  notify: (text: string, danger?: boolean) => void;
+  reload: () => Promise<void>;
+}) {
+  const [rejecting, setRejecting] = useState<{ channelId: string; scope: 'course' | 'everywhere' } | null>(null);
+
+  const verdict = async (topic: LessonTopicView, video: LessonVideoView, value: LessonVerdict) => {
+    try {
+      await api.lessonVerdict({ videoId: video.videoId, topicId: topic.topicId, courseId: course.courseId, verdict: value });
+      if (value !== 'got_it' && topic.teachers.length > 1) notify('Here is another teacher’s take on the same topic.');
+      await reload();
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : 'Could not record that.', true);
+    }
+  };
+
+  const setAsideForTopic = (topic: LessonTopicView, teacher: LessonTeacherView, reason: RejectReason) =>
+    run('…', () => api.setTeacher({ channelId: teacher.channelId, state: 'rejected', scope: 'topic', topicId: topic.topicId, reason }),
+      `${teacher.channel} is set aside for ${topic.title} only.`);
+
+  const row = (topic: LessonTopicView, compact: boolean) => (
+    <TopicRow
+      key={topic.topicId}
+      topic={topic}
+      compact={compact}
+      onVerdict={(v, value) => void verdict(topic, v, value)}
+      onSetAside={(teacher, reason) => void setAsideForTopic(topic, teacher, reason)}
+    />
+  );
+
+  return (
+    <Card
+      title={`${course.code ? `${course.code} · ` : ''}${course.title}`}
+      action={
+        <button className="btn sm ghost" title="Take this course out of Lessons" onClick={() => void run('…', () => api.hideLessonCourse(course.courseId, true))}>
+          Hide
+        </button>
+      }
+    >
+      <div className="small muted" style={{ marginBottom: 10 }}>
+        {course.coverage.length === 0
+          ? 'No lesson videos placed on this course yet.'
+          : <>Covers: {course.coverage.map((c, i) => (
+              <span key={c.channelId}>
+                {i > 0 ? ' · ' : ''}
+                {c.favourite ? '★ ' : ''}{c.name} <strong>{c.covered}/{c.total}</strong>
+              </span>
+            ))} weeks</>}
+      </div>
+
+      {course.now.length > 0 ? (
+        <div className="list">{course.now.map((topic) => row(topic, false))}</div>
+      ) : (
+        <Empty>Nothing to watch for right now.</Empty>
+      )}
+
+      <details style={{ marginTop: 10 }}>
+        <summary className="small">Every week of the course</summary>
+        <div className="list" style={{ marginTop: 8 }}>{course.topics.map((topic) => row(topic, true))}</div>
+      </details>
+
+      {(course.suggestions.length > 0 || keyReady) && (
+        <div style={{ marginTop: 14 }}>
+          <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Try also</div>
+          {course.suggestions.map((s) => (
+            <div key={s.channelId} className="list-row notice">
+              <div className="row wrap">
+                <span>
+                  <strong>{s.name}</strong> covers {s.covered}/{s.total} weeks
+                  {s.favouritesCover > 0 ? ` (your favourites: ${s.favouritesCover}/${s.total})` : ''}
+                  {s.fills.length > 0 ? ` — including ${s.fills.slice(0, 3).join(', ')}${s.fills.length > 3 ? '…' : ''}, which your favourites do not.` : '.'}
+                </span>
+                <div className="spacer" />
+                <button className="btn sm" disabled={busy !== null} onClick={() => void run('…', () => api.setTeacher({ channelId: s.channelId, state: 'favourite' }), `${s.name} is a favourite now.`)}>
+                  Make favourite
+                </button>
+                {rejecting?.channelId === s.channelId ? (
+                  <ReasonPicker
+                    onCancel={() => setRejecting(null)}
+                    onPick={(reason) => {
+                      const scope = rejecting.scope;
+                      setRejecting(null);
+                      void run('…', () => api.setTeacher({ channelId: s.channelId, state: 'rejected', scope, courseId: course.courseId, reason }),
+                        scope === 'course' ? `Not suggested for ${course.title} again.` : 'Not suggested anywhere again.');
+                    }}
+                  />
+                ) : (
+                  <>
+                    <button className="btn sm ghost" onClick={() => setRejecting({ channelId: s.channelId, scope: 'course' })}>
+                      Not for this course
+                    </button>
+                    <button className="btn sm ghost" onClick={() => setRejecting({ channelId: s.channelId, scope: 'everywhere' })}>
+                      Not anywhere
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+          <button
+            className="btn sm ghost"
+            disabled={busy !== null || !keyReady}
+            title={keyReady ? 'Ask YouTube for full-course playlists on this course' : 'Needs the YouTube key'}
+            onClick={() => void run('Looking…', () => api.findTeachers(course.courseId), 'Looked for more teachers.')}
+          >
+            Find more teachers
+          </button>
+        </div>
+      )}
+
+      {course.setAside.length > 0 && (
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          Set aside here:{' '}
+          {course.setAside.map((b) => (
+            <button
+              key={`${b.channelId}|${b.topicId ?? ''}`}
+              className="btn sm ghost"
+              onClick={() =>
+                void run('…', () =>
+                  api.setTeacher(
+                    b.topicId === null
+                      ? { channelId: b.channelId, state: 'known', scope: 'course', courseId: course.courseId }
+                      : { channelId: b.channelId, state: 'known', scope: 'topic', topicId: b.topicId },
+                  ),
+                )
+              }
+            >
+              {b.name} {b.topic ? `for ${b.topic}` : 'for this course'} — bring back
+            </button>
+          ))}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function TopicRow({
+  topic,
+  compact,
+  onVerdict,
+  onSetAside,
+}: {
+  topic: LessonTopicView;
+  compact: boolean;
+  onVerdict: (video: LessonVideoView, value: LessonVerdict) => void;
+  onSetAside: (teacher: LessonTeacherView, reason: RejectReason) => void;
+}) {
+  const [more, setMore] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);
+  const first = topic.teachers[0];
+  // A second teacher only when the first did not land, or when asked for.
+  const landed = !first || first.videos.every((v) => v.verdict === null || v.verdict === 'got_it');
+  const shown = more || !landed ? topic.teachers : topic.teachers.slice(0, 1);
+
+  return (
+    <div className="list-row">
+      <div className="row wrap" style={{ marginBottom: 4 }}>
+        {topic.why && <Pill tone={topic.why === 'weak' ? 'warn' : undefined}>{WHY[topic.why]}</Pill>}
+        <span className="small muted">{topic.weekNo === null ? '' : `Week ${topic.weekNo}`}</span>
+        <strong className="small">{topic.title}</strong>
+      </div>
+      {topic.teachers.length === 0 ? (
+        <div className="small muted">No lesson video for this week yet.</div>
+      ) : (
+        shown.map((teacher, t) => (
+          <div key={teacher.channelId} style={{ marginTop: t === 0 ? 0 : 10 }}>
+            <div className="row wrap small muted" style={{ marginBottom: 4 }}>
+              <span>
+                {teacher.favourite ? '★ ' : ''}<strong>{teacher.channel}</strong>
+                {teacher.videos.length > 1 ? ` · ${teacher.videos.length} videos on this` : ''}
+                {t > 0 ? ' · another teacher' : ''}
+              </span>
+              <div className="spacer" />
+              {asking === teacher.channelId ? (
+                <ReasonPicker onCancel={() => setAsking(null)} onPick={(reason) => { setAsking(null); onSetAside(teacher, reason); }} />
+              ) : (
+                <button className="btn sm ghost" title="Only for this topic — the teacher stays everywhere else" onClick={() => setAsking(teacher.channelId)}>
+                  Not for this topic
+                </button>
+              )}
+            </div>
+            {teacher.videos.map((v) => (
+              <div key={v.videoId} className="row wrap" style={{ gap: 8, marginTop: 4 }}>
+                {!compact && isYouTube(v.videoId) && (
+                  <img src={`https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`} alt="" width={96} height={54} style={{ borderRadius: 6, objectFit: 'cover' }} />
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <a href={v.url} target="_blank" rel="noreferrer noopener">{v.title}</a>
+                  {v.minutes !== null && <div className="small muted">{v.minutes} min</div>}
+                </div>
+                <div className="row" style={{ gap: 4 }}>
+                  {(['got_it', 'partly', 'not'] as const).map((value) => (
+                    <button
+                      key={value}
+                      className={`btn sm${v.verdict === value ? ' primary' : ' ghost'}`}
+                      title="After watching"
+                      onClick={() => onVerdict(v, value)}
+                    >
+                      {value === 'got_it' ? 'Got it' : value === 'partly' ? 'Partly' : 'Not'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))
+      )}
+      {landed && topic.teachers.length > 1 && !more && (
+        <button className="btn sm ghost" style={{ marginTop: 4 }} onClick={() => setMore(true)}>
+          Another teacher
+        </button>
+      )}
+    </div>
+  );
+}

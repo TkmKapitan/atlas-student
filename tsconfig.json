@@ -1,0 +1,35 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/contracts"
+    },
+    {
+      "path": "./packages/store"
+    },
+    {
+      "path": "./packages/kernel"
+    },
+    {
+      "path": "./packages/ai"
+    },
+    {
+      "path": "./packages/ingestion"
+    },
+    {
+      "path": "./packages/services"
+    },
+    {
+      "path": "./packages/sync"
+    },
+    {
+      "path": "./packages/server"
+    },
+    {
+      "path": "./tools/hw-probe"
+    },
+    {
+      "path": "./tools/atlas-run"
+    }
+  ]
+}

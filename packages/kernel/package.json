@@ -1,0 +1,17 @@
+{
+  "name": "@atlas/kernel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure deterministic learning engines. No IO, no AI, no ambient clock.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@atlas/contracts": "workspace:*"
+  }
+}

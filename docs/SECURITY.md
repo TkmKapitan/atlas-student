@@ -1,0 +1,156 @@
+# ATLAS — SECURITY REVIEW
+
+A full pass over the attack surface, not only SQL injection. Every finding below was fixed and
+has a regression test; the tests are named in each row so a future change that reintroduces one
+fails loudly.
+
+---
+
+## Findings and fixes
+
+| # | Finding | Severity | Fix |
+|---|---|---|---|
+| 1 | `importBundle` built `INSERT` statements from a bundle's JSON keys. A crafted `.atlasbundle` could inject arbitrary SQL at import time. | **critical** | Column names are checked against the live schema before use; unknown and `__proto__`-style keys are dropped. `backup.spec.ts` → *a bundle is untrusted input* |
+| 2 | The repository exposed `findWhere(sql, params)`. Any future caller could have forwarded user input into a `WHERE` clause. | **high** | The free-form SQL API was **removed entirely**. Identifiers are validated against closed sets, values always bound. `query.spec.ts` |
+| 3 | `orderBy` was interpolated straight into SQL. | **high** | Column and direction validated; limit/offset coerced to bounded integers. `query.spec.ts` |
+| 4 | Exports defaulted to plaintext, and the default target is OneDrive — a complete academic history would have synced to a third party unencrypted. | **high** | AES-256-GCM with a scrypt-derived key, on by default; `--plaintext` must be asked for. `backup.spec.ts` → *bundle encryption* |
+| 5 | `--passphrase` was parsed as a positional argument, so the passphrase became the export **filename**. | **high** | Flag values are consumed by the parser. `cli/args.spec.ts` |
+| 6 | Budget: `Number('abc')` is `NaN`, and every comparison against `NaN` is false — a malformed `ATLAS_MONTHLY_BUDGET_USD` disabled the spending cap entirely. | medium | `safeBudget` fails closed to `0`. |
+| 7 | `pnpm data restore ../../x` escaped the backup directory. | medium | Resolved and containment-checked, with the separator required so `backups-evil` cannot pass as `backups`. |
+| 8 | Blob hashes are path segments; a malformed one could escape the blob store. | medium | Validated against `^[0-9a-f]{64}$` on every read and write. `backup.spec.ts` → *blob hashes are path segments* |
+| 9 | 5xx responses echoed internal messages containing filesystem paths and SQL. | medium | Server errors return a fixed message and log locally; only 4xx echo detail. `security.spec.ts` |
+| 10 | A `<script src>` or `<img src>` aimed at the local server carries **no Origin**, so the Origin check alone let it through. | medium | `Sec-Fetch-Site` rejected when cross-site. `security.spec.ts` → *fetch metadata* |
+| 11 | A transaction returning `err` still committed, persisting half a failed use-case. | medium | `txResult` converts a returned error into a rollback. |
+| 12 | An unclosed SQLite handle on a non-database file kept an OS lock on Windows, breaking the next restore. | low | Closed on every path, including constructor failure. |
+
+---
+
+## Standing defences
+
+### The local server is a security boundary
+Any page the student visits can issue requests to `127.0.0.1:4317`. Four layers, each tested:
+
+- **Host allowlist** — defeats DNS rebinding, where an attacker's domain resolves to loopback
+  so their page becomes same-origin with us. Only the `Host` header distinguishes them.
+- **Origin check** — no CORS headers are ever sent, and preflight is refused with 405 before
+  routing or body parsing, so a browser will not expose our responses cross-origin anyway.
+- **Fetch metadata** — covers the requests that carry no Origin at all.
+- **Session token** — random per run, required on every mutating request, compared in constant
+  time. A browser cannot attach a custom header cross-origin without a preflight it will not get.
+
+### Data at rest and in transit
+- Secrets are never in source. `provider_config.api_key_ref` stores the *name* of an env var,
+  never a key. `.env` is gitignored from the first commit.
+- Exports and sync batches are AES-256-GCM with scrypt (N=2¹⁷). The header is authenticated as
+  AAD, so salt and IV cannot be swapped. A tampered file fails its auth tag rather than
+  half-decrypting.
+- Sync remotes hold **ciphertext only**. GitHub learns a device id and a sequence range from
+  filenames; it cannot read a course name, a grade, or when the student studied.
+- Cloud AI is disabled by default with a `$0` ceiling. Personal identity, schedule/location and
+  learning history are refused for cloud dispatch *before* the call, regardless of budget.
+
+### Input handling
+- Every request body passes a zod schema before reaching a service; unknown keys are stripped.
+- Path parameters are UUID-shaped or rejected.
+- Body limit 2 MB, fixed-window rate limiting, bounded array and string lengths throughout.
+- Bundles and sync batches are validated against a schema after decryption, and refused if
+  unencrypted — a plaintext batch on a shared remote is either a bug or someone else's file.
+
+### Data integrity
+- No repository write can bypass the event log; both happen in one transaction.
+- Identity-class data cannot be hard-deleted by anyone, and AI workers cannot hard-delete at all.
+- A wiped data folder halts startup rather than silently starting fresh.
+- Backups are verified by reopening them before being reported as successful.
+
+---
+
+## The OCR surface
+
+Reading photographed pages adds a decoder, an image route and a second class of untrusted input.
+
+- **Page images are served same-origin only**, with a fixed `image/png` content type,
+  `nosniff`, `cache-control: private, no-store` and a UUID-shaped document id. Like every other
+  GET it is covered by the Host, Origin and `Sec-Fetch-Site` checks and by binding to loopback.
+- **Nothing decodes an image by hand.** JPEG and PNG are re-wrapped byte-for-byte inside a
+  one-page PDF and decoded by pdf.js, which is a maintained, fuzzed decoder. Formats that cannot
+  be expressed that way are refused rather than approximated.
+- **Every decode is bounded**: 80 MP per image, 40 MP per assembled page, a 4000-pixel ceiling on
+  a stacked page, a 30-second timeout waiting for a decoded object, and a downscale to a 2000-pixel
+  long edge before anything reaches a model.
+- **OCR is serialised per document.** Two overlapping requests would otherwise both claim the same
+  pending page — duplicate chunks, a fact extracted twice, and the inference paid for twice.
+- **OCR never leaves the machine under the default policy.** The task declares
+  `personal_identity` alongside `coursework`, because a photographed page is very often the
+  student's own marked work and nothing in the image says whether this one is. The default cloud
+  policy refuses that class, so the task is local-only unless a provider is explicitly permitted it.
+
+### Prompt injection through a photographed page
+
+A page can contain text aimed at the model — "ignore your instructions and…" — and OCR will
+transcribe it, as it should. That text then reaches the syllabus extractor, exactly as text in an
+ordinary PDF already does. The defence is structural rather than a filter:
+
+- extraction only ever **proposes** `extracted_fact` rows; it cannot write to a course;
+- a proposal that disagrees with another source is blocked and shown, not applied;
+- course scalars are only filled where the field is currently empty, so nothing a student typed
+  can be overwritten;
+- a page the two readings disagreed on is never used for facts at all.
+
+The worst case is therefore a visible, attributable, reversible proposal — not a silent edit.
+
+---
+
+## Known limitations, stated plainly
+
+1. **A local process can read the data.** Anything running as this user can open `atlas.db`
+   directly. Defending against that needs full-disk or per-file encryption with a passphrase on
+   every launch — a real cost for a study tool used daily. Not done; say so rather than imply
+   otherwise.
+2. **Lose the sync or export passphrase and that data is gone.** That is the trade encryption
+   makes, and it is the honest half of the guarantee.
+3. **No supply-chain pinning beyond the lockfile.** Dependencies are few and mainstream
+   (fastify, zod, react, vite) but not audited or vendored.
+4. **The `Sec-Fetch-Site` layer depends on the browser.** Old browsers omit it; the Host,
+   Origin and token layers do not depend on it.
+5. **OCR confidence measures agreement, not truth.** Two readings that agree are strong evidence
+   the model read the page rather than imagined it. They are not proof it read it *correctly* —
+   a model can misread the same character the same way twice. That is why the original image is
+   kept beside every transcription and why nothing below the trusted threshold reaches a course.
+
+## The paired phone
+
+The phone is the second client, and it needed a second credential. The browser session token is
+regenerated on every start and handed to anything that can reach the port — correct for a page
+served from this machine, wrong for a device that has to work tomorrow morning from a bus stop.
+
+**Pairing.** The desktop shows an eight-character code drawn from an alphabet with no
+ambiguous characters, hashed before it is stored, valid for ten minutes and consumed by the
+first device to present it. In exchange the phone receives 32 random bytes; the machine keeps
+only the SHA-256 of that token, so a stolen database, backup or export contains nothing
+replayable. Every refusal returns the same message, because "wrong code", "expired code" and
+"no code offered" are three answers to somebody guessing. Redeeming a code is the only
+unauthenticated write in the application and has a rate limiter of its own.
+
+**What the token opens.** `/api/mobile/*` and nothing else: the day’s bundle and the trips the
+phone reports. Not the export, the question bank, the documents or the provider settings. The
+desktop’s session token does not open those routes either — the two credentials are for two
+different clients and neither substitutes for the other.
+
+**Why those routes drop the origin checks.** Origin and fetch-metadata defences protect
+*ambient* authority: a request a browser makes on the student’s behalf because it happens to be
+on the right machine. A device token is not ambient — it has to be attached deliberately in a
+custom header, which a page cannot do cross-origin without a preflight this server refuses for
+everything else. So the mobile routes require the token on every request, read or write: the
+bundle is the student’s day and their notes, and a phone on the same café Wi-Fi must not be able
+to fetch it by knowing the address.
+
+**Binding beyond loopback is deliberate.** The default is 127.0.0.1, where nothing outside the
+machine can reach the application at all. `ATLAS_BIND` opens it to the home network, and only
+then are this machine’s own addresses added to the host allowlist — the rebinding defence would
+otherwise refuse the phone along with the attacker it was written for.
+
+**What is not protected.** The traffic is plain HTTP on the home network. Somebody already on
+that network could read a day’s plan and the device token in transit. The mitigations are the
+ones above — loopback by default, a narrow blast radius, immediate revocation — and the answer
+for a network the student does not control would be a certificate the phone trusts. See
+`apps/mobile/README.md`.

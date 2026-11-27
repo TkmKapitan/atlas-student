@@ -1,0 +1,334 @@
+/**
+ * Remotes.
+ *
+ * A remote is a dumb, untrusted key-value store for encrypted blobs. It cannot read anything it
+ * holds, so the interface deliberately offers nothing but list / get / put — no queries, no
+ * server-side logic, nothing that would tempt a future change into trusting it.
+ *
+ * That narrowness is what lets the transport be a private GitHub repo, a OneDrive folder, a USB
+ * stick or an S3 bucket without any of them being a security decision.
+ */
+
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+
+/**
+ * How git is started so that no window ever appears — not git's, and not its helpers'.
+ *
+ * `windowsHide` alone is not enough. When none of a child's standard streams is inherited, Node
+ * starts it with no console at all; git then starts `git-remote-https` and the credential helper,
+ * which are console programs, and with no console to share each one opens a new, visible one —
+ * for as long as a push takes, in front of whatever the student is doing, a game included.
+ * Inheriting stdin changes that: git is given a hidden console of its own (or shares the core's
+ * hidden one), and everything it starts shares that console instead of opening another.
+ */
+const GIT_ENV = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: '' };
+export const HIDDEN_STDIO: ['inherit', 'pipe', 'pipe'] = ['inherit', 'pipe', 'pipe'];
+
+/** git, asynchronously, with its helpers' consoles hidden too. */
+export function gitAsync(cwd: string, args: readonly string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('git', [...args], { cwd, env: { ...process.env, ...GIT_ENV }, windowsHide: true, stdio: HIDDEN_STDIO });
+    let out = '';
+    let errText = '';
+    child.stdout.on('data', (chunk: Buffer) => {
+      if (out.length < 16 * 1024 * 1024) out += chunk.toString('utf8');
+    });
+    child.stderr.on('data', (chunk: Buffer) => {
+      if (errText.length < 64 * 1024) errText += chunk.toString('utf8');
+    });
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(out.trim()) : reject(new Error(`git ${args[0]} failed (${code}): ${errText.trim().slice(0, 400)}`))));
+  });
+}
+import { join, resolve, sep } from 'node:path';
+import { ok, err, atlasError, type Result, type AtlasError } from '@atlas/contracts';
+
+export interface Remote {
+  readonly name: string;
+  /** Filenames currently present. */
+  list(): Promise<Result<string[], AtlasError>>;
+  get(file: string): Promise<Result<Uint8Array, AtlasError>>;
+  put(file: string, data: Uint8Array): Promise<Result<true, AtlasError>>;
+  /** Called after a push so a transport with its own commit step can finish. */
+  publish?(message: string): Promise<Result<true, AtlasError>>;
+  /** Called before a pull so a transport that fetches can refresh. */
+  refresh?(): Promise<Result<true, AtlasError>>;
+  /** Where the original files go, sealed, beside the batches. Published with them. */
+  readonly files?: Remote;
+}
+
+/** Filenames are attacker-influenced once a remote is shared. Treat them as path segments. */
+const SAFE_NAME = /^[A-Za-z0-9._-]{1,128}$/;
+
+function safeJoin(root: string, file: string): string | null {
+  if (!SAFE_NAME.test(file) || file === '.' || file === '..') return null;
+  const base = resolve(root);
+  const target = resolve(base, file);
+  return target.startsWith(base + sep) ? target : null;
+}
+
+// --- filesystem -------------------------------------------------------------
+
+/**
+ * A plain directory. Works for a USB stick, a network share, or a synced folder such as
+ * OneDrive — the batches are already encrypted, so a syncing folder is a perfectly good
+ * transport even though it would be a terrible place for the live database.
+ */
+export class FolderRemote implements Remote {
+  readonly name: string;
+  readonly #root: string;
+
+  constructor(root: string, name = 'folder') {
+    this.#root = resolve(root);
+    this.name = name;
+  }
+
+  get files(): Remote {
+    return new FolderRemote(join(this.#root, 'files'), `${this.name} files`);
+  }
+
+  async list(): Promise<Result<string[], AtlasError>> {
+    try {
+      if (!existsSync(this.#root)) return ok([]);
+      return ok(readdirSync(this.#root).filter((f) => SAFE_NAME.test(f)));
+    } catch (e) {
+      return err(atlasError('storage_failure', `could not list ${this.name}`, { cause: e }));
+    }
+  }
+
+  async get(file: string): Promise<Result<Uint8Array, AtlasError>> {
+    const path = safeJoin(this.#root, file);
+    if (!path) return err(atlasError('validation_failed', `unsafe remote filename: ${file.slice(0, 64)}`));
+    try {
+      return ok(readFileSync(path));
+    } catch (e) {
+      return err(atlasError('not_found', `${file} not found on ${this.name}`, { cause: e }));
+    }
+  }
+
+  async put(file: string, data: Uint8Array): Promise<Result<true, AtlasError>> {
+    const path = safeJoin(this.#root, file);
+    if (!path) return err(atlasError('validation_failed', `unsafe remote filename: ${file.slice(0, 64)}`));
+    try {
+      mkdirSync(this.#root, { recursive: true });
+      writeFileSync(path, data);
+      return ok(true);
+    } catch (e) {
+      return err(atlasError('storage_failure', `could not write ${file} to ${this.name}`, { cause: e }));
+    }
+  }
+}
+
+// --- git --------------------------------------------------------------------
+
+export interface GitRemoteOptions {
+  /** Local clone directory. Created and cloned on first use. */
+  readonly workDir: string;
+  readonly url: string;
+  readonly branch?: string;
+  readonly name?: string;
+}
+
+/**
+ * A git repository — a private GitHub repo being the intended case.
+ *
+ * Git is used as a versioned blob store, not as a merge engine: batches are immutable,
+ * uniquely named files that are only ever added. Nothing is ever edited in place, so there is
+ * nothing for git to conflict over — which is exactly what goes wrong when people try to sync
+ * the database file itself.
+ */
+export class GitRemote implements Remote {
+  readonly name: string;
+  readonly #workDir: string;
+  readonly #url: string;
+  readonly #branch: string;
+  readonly #dataDir: string;
+  readonly #filesDir: string;
+
+  constructor(options: GitRemoteOptions) {
+    this.#workDir = resolve(options.workDir);
+    this.#url = options.url;
+    this.#branch = options.branch ?? 'main';
+    this.name = options.name ?? 'git';
+    this.#dataDir = join(this.#workDir, 'batches');
+    this.#filesDir = join(this.#workDir, 'files');
+  }
+
+  /** The sealed originals, in the same clone, published in the same commit as the batches. */
+  get files(): Remote {
+    const ensure = (): Result<true, AtlasError> => this.#ensureClone();
+    const folder = new FolderRemote(this.#filesDir, `${this.name} files`);
+    return {
+      name: folder.name,
+      list: async () => {
+        const cloned = ensure();
+        return cloned.ok ? folder.list() : cloned;
+      },
+      get: (file) => folder.get(file),
+      put: async (file, data) => {
+        const cloned = ensure();
+        return cloned.ok ? folder.put(file, data) : cloned;
+      },
+    };
+  }
+
+  /**
+   * The network half of git — fetch and push — without holding the process. The core serves the
+   * application from the same thread, and a push carrying a term's worth of scanned notes takes
+   * minutes on a home connection; run synchronously, the window would freeze for all of it.
+   */
+  async #gitNet(args: string[]): Promise<void> {
+    await gitAsync(this.#workDir, args);
+  }
+
+  #git(args: string[]): string {
+    return execFileSync('git', args, {
+      cwd: this.#workDir,
+      encoding: 'utf8',
+      // stdin inherited so git's own helpers share a hidden console (see HIDDEN_STDIO).
+      stdio: HIDDEN_STDIO,
+      // Never let git stop and wait for a password inside an automated sync.
+      env: { ...process.env, ...GIT_ENV },
+      // Node hides no console window unless it is told to, and this runs on a timer inside a
+      // process the student cannot see. Without it the backup announces itself four times every
+      // ten minutes as a black rectangle that steals focus — which reads as something being
+      // wrong with the machine, and is the sort of thing that gets a program uninstalled.
+      windowsHide: true,
+    }).trim();
+  }
+
+  #ensureClone(): Result<true, AtlasError> {
+    try {
+      if (!existsSync(join(this.#workDir, '.git'))) {
+        mkdirSync(this.#workDir, { recursive: true });
+        try {
+          execFileSync('git', ['clone', '--depth', '50', '-b', this.#branch, this.#url, '.'], {
+            cwd: this.#workDir,
+            stdio: HIDDEN_STDIO,
+            env: { ...process.env, ...GIT_ENV },
+            windowsHide: true,
+          });
+        } catch {
+          // A freshly created repository has no branches, so `clone -b main` fails. That is the
+          // normal state on first use, not an error — start a local history and point it at the
+          // remote instead. If the URL or credentials were genuinely wrong, the first fetch or
+          // push says so with a real message.
+          this.#initFresh();
+        }
+      }
+      mkdirSync(this.#dataDir, { recursive: true });
+      return ok(true);
+    } catch (e) {
+      return err(
+        atlasError('provider_unavailable', `could not prepare the git remote (${this.name})`, {
+          details: { hint: 'check the URL, the branch, and that git credentials are configured' },
+          cause: e,
+          retryable: true,
+        }),
+      );
+    }
+  }
+
+  #initFresh(): void {
+    this.#git(['init', '-q', '-b', this.#branch]);
+    this.#git(['remote', 'add', 'origin', this.#url]);
+    // A .gitkeep gives the first commit something to contain, so `publish` has a parent.
+    mkdirSync(this.#dataDir, { recursive: true });
+    writeFileSync(
+      join(this.#workDir, 'README.md'),
+      '# ATLAS sync\n\nEncrypted sync batches. Every file here is AES-256-GCM ciphertext;\n' +
+        'this repository cannot be read without the passphrase held on your devices.\n',
+    );
+    writeFileSync(join(this.#dataDir, '.gitkeep'), '');
+  }
+
+  async refresh(): Promise<Result<true, AtlasError>> {
+    const cloned = this.#ensureClone();
+    if (!cloned.ok) return cloned;
+    try {
+      await this.#gitNet(['fetch', '--depth', '50', 'origin', this.#branch]);
+      // Batches are append-only, so a hard reset to the remote head can never lose local work:
+      // anything of ours is already in the local database and will simply be re-published.
+      this.#git(['reset', '--hard', `origin/${this.#branch}`]);
+      return ok(true);
+    } catch (e) {
+      // A brand-new sync repository has no commits to fetch. That is the expected first-use
+      // state, not a failure, and it must not block the first push.
+      if (this.#remoteHasNoCommits()) return ok(true);
+      return err(
+        atlasError('provider_unavailable', `could not fetch from ${this.name}`, {
+          details: { hint: 'check the URL and that git credentials are configured' },
+          cause: e,
+          retryable: true,
+        }),
+      );
+    }
+  }
+
+  #remoteHasNoCommits(): boolean {
+    try {
+      return this.#git(['ls-remote', '--heads', 'origin']).length === 0;
+    } catch {
+      // Cannot reach it at all — that is a real failure, not an empty repository.
+      return false;
+    }
+  }
+
+  async list(): Promise<Result<string[], AtlasError>> {
+    const cloned = this.#ensureClone();
+    if (!cloned.ok) return cloned;
+    return new FolderRemote(this.#dataDir, this.name).list();
+  }
+
+  async get(file: string): Promise<Result<Uint8Array, AtlasError>> {
+    return new FolderRemote(this.#dataDir, this.name).get(file);
+  }
+
+  async put(file: string, data: Uint8Array): Promise<Result<true, AtlasError>> {
+    const cloned = this.#ensureClone();
+    if (!cloned.ok) return cloned;
+    return new FolderRemote(this.#dataDir, this.name).put(file, data);
+  }
+
+  /**
+   * Commit what this device added and push it — and when another device pushed first, take theirs
+   * and push again. Nothing here edits a file anyone else wrote (batches and sealed files are new,
+   * uniquely named files), so the retry is a replay, never a merge: move onto their head, put back
+   * the files their head has and this working tree lacks, add ours on top.
+   */
+  async publish(message: string): Promise<Result<true, AtlasError>> {
+    try {
+      this.#git(['add', '-A', '--', '.']);
+      const staged = this.#git(['diff', '--cached', '--name-only']);
+      if (staged.length === 0) return ok(true); // nothing new to publish
+      this.#git(['commit', '-q', '-m', message]);
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await this.#gitNet(['push', '-q', 'origin', `HEAD:${this.#branch}`]);
+          return ok(true);
+        } catch (pushError) {
+          if (attempt >= 4) throw pushError;
+          await this.#gitNet(['fetch', '-q', '--depth', '50', 'origin', this.#branch]);
+          this.#git(['reset', '-q', '--mixed', `origin/${this.#branch}`]);
+          this.#git(['checkout', '--', '.']);
+          this.#git(['add', '-A', '--', '.']);
+          this.#git(['commit', '-q', '-m', message]);
+        }
+      }
+    } catch (e) {
+      return err(
+        atlasError('provider_unavailable', `could not push to ${this.name}`, {
+          details: { hint: 'another device may have pushed first — sync again to merge' },
+          cause: e,
+          retryable: true,
+        }),
+      );
+    }
+  }
+
+  /** Remove the local clone. The remote is untouched. */
+  discardClone(): void {
+    rmSync(this.#workDir, { recursive: true, force: true });
+  }
+}

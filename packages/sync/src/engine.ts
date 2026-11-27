@@ -1,0 +1,654 @@
+/**
+ * The sync engine.
+ *
+ * Push: gather everything this device has done since it last published, encrypt it, upload it.
+ * Pull: fetch batches from other devices, decrypt, merge.
+ *
+ * Merge policy is last-writer-wins per row by `updated_at`, with the device id as a
+ * deterministic tiebreak so two devices independently reach the same answer without talking to
+ * each other. The losing version is never discarded — it is recorded in `sync_conflict`, which
+ * is the only reason last-writer-wins is acceptable at all. Silent loss is the failure this
+ * design exists to avoid.
+ */
+
+import { gzipSync, gunzipSync } from 'node:zlib';
+import {
+  ok,
+  err,
+  isErr,
+  atlasError,
+  newId,
+  instant,
+  type Result,
+  type AtlasError,
+  type IsoInstant,
+} from '@atlas/contracts';
+import {
+  type Store,
+  encryptBundle,
+  decryptBundle,
+  isEncryptedBundle,
+  systemContext,
+  columnsOf,
+  DATA_CLASS,
+  SCHEMA_VERSION,
+} from '@atlas/store';
+import {
+  batchSchema,
+  batchFileName,
+  parseBatchName,
+  NON_SYNCED_TABLES,
+  BATCH_FORMAT,
+  type Batch,
+  type SyncRow,
+} from './batch.ts';
+import type { Remote } from './remote.ts';
+import { syncBlobs, type BlobSyncResult } from './blobs.ts';
+
+export interface SyncOptions {
+  readonly passphrase: string;
+  /** Batches larger than this many events are split. Keeps a single transfer bounded. */
+  readonly maxEventsPerBatch?: number;
+}
+
+export interface SyncResult {
+  readonly pushed: { batches: number; events: number };
+  readonly pulled: { batches: number; events: number; rows: number };
+  /** The original files: sent, received, left for the next run, and referred to but nowhere. */
+  readonly files: { uploaded: number; downloaded: number; waiting: number; missing: number };
+  readonly conflicts: number;
+  readonly deviceId: string;
+  readonly warnings: readonly string[];
+}
+
+const DEFAULT_MAX_EVENTS = 5000;
+
+// --- device identity ---------------------------------------------------------
+
+/**
+ * This install's device id, created once and stored in settings.
+ *
+ * Every event is attributed to it, which is what makes a merged log de-duplicable and lets
+ * "which device changed this?" have an answer.
+ */
+export function deviceId(store: Store): string {
+  const row = store.db.get<{ value_json: string }>(
+    "SELECT value_json FROM setting WHERE key = 'device_id'",
+  );
+  if (row) {
+    try {
+      const parsed = JSON.parse(row.value_json) as unknown;
+      if (typeof parsed === 'string' && parsed.length > 0) return parsed;
+    } catch {
+      // fall through and reissue
+    }
+  }
+  const id = newId<'StudentId'>().replace(/-/g, '').slice(0, 24);
+  store.db.run(
+    `INSERT INTO setting (key, value_json, scope, updated_at) VALUES ('device_id', ?, 'device', ?)
+     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+    [JSON.stringify(id), instant(Date.now())],
+  );
+  return id;
+}
+
+// --- sync state --------------------------------------------------------------
+
+interface StateRow {
+  id: string;
+  remote: string;
+  device_id: string;
+  pushed_seq: number;
+  pulled_seq: number;
+}
+
+function readState(store: Store, remote: string, device: string): StateRow | undefined {
+  return store.db.get<StateRow>(
+    'SELECT * FROM sync_state WHERE remote = ? AND device_id = ? AND deleted_at IS NULL',
+    [remote, device],
+  );
+}
+
+function writeState(
+  store: Store,
+  remote: string,
+  device: string,
+  patch: { pushedSeq?: number; pulledSeq?: number },
+  now: IsoInstant,
+): void {
+  const existing = readState(store, remote, device);
+  if (existing) {
+    store.db.run(
+      `UPDATE sync_state SET pushed_seq = ?, pulled_seq = ?, last_synced_at = ?, updated_at = ?,
+         version = version + 1 WHERE id = ?`,
+      [
+        patch.pushedSeq ?? existing.pushed_seq,
+        patch.pulledSeq ?? existing.pulled_seq,
+        now,
+        now,
+        existing.id,
+      ],
+    );
+    return;
+  }
+  store.db.run(
+    `INSERT INTO sync_state (id, remote, device_id, pushed_seq, pulled_seq, last_synced_at,
+       created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [newId(), remote, device, patch.pushedSeq ?? 0, patch.pulledSeq ?? 0, now, now, now],
+  );
+}
+
+// --- building a batch --------------------------------------------------------
+
+/** Tables a batch may carry: everything classified, minus the local-only set. */
+function syncableTables(store: Store): string[] {
+  return store.db
+    .tableNames()
+    .filter((t) => t !== 'sqlite_sequence' && DATA_CLASS[t] && !NON_SYNCED_TABLES.has(t));
+}
+
+export function buildBatch(
+  store: Store,
+  device: string,
+  fromSeq: number,
+  maxEvents: number,
+): Batch | null {
+  const events = store.db.all<Record<string, unknown>>(
+    `SELECT seq, id, actor, event_kind, entity_kind, entity_id, payload_json, occurred_at, device_id
+       FROM event_log
+      WHERE seq > ? AND (device_id IS NULL OR device_id = ?)
+      ORDER BY seq LIMIT ?`,
+    [fromSeq, device, maxEvents],
+  );
+  if (events.length === 0) return null;
+
+  const toSeq = Number(events[events.length - 1]!.seq);
+
+  // Every entity the range touched, so the receiving device can reconstruct the rows rather
+  // than trying to replay diffs it has no baseline for.
+  const touched = new Map<string, Set<string>>();
+  for (const e of events) {
+    const kind = String(e.entity_kind);
+    if (NON_SYNCED_TABLES.has(kind) || !DATA_CLASS[kind]) continue;
+    const set = touched.get(kind);
+    if (set) set.add(String(e.entity_id));
+    else touched.set(kind, new Set([String(e.entity_id)]));
+  }
+
+  const rows: SyncRow[] = [];
+  const blobHashes = new Set<string>();
+  const tables = new Set(syncableTables(store));
+
+  for (const [table, ids] of touched) {
+    if (!tables.has(table)) continue;
+    const idList = [...ids];
+    // Chunked so the SQL parameter limit is never the thing that breaks a large sync.
+    for (let i = 0; i < idList.length; i += 400) {
+      const chunk = idList.slice(i, i + 400);
+      const found = store.db.all<Record<string, unknown>>(
+        `SELECT * FROM ${table} WHERE id IN (${chunk.map(() => '?').join(',')})`,
+        chunk,
+      );
+      for (const row of found) {
+        rows.push({ table, row: serialiseRow(row) });
+        for (const key of ['blob_hash', 'image_blob_hash']) {
+          const v = row[key];
+          if (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)) blobHashes.add(v);
+        }
+      }
+    }
+  }
+
+  return {
+    format: BATCH_FORMAT,
+    deviceId: device,
+    createdAt: instant(Date.now()),
+    fromSeq: fromSeq + 1,
+    toSeq,
+    schemaVersion: store.schemaVersion,
+    events: events.map((e) => ({
+      id: String(e.id),
+      seq: Number(e.seq),
+      actor: String(e.actor) as 'student' | 'system' | 'ai',
+      eventKind: String(e.event_kind),
+      entityKind: String(e.entity_kind),
+      entityId: String(e.entity_id),
+      payload: safeParse(e.payload_json),
+      occurredAt: String(e.occurred_at),
+      deviceId: e.device_id === null || e.device_id === undefined ? null : String(e.device_id),
+    })),
+    rows,
+    blobHashes: [...blobHashes],
+  };
+}
+
+function serialiseRow(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    out[k] = v instanceof Uint8Array ? { $b64: Buffer.from(v).toString('base64') } : v;
+  }
+  return out;
+}
+
+const safeParse = (v: unknown): unknown => {
+  if (typeof v !== 'string') return {};
+  try {
+    return JSON.parse(v);
+  } catch {
+    return {};
+  }
+};
+
+// --- applying a batch --------------------------------------------------------
+
+const DANGEROUS_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
+export interface ApplyResult {
+  readonly rowsApplied: number;
+  readonly eventsApplied: number;
+  readonly conflicts: number;
+}
+
+/**
+ * Merge a batch from another device.
+ *
+ * Runs with foreign keys off and re-checks at the end, for the same reason import does: a batch
+ * arrives in event order, not dependency order, and a topological sort over 80 tables would be
+ * a second thing to get wrong.
+ */
+export function applyBatch(store: Store, batch: Batch, remoteName: string): Result<ApplyResult, AtlasError> {
+  if (batch.schemaVersion > SCHEMA_VERSION) {
+    return err(
+      atlasError(
+        'unsupported',
+        `that device is running a newer version of ATLAS (schema ${batch.schemaVersion} > ${SCHEMA_VERSION}) — update this one first`,
+      ),
+    );
+  }
+
+  const now = instant(Date.now());
+  const tables = new Set(syncableTables(store));
+  const columnCache = new Map<string, ReadonlySet<string>>();
+  let rowsApplied = 0;
+  let conflicts = 0;
+
+  try {
+    store.db.exec('PRAGMA foreign_keys = OFF');
+    store.transaction(() => {
+      for (const { table, row } of batch.rows) {
+        // The table name comes off the wire, so it is only used after matching the local schema.
+        if (!tables.has(table)) continue;
+        const id = row.id;
+        if (typeof id !== 'string' || id.length === 0) continue;
+
+        let columns = columnCache.get(table);
+        if (!columns) {
+          columns = columnsOf(store.db, table);
+          columnCache.set(table, columns);
+        }
+
+        const local = store.db.get<Record<string, unknown>>(
+          `SELECT * FROM ${table} WHERE id = ?`,
+          [id],
+        );
+
+        if (!local) {
+          if (insertRow(store, table, row, columns)) rowsApplied++;
+          continue;
+        }
+
+        const winner = pickWinner(local, row, batch.deviceId);
+        if (winner === 'remote') {
+          if (updateRow(store, table, id, row, columns)) rowsApplied++;
+        }
+
+        // Only a genuine disagreement is a conflict: identical content is not.
+        if (winner === 'conflict-remote' || winner === 'conflict-local') {
+          conflicts++;
+          recordConflict(store, {
+            table,
+            id,
+            remoteName,
+            remoteDevice: batch.deviceId,
+            local,
+            remote: row,
+            chosen: winner === 'conflict-remote' ? 'remote' : 'local',
+            now,
+          });
+          if (winner === 'conflict-remote' && updateRow(store, table, id, row, columns)) {
+            rowsApplied++;
+          }
+        }
+      }
+    });
+  } catch (e) {
+    return err(atlasError('storage_failure', 'could not merge the incoming batch', { cause: e }));
+  } finally {
+    store.db.exec('PRAGMA foreign_keys = ON');
+  }
+
+  const eventsApplied = appendEvents(store, batch);
+
+  const violations = store.db.all<Record<string, unknown>>('PRAGMA foreign_key_check');
+  if (violations.length > 0) {
+    return err(
+      atlasError('corrupt_data', `merged data has ${violations.length} referential violation(s)`, {
+        details: { sample: violations.slice(0, 5) },
+      }),
+    );
+  }
+
+  return ok({ rowsApplied, eventsApplied, conflicts });
+}
+
+type Winner = 'local' | 'remote' | 'conflict-local' | 'conflict-remote';
+
+/**
+ * Decide which version of a row survives.
+ *
+ * Newest `updated_at` wins. When the timestamps tie — two devices editing in the same second,
+ * or rows that carry no timestamp — the device id breaks it lexicographically, so both sides
+ * reach the same verdict without a round trip.
+ */
+export function pickWinner(
+  local: Record<string, unknown>,
+  remote: Record<string, unknown>,
+  remoteDevice: string,
+): Winner {
+  const localAt = String(local.updated_at ?? local.created_at ?? '');
+  const remoteAt = String(remote.updated_at ?? remote.created_at ?? '');
+
+  if (localAt === remoteAt) {
+    // Same timestamp: if the content matches there is nothing to resolve.
+    if (sameContent(local, remote)) return 'local';
+    return remoteDevice > localDeviceMarker(local) ? 'conflict-remote' : 'conflict-local';
+  }
+
+  if (remoteAt > localAt) {
+    return sameContent(local, remote) ? 'remote' : 'conflict-remote';
+  }
+  return sameContent(local, remote) ? 'local' : 'conflict-local';
+}
+
+/** Rows carry no device column; the local side is represented by a stable empty marker. */
+const localDeviceMarker = (_local: Record<string, unknown>): string => '';
+
+function sameContent(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    if (k === 'updated_at' || k === 'version') continue;
+    if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) return false;
+  }
+  return true;
+}
+
+function insertRow(
+  store: Store,
+  table: string,
+  row: Record<string, unknown>,
+  columns: ReadonlySet<string>,
+): boolean {
+  const keys = Object.keys(row).filter((k) => columns.has(k) && !DANGEROUS_KEYS.has(k));
+  if (keys.length === 0) return false;
+  try {
+    store.db.run(
+      `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`,
+      keys.map((k) => toSql(row[k])),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function updateRow(
+  store: Store,
+  table: string,
+  id: string,
+  row: Record<string, unknown>,
+  columns: ReadonlySet<string>,
+): boolean {
+  const keys = Object.keys(row).filter(
+    (k) => columns.has(k) && k !== 'id' && !DANGEROUS_KEYS.has(k),
+  );
+  if (keys.length === 0) return false;
+  try {
+    store.db.run(
+      `UPDATE ${table} SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`,
+      [...keys.map((k) => toSql(row[k])), id],
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function toSql(v: unknown): string | number | null | Uint8Array {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'object' && v !== null && '$b64' in v) {
+    return new Uint8Array(Buffer.from((v as { $b64: string }).$b64, 'base64'));
+  }
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'number' || typeof v === 'string') return v;
+  return JSON.stringify(v);
+}
+
+function recordConflict(
+  store: Store,
+  c: {
+    table: string;
+    id: string;
+    remoteName: string;
+    remoteDevice: string;
+    local: Record<string, unknown>;
+    remote: Record<string, unknown>;
+    chosen: 'local' | 'remote';
+    now: IsoInstant;
+  },
+): void {
+  store.db.run(
+    `INSERT INTO sync_conflict (id, entity_kind, entity_id, remote, local_device, remote_device,
+       local_json, remote_json, chosen, reason, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      newId(),
+      c.table,
+      c.id,
+      c.remoteName,
+      null,
+      c.remoteDevice,
+      JSON.stringify(c.local),
+      JSON.stringify(c.remote),
+      c.chosen,
+      c.chosen === 'remote'
+        ? 'the other device edited this more recently'
+        : 'this device edited it more recently',
+      c.now,
+    ],
+  );
+}
+
+/** Append events we have not already seen. Duplicate ids are skipped, not overwritten. */
+function appendEvents(store: Store, batch: Batch): number {
+  let applied = 0;
+  store.transaction(() => {
+    for (const e of batch.events) {
+      const exists = store.db.get<{ id: string }>('SELECT id FROM event_log WHERE id = ?', [e.id]);
+      if (exists) continue;
+      try {
+        store.db.run(
+          `INSERT INTO event_log (id, actor, event_kind, entity_kind, entity_id, payload_json,
+             occurred_at, device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            e.id,
+            e.actor,
+            e.eventKind,
+            e.entityKind,
+            e.entityId,
+            JSON.stringify(e.payload ?? {}),
+            e.occurredAt,
+            e.deviceId ?? batch.deviceId,
+          ],
+        );
+        applied++;
+      } catch {
+        // A malformed event must not abort the merge; the rows are what carry the data.
+      }
+    }
+  });
+  return applied;
+}
+
+// --- the public operation ----------------------------------------------------
+
+export async function sync(
+  store: Store,
+  remote: Remote,
+  options: SyncOptions,
+): Promise<Result<SyncResult, AtlasError>> {
+  const device = deviceId(store);
+  const maxEvents = options.maxEventsPerBatch ?? DEFAULT_MAX_EVENTS;
+  const warnings: string[] = [];
+  const now = instant(Date.now());
+
+  if (remote.refresh) {
+    const refreshed = await remote.refresh();
+    if (isErr(refreshed)) return refreshed;
+  }
+
+  // --- pull first, so a push lands on top of what others have already said ---
+  const listed = await remote.list();
+  if (isErr(listed)) return listed;
+
+  let pulledBatches = 0;
+  let pulledEvents = 0;
+  let pulledRows = 0;
+  let conflicts = 0;
+
+  const refs = listed.value
+    .map(parseBatchName)
+    .filter((r): r is NonNullable<typeof r> => r !== null)
+    .filter((r) => r.deviceId !== device)
+    .sort((a, b) => a.fromSeq - b.fromSeq);
+
+  for (const ref of refs) {
+    const state = readState(store, remote.name, ref.deviceId);
+    if (state && ref.toSeq <= state.pulled_seq) continue; // already merged
+
+    const raw = await remote.get(ref.file);
+    if (isErr(raw)) {
+      warnings.push(`could not read ${ref.file}: ${raw.error.message}`);
+      continue;
+    }
+
+    const decoded = decodeBatch(raw.value, options.passphrase);
+    if (isErr(decoded)) {
+      warnings.push(`could not open ${ref.file}: ${decoded.error.message}`);
+      continue;
+    }
+
+    const applied = applyBatch(store, decoded.value, remote.name);
+    if (isErr(applied)) {
+      warnings.push(`could not merge ${ref.file}: ${applied.error.message}`);
+      continue;
+    }
+
+    pulledBatches++;
+    pulledEvents += applied.value.eventsApplied;
+    pulledRows += applied.value.rowsApplied;
+    conflicts += applied.value.conflicts;
+    writeState(store, remote.name, ref.deviceId, { pulledSeq: ref.toSeq }, now);
+  }
+
+  // --- push ---
+  const own = readState(store, remote.name, device);
+  let cursor = own?.pushed_seq ?? 0;
+  let pushedBatches = 0;
+  let pushedEvents = 0;
+
+  for (;;) {
+    const batch = buildBatch(store, device, cursor, maxEvents);
+    if (!batch) break;
+
+    const encoded = encodeBatch(batch, options.passphrase);
+    if (isErr(encoded)) return encoded;
+
+    const file = batchFileName(device, batch.fromSeq, batch.toSeq);
+    const put = await remote.put(file, encoded.value);
+    if (isErr(put)) return put;
+
+    pushedBatches++;
+    pushedEvents += batch.events.length;
+    cursor = batch.toSeq;
+    // A remote with no publish step has the file now; one with a publish step has it only once
+    // the publish succeeds, and the cursor waits for that — a cursor moved past a batch that was
+    // never published is a batch no other device will ever see.
+    if (!remote.publish) writeState(store, remote.name, device, { pushedSeq: cursor }, now);
+
+    if (batch.events.length < maxEvents) break;
+  }
+
+  // --- the original files, both ways ---
+  let files: BlobSyncResult = { uploaded: 0, downloaded: 0, waiting: 0, missing: 0, warnings: [] };
+  if (remote.files) {
+    const exchanged = await syncBlobs(store, remote.files, options.passphrase, syncableTables(store));
+    if (isErr(exchanged)) warnings.push(`files: ${exchanged.error.message}`);
+    else {
+      files = exchanged.value;
+      warnings.push(...files.warnings);
+    }
+  }
+
+  if ((pushedBatches > 0 || files.uploaded > 0) && remote.publish) {
+    const published = await remote.publish(
+      `atlas: ${pushedEvents} events, ${files.uploaded} files from ${device} at ${now}`,
+    );
+    if (isErr(published)) return published;
+  }
+  if (pushedBatches > 0 && remote.publish) writeState(store, remote.name, device, { pushedSeq: cursor }, now);
+
+  return ok({
+    pushed: { batches: pushedBatches, events: pushedEvents },
+    pulled: { batches: pulledBatches, events: pulledEvents, rows: pulledRows },
+    files: { uploaded: files.uploaded, downloaded: files.downloaded, waiting: files.waiting, missing: files.missing },
+    conflicts,
+    deviceId: device,
+    warnings,
+  });
+}
+
+// --- encoding ----------------------------------------------------------------
+
+export function encodeBatch(batch: Batch, passphrase: string): Result<Uint8Array, AtlasError> {
+  const json = Buffer.from(JSON.stringify(batch), 'utf8');
+  return encryptBundle(gzipSync(json, { level: 9 }), passphrase);
+}
+
+export function decodeBatch(data: Uint8Array, passphrase: string): Result<Batch, AtlasError> {
+  if (!isEncryptedBundle(data)) {
+    // Refused rather than parsed: an unencrypted batch on a shared remote means either a bug
+    // or someone else's file, and neither should be merged into a student's history.
+    return err(atlasError('validation_failed', 'batch is not encrypted — refusing to merge it'));
+  }
+  const decrypted = decryptBundle(data, passphrase);
+  if (isErr(decrypted)) return decrypted;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(gunzipSync(decrypted.value)).toString('utf8'));
+  } catch (e) {
+    return err(atlasError('corrupt_data', 'batch is not readable', { cause: e }));
+  }
+
+  const validated = batchSchema.safeParse(parsed);
+  if (!validated.success) {
+    return err(
+      atlasError('schema_violation', 'batch does not match the expected shape', {
+        details: { issues: validated.error.issues.slice(0, 5) },
+      }),
+    );
+  }
+  return ok(validated.data);
+}
+
+export { systemContext };

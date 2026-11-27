@@ -1,0 +1,543 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api, ApiError, type Course, type DocumentRole, type DocumentRow } from '../api.ts';
+import { Card, Empty, Pill } from '../ui.tsx';
+import { titleCase } from '../ui.tsx';
+import { Intake } from './Intake.tsx';
+import { Reader } from '../reader.tsx';
+import { CardEditor } from '../card-editor.tsx';
+import type { CardDraft } from '../api.ts';
+import { Import } from './Import.tsx';
+
+/**
+ * Everything the student has put into ATLAS, in one place, and the one place to add more.
+ *
+ * Files came in four ways — Add anything, Import to a course, the photo pile, a course's own drop
+ * box — and each screen showed only its own. Here every file is listed under its course with what
+ * it is, how it came in, and whether it is a second copy of something already here, so "did I
+ * already upload Linear's notes?" has an answer at a glance. Adding goes through the same door:
+ * the core turns away a file it already has, whichever way it is sent.
+ */
+
+const ROLES: { value: DocumentRole; label: string }[] = [
+  { value: 'lecturer_notes', label: "Lecturer's notes" },
+  { value: 'book', label: 'The book' },
+  { value: 'past_paper', label: 'Past paper' },
+  { value: 'student_notes', label: 'My notes' },
+  { value: 'other', label: 'Other' },
+];
+const roleLabel = (role: DocumentRole | null | undefined): string => ROLES.find((r) => r.value === role)?.label ?? 'Not said';
+
+type Kind = DocumentRole | 'auto' | 'photos';
+type Tab = 'files' | 'smart' | 'reading';
+
+const kb = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+const courseName = (c: Course | undefined): string => (c ? (c.code ? `${c.code} · ${titleCase(c.title)}` : titleCase(c.title)) : 'No course');
+
+interface Outcome {
+  readonly filename: string;
+  readonly ok: boolean;
+  readonly text: string;
+}
+
+export function Library({
+  notify, refresh, open,
+}: {
+  notify: (text: string, danger?: boolean) => void;
+  refresh: () => Promise<void>;
+  /** A file to open at once — from the search box — at a page when one was found. */
+  open?: { id: string; page: number | null; n: number };
+}) {
+  const [tab, setTab] = useState<Tab>('files');
+  const [documents, setDocuments] = useState<DocumentRow[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      const [docs, list] = await Promise.all([api.documents(), api.courses()]);
+      setDocuments(docs);
+      setCourses(list.filter((c) => !c.archived));
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    } finally {
+      setLoading(false);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <div className="grid" style={{ gap: 14 }}>
+      <div className="row wrap" style={{ gap: 6 }}>
+        <h2 style={{ margin: 0 }}>Library</h2>
+        <div className="spacer" />
+        <button className={`btn small${tab === 'files' ? ' primary' : ''}`} onClick={() => setTab('files')}>Files &amp; adding</button>
+        <button className={`btn small${tab === 'smart' ? ' primary' : ''}`} title="A web address, a programme page, a course page — ATLAS works out what it is" onClick={() => setTab('smart')}>From a link or a programme</button>
+        <button className={`btn small${tab === 'reading' ? ' primary' : ''}`} title="What was read out of each file, page reading, and where sources disagree" onClick={() => setTab('reading')}>Reading &amp; disagreements</button>
+      </div>
+      {tab === 'files' && <Files documents={documents} courses={courses} loading={loading} load={load} notify={notify} refresh={refresh} {...(open ? { open } : {})} />}
+      {tab === 'smart' && <Intake notify={notify} refresh={() => void refresh().then(load)} />}
+      {tab === 'reading' && <Import notify={notify} refresh={refresh} />}
+    </div>
+  );
+}
+
+/**
+ * A file, opened: the same reader Study uses — page or scroll, zoom, find, the arrow keys — over
+ * the whole window. What is selected or clipped is put on the clipboard, ready to paste into any
+ * note. Esc or ✕ closes it, and it opens again where it was left.
+ */
+function Viewer({
+  documents,
+  open,
+  onClose,
+  notify,
+}: {
+  documents: DocumentRow[];
+  open: DocumentRow;
+  onClose: () => void;
+  notify: (text: string, danger?: boolean) => void;
+}) {
+  const [reading, setReading] = useState<DocumentRow>(open);
+  const [cardDraft, setCardDraft] = useState<CardDraft | null>(null);
+  const pageKey = (id: string): string => `atlas.library.page.${id}`;
+  const lastPage = (id: string): number => {
+    try {
+      const n = Number(localStorage.getItem(pageKey(id)));
+      return Number.isInteger(n) && n >= 1 ? n : 1;
+    } catch {
+      return 1;
+    }
+  };
+  const [page, setPageState] = useState(() => lastPage(open.id));
+  const setPage = (n: number) => {
+    setPageState(n);
+    try {
+      localStorage.setItem(pageKey(reading.id), String(n));
+    } catch {
+      // not remembered
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // A card being made over the page is closed first, on its own.
+      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement) && !document.querySelector('.card-editor')) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const copy = async (text: string, said: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(said);
+    } catch {
+      notify('The clipboard would not take it.', true);
+    }
+  };
+
+  return (
+    <div className="library-viewer" role="dialog" aria-label={reading.filename}>
+      <div className="library-viewer-bar">
+        <strong className="library-name">{reading.filename}</strong>
+        <span className="small muted">{roleLabel(reading.role)}</span>
+        <div className="spacer" />
+        <button className="btn small" title="Close (Esc)" onClick={onClose}>✕ Close</button>
+      </div>
+      <div className="library-viewer-body">
+        <Reader
+          documents={documents}
+          reading={reading}
+          setReading={(d) => {
+            if (!d) {
+              onClose();
+              return;
+            }
+            setReading(d);
+            setPageState(lastPage(d.id));
+          }}
+          page={page}
+          setPage={setPage}
+          onQuote={(quote) => void copy(`> ${quote.replace(/\n+/g, '\n> ')}`, 'Copied — paste it into any note.')}
+          onClip={(assetId) => void copy(`![clip](${api.clipUrl(assetId)})`, 'Clip copied — paste it into any note and it appears as the picture.')}
+          notify={notify}
+          fail={(e) => notify(e instanceof ApiError ? e.message : String(e), true)}
+          onCard={(made) =>
+            setCardDraft({
+              back: made.kind === 'clip' ? `![clip](${api.clipUrl(made.mediaAssetId)})` : made.text,
+              origin: made.kind === 'clip' ? 'clip' : 'quote',
+              courseId: reading.courseId,
+              sourceDocumentId: made.documentId,
+              sourcePage: made.page,
+            })
+          }
+        />
+      </div>
+      {cardDraft && (
+        <CardEditor draft={cardDraft} onClose={() => setCardDraft(null)} onSaved={() => notify('Card added — it is in Cards.')} notify={notify} />
+      )}
+    </div>
+  );
+}
+
+function Files({
+  documents,
+  courses,
+  loading,
+  load,
+  notify,
+  refresh,
+  open,
+}: {
+  documents: DocumentRow[];
+  courses: Course[];
+  loading: boolean;
+  load: () => Promise<void>;
+  notify: (text: string, danger?: boolean) => void;
+  refresh: () => void | Promise<void>;
+  open?: { id: string; page: number | null; n: number };
+}) {
+  const [courseFor, setCourseFor] = useState<string>('auto');
+  const [kind, setKind] = useState<Kind>('auto');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [outcomes, setOutcomes] = useState<Outcome[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const [query, setQuery] = useState('');
+  const [showCourse, setShowCourse] = useState<string>('all');
+  const [showRole, setShowRole] = useState<string>('all');
+  const [problemsOnly, setProblemsOnly] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const [viewing, setViewing] = useState<DocumentRow | null>(null);
+  // Asked for from the search box: open that file, at the page the words were found on.
+  const openedFor = useRef(0);
+  useEffect(() => {
+    if (!open || openedFor.current === open.n) return;
+    const doc = documents.find((d) => d.id === open.id);
+    if (!doc) return;
+    openedFor.current = open.n;
+    if (open.page !== null) {
+      try {
+        localStorage.setItem(`atlas.library.page.${doc.id}`, String(open.page));
+      } catch {
+        // it opens where it was left instead
+      }
+    }
+    setViewing(null);
+    window.setTimeout(() => setViewing(doc), 0);
+  }, [open, documents]);
+
+  const byId = useMemo(() => new Map(documents.map((d) => [d.id, d])), [documents]);
+  const courseById = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
+
+  /** Why a file needs a look, if it does. */
+  const problems = useCallback(
+    (d: DocumentRow): string[] => {
+      const out: string[] = [];
+      if (d.sameFileAs) out.push(`the same file as “${byId.get(d.sameFileAs)?.filename ?? 'another'}”`);
+      if (documents.some((o) => o.id !== d.id && o.courseId === d.courseId && o.filename === d.filename && o.createdAt > d.createdAt)) out.push('an older copy — a newer one has the same name');
+      if (d.state === 'failed') out.push('could not be read');
+      if (!d.courseId) out.push('not under a course');
+      else if (!d.role && !d.fromPhotos) out.push('what it is not said');
+      return out;
+    },
+    [byId, documents],
+  );
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase('tr');
+    return documents.filter((d) => {
+      if (showCourse !== 'all' && (showCourse === 'none' ? d.courseId !== null : d.courseId !== showCourse)) return false;
+      if (showRole !== 'all' && (showRole === 'none' ? d.role !== null : d.role !== showRole)) return false;
+      if (q && !d.filename.toLocaleLowerCase('tr').includes(q)) return false;
+      if (problemsOnly && problems(d).length === 0) return false;
+      return true;
+    });
+  }, [documents, problems, problemsOnly, query, showCourse, showRole]);
+
+  const groups = useMemo(() => {
+    const order = [...courses.map((c) => c.id), null];
+    return order
+      .map((id) => ({ id, course: id ? courseById.get(id) : undefined, docs: shown.filter((d) => d.courseId === id) }))
+      .filter((g) => g.docs.length > 0);
+  }, [courseById, courses, shown]);
+
+  const problemCount = documents.filter((d) => problems(d).length > 0).length;
+
+  // --- adding -----------------------------------------------------------------------------------
+
+  const add = async (files: FileList | File[] | null) => {
+    const list = files ? [...files] : [];
+    if (list.length === 0) return;
+    const results: Outcome[] = [];
+    const roleToSet = kind !== 'auto' && kind !== 'photos' ? kind : null;
+    try {
+      if (kind === 'photos') {
+        setBusy(`Storing ${list.length} file${list.length === 1 ? '' : 's'}…`);
+        const batch = await api.uploadCaptures(list);
+        for (const f of batch.files) {
+          if (f.outcome === 'queued' && f.captureId && courseFor !== 'auto' && courseFor !== 'none') {
+            await api.assignCapture(f.captureId, courseFor).catch(() => undefined);
+          }
+          results.push({ filename: f.filename, ok: f.outcome === 'queued', text: f.outcome === 'queued' ? 'stored; read and filed in the background' : (f.why ?? f.outcome) });
+        }
+      } else {
+        for (const file of list) {
+          setBusy(`Reading ${file.name}…`);
+          try {
+            let documentId: string | null = null;
+            let text = '';
+            if (courseFor === 'auto') {
+              const r = await api.intakeFile(file);
+              documentId = r.documentId;
+              text = r.courseTitle ? `filed under ${r.courseTitle}` : r.reason;
+            } else {
+              const r = await api.importDocument(file, courseFor === 'none' ? null : courseFor);
+              documentId = r.ingest.documentId;
+              text = `added${courseFor === 'none' ? '' : ` to ${courseName(courseById.get(courseFor))}`}`;
+            }
+            if (documentId && roleToSet) {
+              await api.setDocumentRole(documentId, roleToSet);
+              text += ` as ${roleLabel(roleToSet).toLowerCase()}`;
+            }
+            results.push({ filename: file.name, ok: true, text });
+          } catch (e) {
+            results.push({ filename: file.name, ok: false, text: e instanceof ApiError ? e.message : String(e) });
+          }
+        }
+      }
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    } finally {
+      setBusy(null);
+      setOutcomes(results);
+      await load();
+      void refresh();
+    }
+  };
+
+  const act = async (work: () => Promise<unknown>, done?: string) => {
+    try {
+      await work();
+      if (done) notify(done);
+      await load();
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    }
+  };
+
+  return (
+    <>
+      {viewing && <Viewer documents={documents} open={viewing} onClose={() => setViewing(null)} notify={notify} />}
+      <Card title="Add files">
+        <div className="row wrap" style={{ gap: 10, marginBottom: 10 }}>
+          <label className="small">
+            Course{' '}
+            <select className="input" style={{ width: 'auto' }} value={courseFor} onChange={(e) => setCourseFor(e.target.value)}>
+              <option value="auto">Let ATLAS work it out</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>{courseName(c)}</option>
+              ))}
+              <option value="none">No course</option>
+            </select>
+          </label>
+          <label className="small">
+            What it is{' '}
+            <select className="input" style={{ width: 'auto' }} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+              <option value="auto">Let ATLAS work it out</option>
+              {ROLES.map((r) => (
+                <option key={r.value} value={r.value}>{r.label}</option>
+              ))}
+              <option value="photos">Photos of class notes / the board</option>
+            </select>
+          </label>
+        </div>
+        <div
+          className={`dropzone${dragging ? ' over' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            void add(e.dataTransfer.files);
+          }}
+          onClick={() => inputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click();
+          }}
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            hidden
+            multiple
+            accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.zip"
+            onChange={(e) => {
+              void add(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          {busy ? <span>{busy}</span> : (
+            <>
+              <strong>Drop files here, or click to choose</strong>
+              <span className="small muted">A file already in the library is not added twice — you are told where it is.</span>
+            </>
+          )}
+        </div>
+        {outcomes.length > 0 && (
+          <div className="list" style={{ marginTop: 10 }}>
+            {outcomes.map((o, i) => (
+              <div key={i} className="list-row small">
+                <span>{o.filename}</span>
+                <div className="spacer" />
+                <Pill tone={o.ok ? 'ok' : 'warn'}>{o.ok ? 'added' : 'not added'}</Pill>
+                <span className="muted" style={{ maxWidth: '55%' }}>{o.text}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card title={`Your files (${documents.length})`}>
+        <div className="row wrap" style={{ gap: 8, marginBottom: 10 }}>
+          <input className="input" style={{ width: 220 }} placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select className="input" style={{ width: 'auto' }} value={showCourse} onChange={(e) => setShowCourse(e.target.value)}>
+            <option value="all">Every course</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>{courseName(c)}</option>
+            ))}
+            <option value="none">No course</option>
+          </select>
+          <select className="input" style={{ width: 'auto' }} value={showRole} onChange={(e) => setShowRole(e.target.value)}>
+            <option value="all">Every kind</option>
+            {ROLES.map((r) => (
+              <option key={r.value} value={r.value}>{r.label}</option>
+            ))}
+            <option value="none">Not said</option>
+          </select>
+          <label className="small row" style={{ gap: 4 }}>
+            <input type="checkbox" checked={problemsOnly} onChange={(e) => setProblemsOnly(e.target.checked)} />
+            Only ones needing a look {problemCount > 0 && <Pill tone="warn">{problemCount}</Pill>}
+          </label>
+        </div>
+
+        {/* At a glance: every course and what it holds. */}
+        <div className="library-summary">
+          {[...courses, undefined].map((c) => {
+            const docs = documents.filter((d) => d.courseId === (c?.id ?? null));
+            if (docs.length === 0 && !c) return null;
+            const counts = ROLES.map((r) => [r.label, docs.filter((d) => d.role === r.value).length] as const).filter(([, n]) => n > 0);
+            const photos = docs.filter((d) => d.fromPhotos && !d.role).length;
+            return (
+              <button key={c?.id ?? 'none'} className={`library-chip${showCourse === (c?.id ?? 'none') ? ' on' : ''}`} onClick={() => setShowCourse(showCourse === (c?.id ?? 'none') ? 'all' : (c?.id ?? 'none'))}>
+                <strong>{c?.code ?? c?.title ?? 'No course'}</strong>
+                {c?.code && <span className="library-chip-title">{titleCase(c.title)}</span>}
+                <span>{docs.length === 0 ? 'nothing yet' : `${docs.length} file${docs.length === 1 ? '' : 's'}`}</span>
+                {counts.length > 0 && <span className="muted">{counts.map(([l, n]) => `${n} ${l.toLowerCase()}`).join(' · ')}</span>}
+                {photos > 0 && <span className="muted">{photos} class photo{photos === 1 ? '' : 's'}</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {loading ? <Empty>Loading…</Empty> : groups.length === 0 ? <Empty>{documents.length === 0 ? 'Nothing added yet.' : 'Nothing matches.'}</Empty> : (
+          groups.map((g) => {
+            const key = g.id ?? 'none';
+            const isFolded = folded.has(key);
+            return (
+              <div key={key} className="library-group">
+                <button
+                  className="library-group-head"
+                  onClick={() => setFolded((f) => {
+                    const next = new Set(f);
+                    if (next.has(key)) next.delete(key);
+                    else next.add(key);
+                    return next;
+                  })}
+                >
+                  {isFolded ? '▸' : '▾'} {courseName(g.course)} <span className="muted">· {g.docs.length}</span>
+                </button>
+                {!isFolded && (
+                  <div className="list">
+                    {g.docs.map((d) => {
+                      const issues = problems(d);
+                      return (
+                        <div key={d.id} className="list-row library-row">
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <button className="library-name library-open" title="Open it" onClick={() => setViewing(d)}>{d.filename}</button>
+                            <div className="small muted">
+                              {d.pageCount !== null ? `${d.pageCount} pages · ` : ''}{kb(d.byteSize)} · added {new Date(d.createdAt).toLocaleDateString()}
+                              {d.fromPhotos ? ' · came in with the class photos' : ''}
+                              {d.state === 'needs_review' ? ' · scanned: its pages are read in the background' : ''}
+                            </div>
+                            {issues.length > 0 && (
+                              <div className="row wrap" style={{ gap: 4, marginTop: 4 }}>
+                                {issues.map((i) => <Pill key={i} tone="warn">{i}</Pill>)}
+                              </div>
+                            )}
+                          </div>
+                          <select
+                            className="input"
+                            style={{ width: 'auto' }}
+                            title="What this is to its course"
+                            value={d.role ?? ''}
+                            onChange={(e) => void act(() => api.setDocumentRole(d.id, (e.target.value || null) as DocumentRole | null))}
+                          >
+                            <option value="">Not said</option>
+                            {ROLES.map((r) => (
+                              <option key={r.value} value={r.value}>{r.label}</option>
+                            ))}
+                          </select>
+                          <select
+                            className="input"
+                            style={{ width: 'auto', maxWidth: 170 }}
+                            title="Move it to another course"
+                            value={d.courseId ?? ''}
+                            onChange={(e) => void act(() => api.moveDocument(d.id, e.target.value || null), `${d.filename} moved.`)}
+                          >
+                            {courses.map((c) => (
+                              <option key={c.id} value={c.id}>{courseName(c)}</option>
+                            ))}
+                            <option value="">No course</option>
+                          </select>
+                          {d.state === 'failed' && <Pill tone="danger">failed</Pill>}
+                          {d.state !== 'failed' && (
+                            <button className="btn sm" onClick={() => setViewing(d)}>Open</button>
+                          )}
+                          <button
+                            className={`btn sm ${removing === d.id ? 'danger' : 'ghost'}`}
+                            title="Removes the file from ATLAS everywhere: Study, the reader and the topics stop using it."
+                            onClick={() => {
+                              if (removing !== d.id) {
+                                setRemoving(d.id);
+                                return;
+                              }
+                              setRemoving(null);
+                              void act(() => api.removeDocument(d.id), `${d.filename} removed.`);
+                            }}
+                          >
+                            {removing === d.id ? 'Remove it?' : 'Remove'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </Card>
+    </>
+  );
+}

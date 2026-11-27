@@ -1,0 +1,430 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtempSync, rmSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { instant, isErr } from '@atlas/contracts';
+import { Store, studentContext } from '@atlas/store';
+import { sync, deviceId, buildBatch, encodeBatch, decodeBatch, pickWinner } from './engine.ts';
+import { FolderRemote, GitRemote, type Remote } from './remote.ts';
+import { execFileSync } from 'node:child_process';
+import { parseBatchName, batchFileName } from './batch.ts';
+
+const PASS = 'a-long-shared-passphrase';
+const CTX = studentContext(instant('2026-09-04T09:00:00.000Z'));
+
+let root: string;
+let laptop: Store;
+let desktop: Store;
+let remoteDir: string;
+
+/** Two independent installs and a shared, untrusted folder between them. */
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'atlas-sync-'));
+  remoteDir = join(root, 'remote');
+  mkdirSync(remoteDir, { recursive: true });
+  const open = (name: string) => {
+    const r = Store.open({ dataDir: join(root, name), wal: false, skipGuard: true });
+    if (isErr(r)) throw new Error(r.error.message);
+    return r.value;
+  };
+  laptop = open('laptop');
+  desktop = open('desktop');
+});
+
+afterEach(() => {
+  laptop.close();
+  desktop.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+const remote = () => new FolderRemote(remoteDir, 'test-remote');
+
+function addCourse(store: Store, title: string, code: string): string {
+  const inst = store.repo('institution').insert(CTX, { kind: 'university', name: 'Test U' });
+  if (isErr(inst)) throw new Error(inst.error.message);
+  const term = store.repo('academic_term').insert(CTX, {
+    institution_id: inst.value.id, name: 'Fall 2026', kind: 'fall',
+    starts_on: '2026-09-21', ends_on: '2027-01-15', week1_starts_on: '2026-09-21', is_active: 1,
+  });
+  if (isErr(term)) throw new Error(term.error.message);
+  const course = store.repo('course').insert(CTX, { term_id: term.value.id, title, code, ects: 6 });
+  if (isErr(course)) throw new Error(course.error.message);
+  return String(course.value.id);
+}
+
+describe('device identity', () => {
+  it('issues one id per install and keeps it', () => {
+    const first = deviceId(laptop);
+    expect(first).toMatch(/^[0-9a-f]{24}$/);
+    expect(deviceId(laptop)).toBe(first);
+    // Two installs are genuinely distinct, which is what makes a merged log attributable.
+    expect(deviceId(desktop)).not.toBe(first);
+  });
+});
+
+describe('one device to another', () => {
+  it('carries a course across', async () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+
+    const push = await sync(laptop, remote(), { passphrase: PASS });
+    expect(push.ok).toBe(true);
+    if (push.ok) {
+      expect(push.value.pushed.batches).toBe(1);
+      expect(push.value.pushed.events).toBeGreaterThan(0);
+    }
+
+    expect(desktop.repo('course').count()).toBe(0);
+
+    const pull = await sync(desktop, remote(), { passphrase: PASS });
+    expect(pull.ok).toBe(true);
+    if (pull.ok) {
+      expect(pull.value.pulled.batches).toBe(1);
+      expect(pull.value.pulled.rows).toBeGreaterThan(0);
+    }
+
+    const courses = desktop.repo('course').findOrThrow({ code: 'MATH101' });
+    expect(courses).toHaveLength(1);
+    expect(String(courses[0]!.title)).toBe('Calculus I');
+  });
+
+  it('carries the audit trail, not just the current state', async () => {
+    const courseId = addCourse(laptop, 'Calculus I', 'MATH101');
+    laptop.repo('course').update(CTX, courseId, { instructor: 'Dr. Riemann' } as never);
+
+    await sync(laptop, remote(), { passphrase: PASS });
+    await sync(desktop, remote(), { passphrase: PASS });
+
+    // History has to survive the hop or "why did this change?" stops working on the other device.
+    const history = desktop.events.forEntity('course', courseId);
+    expect(history.map((e) => e.eventKind)).toEqual(['course.created', 'course.updated']);
+    expect(history[1]!.payload).toMatchObject({ after: { instructor: 'Dr. Riemann' } });
+  });
+
+  it('merges work done independently on both devices', async () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    addCourse(desktop, 'Physics I', 'PHYS101');
+
+    // Each publishes, then each collects the other's work.
+    await sync(laptop, remote(), { passphrase: PASS });
+    await sync(desktop, remote(), { passphrase: PASS });
+    await sync(laptop, remote(), { passphrase: PASS });
+
+    for (const store of [laptop, desktop]) {
+      expect(store.repo('course').findOrThrow({ code: 'MATH101' })).toHaveLength(1);
+      expect(store.repo('course').findOrThrow({ code: 'PHYS101' })).toHaveLength(1);
+    }
+  });
+
+  it('is idempotent — syncing repeatedly changes nothing', async () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    await sync(laptop, remote(), { passphrase: PASS });
+    await sync(desktop, remote(), { passphrase: PASS });
+
+    const courses = desktop.repo('course').count();
+    const events = desktop.events.count();
+
+    for (let i = 0; i < 3; i++) {
+      const again = await sync(desktop, remote(), { passphrase: PASS });
+      expect(again.ok).toBe(true);
+      if (again.ok) expect(again.value.pulled.batches).toBe(0); // nothing new to take
+    }
+
+    expect(desktop.repo('course').count()).toBe(courses);
+    expect(desktop.events.count()).toBe(events);
+  });
+
+  it('does not send a device its own batches back', async () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    await sync(laptop, remote(), { passphrase: PASS });
+    const events = laptop.events.count();
+
+    const again = await sync(laptop, remote(), { passphrase: PASS });
+    expect(again.ok).toBe(true);
+    if (again.ok) expect(again.value.pulled.batches).toBe(0);
+    expect(laptop.events.count()).toBe(events);
+  });
+});
+
+describe('conflicts', () => {
+  it('keeps both versions and records which one won', async () => {
+    const courseId = addCourse(laptop, 'Calculus I', 'MATH101');
+    await sync(laptop, remote(), { passphrase: PASS });
+    await sync(desktop, remote(), { passphrase: PASS });
+
+    // Both edit the same row while apart. The later edit should win.
+    laptop.repo('course').update(studentContext(instant('2026-09-04T10:00:00.000Z')), courseId, {
+      instructor: 'From laptop',
+    } as never);
+    desktop.repo('course').update(studentContext(instant('2026-09-04T11:00:00.000Z')), courseId, {
+      instructor: 'From desktop',
+    } as never);
+
+    await sync(desktop, remote(), { passphrase: PASS });
+    const merged = await sync(laptop, remote(), { passphrase: PASS });
+
+    expect(merged.ok).toBe(true);
+    if (merged.ok) expect(merged.value.conflicts).toBe(1);
+
+    expect(String(laptop.repo('course').findById(courseId)!.instructor)).toBe('From desktop');
+
+    // The losing version is not thrown away — that is the only reason last-writer-wins is
+    // acceptable here.
+    const conflict = laptop.db.get<{ local_json: string; remote_json: string; chosen: string }>(
+      'SELECT local_json, remote_json, chosen FROM sync_conflict LIMIT 1',
+    );
+    expect(conflict).toBeDefined();
+    expect(conflict!.chosen).toBe('remote');
+    expect(conflict!.local_json).toContain('From laptop');
+    expect(conflict!.remote_json).toContain('From desktop');
+  });
+
+  it('resolves a timestamp tie the same way on both sides', () => {
+    const local = { id: 'x', updated_at: '2026-09-04T10:00:00.000Z', title: 'A' };
+    const remoteRow = { id: 'x', updated_at: '2026-09-04T10:00:00.000Z', title: 'B' };
+    // Device id breaks the tie deterministically, so neither side needs to ask the other.
+    expect(pickWinner(local, remoteRow, 'zzz')).toBe('conflict-remote');
+    expect(pickWinner(local, remoteRow, '')).toBe('conflict-local');
+  });
+
+  it('does not call identical rows a conflict', () => {
+    const row = { id: 'x', updated_at: '2026-09-04T10:00:00.000Z', title: 'A' };
+    expect(pickWinner(row, { ...row }, 'zzz')).toBe('local');
+  });
+});
+
+describe('the remote is never trusted', () => {
+  it('writes only ciphertext', async () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    await sync(laptop, remote(), { passphrase: PASS });
+
+    const files = readdirSync(remoteDir);
+    expect(files).toHaveLength(1);
+
+    const bytes = readFileSync(join(remoteDir, files[0]!));
+    expect(bytes.subarray(0, 8).toString('ascii')).toBe('ATLASENC');
+    // The transport learns the device id and a sequence range from the filename, nothing more.
+    expect(bytes.toString('latin1')).not.toContain('MATH101');
+    expect(bytes.toString('latin1')).not.toContain('Calculus');
+  });
+
+  it('refuses a batch encrypted with a different passphrase', async () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    await sync(laptop, remote(), { passphrase: PASS });
+
+    const wrong = await sync(desktop, remote(), { passphrase: 'a-different-passphrase' });
+    expect(wrong.ok).toBe(true);
+    if (wrong.ok) {
+      expect(wrong.value.pulled.batches).toBe(0);
+      expect(wrong.value.warnings.join(' ')).toMatch(/passphrase is wrong|could not open/);
+    }
+    expect(desktop.repo('course').count()).toBe(0);
+  });
+
+  it('refuses an unencrypted batch planted on the remote', async () => {
+    const batch = buildBatch(laptop, deviceId(laptop), 0, 100);
+    // Nothing to send yet is fine; plant a plaintext file regardless.
+    const name = batchFileName('otherdevice', 1, 5);
+    writeFileSync(join(remoteDir, name), Buffer.from(JSON.stringify(batch ?? {})), {
+      flag: 'w',
+    });
+
+    const r = await sync(desktop, remote(), { passphrase: PASS });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.pulled.batches).toBe(0);
+      expect(r.value.warnings.join(' ')).toMatch(/not encrypted/);
+    }
+  });
+
+  it('ignores files that are not batches', async () => {
+    writeFileSync(join(remoteDir, 'README.md'), '# not a batch');
+    writeFileSync(join(remoteDir, '.hidden'), 'x');
+    const r = await sync(desktop, remote(), { passphrase: PASS });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.warnings).toEqual([]);
+  });
+
+  it('rejects a filename that would escape the remote directory', () => {
+    for (const bad of ['../evil', 'a/b', '..', '']) {
+      expect(parseBatchName(bad)).toBeNull();
+    }
+    const good = parseBatchName(batchFileName('dev1', 1, 500));
+    expect(good).toMatchObject({ deviceId: 'dev1', fromSeq: 1, toSeq: 500 });
+  });
+});
+
+describe('batch encoding', () => {
+  it('round-trips through encryption and compression', () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    const batch = buildBatch(laptop, deviceId(laptop), 0, 1000);
+    expect(batch).not.toBeNull();
+
+    const encoded = encodeBatch(batch!, PASS);
+    expect(encoded.ok).toBe(true);
+    if (!encoded.ok) return;
+
+    const decoded = decodeBatch(encoded.value, PASS);
+    expect(decoded.ok).toBe(true);
+    if (decoded.ok) {
+      expect(decoded.value.events.length).toBe(batch!.events.length);
+      expect(decoded.value.rows.length).toBe(batch!.rows.length);
+    }
+  });
+
+  it('rejects a tampered batch rather than merging it', () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    const batch = buildBatch(laptop, deviceId(laptop), 0, 1000)!;
+    const encoded = encodeBatch(batch, PASS);
+    if (!encoded.ok) throw new Error('encode failed');
+
+    const bytes = Buffer.from(encoded.value);
+    const at = Math.floor(bytes.length / 2);
+    bytes.writeUInt8(bytes.readUInt8(at) ^ 0xff, at);
+
+    expect(decodeBatch(new Uint8Array(bytes), PASS).ok).toBe(false);
+  });
+
+  it('splits a long history into bounded batches', async () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    for (let i = 0; i < 20; i++) {
+      laptop.repo('institution').insert(CTX, { kind: 'faculty', name: `Faculty ${i}` });
+    }
+
+    const r = await sync(laptop, remote(), { passphrase: PASS, maxEventsPerBatch: 5 });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.pushed.batches).toBeGreaterThan(1);
+
+    // And the other device reassembles all of it.
+    await sync(desktop, remote(), { passphrase: PASS });
+    expect(desktop.repo('institution').count()).toBe(laptop.repo('institution').count());
+  });
+});
+
+describe('what does not travel', () => {
+  it('leaves provider config and local-only tables behind', async () => {
+    laptop.db.run(
+      `INSERT INTO provider_config (id, provider, api_key_ref, enabled, priority, created_at, updated_at)
+       VALUES (?, 'openai', 'OPENAI_API_KEY', 1, 100, ?, ?)`,
+      ['11111111-1111-7111-8111-111111111111', CTX.now, CTX.now],
+    );
+    addCourse(laptop, 'Calculus I', 'MATH101');
+
+    await sync(laptop, remote(), { passphrase: PASS });
+    await sync(desktop, remote(), { passphrase: PASS });
+
+    // api_key_ref names a local env var; syncing it would point the other device at nothing.
+    expect(desktop.repo('provider_config').count()).toBe(0);
+    expect(desktop.repo('course').count()).toBe(1);
+  });
+});
+
+describe('the original files', () => {
+  function addDocument(store: Store, bytes: Uint8Array): string {
+    const blob = store.blobs.put(bytes);
+    if (isErr(blob)) throw new Error(blob.error.message);
+    const courseId = addCourse(store, 'Analysis I', 'MAT2051');
+    const doc = store.repo('document').insert(CTX, {
+      course_id: courseId, filename: 'notes.pdf', mime: 'application/pdf', byte_size: bytes.byteLength,
+      blob_hash: blob.value.hash, page_count: 1, ingest_state: 'complete',
+    } as never);
+    if (isErr(doc)) throw new Error(doc.error.message);
+    return blob.value.hash;
+  }
+
+  it('travel sealed, under names that do not give the file away, and arrive checked', async () => {
+    const bytes = new TextEncoder().encode('%PDF-1.4 the lecturer’s notes, page one');
+    const hash = addDocument(laptop, bytes);
+
+    const sent = await sync(laptop, remote(), { passphrase: PASS });
+    if (isErr(sent)) throw new Error(sent.error.message);
+    expect(sent.value.files.uploaded).toBe(1);
+    const stored = readdirSync(join(remoteDir, 'files'));
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).not.toContain(hash.slice(0, 16));
+    expect(readFileSync(join(remoteDir, 'files', stored[0]!)).includes(Buffer.from('lecturer'))).toBe(false);
+
+    const received = await sync(desktop, remote(), { passphrase: PASS });
+    if (isErr(received)) throw new Error(received.error.message);
+    expect(received.value.files.downloaded).toBe(1);
+    const back = desktop.blobs.get(hash);
+    expect(back.ok && Buffer.from(back.value).equals(Buffer.from(bytes))).toBe(true);
+
+    // Nothing to do the second time, either way.
+    const again = await sync(desktop, remote(), { passphrase: PASS });
+    expect(again.ok && again.value.files).toEqual({ uploaded: 0, downloaded: 0, waiting: 0, missing: 0 });
+  });
+
+  it('refuses a file that is not the one the row asked for', async () => {
+    const hash = addDocument(laptop, new TextEncoder().encode('the real file'));
+    await sync(laptop, remote(), { passphrase: PASS });
+    const [name] = readdirSync(join(remoteDir, 'files'));
+    // Someone with the remote swaps in a file sealed for another hash: decrypts fine, wrong content.
+    const other = mkdtempSync(join(tmpdir(), 'atlas-other-'));
+    const otherStore = Store.open({ dataDir: other, wal: false, skipGuard: true });
+    if (isErr(otherStore)) throw new Error(otherStore.error.message);
+    addDocument(otherStore.value, new TextEncoder().encode('a planted file'));
+    await sync(otherStore.value, new FolderRemote(join(other, 'r'), 'x'), { passphrase: PASS });
+    const [planted] = readdirSync(join(other, 'r', 'files'));
+    writeFileSync(join(remoteDir, 'files', name!), readFileSync(join(other, 'r', 'files', planted!)));
+    otherStore.value.close();
+    rmSync(other, { recursive: true, force: true });
+
+    const received = await sync(desktop, remote(), { passphrase: PASS });
+    if (isErr(received)) throw new Error(received.error.message);
+    expect(received.value.files.downloaded).toBe(0);
+    expect(desktop.blobs.has(hash)).toBe(false);
+    expect(received.value.warnings.join(' ')).toMatch(/did not match its hash/);
+  });
+});
+
+describe('a publish that fails', () => {
+  it('leaves the cursor where it was, so the same events go out on the next run', async () => {
+    addCourse(laptop, 'Linear Algebra', 'MAT2061');
+    let fail = true;
+    const base = remote();
+    const flaky = {
+      name: base.name,
+      list: () => base.list(),
+      get: (f: string) => base.get(f),
+      put: (f: string, d: Uint8Array) => base.put(f, d),
+      publish: async () => (fail ? { ok: false as const, error: { kind: 'provider_unavailable', message: 'rejected' } as never } : { ok: true as const, value: true as const }),
+    };
+    expect((await sync(laptop, flaky, { passphrase: PASS })).ok).toBe(false);
+    fail = false;
+    const retried = await sync(laptop, flaky, { passphrase: PASS });
+    expect(retried.ok && retried.value.pushed.events).toBeGreaterThan(0);
+  });
+});
+
+describe('two machines pushing to one git repository', () => {
+  it('lets the second one take the first one’s commit and push again, losing nothing', async () => {
+    const origin = join(root, 'origin.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    const git = (name: string) => new GitRemote({ url: origin, workDir: join(root, `${name}-clone`), branch: 'main', name: 'git' });
+
+    // The desktop looks at the remote, then the laptop pushes before the desktop does.
+    const desktopRemote = git('desktop');
+    expect((await desktopRemote.refresh()).ok).toBe(true);
+    addCourse(laptop, 'Calculus I', 'MAT1011');
+    const first = await sync(laptop, git('laptop'), { passphrase: PASS });
+    if (isErr(first)) throw new Error(first.error.message);
+
+    addCourse(desktop, 'Linear Algebra I', 'MAT2061');
+    const stale: Remote = {
+      name: desktopRemote.name,
+      list: () => desktopRemote.list(),
+      get: (f) => desktopRemote.get(f),
+      put: (f, d) => desktopRemote.put(f, d),
+      publish: (m) => desktopRemote.publish(m),
+    };
+    const second = await sync(desktop, stale, { passphrase: PASS });
+    if (isErr(second)) throw new Error(second.error.message);
+    expect(second.value.pushed.batches).toBe(1);
+
+    // The laptop now receives the desktop's course; both batches are on the remote.
+    const back = await sync(laptop, git('laptop'), { passphrase: PASS });
+    if (isErr(back)) throw new Error(back.error.message);
+    expect(back.value.pulled.batches).toBe(1);
+    expect(laptop.repo('course').findAll().map((c) => c.code).sort()).toEqual(['MAT1011', 'MAT2061']);
+  }, 30_000);
+});

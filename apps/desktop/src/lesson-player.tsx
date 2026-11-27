@@ -1,0 +1,351 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { numberRight, orderRight, shuffled, starsFor, type LessonStep } from '@atlas/kernel/lesson-steps';
+import { MathText } from './math.tsx';
+
+/**
+ * A lesson played one screen at a time — shared by the desk and the phone (which imports this file).
+ *
+ * Every question is answered on the spot: the right option lights up with why; a wrong one says
+ * what it gets wrong and is taken off, and the student tries again. Only the first try counts for
+ * the stars, so a wrong guess costs nothing but a star. A streak of first tries shows as a flame.
+ * Keys: Enter goes on, 1–4 picks an option, ←/→ false/true.
+ */
+
+export interface PlayableLesson {
+  readonly id: string;
+  readonly title: string;
+  readonly hook: string;
+  readonly topic: string;
+  readonly course: string | null;
+  readonly steps: readonly LessonStep[];
+}
+
+export interface LessonResult {
+  readonly firstTry: number;
+  readonly asked: number;
+}
+
+export function LessonPlayer({
+  lesson,
+  onFinish,
+  onClose,
+  saved,
+}: {
+  lesson: PlayableLesson;
+  /** Called once, at the end; what it resolves to (XP, best stars) is shown on the last screen. */
+  onFinish: (result: LessonResult) => Promise<{ xp: number; stars: number } | null>;
+  onClose: () => void;
+  /** Shown under the result when the answer could not reach the desk yet. */
+  saved?: string | null;
+}) {
+  const [index, setIndex] = useState(-1);
+  const [firstTry, setFirstTry] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [done, setDone] = useState<{ xp: number; stars: number } | null>(null);
+  const [finished, setFinished] = useState(false);
+  const steps = lesson.steps;
+  const asked = steps.filter((s) => s.type !== 'explain').length;
+  const step = index >= 0 ? steps[index] : undefined;
+
+  const next = () => {
+    if (index + 1 < steps.length) {
+      setIndex(index + 1);
+      return;
+    }
+    setFinished(true);
+    void onFinish({ firstTry, asked }).then((r) => setDone(r ?? { xp: 0, stars: starsFor(firstTry, asked) }));
+  };
+
+  const answered = (atFirst: boolean) => {
+    if (atFirst) {
+      setFirstTry((n) => n + 1);
+      setStreak((n) => n + 1);
+    } else setStreak(0);
+  };
+
+  if (index === -1) {
+    return (
+      <div className="lp">
+        <div className="lp-top"><button className="lp-x" onClick={onClose} aria-label="Close">✕</button></div>
+        <div className="lp-card lp-intro">
+          <div className="lp-kicker">{lesson.course ? `${lesson.course} · ` : ''}{lesson.topic}</div>
+          <h2 className="lp-title"><MathText text={lesson.title} /></h2>
+          {lesson.hook && <p className="lp-hook"><MathText text={lesson.hook} /></p>}
+          <p className="lp-meta">{steps.length} steps · {asked} questions · about {Math.max(4, Math.round(steps.length * 0.9))} min</p>
+          <Go label="Start" onGo={() => setIndex(0)} />
+        </div>
+      </div>
+    );
+  }
+
+  if (finished) {
+    const stars = done?.stars ?? starsFor(firstTry, asked);
+    return (
+      <div className="lp">
+        <div className="lp-card lp-end">
+          <div className="lp-stars">{[1, 2, 3].map((n) => <span key={n} className={n <= stars ? 'on' : ''} style={{ animationDelay: `${n * 0.18}s` }}>★</span>)}</div>
+          <h2 className="lp-title">{stars === 3 ? 'Nailed it' : stars === 2 ? 'Well done' : 'Done — worth another go'}</h2>
+          <p className="lp-hook">{firstTry} of {asked} right at the first try{done && done.xp > 0 ? ` · +${done.xp} XP` : ''}</p>
+          {saved && <p className="lp-meta">{saved}</p>}
+          <div className="lp-row">
+            <button className="btn" onClick={() => { setIndex(-1); setFirstTry(0); setStreak(0); setDone(null); setFinished(false); }}>Play again</button>
+            <Go label="Back to the path" onGo={onClose} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="lp">
+      <div className="lp-top">
+        <button className="lp-x" onClick={onClose} aria-label="Close">✕</button>
+        <div className="lp-bar"><i style={{ width: `${(index / steps.length) * 100}%` }} /></div>
+        <span className={`lp-streak${streak >= 2 ? ' on' : ''}`}>🔥 {streak}</span>
+      </div>
+      {step && <StepView key={index} step={step} seed={index * 31 + lesson.id.length} onAnswered={answered} onNext={next} />}
+    </div>
+  );
+}
+
+function Go({ label, onGo, disabled }: { label: string; onGo: () => void; disabled?: boolean }) {
+  useEffect(() => {
+    if (disabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || (e.target instanceof HTMLInputElement)) return;
+      e.preventDefault();
+      onGo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onGo, disabled]);
+  return <button className="btn primary lp-go" disabled={disabled} onClick={onGo}>{label}</button>;
+}
+
+function StepView({ step, seed, onAnswered, onNext }: { step: LessonStep; seed: number; onAnswered: (atFirst: boolean) => void; onNext: () => void }) {
+  const [tries, setTries] = useState(0);
+  const [solved, setSolved] = useState(false);
+  const [said, setSaid] = useState<{ tone: 'right' | 'wrong'; text: string } | null>(null);
+
+  const attempt = (right: boolean, reply: string) => {
+    if (solved) return;
+    if (right) {
+      setSolved(true);
+      if (tries === 0) onAnswered(true);
+      setSaid({ tone: 'right', text: reply });
+    } else {
+      if (tries === 0) onAnswered(false);
+      setTries((n) => n + 1);
+      setSaid({ tone: 'wrong', text: reply });
+    }
+  };
+  const giveUp = (text: string) => {
+    setSolved(true);
+    setSaid({ tone: 'wrong', text });
+  };
+
+  let body: ReactNode = null;
+  if (step.type === 'explain') {
+    return (
+      <div className="lp-card">
+        <div className="lp-text"><MathText question text={step.text} /></div>
+        <Go label="Continue" onGo={onNext} />
+      </div>
+    );
+  }
+  if (step.type === 'choice') body = <Choice step={step} solved={solved} onPick={(o) => attempt(o.right, o.right ? [o.feedback, step.explain].filter(Boolean).join(' ') : o.feedback)} />;
+  // A true-or-false has only two answers: one try, and the reply is the lesson.
+  if (step.type === 'truefalse') {
+    body = (
+      <TrueFalse
+        step={step}
+        solved={solved}
+        onPick={(v) => {
+          if (v === step.truth) attempt(true, `Right. ${step.explain}`);
+          else {
+            onAnswered(false);
+            giveUp(`It is ${step.truth ? 'true' : 'false'}. ${step.explain}`);
+          }
+        }}
+      />
+    );
+  }
+  if (step.type === 'number') body = <NumberStep solved={solved} tries={tries} onTry={(v) => attempt(numberRight(step.answer, v), numberRight(step.answer, v) ? step.explain || 'Right.' : step.hint || 'Not quite — try again.')} onGiveUp={() => giveUp(`It is ${step.answer}. ${step.explain}`)} />;
+  if (step.type === 'order') body = <OrderStep step={step} seed={seed} solved={solved} onTry={(chosen) => attempt(orderRight(step.items, chosen), orderRight(step.items, chosen) ? step.explain || 'Right.' : 'Not in that order — the ones in green are in place.')} />;
+
+  return (
+    <div className={`lp-card${said ? ` ${said.tone}` : ''}`}>
+      <div className="lp-q"><MathText question text={step.type === 'truefalse' ? step.statement : step.question} /></div>
+      {body}
+      {said && <div className={`lp-say ${said.tone}`}><MathText text={said.text} /></div>}
+      {solved && <Go label="Continue" onGo={onNext} />}
+    </div>
+  );
+}
+
+type Choice = Extract<LessonStep, { type: 'choice' }>;
+function Choice({ step, solved, onPick }: { step: Choice; solved: boolean; onPick: (o: Choice['options'][number]) => void }) {
+  const [out, setOut] = useState<Set<number>>(new Set());
+  const [picked, setPicked] = useState<number | null>(null);
+  const pick = (i: number) => {
+    const o = step.options[i];
+    if (!o || solved || out.has(i)) return;
+    setPicked(i);
+    if (!o.right) setOut((s) => new Set(s).add(i));
+    onPick(o);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (/^[1-5]$/.test(e.key)) pick(Number(e.key) - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  return (
+    <div className="lp-options">
+      {step.options.map((o, i) => (
+        <button
+          key={i}
+          className={`lp-opt${out.has(i) ? ' out' : ''}${solved && o.right ? ' right' : ''}${picked === i && !o.right ? ' wrong' : ''}`}
+          disabled={solved || out.has(i)}
+          onClick={() => pick(i)}
+        >
+          <span className="lp-key">{i + 1}</span>
+          <MathText text={o.text} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function TrueFalse({ step, solved, onPick }: { step: Extract<LessonStep, { type: 'truefalse' }>; solved: boolean; onPick: (v: boolean) => void }) {
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const pick = (v: boolean) => {
+    if (solved || picked !== null) return;
+    setPicked(v);
+    onPick(v);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') pick(false);
+      if (e.key === 'ArrowRight') pick(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  return (
+    <div className="lp-row">
+      {[false, true].map((v) => (
+        <button key={String(v)} className={`lp-opt half${picked === v ? (v === step.truth ? ' right' : ' wrong') : ''}${picked !== null && v === step.truth ? ' right' : ''}`} disabled={picked !== null} onClick={() => pick(v)}>
+          {v ? 'True →' : '← False'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function NumberStep({ solved, tries, onTry, onGiveUp }: { solved: boolean; tries: number; onTry: (v: string) => void; onGiveUp: () => void }) {
+  const [v, setV] = useState('');
+  return (
+    <div className="lp-row">
+      <input
+        className="lp-input"
+        inputMode="decimal"
+        autoFocus
+        value={v}
+        disabled={solved}
+        placeholder="Your answer"
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && v.trim()) {
+            e.preventDefault();
+            e.stopPropagation();
+            onTry(v);
+          }
+        }}
+      />
+      {!solved && <button className="btn primary" disabled={!v.trim()} onClick={() => onTry(v)}>Check</button>}
+      {!solved && tries >= 2 && <button className="btn ghost" onClick={onGiveUp}>Show me</button>}
+    </div>
+  );
+}
+
+function OrderStep({ step, seed, solved, onTry }: { step: Extract<LessonStep, { type: 'order' }>; seed: number; solved: boolean; onTry: (chosen: string[]) => void }) {
+  const start = useMemo(() => shuffled(step.items, seed + 1), [step.items, seed]);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [checked, setChecked] = useState(false);
+  const pool = start.filter((x) => !chosen.includes(x));
+  return (
+    <div className="lp-order">
+      <ol className="lp-slots">
+        {chosen.map((item, i) => (
+          <li key={item} className={checked ? (step.items[i] === item ? 'right' : 'wrong') : ''}>
+            <button disabled={solved} onClick={() => { setChosen((c) => c.filter((x) => x !== item)); setChecked(false); }}>
+              <span className="lp-key">{i + 1}</span><MathText text={item} />
+            </button>
+          </li>
+        ))}
+        {chosen.length === 0 && <li className="lp-hint">Tap the steps below in order.</li>}
+      </ol>
+      {pool.length > 0 && (
+        <div className="lp-pool">
+          {pool.map((item) => (
+            <button key={item} className="lp-opt" onClick={() => { setChosen((c) => [...c, item]); setChecked(false); }}><MathText text={item} /></button>
+          ))}
+        </div>
+      )}
+      {!solved && pool.length === 0 && (
+        <button className="btn primary" onClick={() => { setChecked(true); onTry(chosen); }}>Check the order</button>
+      )}
+    </div>
+  );
+}
+
+/** The styles, in one place so the phone (which has its own stylesheet) uses the same. */
+export const LESSON_CSS = `
+.lp { display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin: 0 auto; width: 100%; }
+.lp-top { display: flex; align-items: center; gap: 12px; }
+.lp-x { background: none; border: 0; color: var(--dim, #8a93ad); font-size: 18px; cursor: pointer; padding: 4px 8px; }
+.lp-bar { flex: 1; height: 10px; border-radius: 6px; background: rgba(148, 163, 214, 0.15); overflow: hidden; }
+.lp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #8b7cff, #3ddc97); border-radius: 6px; transition: width .35s ease; }
+.lp-streak { font-size: 14px; opacity: .35; min-width: 42px; text-align: right; transition: opacity .2s, transform .2s; }
+.lp-streak.on { opacity: 1; transform: scale(1.1); }
+.lp-card { background: var(--panel, #151a24); border: 2px solid rgba(148, 163, 214, 0.14); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 16px; animation: lp-in .25s ease-out; }
+@keyframes lp-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+.lp-card.right { border-color: rgba(61, 220, 151, 0.55); }
+.lp-card.wrong { border-color: rgba(255, 93, 115, 0.45); }
+.lp-kicker { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent, #8b7cff); }
+.lp-title { margin: 0; font-size: 26px; line-height: 1.25; }
+.lp-hook { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted, #a3abc2); }
+.lp-meta { margin: 0; font-size: 13px; color: var(--dim, #6f7891); }
+.lp-text, .lp-q { font-size: 18px; line-height: 1.6; }
+.lp-options { display: flex; flex-direction: column; gap: 10px; }
+.lp-opt { display: flex; gap: 12px; align-items: center; text-align: left; padding: 14px 16px; border-radius: 12px; border: 2px solid rgba(148, 163, 214, 0.18);
+  background: rgba(148, 163, 214, 0.05); color: inherit; font: inherit; font-size: 16px; cursor: pointer; transition: transform .08s, border-color .15s, background .15s; }
+.lp-opt:hover:not(:disabled) { border-color: var(--accent, #8b7cff); }
+.lp-opt:active:not(:disabled) { transform: scale(.98); }
+.lp-opt.right { border-color: #3ddc97; background: rgba(61, 220, 151, 0.12); }
+.lp-opt.wrong { border-color: #ff5d73; background: rgba(255, 93, 115, 0.1); animation: lp-shake .3s; }
+.lp-opt.out { opacity: .45; }
+.lp-opt.half { flex: 1; justify-content: center; font-weight: 600; }
+@keyframes lp-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.lp-key { flex: none; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; background: rgba(148, 163, 214, 0.12); color: var(--muted, #a3abc2); }
+.lp-say { padding: 12px 14px; border-radius: 12px; line-height: 1.5; font-size: 15px; }
+.lp-say.right { background: rgba(61, 220, 151, 0.1); }
+.lp-say.wrong { background: rgba(255, 93, 115, 0.08); }
+.lp-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.lp-go { align-self: flex-end; padding: 12px 26px; font-size: 16px; border-radius: 12px; }
+.lp-input { flex: 1; min-width: 0; padding: 12px 14px; font-size: 18px; border-radius: 12px; border: 2px solid rgba(148, 163, 214, 0.2); background: rgba(148, 163, 214, 0.05); color: inherit; }
+.lp-order { display: flex; flex-direction: column; gap: 12px; }
+.lp-slots { list-style: none; margin: 0; padding: 12px; border-radius: 12px; border: 2px dashed rgba(148, 163, 214, 0.2); min-height: 56px; display: flex; flex-direction: column; gap: 8px; }
+.lp-slots button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: rgba(139, 124, 255, 0.1); border: 2px solid transparent; border-radius: 10px; padding: 10px 12px; color: inherit; font: inherit; cursor: pointer; }
+.lp-slots li.right button { border-color: #3ddc97; }
+.lp-slots li.wrong button { border-color: #ff5d73; }
+.lp-hint { color: var(--dim, #6f7891); font-size: 14px; }
+.lp-pool { display: flex; flex-direction: column; gap: 8px; }
+.lp-end { align-items: center; text-align: center; }
+.lp-stars { font-size: 44px; letter-spacing: 6px; }
+.lp-stars span { color: rgba(148, 163, 214, 0.25); display: inline-block; }
+.lp-stars span.on { color: #ffc857; animation: lp-pop .45s both; }
+@keyframes lp-pop { from { transform: scale(0); } 70% { transform: scale(1.3); } to { transform: scale(1); } }
+`;

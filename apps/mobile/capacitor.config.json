@@ -1,0 +1,14 @@
+{
+  "appId": "dev.atlas.phone",
+  "appName": "ATLAS",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon",
+      "iconColor": "#5b8cff"
+    }
+  }
+}

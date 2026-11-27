@@ -1,0 +1,41 @@
+# secrets — never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets.json
+
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+build/
+*.tsbuildinfo
+coverage/
+
+# local student data — NEVER in version control
+data/
+blobs/
+backups/
+export/
+*.db
+*.db-wal
+*.db-shm
+*.atlasbundle
+
+# tooling
+.vitest/
+.eslintcache
+.DS_Store
+Thumbs.db
+*.log
+
+# machine-local editor/agent config
+.claude/settings.local.json
+ATLAS-phone.apk
+
+# the tour video and the phone data it is made from (the student's own data)
+/tour/

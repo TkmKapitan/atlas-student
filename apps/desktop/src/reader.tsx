@@ -1,0 +1,991 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { api, type DocumentRow, type NoteRow } from './api.ts';
+import { Card, Pill, Empty } from './ui.tsx';
+import { PdfPage, findInDocument, pageAspect, scrollParent, type LinkTarget } from './pdf.tsx';
+
+/**
+ * The page reader.
+ *
+ * Lifted out of the notes screen so that studying and note-taking read the same way, off the same
+ * component. They are the same act: the difference between "I am reading chapter 7" and "I am
+ * making notes on chapter 7" is which pane the student is looking at, not which program they are
+ * in — and two readers that drifted apart would have made that difference real.
+ *
+ * Two ways to get something off the page and into a note: select text and send it, which carries
+ * a quotation, or hold the clip key and drag a box, which crops that region out of the rendered
+ * page. The crop happens here, in the browser, against the exact rendering the rectangle was
+ * drawn over. Storing the rectangle and re-cropping on read breaks silently the first time a
+ * document is re-imported at a different scale, and a clip that quietly points at the wrong part
+ * of a page is worse than a clip that is gone, because nothing says it moved.
+ *
+ * It reads the way a PDF reader does: a page at a time or as one long scroll, the arrow keys and
+ * Page Up/Down to turn pages, a page number to jump to, zoom from the buttons or Ctrl+wheel, fit to
+ * the width or to the whole page, and Ctrl+F to find words in the document.
+ */
+
+/** Where a reading goes on: a label for the student, and the move. */
+export interface Continuation {
+  readonly label: string;
+  readonly go: () => void;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The section being studied, when the reader was opened at one. */
+export interface PageRange {
+  first: number;
+  last: number;
+}
+
+type ViewMode = 'page' | 'scroll';
+type Source = HTMLCanvasElement | HTMLImageElement;
+
+function remembered<T extends string | number>(key: string, fallback: T, ok: (v: string) => boolean): T {
+  try {
+    const v = localStorage.getItem(key);
+    if (v === null || !ok(v)) return fallback;
+    return (typeof fallback === 'number' ? Number(v) : v) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function remember(key: string, value: string | number): void {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // not remembered
+  }
+}
+
+/** Typing somewhere: the page keys belong to the text box then. */
+/** The top of what can be seen of a scrolling element, in the window's coordinates. */
+const viewTop = (box: HTMLElement): number =>
+  box === document.scrollingElement || box === document.documentElement || box === document.body ? 0 : box.getBoundingClientRect().top;
+
+const typing = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable);
+
+/**
+ * One page's surface: the drawing, and the box dragged over it while clipping. Coordinates are the
+ * page's own, scroll included, so a zoomed page clips what is under the box.
+ */
+function Surface({
+  clipping,
+  source,
+  onFinish,
+  className,
+  children,
+}: {
+  clipping: boolean;
+  source: () => Source | null;
+  onFinish: (source: Source, rect: Rect) => void;
+  className: string;
+  children: ReactNode;
+}) {
+  const [drag, setDrag] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
+  const rect = useMemo<Rect | null>(() => {
+    if (!drag) return null;
+    return {
+      x: Math.min(drag.from.x, drag.to.x),
+      y: Math.min(drag.from.y, drag.to.y),
+      width: Math.abs(drag.to.x - drag.from.x),
+      height: Math.abs(drag.to.y - drag.from.y),
+    };
+  }, [drag]);
+  const at = (e: React.MouseEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - box.left + e.currentTarget.scrollLeft, y: e.clientY - box.top + e.currentTarget.scrollTop };
+  };
+  return (
+    <div
+      className={`${className}${clipping ? ' clipping' : ''}`}
+      onMouseDown={(e) => {
+        if (!clipping) return;
+        const p = at(e);
+        setDrag({ from: p, to: p });
+      }}
+      onMouseMove={(e) => {
+        if (drag) setDrag({ ...drag, to: at(e) });
+      }}
+      onMouseUp={() => {
+        const s = source();
+        if (s && rect && rect.width >= 8 && rect.height >= 8) onFinish(s, rect);
+        setDrag(null);
+      }}
+    >
+      {children}
+      {rect && rect.width > 2 && <div className="clip-rect" style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }} />}
+    </div>
+  );
+}
+
+/** A page in the long scroll: drawn only while near the screen, a sized space otherwise. */
+function ScrollPage({
+  reading,
+  pageNo,
+  isPdf,
+  near,
+  height,
+  zoom,
+  clipping,
+  highlight,
+  onFinish,
+  onPdfError,
+  slotRef,
+  onLink,
+  onLayout,
+}: {
+  reading: DocumentRow;
+  pageNo: number;
+  isPdf: boolean;
+  near: boolean;
+  height: number;
+  zoom: number;
+  clipping: boolean;
+  highlight: string;
+  onFinish: (source: Source, rect: Rect) => void;
+  onPdfError: (message: string) => void;
+  slotRef: (el: HTMLDivElement | null) => void;
+  onLink: (target: LinkTarget) => void;
+  onLayout: () => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  /*
+   * Drawn, or at least sized for drawing. Until then a page that has just come near keeps the
+   * space it had: without it, the pages coming near above the view collapsed for a moment to an
+   * empty strip, the book slid up under the reader, and a scroll landed pages further on.
+   */
+  const [sized, setSized] = useState(false);
+  useEffect(() => {
+    if (!near) setSized(false);
+  }, [near]);
+  const layout = useCallback(() => {
+    setSized(true);
+    onLayout();
+  }, [onLayout]);
+  return (
+    <div className="page-slot" data-page={pageNo} ref={slotRef} style={!near ? { height } : isPdf && !sized ? { minHeight: height } : undefined}>
+      {near && (
+        <Surface clipping={clipping} source={() => canvasRef.current ?? imageRef.current} onFinish={onFinish} className="page-surface">
+          {isPdf ? (
+            <PdfPage documentId={reading.id} pageNo={pageNo} canvasRef={canvasRef} onError={onPdfError} zoom={zoom} highlight={highlight} onLink={onLink} onLayout={layout} />
+          ) : (
+            <img ref={imageRef} src={api.pageImageUrl(reading.id, pageNo)} alt={`Page ${pageNo}`} draggable={false} style={{ width: `${zoom * 100}%`, maxWidth: 'none' }} />
+          )}
+        </Surface>
+      )}
+      <span className="page-slot-no">{pageNo}</span>
+    </div>
+  );
+}
+
+/**
+ * The way back after following a link: a button floating over the bottom right of what can be
+ * seen of the page, wherever the page has been scrolled to, with an × in its corner to dismiss it.
+ * Drawn into the body, so no transformed or clipped panel around the reader can move or hide it.
+ */
+function BackChip({ anchor, page, onBack, onClose }: { anchor: () => HTMLElement | null; page: number; onBack: () => void; onClose: () => void }) {
+  const [pos, setPos] = useState<{ right: number; bottom: number } | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      const el = anchor();
+      if (!el) {
+        setPos(null);
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      const right = Math.max(12, window.innerWidth - Math.min(r.right, window.innerWidth) + 18);
+      const bottom = Math.min(window.innerHeight - 64, Math.max(12, window.innerHeight - Math.min(r.bottom, window.innerHeight) + 18));
+      setPos((old) => (old && old.right === right && old.bottom === bottom ? old : { right, bottom }));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(place);
+    };
+    place();
+    window.addEventListener('scroll', schedule, true);
+    window.addEventListener('resize', schedule);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    const el = anchor();
+    if (el) observer?.observe(el);
+    return () => {
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      observer?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [anchor]);
+  if (!pos) return null;
+  return createPortal(
+    <div className="back-chip" style={{ right: pos.right, bottom: pos.bottom }}>
+      <button className="back-chip-go" title="Back to where the link was clicked (Alt+←)" onClick={onBack}>
+        ↩ Back to p. {page}
+      </button>
+      <button className="back-chip-close" aria-label="Close" title="Close (stay here)" onClick={onClose}>
+        ×
+      </button>
+    </div>,
+    document.body,
+  );
+}
+
+export function Reader({
+  documents,
+  reading,
+  setReading,
+  page,
+  setPage,
+  onQuote,
+  onClip,
+  notify,
+  fail,
+  range = null,
+  onDwell,
+  clipRequest,
+  onPageSeen,
+  continuation,
+  onCard,
+}: {
+  documents: DocumentRow[];
+  reading: DocumentRow | null;
+  setReading: (d: DocumentRow | null) => void;
+  page: number;
+  setPage: (n: number) => void;
+  onQuote: (quote: string) => void;
+  onClip: (mediaAssetId: string, rect: Rect) => void;
+  notify: (text: string, danger?: boolean) => void;
+  fail: (e: unknown) => void;
+  /** Highlighted as the section this reading is for. Navigation is never blocked by it. */
+  range?: PageRange | null;
+  /**
+   * How long a page was actually on screen, reported when it is left.
+   *
+   * The only measure of reading effort that the student cannot simply assert, which is exactly
+   * why the study session asks for it. Absent here, nothing is measured and nothing is claimed.
+   */
+  onDwell?: ((pageNo: number, ms: number) => void) | undefined;
+  /**
+   * Changed by a "clip" button elsewhere (the notebook's): the next box dragged on the page is
+   * clipped, without holding C — the way a screenshot tool waits for one rectangle.
+   */
+  clipRequest?: number;
+  /** A PDF page has been on screen a few seconds. */
+  onPageSeen?: ((pageNo: number) => void) | undefined;
+  /**
+   * A reading that goes on in another file (or came from one): turning past the last page, or
+   * before the first, goes there instead of stopping.
+   */
+  continuation?: { readonly next?: Continuation | null; readonly previous?: Continuation | null } | undefined;
+  /**
+   * A flashcard from the page: the selected words, or — with nothing selected — the next box
+   * dragged on the page, as a picture. Absent: no card button.
+   */
+  onCard?: ((made: { kind: 'quote'; text: string; page: number; documentId: string } | { kind: 'clip'; mediaAssetId: string; page: number; documentId: string }) => void) | undefined;
+}) {
+  const [zoom, setZoomState] = useState(() => remembered<number>('atlas.reader.zoom', 1, (v) => Number(v) >= 0.25 && Number(v) <= 5));
+  const setZoom = (next: number) => {
+    const z = Math.round(Math.min(5, Math.max(0.25, next)) * 100) / 100;
+    holdUntil.current = Date.now() + 2500;
+    setZoomState(z);
+    remember('atlas.reader.zoom', z);
+  };
+  const [mode, setModeState] = useState<ViewMode>(() => remembered<ViewMode>('atlas.reader.mode', 'page', (v) => v === 'page' || v === 'scroll'));
+  const setMode = (next: ViewMode) => {
+    setModeState(next);
+    remember('atlas.reader.mode', next);
+  };
+  const [held, setClipping] = useState(false);
+  const [armed, setArmed] = useState(false);
+  /** The box being dragged is for a card, not for the note. */
+  const [forCard, setForCard] = useState(false);
+  const clipping = held || armed;
+  const [pageInput, setPageInput] = useState(String(page));
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState('');
+  const [finding, setFinding] = useState<string | null>(null);
+  const findToken = useRef(0);
+  const findRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => setPageInput(String(page)), [page]);
+
+  useEffect(() => {
+    if (clipRequest !== undefined && clipRequest > 0) setArmed(true);
+  }, [clipRequest]);
+
+  useEffect(() => {
+    if (!armed) return;
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setArmed(false);
+        setForCard(false);
+      }
+    };
+    window.addEventListener('keydown', cancel);
+    return () => window.removeEventListener('keydown', cancel);
+  }, [armed]);
+  const [pageNotes, setPageNotes] = useState<NoteRow[]>([]);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+
+  /**
+   * Stable across renders, on purpose: `PdfPage` re-opens the document whenever this identity
+   * changes, and a new function every render would restart it on every keystroke elsewhere on
+   * the page — pointlessly on a good day, and in a loop if the render it triggered ever failed
+   * and called this again.
+   */
+  const onPdfError = useCallback(
+    (message: string) => notify(`That page would not render: ${message}`, true),
+    [notify],
+  );
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const pages = reading?.pageCount ?? 0;
+
+  /**
+   * A PDF is drawn from the file; anything else is served as a page image.
+   *
+   * The two paths exist because the two kinds of document arrive differently. A textbook is a
+   * PDF with a text layer and no pictures of pages; a photographed page of handwriting is a
+   * picture with no text until the reader has been over it. Neither can be rendered the other's
+   * way, and pretending otherwise gives a broken image for half the library.
+   */
+  const isPdf = reading !== null && /pdf/i.test(reading.mime);
+
+  const go = useCallback((n: number) => {
+    if (pages > 0 && n > pages && continuation?.next) {
+      continuation.next.go();
+      return;
+    }
+    if (n < 1 && continuation?.previous) {
+      continuation.previous.go();
+      return;
+    }
+    if (pages > 0) setPage(Math.min(pages, Math.max(1, Math.round(n))));
+  }, [continuation, pages, setPage]);
+
+  useEffect(() => {
+    if (!reading) return;
+    void (async () => {
+      try {
+        setPageNotes(await api.pageNotes(reading.id, page));
+      } catch {
+        setPageNotes([]);
+      }
+    })();
+  }, [reading, page]);
+
+  /**
+   * Time on the page, reported when the page is left or the reader closes.
+   *
+   * Refs rather than state: the cleanup runs with the values from the render that set it up, and
+   * a state variable read in there would be whatever it was when this page was opened — which for
+   * the timestamp is right and for the callback is stale.
+   */
+  const dwellRef = useRef(onDwell);
+  dwellRef.current = onDwell;
+
+  useEffect(() => {
+    if (!reading) return;
+    const openedAt = Date.now();
+    const at = page;
+    return () => {
+      const ms = Date.now() - openedAt;
+      // Under two seconds is paging through to find something, not reading it.
+      if (ms >= 2000) dwellRef.current?.(at, ms);
+    };
+  }, [reading, page]);
+
+  const seenRef = useRef(onPageSeen);
+  seenRef.current = onPageSeen;
+  useEffect(() => {
+    if (!reading || !isPdf) return;
+    const timer = setTimeout(() => seenRef.current?.(page), 4000);
+    return () => clearTimeout(timer);
+  }, [reading, page, isPdf]);
+
+  /** Hold C to clip. A modifier rather than a mode, so it cannot be left switched on. */
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey) {
+        // Not while typing a note that happens to contain the letter c.
+        if (typing(e.target)) return;
+        setClipping(true);
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'c') setClipping(false);
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, []);
+
+  // --- the long scroll ----------------------------------------------------------------------
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const slots = useRef(new Map<number, HTMLDivElement>());
+  const [near, setNear] = useState<ReadonlySet<number>>(new Set([page]));
+  const [aspect, setAspect] = useState(1.414);
+  const [boxWidth, setBoxWidth] = useState(700);
+  /** The page the scroll itself last reported, so following it does not scroll back. */
+  const scrolledTo = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!reading || !isPdf) return;
+    let live = true;
+    void pageAspect(reading.id, 1).then((a) => live && setAspect(a)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [reading, isPdf]);
+
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (mode !== 'scroll' || !box || !reading) return;
+    // The width a page is drawn at: the box's, less its padding.
+    const width = new ResizeObserver(() => {
+      const style = getComputedStyle(box);
+      const inner = box.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      setBoxWidth(inner > 0 ? inner : 700);
+    });
+    width.observe(box);
+
+    // Which pages are near enough to draw, and which one is mostly on screen.
+    const nearNow = new Set<number>();
+    const proximity = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const n = Number((entry.target as HTMLElement).dataset['page']);
+          if (entry.isIntersecting) nearNow.add(n);
+          else nearNow.delete(n);
+        }
+        setNear(new Set(nearNow));
+      },
+      { root: box, rootMargin: '150% 0px' },
+    );
+    const shown = new Map<number, number>();
+    const current = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) shown.set(Number((entry.target as HTMLElement).dataset['page']), entry.intersectionRatio * entry.boundingClientRect.height);
+        let best = 0;
+        let bestShown = 0;
+        for (const [n, px] of shown) if (px > bestShown) [best, bestShown] = [n, px];
+        if (best > 0 && best !== scrolledTo.current) {
+          scrolledTo.current = best;
+          setPage(best);
+        }
+      },
+      { root: box, threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] },
+    );
+    for (const el of slots.current.values()) {
+      proximity.observe(el);
+      current.observe(el);
+    }
+    return () => {
+      width.disconnect();
+      proximity.disconnect();
+      current.disconnect();
+    };
+    // setPage is the parent's; observing again on each of its renders would reset the scroll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, reading, pages]);
+
+  // A page chosen by a button, a key or the page box: scroll to it.
+  useEffect(() => {
+    if (mode !== 'scroll') return;
+    if (scrolledTo.current === page) return;
+    scrolledTo.current = page;
+    slots.current.get(page)?.scrollIntoView({ block: 'start' });
+  }, [page, mode]);
+
+  // --- keys, wheel, finding -----------------------------------------------------------------
+
+  const find = useCallback(
+    async (direction: 1 | -1) => {
+      if (!reading || !isPdf || query.trim().length === 0) return;
+      const token = ++findToken.current;
+      setFinding('…');
+      try {
+        const hit = await findInDocument(reading.id, query, page, direction, (n) => {
+          if (token !== findToken.current) return false;
+          setFinding(`p. ${n}`);
+          return true;
+        });
+        if (token !== findToken.current) return;
+        setFound(query.trim());
+        if (hit === null) notify(`"${query.trim()}" is not in this document.`, true);
+        else go(hit);
+      } catch (e) {
+        fail(e);
+      } finally {
+        if (token === findToken.current) setFinding(null);
+      }
+    },
+    [fail, go, isPdf, notify, page, query, reading],
+  );
+
+  useEffect(() => {
+    if (!reading) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && isPdf) {
+        e.preventDefault();
+        findRef.current?.focus();
+        findRef.current?.select();
+        return;
+      }
+      if (e.altKey && e.key === 'ArrowLeft' && !typing(e.target) && trailRef.current.length > 0) {
+        e.preventDefault();
+        backRef.current();
+        return;
+      }
+      if (typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const turn: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
+      if (mode === 'page') Object.assign(turn, { PageDown: 1, PageUp: -1, ArrowDown: 0, ArrowUp: 0 });
+      if (e.key in turn && turn[e.key] !== 0) {
+        e.preventDefault();
+        go(page + (turn[e.key] ?? 0));
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        go(1);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        go(pages);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [go, isPdf, mode, page, pages, reading]);
+
+  // Ctrl+wheel zooms the page, not the window.
+  const viewRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setZoom(zoomRef.current * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+    };
+    view.addEventListener('wheel', onWheel, { passive: false });
+    return () => view.removeEventListener('wheel', onWheel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reading, mode]);
+
+  /** The whole page on screen at once: the zoom at which its height fits the space left below. */
+  const fitPage = () => {
+    const view = viewRef.current;
+    if (!view) return;
+    const top = view.getBoundingClientRect().top;
+    const height = Math.max(200, window.innerHeight - Math.max(0, top) - 24);
+    const width = view.clientWidth || 700;
+    setZoom(Math.min(1, height / aspect / width));
+  };
+
+  // --- keeping the place --------------------------------------------------------------------
+
+  /*
+   * Where the reading is: a page, and how far down it the top of the view sits (0 = its top edge,
+   * 0.5 = half way down). Followed as the student scrolls, and put back whenever the pages are
+   * drawn again at another size — going full screen and back, opening the side panel, zooming —
+   * which would otherwise leave the same number of pixels scrolled over pages of a different
+   * height, somewhere else in the book. It is also how a link lands on the line it names.
+   *
+   * After a change of size the place is held for a moment, while the pages redraw one by one;
+   * the student's own wheel, key or click ends the hold at once.
+   */
+  const readerRef = useRef<HTMLDivElement | null>(null);
+  const place = useRef<{ page: number; rel: number }>({ page, rel: 0 });
+  const holdUntil = useRef(0);
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+
+  const scrollerNow = useCallback(
+    (): HTMLElement | null => (modeRef.current === 'scroll' ? scrollRef.current : viewRef.current ? scrollParent(viewRef.current) : null),
+    [],
+  );
+  const anchorFor = useCallback((n: number): HTMLElement | null => (modeRef.current === 'scroll' ? slots.current.get(n) ?? null : viewRef.current), []);
+
+  const capturePlace = useCallback(
+    (force = false) => {
+      if (!force && Date.now() < holdUntil.current) return;
+      const box = scrollerNow();
+      if (!box) return;
+      const top = viewTop(box);
+      let n = pageRef.current;
+      if (modeRef.current === 'scroll') {
+        // The page across the top of the view, walked to from the current one.
+        for (let step = 0; step < 50; step++) {
+          const r = slots.current.get(n)?.getBoundingClientRect();
+          if (!r) break;
+          if (r.top > top + 1 && slots.current.has(n - 1)) n -= 1;
+          else if (r.bottom <= top + 1 && slots.current.has(n + 1)) n += 1;
+          else break;
+        }
+      }
+      const el = anchorFor(n);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0) place.current = { page: n, rel: (top - r.top) / r.height };
+    },
+    [anchorFor, scrollerNow],
+  );
+
+  const restorePlace = useCallback(() => {
+    const box = scrollerNow();
+    if (!box) return;
+    if (modeRef.current === 'page' && place.current.page !== pageRef.current) return;
+    const el = anchorFor(place.current.page);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const delta = r.top + place.current.rel * r.height - viewTop(box);
+    if (Math.abs(delta) >= 1) box.scrollTop += delta;
+  }, [anchorFor, scrollerNow]);
+
+  /** A page has just been sized for drawing: while the place is held, put it back. */
+  const onPageLayout = useCallback(() => {
+    if (Date.now() < holdUntil.current) restorePlace();
+  }, [restorePlace]);
+
+  // Follow the place as the student scrolls (once a frame at most); their own move ends a hold.
+  useEffect(() => {
+    if (!reading) return;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        capturePlace();
+      });
+    };
+    const release = () => {
+      holdUntil.current = 0;
+    };
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('wheel', release, { passive: true });
+    window.addEventListener('keydown', release);
+    window.addEventListener('pointerdown', release);
+    return () => {
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('wheel', release);
+      window.removeEventListener('keydown', release);
+      window.removeEventListener('pointerdown', release);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [reading, capturePlace]);
+
+  // A change of width — full screen and back, the side panel, the window — holds the place.
+  useEffect(() => {
+    const root = readerRef.current;
+    if (!root || typeof ResizeObserver === 'undefined') return;
+    let width = root.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (root.clientWidth === width) return;
+      width = root.clientWidth;
+      holdUntil.current = Date.now() + 2500;
+      requestAnimationFrame(restorePlace);
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [reading, restorePlace]);
+
+  // --- links inside the book ----------------------------------------------------------------
+
+  /** Places left by following a link, newest last. Alt+← (or the button) goes back. */
+  const [trail, setTrail] = useState<{ page: number; rel: number }[]>([]);
+  const trailRef = useRef(trail);
+  trailRef.current = trail;
+  useEffect(() => setTrail([]), [reading?.id]);
+
+  const jumpTo = useCallback(
+    (to: { page: number; rel: number }) => {
+      place.current = to;
+      holdUntil.current = Date.now() + 2500;
+      if (modeRef.current === 'scroll') {
+        scrolledTo.current = to.page;
+        setPage(to.page);
+      } else {
+        go(to.page);
+      }
+      requestAnimationFrame(restorePlace);
+    },
+    [go, restorePlace, setPage],
+  );
+
+  const followLink = useCallback(
+    (target: LinkTarget) => {
+      capturePlace(true);
+      setTrail((t) => [...t.slice(-19), { ...place.current }]);
+      // A little above the line it names, so that line is not flush against the top edge.
+      jumpTo({ page: target.pageNo, rel: Math.max(0, (target.top ?? 0) - 0.015) });
+    },
+    [capturePlace, jumpTo],
+  );
+
+  const back = useCallback(() => {
+    const t = trailRef.current;
+    const last = t[t.length - 1];
+    if (!last) return;
+    setTrail(t.slice(0, -1));
+    jumpTo(last);
+  }, [jumpTo]);
+  const backRef = useRef(back);
+  backRef.current = back;
+  /** What the back button floats over: the page, or the long scroll. */
+  const viewAnchor = useCallback(() => viewRef.current, []);
+
+  // The space kept for pages not yet drawn follows the width and the zoom: while held, the place
+  // is put back as soon as it has changed, before the screen shows the wrong page.
+  useLayoutEffect(() => {
+    if (Date.now() < holdUntil.current) restorePlace();
+  }, [boxWidth, zoom, aspect, restorePlace]);
+
+  /**
+   * Crop the drawn region out of the rendered page and send the pixels.
+   *
+   * Scaled from displayed pixels back to the image's own, because the page is shown to fit the
+   * pane and a rectangle in screen coordinates would clip the wrong part of a large scan.
+   */
+  const finishClip = useCallback(
+    async (source: Source, rect: Rect) => {
+      setArmed(false);
+      try {
+        const natural = source instanceof HTMLCanvasElement ? source.width : source.naturalWidth;
+        const scale = natural / source.clientWidth;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(rect.width * scale);
+        canvas.height = Math.round(rect.height * scale);
+
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('this browser will not give up a canvas');
+        context.drawImage(source, rect.x * scale, rect.y * scale, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('the clip could not be encoded');
+
+        const stored = await api.uploadClip(blob, { width: canvas.width, height: canvas.height });
+        if (forCard && onCard && reading) {
+          setForCard(false);
+          onCard({ kind: 'clip', mediaAssetId: stored.mediaAssetId, page, documentId: reading.id });
+        } else {
+          onClip(stored.mediaAssetId, rect);
+        }
+      } catch (e) {
+        fail(e);
+      }
+    },
+    [fail, forCard, onCard, onClip, page, reading],
+  );
+
+  const sendSelection = useCallback(() => {
+    const text = window.getSelection()?.toString().trim() ?? '';
+    if (text.length === 0) {
+      notify('Select some text on the page first.', true);
+      return;
+    }
+    onQuote(text);
+  }, [notify, onQuote]);
+
+  if (!reading) {
+    return (
+      <div className="reader">
+        <Card title="Read">
+          {documents.length === 0 ? (
+            <Empty>Import a PDF first, then read it here.</Empty>
+          ) : (
+            <div className="list">
+              {documents.map((d) => (
+                <button key={d.id} className="list-row" onClick={() => { setReading(d); setPage(1); }}>
+                  <span>{d.filename}</span>
+                  <div className="spacer" />
+                  <span className="mono small">{d.pageCount} pp</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    );
+  }
+
+  const outsideRange = range !== null && (page < range.first || page > range.last);
+  const slotHeight = Math.round(boxWidth * zoom * aspect);
+
+  return (
+    <div className="reader" ref={readerRef}>
+      {trail.length > 0 && (
+        <BackChip anchor={viewAnchor} page={trail[trail.length - 1]!.page} onBack={back} onClose={() => setTrail([])} />
+      )}
+      <div className="row" style={{ marginBottom: 8 }}>
+        <button className="btn small" onClick={() => setReading(null)}>Library</button>
+        <strong className="reader-title" style={{ marginLeft: 8 }}>{reading.filename}</strong>
+        <div className="spacer" />
+        {range && (
+          <Pill tone={outsideRange ? 'warn' : 'ok'}>
+            {outsideRange ? `section is ${range.first}–${range.last}` : `in section ${range.first}–${range.last}`}
+          </Pill>
+        )}
+        <button className="btn small" title={page <= 1 && continuation?.previous ? `Back to ${continuation.previous.label}` : 'Previous page (←)'} disabled={page <= 1 && !continuation?.previous} onClick={() => go(page - 1)}>‹</button>
+        <span className="mono small page-jump">
+          <input
+            className="page-input"
+            value={pageInput}
+            inputMode="numeric"
+            title="Type a page number and press Enter"
+            onChange={(e) => setPageInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                go(Number(pageInput) || page);
+                (e.target as HTMLInputElement).blur();
+              }
+              if (e.key === 'Escape') setPageInput(String(page));
+            }}
+            onBlur={() => setPageInput(String(page))}
+          />
+          / {pages}
+        </span>
+        <button className="btn small" title={page >= pages && continuation?.next ? `On to ${continuation.next.label}` : 'Next page (→)'} disabled={page >= pages && !continuation?.next} onClick={() => go(page + 1)}>›</button>
+      </div>
+
+      <div className="row small reader-tools" style={{ marginBottom: 8, color: 'var(--dim)' }}>
+        <button className="btn small" onClick={sendSelection}>Send selection</button>
+        <button className={`btn small${armed && !forCard ? ' primary' : ''}`} title="Drag a box on the page; the picture goes into your note where the cursor is" onClick={() => {
+          setForCard(false);
+          setArmed(!(armed && !forCard));
+        }}>
+          ✂ Clip
+        </button>
+        {onCard && (
+          <button
+            className={`btn small${armed && forCard ? ' primary' : ''}`}
+            title="A flashcard: the selected words become its back — or, with nothing selected, drag a box on the page"
+            onMouseDown={(e) => e.preventDefault() /* keep the selection */}
+            onClick={() => {
+              const text = window.getSelection()?.toString().trim() ?? '';
+              if (text.length > 0 && reading) {
+                onCard({ kind: 'quote', text, page, documentId: reading.id });
+                return;
+              }
+              setForCard(!(armed && forCard));
+              setArmed(!(armed && forCard));
+            }}
+          >
+            ＋ Card
+          </button>
+        )}
+        <span style={{ marginLeft: 6 }}>
+          {armed ? (forCard ? 'drag a box around what the card should show (Esc to cancel)' : 'drag a box on the page (Esc to cancel)') : <>or hold <kbd>C</kbd> and drag</>}
+        </span>
+        {clipping && <Pill tone="ok">clipping</Pill>}
+        <div className="spacer" />
+        {isPdf && (
+          <span className="find-box">
+            <input
+              ref={findRef}
+              className="input"
+              value={query}
+              placeholder="Find (Ctrl+F)"
+              maxLength={200}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void find(e.shiftKey ? -1 : 1);
+                if (e.key === 'Escape') {
+                  findToken.current += 1;
+                  setQuery('');
+                  setFound('');
+                  setFinding(null);
+                }
+              }}
+            />
+            <button className="btn small" title="Previous match (Shift+Enter)" disabled={!query.trim()} onClick={() => void find(-1)}>↑</button>
+            <button className="btn small" title="Next match (Enter)" disabled={!query.trim()} onClick={() => void find(1)}>↓</button>
+            {finding && <span className="mono">{finding}</span>}
+          </span>
+        )}
+        <span className="zoom-controls">
+          <button className={`btn small${mode === 'page' ? ' primary' : ''}`} title="One page at a time (← → turn pages)" onClick={() => setMode('page')}>▯</button>
+          <button className={`btn small${mode === 'scroll' ? ' primary' : ''}`} title="All pages, scrolled with the mouse wheel" onClick={() => setMode('scroll')}>☰</button>
+          <button className="btn small" title="Zoom out (Ctrl+wheel)" onClick={() => setZoom(zoom / 1.1)}>−</button>
+          <button className="btn small mono" title="Fit the width" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+          <button className="btn small" title="Zoom in (Ctrl+wheel)" onClick={() => setZoom(zoom * 1.1)}>+</button>
+          <button className="btn small" title="Fit the whole page" onClick={fitPage}>⤢</button>
+        </span>
+      </div>
+
+      {mode === 'page' ? (
+        <div ref={viewRef}>
+          <Surface clipping={clipping} source={() => canvasRef.current ?? imageRef.current} onFinish={(s, r) => void finishClip(s, r)} className="page-canvas">
+            {isPdf ? (
+              <PdfPage documentId={reading.id} pageNo={page} canvasRef={canvasRef} onError={onPdfError} zoom={zoom} highlight={found} onLink={followLink} onLayout={onPageLayout} />
+            ) : (
+              <img
+                ref={imageRef}
+                src={api.pageImageUrl(reading.id, page)}
+                alt={`Page ${page}`}
+                draggable={false}
+                style={{ width: `${zoom * 100}%`, maxWidth: 'none' }}
+              />
+            )}
+          </Surface>
+        </div>
+      ) : (
+        <div
+          className="page-scroll"
+          ref={(el) => {
+            scrollRef.current = el;
+            viewRef.current = el;
+          }}
+        >
+          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+            <ScrollPage
+              key={`${reading.id}-${n}`}
+              reading={reading}
+              pageNo={n}
+              isPdf={isPdf}
+              near={near.has(n)}
+              height={slotHeight}
+              zoom={zoom}
+              clipping={clipping}
+              highlight={found}
+              onFinish={(s, r) => void finishClip(s, r)}
+              onPdfError={onPdfError}
+              onLink={followLink}
+              onLayout={onPageLayout}
+              slotRef={(el) => {
+                if (el) slots.current.set(n, el);
+                else slots.current.delete(n);
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {continuation?.next && (page >= pages || mode === 'scroll') && (
+        <div className="row reading-continues">
+          <span className="small muted">The reading goes on in the next file.</span>
+          <div className="spacer" />
+          <button className="btn small primary" onClick={() => continuation.next?.go()}>Continues in {continuation.next.label} →</button>
+        </div>
+      )}
+      {pageNotes.length > 0 && (
+        <div className="small" style={{ marginTop: 8, color: 'var(--dim)' }}>
+          Notes from this page: {pageNotes.map((n) => n.title).join(', ')}
+        </div>
+      )}
+    </div>
+  );
+}

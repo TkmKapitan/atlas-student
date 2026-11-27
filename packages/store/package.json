@@ -1,0 +1,19 @@
+{
+  "name": "@atlas/store",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The local source of truth: SQLite schema, migrations, repositories, blob store, event log, backup and export.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@atlas/contracts": "workspace:*",
+    "better-sqlite3-multiple-ciphers": "13.2.0",
+    "zod": "^4.1.5"
+  }
+}

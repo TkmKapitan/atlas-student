@@ -1,0 +1,22 @@
+{
+  "name": "@atlas/services",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Use-cases. The only layer that combines kernel + store + ai.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@atlas/contracts": "workspace:*",
+    "@atlas/kernel": "workspace:*",
+    "@atlas/store": "workspace:*",
+    "@atlas/ai": "workspace:*",
+    "zod": "^4.1.5",
+    "@atlas/ingestion": "workspace:*"
+  }
+}

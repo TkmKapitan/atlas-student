@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useState } from 'react';
+import { timeGuard } from '@atlas/kernel/time-guard';
+import { api, type FocusSession } from '../api.ts';
+
+/**
+ * The time guard, across the top of every screen while a focus session is open (the work itself
+ * happens in Study, not on the Focus screen, so this has to follow it there).
+ *
+ * One quiet line most of the time: how much of the planned time is left at the student's own pace.
+ * After a block of work without a break it suggests one; past a quarter over the budget it asks
+ * whether something is stuck. Either can be waved away for ten minutes. A break, if taken, is the
+ * one thing that counts down, so it ends.
+ *
+ * The block length and when the last break ended are per-window conveniences, kept in this
+ * browser's storage; the session and its breaks are the server's.
+ */
+
+const BLOCKS = [25, 50, 0] as const;
+const BREAK_MINUTES = 5;
+
+function readNumber(key: string, fallback: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    const n = raw === null ? NaN : Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key: string, value: number): void {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    /* storage refused: the guard still works for this window */
+  }
+}
+
+export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boolean) => void }) {
+  const [session, setSession] = useState<FocusSession | null>(null);
+  const [pace, setPace] = useState(1);
+  const [now, setNow] = useState(() => Date.now());
+  const [block, setBlock] = useState(() => readNumber('atlas.guard.block', 50));
+  const [, bump] = useState(0);
+
+  const load = useCallback(async () => {
+    try {
+      const f = await api.focus();
+      setSession(f.session);
+      setPace(f.pace.measured ? f.pace.factor : 1);
+    } catch {
+      /* the core is restarting; the next tick tries again */
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const poll = window.setInterval(() => void load(), 60_000);
+    const tick = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearInterval(tick);
+    };
+  }, [load]);
+
+  const started = session ? Date.parse(session.startedAt) : NaN;
+  const key = session ? `atlas.guard.${session.id}` : '';
+  const breakEnds = session ? readNumber(`${key}.breakEnds`, 0) : 0;
+  const workFrom = session ? Math.max(started, readNumber(`${key}.workFrom`, started)) : 0;
+  const snoozeTo = session ? readNumber(`${key}.snooze`, 0) : 0;
+  const onBreak = breakEnds > now;
+
+  // Said once when a break runs out, as a notification the window may be behind.
+  const [announced, setAnnounced] = useState(0);
+  useEffect(() => {
+    if (!session || breakEnds === 0 || breakEnds > now || announced === breakEnds) return;
+    setAnnounced(breakEnds);
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') new Notification('ATLAS', { body: 'Break over — back to it.' });
+    } catch {
+      /* no notifications here */
+    }
+  }, [session, breakEnds, now, announced]);
+
+  if (!session || !Number.isFinite(started)) return null;
+
+  const planned = session.tasks.reduce((sum, t) => sum + t.estMinutes, 0);
+  const minutes = (ms: number) => ms / 60_000;
+  const state = timeGuard({
+    elapsedMinutes: minutes(now - started),
+    sinceBreakMinutes: onBreak ? 0 : minutes(now - workFrom),
+    blockMinutes: block,
+    plannedMinutes: planned,
+    pace,
+    snoozedUntilMinutes: snoozeTo > 0 ? minutes(snoozeTo - started) : undefined,
+  });
+
+  const takeBreak = async () => {
+    const ends = Date.now() + BREAK_MINUTES * 60_000;
+    write(`${key}.breakEnds`, ends);
+    write(`${key}.workFrom`, ends);
+    bump((n) => n + 1);
+    try {
+      if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+      await api.focusOverride('break', 'planned break');
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e), true);
+    }
+  };
+
+  const later = () => {
+    write(`${key}.snooze`, Date.now() + 10 * 60_000);
+    bump((n) => n + 1);
+  };
+
+  const cycleBlock = () => {
+    const next = BLOCKS[(BLOCKS.indexOf(block as (typeof BLOCKS)[number]) + 1) % BLOCKS.length] ?? 50;
+    setBlock(next);
+    write('atlas.guard.block', next);
+  };
+
+  if (onBreak) {
+    const left = Math.max(0, Math.ceil(minutes(breakEnds - now)));
+    return (
+      <div className="guard-strip break">
+        <span>Break — {left} min left. Stand up, look away from the screen.</span>
+        <div className="spacer" />
+        <button className="btn sm" onClick={() => { write(`${key}.breakEnds`, Date.now()); write(`${key}.workFrom`, Date.now()); bump((n) => n + 1); }}>
+          Back now
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`guard-strip ${state.kind}`}>
+      <span>{state.line}</span>
+      <div className="spacer" />
+      {state.kind === 'break' && (
+        <button className="btn sm primary" onClick={() => void takeBreak()}>Take {BREAK_MINUTES} min</button>
+      )}
+      {state.kind !== 'fine' && <button className="btn sm" onClick={later}>10 more minutes</button>}
+      <button className="btn sm ghost" title="How long a block of work runs before a break is suggested" onClick={cycleBlock}>
+        {block === 0 ? 'No break reminders' : `Blocks: ${block} min`}
+      </button>
+    </div>
+  );
+}

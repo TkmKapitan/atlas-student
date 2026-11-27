@@ -1,0 +1,410 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api, ApiError, type BitePack, type BitesToday, type CardRow, type ReflexSkillView, type StatementBite } from '../api.ts';
+import { Card, Empty } from '../ui.tsx';
+import { Markdown } from '../markdown.tsx';
+import { MathText } from '../math.tsx';
+import { planBiteRun, biteRef, RUN_LENGTH, type BiteSlot } from '@atlas/kernel/bite-run';
+import { reflexDrill, reflexCorrect, type ReflexItem } from '@atlas/kernel/reflex';
+import { clozeFront, clozeFull } from '@atlas/kernel/cloze';
+
+/**
+ * Bites: a run of twelve quick things, each over in seconds, each marked on the spot.
+ *
+ * What a feed of short videos gets right — short, instant pay-off, the next one already there —
+ * with the student's own course in it. What it gets wrong it does not copy: the run keeps its record
+ * beside it (every bite, in order, right or wrong), every sixth bite asks again something from
+ * earlier in the run, and the run ends at twelve with what was in it. Another run is one key away;
+ * stopping is never a loss.
+ *
+ * Keys: ← false / → true; Space shows a card's answer, then ← didn't know / → knew it; 1–4 picks
+ * a reflex's option; Enter goes on after a wrong answer (a right one goes on by itself).
+ */
+
+type Dealt =
+  | { kind: 'card'; card: CardRow }
+  | { kind: 'statement'; statement: StatementBite }
+  | { kind: 'reflex'; skill: ReflexSkillView; item: ReflexItem; seed: number };
+
+interface Answered {
+  dealt: Dealt;
+  label: string;
+  correct: boolean;
+  recap: boolean;
+}
+
+function labelOf(d: Dealt): string {
+  const cut = (s: string) => (s.length > 90 ? `${s.slice(0, 88)}…` : s);
+  if (d.kind === 'card') return cut(clozeFull(d.card.front).replace(/\s+/g, ' '));
+  if (d.kind === 'statement') return cut(d.statement.statement);
+  return `${d.skill.label}: ${cut(d.item.expression.replace(/\s+/g, ' '))}`;
+}
+
+function courseOf(d: Dealt): string | null {
+  if (d.kind === 'card') return d.card.courseLabel;
+  if (d.kind === 'statement') return d.statement.course;
+  return d.skill.course;
+}
+
+export function Bites({ notify }: { notify: (text: string, danger?: boolean) => void }) {
+  const [pack, setPack] = useState<BitePack | null>(null);
+  const [today, setToday] = useState<BitesToday | null>(null);
+  const [runSeed, setRunSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+  const [pos, setPos] = useState(0);
+  const [log, setLog] = useState<Answered[]>([]);
+  const [combo, setCombo] = useState(0);
+  const [best, setBest] = useState(0);
+  const [xpFloat, setXpFloat] = useState<{ n: number; key: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const p = await api.bites();
+      setPack(p);
+      setToday(p.today);
+      setPos(0);
+      setLog([]);
+      setCombo(0);
+      setBest(0);
+      setRunSeed(Math.floor(Math.random() * 2 ** 31));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Reflexes the class has reached and that were drilled at least a little, or any reached.
+  const reflexSkills = useMemo(() => (pack?.reflex ?? []).filter((s) => s.reach > 0), [pack]);
+
+  const slots = useMemo<BiteSlot[]>(
+    () => (pack ? planBiteRun({ cards: Math.min(pack.cards.length, 5), statements: pack.statements.length, reflex: reflexSkills.length > 0 ? 4 : 0 }, runSeed) : []),
+    [pack, reflexSkills, runSeed],
+  );
+
+  const dealt = useMemo<(Dealt | null)[]>(() => {
+    if (!pack) return [];
+    return slots.map((slot, i) => {
+      if (slot.kind === 'card') {
+        const card = pack.cards[slot.index];
+        return card ? { kind: 'card', card } : null;
+      }
+      if (slot.kind === 'statement') {
+        const statement = pack.statements[slot.index];
+        return statement ? { kind: 'statement', statement } : null;
+      }
+      if (slot.kind === 'reflex') {
+        const skill = reflexSkills[(slot.index + runSeed) % reflexSkills.length];
+        if (!skill) return null;
+        const seed = (runSeed + i * 7919) % 2 ** 31;
+        const item = reflexDrill(skill.skill, skill.level, seed, 1, skill.reach)[0];
+        return item ? { kind: 'reflex', skill, item, seed } : null;
+      }
+      return null;
+    });
+  }, [pack, slots, reflexSkills, runSeed]);
+
+  const next = useCallback(() => setPos((p) => p + 1), []);
+
+  const slot = slots[pos];
+  const recapOf = slot?.kind === 'recap' ? slot.of : null;
+  const current: Dealt | null = slot ? (recapOf !== null ? dealt[recapOf] ?? null : dealt[pos] ?? null) : null;
+  const finished = pack !== null && (pos >= slots.length || slots.length === 0);
+
+  const record = async (d: Dealt, correct: boolean, ms: number, recap: boolean) => {
+    const label = labelOf(d);
+    setLog((l) => [...l, { dealt: d, label, correct, recap }]);
+    setCombo((c) => {
+      const next = correct ? c + 1 : 0;
+      setBest((b) => Math.max(b, next));
+      return next;
+    });
+    try {
+      // A card's own schedule moves only the first time; a recap is the run's own question.
+      if (!recap && d.kind === 'card') await api.reviewCard(d.card.id, correct ? 'good' : 'again', ms);
+      if (!recap && d.kind === 'reflex') {
+        await api.recordReflex({ skill: d.skill.skill, level: d.skill.level, seed: d.seed, reach: d.skill.reach, count: 1, answers: [{ index: 0, response: correct ? d.item.answer : '', ms }] });
+      }
+      const ref = d.kind === 'card' ? d.card.id : d.kind === 'statement' ? d.statement.id : d.skill.skill;
+      const nodeId = d.kind === 'card' ? d.card.nodeId : d.kind === 'statement' ? d.statement.nodeId : null;
+      const r = await api.answerBite({ kind: recap ? 'recap' : d.kind, ref, nodeId, label, course: courseOf(d), correct, ms, clientRef: biteRef() });
+      setToday(r.today);
+      setXpFloat({ n: r.xp, key: Date.now() });
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    }
+  };
+
+  if (error) return <Empty>{error}</Empty>;
+  if (!pack) return <Empty>Loading…</Empty>;
+
+  const right = log.filter((a) => a.correct).length;
+
+  return (
+    <div className="bites">
+      <div className="page-head">
+        <div>
+          <h1>Bites</h1>
+          <div className="page-sub">Twelve quick ones from your own courses. Every sixth asks again something from earlier.</div>
+        </div>
+        {today && (
+          <div className="bites-today">
+            <strong>{today.count}</strong>/{today.goal} today · {today.right} right
+          </div>
+        )}
+      </div>
+
+      <div className="bites-layout">
+        <div className="bites-stage">
+          <div className="bites-progress">
+            {slots.map((s, i) => (
+              <i key={i} className={i < log.length ? (log[i]!.correct ? 'ok' : 'miss') : i === pos ? 'now' : s.kind === 'recap' ? 'recap' : ''} />
+            ))}
+          </div>
+          <div className="bites-meta">
+            <span>{Math.min(pos + 1, slots.length)} / {slots.length || RUN_LENGTH}</span>
+            {combo >= 2 && <span className="bites-combo">×{combo} in a row</span>}
+            {xpFloat && <span key={xpFloat.key} className="bites-xp">+{xpFloat.n} XP</span>}
+          </div>
+
+          {finished ? (
+            <RunEnd log={log} best={best} onAgain={() => void load()} empty={slots.length === 0} pack={pack} />
+          ) : current ? (
+            <Bite
+              key={`${pos}-${runSeed}`}
+              dealt={current}
+              recap={recapOf !== null}
+              onAnswered={(correct, ms) => void record(current, correct, ms, recapOf !== null)}
+              onNext={next}
+            />
+          ) : (
+            <Bite key={`${pos}-skip`} dealt={null} recap={false} onAnswered={() => undefined} onNext={next} />
+          )}
+        </div>
+
+        <aside className="bites-side">
+          <Card title="This run">
+            {log.length === 0 ? (
+              <p className="small muted" style={{ margin: 0 }}>What you answer appears here, in order, so nothing is lost.</p>
+            ) : (
+              <ol className="bites-log">
+                {log.map((a, i) => (
+                  <li key={i} className={a.correct ? 'ok' : 'miss'}>
+                    <span className="mark">{a.correct ? '✓' : '✗'}</span>
+                    <span className="what">{a.recap && <em>again: </em>}<MathText text={a.label} /></span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {log.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>{right} of {log.length} right</p>}
+          </Card>
+          {today && today.entries.length > log.length && (
+            <Card title="Earlier today">
+              <ol className="bites-log dim">
+                {today.entries.slice(log.length, log.length + 24).map((e, i) => (
+                  <li key={i} className={e.correct ? 'ok' : 'miss'}>
+                    <span className="mark">{e.correct ? '✓' : '✗'}</span>
+                    <span className="what"><MathText text={e.label} /></span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** One bite: shown, answered, marked; a right answer moves on by itself, a wrong one waits to be read. */
+function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap: boolean; onAnswered: (correct: boolean, ms: number) => void; onNext: () => void }) {
+  const shownAt = useRef(Date.now());
+  const [revealed, setRevealed] = useState(false);
+  const [result, setResult] = useState<{ correct: boolean; response?: string } | null>(null);
+  const [typed, setTyped] = useState('');
+
+  useEffect(() => {
+    if (!dealt) onNext();
+  }, [dealt, onNext]);
+
+  const answer = (correct: boolean, response?: string) => {
+    if (result) return;
+    setResult(response === undefined ? { correct } : { correct, response });
+    onAnswered(correct, Date.now() - shownAt.current);
+  };
+
+  // Right: on after a beat. Wrong: stays, so the why is read.
+  useEffect(() => {
+    if (!result?.correct) return;
+    const t = window.setTimeout(onNext, dealt?.kind === 'card' ? 350 : 900);
+    return () => window.clearTimeout(t);
+  }, [result, onNext, dealt]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!dealt || (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+      if (result) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          onNext();
+        }
+        return;
+      }
+      if (dealt.kind === 'statement' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        answer((e.key === 'ArrowRight') === dealt.statement.truth);
+      } else if (dealt.kind === 'card') {
+        if (!revealed && (e.key === ' ' || e.key === 'Enter')) {
+          e.preventDefault();
+          setRevealed(true);
+        } else if (revealed && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          e.preventDefault();
+          answer(e.key === 'ArrowRight');
+        }
+      } else if (dealt.kind === 'reflex' && dealt.item.kind === 'choice' && /^[1-4]$/.test(e.key)) {
+        const option = dealt.item.options[Number(e.key) - 1];
+        if (option) answer(reflexCorrect(dealt.item, option), option);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  if (!dealt) return null;
+
+  const tag = dealt.kind === 'card' ? 'Card' : dealt.kind === 'statement' ? 'True or false?' : dealt.skill.label;
+  const where = courseOf(dealt);
+
+  return (
+    <div className={`bite-card${result ? (result.correct ? ' right' : ' wrong') : ''}`}>
+      <div className="bite-tag">
+        {recap && <span className="bite-recap">Again, from this run</span>}
+        <span>{tag}</span>
+        {where && <span className="muted">· {where}</span>}
+      </div>
+
+      {dealt.kind === 'statement' && (
+        <>
+          <div className="bite-body"><MathText text={dealt.statement.statement} /></div>
+          {!result ? (
+            <div className="bite-choices two">
+              <button className="btn bite-false" onClick={() => answer(!dealt.statement.truth)}>← False</button>
+              <button className="btn bite-true" onClick={() => answer(dealt.statement.truth)}>True →</button>
+            </div>
+          ) : (
+            <div className="bite-verdict">
+              <strong>{result.correct ? 'Right' : 'Not quite'} — it is {dealt.statement.truth ? 'true' : 'false'}.</strong>
+              {dealt.statement.why && <div><MathText text={dealt.statement.why} /></div>}
+            </div>
+          )}
+        </>
+      )}
+
+      {dealt.kind === 'card' && (
+        <>
+          <div className="bite-body"><MathText text={revealed ? clozeFull(dealt.card.front) : clozeFront(dealt.card.front)} /></div>
+          {revealed && (
+            <div className="bite-back">
+              <Markdown source={dealt.card.back} math onOpenNote={() => undefined} onOpenTag={() => undefined} />
+            </div>
+          )}
+          {!revealed ? (
+            <div className="bite-choices"><button className="btn primary" onClick={() => setRevealed(true)}>Show answer (Space)</button></div>
+          ) : !result ? (
+            <div className="bite-choices two">
+              <button className="btn bite-false" onClick={() => answer(false)}>← Didn’t know</button>
+              <button className="btn bite-true" onClick={() => answer(true)}>Knew it →</button>
+            </div>
+          ) : null}
+        </>
+      )}
+
+      {dealt.kind === 'reflex' && (
+        <>
+          <div className="small muted"><MathText text={dealt.item.prompt} /></div>
+          <pre className="reflex-expression">{dealt.item.expression}</pre>
+          {dealt.item.kind === 'choice' ? (
+            <div className="bite-choices wrap">
+              {dealt.item.options.map((o, i) => (
+                <button
+                  key={o}
+                  className={`btn${result ? (o === dealt.item.answer ? ' primary' : o === result.response ? ' danger' : ' ghost') : ''}`}
+                  disabled={result !== null}
+                  onClick={() => answer(reflexCorrect(dealt.item, o), o)}
+                >
+                  <span className="mono small muted">{i + 1}</span> {o}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="bite-choices">
+              <input
+                className="input"
+                autoFocus
+                value={typed}
+                disabled={result !== null}
+                onChange={(e) => setTyped(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && typed.trim()) answer(reflexCorrect(dealt.item, typed.trim()), typed.trim());
+                }}
+              />
+              <button className="btn primary" disabled={result !== null || !typed.trim()} onClick={() => answer(reflexCorrect(dealt.item, typed.trim()), typed.trim())}>Answer</button>
+            </div>
+          )}
+          {result && (
+            <div className="bite-verdict">
+              <strong>{result.correct ? 'Right.' : `It is ${dealt.item.answer}.`}</strong> {dealt.item.why}
+            </div>
+          )}
+        </>
+      )}
+
+      {result && !result.correct && (
+        <div className="bite-choices"><button className="btn primary" autoFocus onClick={onNext}>Next (Enter)</button></div>
+      )}
+    </div>
+  );
+}
+
+function RunEnd({ log, best, onAgain, empty, pack }: { log: Answered[]; best: number; onAgain: () => void; empty: boolean; pack: BitePack }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') onAgain();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onAgain]);
+
+  if (empty) {
+    return (
+      <div className="bite-card">
+        <div className="bite-body">Nothing to bite on yet.</div>
+        <p className="muted">
+          {pack.statements.length === 0
+            ? 'True-or-false statements are written from your cards in the background, a few at a time; they appear here as they are made. '
+            : ''}
+          No cards are due and no reflex is reached yet. Make a few cards, or come back after the next class.
+        </p>
+      </div>
+    );
+  }
+  const right = log.filter((a) => a.correct).length;
+  const missed = log.filter((a) => !a.correct);
+  return (
+    <div className="bite-card end">
+      <div className="bite-body">{right} of {log.length} right{best >= 3 ? ` · best streak ${best}` : ''}</div>
+      {missed.length > 0 ? (
+        <>
+          <p className="small muted" style={{ marginBottom: 6 }}>Worth another look:</p>
+          <ul className="bites-missed">
+            {missed.map((a, i) => <li key={i}><MathText text={a.label} /></li>)}
+          </ul>
+        </>
+      ) : (
+        <p className="muted">A clean run.</p>
+      )}
+      <div className="bite-choices"><button className="btn primary" autoFocus onClick={onAgain}>Another run (Enter)</button></div>
+    </div>
+  );
+}

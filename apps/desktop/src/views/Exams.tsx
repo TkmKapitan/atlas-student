@@ -1,0 +1,362 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, ApiError, type Assessment, type Course, type Readiness, type ExamSummary } from '../api.ts';
+import { Card, Bar, Pill, Empty, pct, toneForRisk } from '../ui.tsx';
+import { ExamRoom } from './ExamRoom.tsx';
+import { PastQuestions } from './PastQuestions.tsx';
+import { GradesCard } from './Grades.tsx';
+
+/** An instant as the value a datetime-local input shows: the student's own clock, to the minute. */
+function localInput(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+const KINDS = ['midterm', 'final', 'quiz', 'assignment', 'project', 'lab', 'makeup', 'presentation'] as const;
+
+export function Exams({
+  notify, refresh,
+}: { notify: (t: string, danger?: boolean) => void; refresh: () => Promise<void> }) {
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [assessments, setAssessments] = useState<Assessment[]>([]);
+  const [readiness, setReadiness] = useState<Readiness | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [papers, setPapers] = useState<ExamSummary[]>([]);
+  const [sitting, setSitting] = useState<string | null>(null);
+  const [mode, setMode] = useState('simulation');
+  const [questionCount, setQuestionCount] = useState(10);
+  const [durationMin, setDurationMin] = useState(90);
+
+  const [courseId, setCourseId] = useState('');
+  const [title, setTitle] = useState('');
+  const [kind, setKind] = useState<string>('midterm');
+  const [weight, setWeight] = useState<number | ''>('');
+  const [date, setDate] = useState('');
+
+  const fail = (e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true);
+
+  const load = useCallback(async () => {
+    try {
+      const [c, a, p] = await Promise.all([api.courses(), api.assessments(), api.exams()]);
+      setCourses(c);
+      setAssessments(a);
+      setPapers(p);
+      setCourseId((id) => id || (c[0]?.id ?? ''));
+      // The next one still to come, not a quiz that finished this afternoon.
+      const now = new Date().toISOString();
+      setSelected((id) => id ?? a.find((x) => x.scheduledAt !== null && x.scheduledAt > now)?.id ?? a[0]?.id ?? null);
+    } catch (e) { fail(e); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (!selected) { setReadiness(null); return; }
+    void (async () => {
+      try { setReadiness(await api.readiness(selected)); } catch { setReadiness(null); }
+    })();
+  }, [selected, assessments]);
+
+  const add = async () => {
+    if (!courseId || !title.trim()) return notify('Pick a course and give the exam a name.', true);
+    setBusy(true);
+    try {
+      await api.addAssessment(courseId, {
+        title: title.trim(),
+        kind,
+        weightPct: weight === '' ? null : Number(weight),
+        // Left null on purpose when unknown — §34: a course is fully usable with no exam date.
+        scheduledAt: date ? new Date(`${date}T09:00:00`).toISOString() : null,
+        durationMin: null,
+      });
+      setTitle(''); setWeight(''); setDate('');
+      await load();
+      await refresh();
+      notify('Assessment added.');
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+
+  const setDateFor = async (id: string, value: string) => {
+    setBusy(true);
+    try {
+      // A bare date means nine in the morning; a date with a time keeps the time (a quiz at 16:30).
+      const at = value === '' ? null : value.includes('T') ? new Date(value) : new Date(`${value}T09:00:00`);
+      await api.setAssessmentDate(id, at ? at.toISOString() : null);
+      await load();
+      await refresh();
+      // Every interval, tier and priority downstream was computed against the old date.
+      notify('Date updated — priorities and review intervals have been recalculated.');
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+
+  const [removing, setRemoving] = useState<string | null>(null);
+  const removeAssessment = async (id: string, name: string) => {
+    if (removing !== id) {
+      setRemoving(id);
+      return;
+    }
+    setRemoving(null);
+    setBusy(true);
+    try {
+      await api.deleteAssessment(id);
+      await load();
+      await refresh();
+      notify(`${name} removed.`);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+
+  const courseName = (id: string) => courses.find((c) => c.id === id)?.title ?? 'Unknown course';
+
+  const sit = async () => {
+    if (!courseId) return notify('Pick a course first.', true);
+    setBusy(true);
+    try {
+      const started = await api.startExam({
+        courseId,
+        assessmentId: selected,
+        mode,
+        questionCount,
+        durationMin,
+      });
+      setSitting(started.id);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+
+  const resume = (id: string) => setSitting(id);
+
+  if (sitting) {
+    return (
+      <>
+        <div className="page-head">
+          <div>
+            <h1>Exam</h1>
+            <div className="page-sub">
+              Nothing on this screen helps you. That is the point — the room you are rehearsing
+              for does not either.
+            </div>
+          </div>
+        </div>
+        <div className="grid">
+          <ExamRoom
+            sessionId={sitting}
+            onClose={() => { setSitting(null); void load(); void refresh(); }}
+            notify={notify}
+            refresh={refresh}
+          />
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Exams</h1>
+          <div className="page-sub">Dates are optional. Add them when you know them and everything recalculates.</div>
+        </div>
+      </div>
+
+      <div className="grid cols-2">
+        <div className="grid">
+          <GradesCard notify={notify} stamp={assessments.map((a) => `${a.id}:${a.weightPct ?? ''}`).join('|')} />
+
+          <Card title="Assessments">
+            {assessments.length === 0 ? <Empty>Nothing recorded yet.</Empty> : (
+              <div className="list">
+                {assessments.map((a) => (
+                  <div key={a.id} className="list-row" style={{
+                    borderColor: a.id === selected ? 'var(--accent-dim)' : undefined,
+                  }}>
+                    <button className="btn ghost sm" style={{ border: 0, padding: 0, textAlign: 'left' }}
+                            onClick={() => setSelected(a.id)}>
+                      <strong>{a.title}</strong>
+                      <div className="small muted">{courseName(a.courseId)}{a.weightPct !== null ? ` · ${a.weightPct}%` : ''}</div>
+                    </button>
+                    <div className="spacer" />
+                    {a.scheduledAt && !a.isDateConfirmed && (
+                      <button className="btn sm" disabled={busy} title="Read from a document or photo — confirm it is right"
+                              onClick={() => void setDateFor(a.id, localInput(a.scheduledAt!))}>
+                        Confirm date
+                      </button>
+                    )}
+                    <button className="btn sm ghost" disabled={busy} title="Remove this assessment"
+                            onClick={() => void removeAssessment(a.id, a.title)}>
+                      {removing === a.id ? 'Sure?' : '×'}
+                    </button>
+                    <input type="datetime-local" style={{ width: 190 }}
+                           value={a.scheduledAt ? localInput(a.scheduledAt) : ''}
+                           disabled={busy}
+                           onChange={(e) => void setDateFor(a.id, e.target.value)} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card title="Add an assessment">
+            <div className="grid cols-2">
+              <label className="field">
+                Course
+                <select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+                  {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                Type
+                <select value={kind} onChange={(e) => setKind(e.target.value)}>
+                  {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                Title
+                <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Midterm" />
+              </label>
+              <label className="field">
+                Weight %
+                <input type="number" min={0} max={100} value={weight}
+                       onChange={(e) => setWeight(e.target.value === '' ? '' : Number(e.target.value))} />
+              </label>
+              <label className="field">
+                Date <span style={{ color: 'var(--dim)' }}>(leave blank if unknown)</span>
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </label>
+            </div>
+            <div className="row" style={{ marginTop: 12 }}>
+              <div className="spacer" />
+              <button className="btn primary" onClick={() => void add()} disabled={busy}>Add</button>
+            </div>
+          </Card>
+        </div>
+
+        <div className="grid">
+          <Card title="Sit a paper">
+            <p className="small muted" style={{ marginTop: 0 }}>
+              A simulation is built from the exam's own topic weighting and ignores what you are
+              good at, because a paper aimed at your weak spots predicts a mark you will not get.
+              Practice is the mode that aims at weakness.
+            </p>
+            <div className="grid cols-2">
+              <label className="field">
+                Course
+                <select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+                  {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                Mode
+                <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                  <option value="practice">practice — untimed, aimed at what is weak</option>
+                  <option value="simulation">simulation — timed, mirrors the real paper</option>
+                  <option value="hardcore">hardcore — timed, harder, no going back</option>
+                </select>
+              </label>
+              <label className="field">
+                Questions
+                <input type="number" min={1} max={60} value={questionCount}
+                       onChange={(e) => setQuestionCount(Number(e.target.value))} />
+              </label>
+              <label className="field">
+                Minutes
+                <input type="number" min={5} max={300} value={durationMin}
+                       onChange={(e) => setDurationMin(Number(e.target.value))} />
+              </label>
+            </div>
+            <div className="row" style={{ marginTop: 12 }}>
+              <span className="small muted">
+                {selected ? 'Scoped to the selected assessment.' : 'Covers the whole course.'}
+              </span>
+              <div className="spacer" />
+              <button className="btn primary" disabled={busy} onClick={() => void sit()}>Start</button>
+            </div>
+          </Card>
+
+          <PastQuestions courses={courses} notify={notify} />
+
+          <Card title="Papers sat">
+            {papers.length === 0 ? <Empty>None yet.</Empty> : (
+              <div className="list">
+                {papers.slice(0, 8).map((paper) => (
+                  <div key={paper.id} className="list-row">
+                    <div style={{ minWidth: 0 }}>
+                      <div>{paper.mode} · {courseName(paper.courseId)}</div>
+                      <div className="small" style={{ color: 'var(--dim)' }}>
+                        {paper.startedAt.slice(0, 10)} · {paper.questionCount} questions
+                      </div>
+                    </div>
+                    <div className="spacer" />
+                    {paper.pct !== null && <span className="mono small">{pct(paper.pct)}</span>}
+                    <Pill tone={paper.state === 'submitted' ? 'ok' : paper.state === 'in_progress' ? 'warn' : undefined}>
+                      {paper.state.replace('_', ' ')}
+                    </Pill>
+                    <button className="btn sm" onClick={() => resume(paper.id)}>
+                      {paper.state === 'in_progress' ? 'Resume' : 'Review'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card title="Readiness">
+          {!readiness ? <Empty>Select an assessment.</Empty> : (
+            <>
+              <div className="row" style={{ marginBottom: 4 }}>
+                <div>
+                  <div className="stat">{pct(readiness.overall)}</div>
+                  <div className="stat-sub">{readiness.assessmentTitle}</div>
+                </div>
+                <div className="spacer" />
+                <Pill tone={toneForRisk(readiness.risk)}>risk {readiness.risk}</Pill>
+                {readiness.daysRemaining !== null && <Pill>{readiness.daysRemaining}d</Pill>}
+              </div>
+
+              <div className="dims" style={{ marginTop: 16 }}>
+                {([
+                  ['Conceptual', readiness.conceptual],
+                  ['Recall', readiness.recall],
+                  ['Application', readiness.application],
+                  ['Hard problems', readiness.hardProblems],
+                  ['Transfer', readiness.transfer],
+                  ['Retention at exam', readiness.retention],
+                ] as const).map(([label, value]) => (
+                  <div className="dim-row" key={label}>
+                    <span className="muted small">{label}</span>
+                    <Bar value={value} tone={value >= 0.75 ? 'ok' : value >= 0.5 ? 'warn' : 'danger'} />
+                    <span className="mono small" style={{ textAlign: 'right' }}>{pct(value)}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="dim-row" style={{ marginTop: 14 }}>
+                <span className="muted small">Syllabus covered</span>
+                <Bar value={readiness.coverage} tone={readiness.coverage >= 0.8 ? 'ok' : 'danger'} />
+                <span className="mono small" style={{ textAlign: 'right' }}>{pct(readiness.coverage)}</span>
+              </div>
+
+              <p className="small muted" style={{ marginTop: 14 }}>{readiness.summary}</p>
+
+              {readiness.weakest.length > 0 && (
+                <>
+                  <h3 style={{ marginTop: 18 }}>Weakest topics</h3>
+                  <div className="list">
+                    {readiness.weakest.map((w) => (
+                      <div key={w.nodeId} className="list-row">
+                        <span>{w.label}</span>
+                        <div className="spacer" />
+                        <span className="mono small">{pct(w.score)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

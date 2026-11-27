@@ -1,0 +1,21 @@
+{
+  "name": "@atlas/hw-probe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Detect the machine's real inference capability, recommend a roster, and measure what is installed.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@atlas/ai": "workspace:*",
+    "@atlas/contracts": "workspace:*",
+    "@atlas/ingestion": "workspace:*",
+    "@atlas/services": "workspace:*",
+    "@atlas/store": "workspace:*",
+    "zod": "^4.1.5"
+  }
+}

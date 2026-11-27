@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'react';
+import { api, type QuestBoard } from '../api.ts';
+import { Paths } from './Paths.tsx';
+import { Bites } from './Bites.tsx';
+import { GymPage } from './GymPage.tsx';
+
+/**
+ * Play: the three quick, game-like ways to learn in one place, under one day's score.
+ *
+ * - **Paths** teach: a lesson per topic, asking before telling.
+ * - **Bites** keep: twelve quick recalls from your own cards and notes.
+ * - **Gym** sharpens: reflexes, reading at speed, a problem you are stuck on.
+ *
+ * They used to be three screens with three tallies. Here they share the day's quests — finish a
+ * lesson, a run of bites, a drill — and the chest at the end of them.
+ */
+
+export type PlayTab = 'paths' | 'bites' | 'gym';
+
+const TABS: readonly { id: PlayTab; label: string; what: string }[] = [
+  { id: 'paths', label: 'Paths', what: 'learn a topic' },
+  { id: 'bites', label: 'Bites', what: 'quick recall' },
+  { id: 'gym', label: 'Gym', what: 'reflexes & problems' },
+];
+
+const PLAY_QUESTS = new Set(['lesson', 'bites', 'gym']);
+
+export function Play({
+  tab,
+  onTab,
+  notify,
+  onStudy,
+}: {
+  tab: PlayTab;
+  onTab: (tab: PlayTab) => void;
+  notify: (text: string, danger?: boolean) => void;
+  onStudy: (nodeId: string, taskId: string | null, title: string) => void;
+}) {
+  const [board, setBoard] = useState<QuestBoard | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const read = () => void api.quests().then((b) => live && setBoard(b)).catch(() => undefined);
+    read();
+    const t = window.setInterval(read, 20_000);
+    return () => {
+      live = false;
+      window.clearInterval(t);
+    };
+  }, [tab]);
+
+  const mine = (board?.quests ?? []).filter((q) => PLAY_QUESTS.has(q.kind));
+
+  return (
+    <div className="play">
+      <div className="play-head">
+        <div className="play-tabs" role="tablist">
+          {TABS.map((t) => (
+            <button key={t.id} role="tab" aria-selected={tab === t.id} className={`play-tab${tab === t.id ? ' on' : ''}`} onClick={() => onTab(t.id)}>
+              <strong>{t.label}</strong>
+              <span>{t.what}</span>
+            </button>
+          ))}
+        </div>
+        {board && (
+          <div className="play-quests">
+            {mine.map((q) => (
+              <span key={q.id} className={`play-quest${q.done ? ' done' : ''}`} title={q.detail ?? ''}>
+                {q.done ? '✓' : `${q.progress}/${q.target}`} {q.title}
+              </span>
+            ))}
+            <span className="play-quest chest" title="Every quest of the day done opens the chest">
+              {board.chest.opened ? '🎁 opened' : `🎁 ${board.done}/${board.total}`}
+            </span>
+            {board.streakDays > 1 && <span className="play-quest">🔥 {board.streakDays} days</span>}
+          </div>
+        )}
+      </div>
+
+      {tab === 'paths' && <Paths notify={notify} />}
+      {tab === 'bites' && <Bites notify={notify} />}
+      {tab === 'gym' && <GymPage notify={notify} onStudy={onStudy} />}
+    </div>
+  );
+}

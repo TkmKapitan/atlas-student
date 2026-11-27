@@ -1,0 +1,19 @@
+packages:
+  - 'packages/*'
+  - 'apps/*'
+  - 'tools/*'
+  # Packages the phone app in a build folder of its own (it installs its own dependencies there).
+  - '!tools/phone-apk'
+
+# esbuild is vitest's bundler; its install script links the prebuilt platform binary.
+# The list below is the complete set of packages allowed to run one.
+allowBuilds:
+  esbuild: true
+  # Electron's install script fetches the prebuilt runtime for this platform. It is the second
+  # and last exception: the desktop shell cannot exist without it, and the alternative is a
+  # checked-in binary nobody can verify. Nothing else may run an install script.
+  electron: true
+  # The encrypted database engine ships its native module prebuilt inside the package
+  # (prebuilds/<platform>.node, Node-API, so one file serves every Node version): nothing to build,
+  # so its install step is refused like everyone else's.
+  better-sqlite3-multiple-ciphers: false

@@ -1,0 +1,188 @@
+/**
+ * GTFS parser tests.
+ *
+ * Two of these guard against corruption that would not show up for months. A route long name
+ * containing a comma shifts every later column by one under a naive split, and the symptom is a
+ * bus route whose name is a service id. A departure written `24:17` is the last bus home, and
+ * both plausible mistakes — rejecting it, or wrapping it to `00:17` — lose exactly the departure
+ * a student leaving the library at midnight is looking for.
+ *
+ * The rest guard the filter, which is the whole reason this parser exists rather than a loader.
+ */
+
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { splitCsvLine, gtfsMinute, gtfsDate, readFilteredFeed } from './gtfs.ts';
+
+describe('reading a CSV line', () => {
+  it('keeps a field that contains a comma together', () => {
+    // "PAPATYA - MERKEZ, IZMIR" is a real shape of route name, and a naive split shifts
+    // every column after it — which surfaces months later as a route named after a service id.
+    expect(splitCsvLine('9021,909,"PAPATYA - MERKEZ, IZMIR",3')).toEqual([
+      '9021',
+      '909',
+      'PAPATYA - MERKEZ, IZMIR',
+      '3',
+    ]);
+  });
+
+  it('handles a doubled quote inside a quoted field', () => {
+    expect(splitCsvLine('1,"He said ""stop""",2')).toEqual(['1', 'He said "stop"', '2']);
+  });
+
+  it('keeps empty fields in place rather than dropping them', () => {
+    expect(splitCsvLine('a,,c')).toEqual(['a', '', 'c']);
+    expect(splitCsvLine('a,b,')).toEqual(['a', 'b', '']);
+  });
+});
+
+describe('reading a GTFS time', () => {
+  it('reads an ordinary time as minutes past midnight', () => {
+    expect(gtfsMinute('07:23:00')).toBe(7 * 60 + 23);
+    expect(gtfsMinute('00:00:00')).toBe(0);
+  });
+
+  it('keeps the last bus home rather than wrapping it to the morning', () => {
+    // 24:17 belongs to the service day that started yesterday. Wrapping it to 00:17 files the
+    // last departure under the wrong day; rejecting it loses it entirely.
+    expect(gtfsMinute('24:17:00')).toBe(24 * 60 + 17);
+    expect(gtfsMinute('25:52:00')).toBe(25 * 60 + 52);
+  });
+
+  it('refuses a time it cannot read rather than guessing zero', () => {
+    expect(gtfsMinute('')).toBeNull();
+    expect(gtfsMinute('nonsense')).toBeNull();
+    expect(gtfsMinute('7')).toBeNull();
+  });
+});
+
+describe('reading a GTFS date', () => {
+  it('expands the compact form', () => {
+    expect(gtfsDate('20260624')).toBe('2026-06-24');
+  });
+
+  it('leaves anything else alone rather than mangling it', () => {
+    expect(gtfsDate('2026-06-24')).toBe('2026-06-24');
+    expect(gtfsDate('')).toBe('');
+  });
+});
+
+describe('filtering a feed to the stops that matter', () => {
+  let dir: string;
+  let paths: { stopTimes: string; trips: string; routes: string; calendar: string };
+
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'atlas-gtfs-'));
+    const write = (name: string, lines: string[]): string => {
+      const path = join(dir, name);
+      writeFileSync(path, lines.join('\n'), 'utf8');
+      return path;
+    };
+
+    paths = {
+      stopTimes: write('stop_times.txt', [
+        'trip_id,arrival_time,departure_time,stop_id,stop_sequence,timepoint',
+        'T1,07:23:00,07:23:00,90002,1,0',
+        'T1,07:47:00,07:47:00,99999,2,0',
+        'T2,07:41:00,07:41:00,90002,1,0',
+        'T3,24:17:00,24:17:00,90002,1,0',
+        'T9,08:07:00,08:07:00,55555,1,0',
+      ]),
+      trips: write('trips.txt', [
+        'route_id,service_id,trip_id,direction_id,wheelchair_accessible,bikes_allowed,shape_id',
+        'R101,WEEKDAY,T1,1,1,1,15',
+        'R101,WEEKDAY,T2,1,1,1,15',
+        'R101,SUNDAY,T3,1,1,1,15',
+        'R99,WEEKDAY,T9,0,1,1,20',
+      ]),
+      routes: write('routes.txt', [
+        'route_id,route_short_name,route_long_name,route_type',
+        'R101,101,"PAPATYA - KONAK, IZMIR",3',
+        'R99,99,SOMEWHERE ELSE,3',
+      ]),
+      calendar: write('calendar.txt', [
+        'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date',
+        'WEEKDAY,1,1,1,1,1,0,0,20260624,20260828',
+        'SUNDAY,0,0,0,0,0,0,1,20260628,20260828',
+        'UNUSED,1,1,1,1,1,1,1,20260101,20261231',
+      ]),
+    };
+  });
+
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('keeps only the departures from the stops asked about', async () => {
+    const feed = await readFilteredFeed(paths, ['90002']);
+
+    expect(feed.departures).toHaveLength(3);
+    expect(feed.departures.every((d) => d.stopId === '90002')).toBe(true);
+    expect(feed.scannedRows).toBe(5);
+  });
+
+  it('follows those departures back to their trips, routes and calendars — and no further', async () => {
+    const feed = await readFilteredFeed(paths, ['90002']);
+
+    expect(feed.trips.map((t) => t.tripId).sort()).toEqual(['T1', 'T2', 'T3']);
+    expect(feed.routes).toHaveLength(1);
+    expect(feed.routes[0]!.shortName).toBe('101');
+    // The route name has a comma in it, and it survived.
+    expect(feed.routes[0]!.longName).toBe('PAPATYA - KONAK, IZMIR');
+    // UNUSED is in the calendar but no kept trip runs on it.
+    expect(feed.services.map((s) => s.serviceId).sort()).toEqual(['SUNDAY', 'WEEKDAY']);
+  });
+
+  it('reorders the weekday columns so Sunday comes first', async () => {
+    // GTFS lists Monday first; everything else in ATLAS numbers weekdays from Sunday, and doing
+    // the shift at every call site is how one of them ends up off by a day.
+    const feed = await readFilteredFeed(paths, ['90002']);
+    const weekday = feed.services.find((s) => s.serviceId === 'WEEKDAY')!;
+    const sunday = feed.services.find((s) => s.serviceId === 'SUNDAY')!;
+
+    expect(weekday.days).toEqual([false, true, true, true, true, true, false]);
+    expect(sunday.days).toEqual([true, false, false, false, false, false, false]);
+  });
+
+  it('reports the window the feed actually covers', async () => {
+    const feed = await readFilteredFeed(paths, ['90002']);
+    expect(feed.validFrom).toBe('20260624');
+    expect(feed.validUntil).toBe('20260828');
+  });
+
+  it('returns the departures in time order, with the night bus last', async () => {
+    const feed = await readFilteredFeed(paths, ['90002']);
+    expect(feed.departures.map((d) => d.departureMinute)).toEqual([
+      7 * 60 + 23,
+      7 * 60 + 41,
+      24 * 60 + 17,
+    ]);
+  });
+
+  it('reads nothing at all when no stops are asked for', async () => {
+    const feed = await readFilteredFeed(paths, []);
+    expect(feed.departures).toHaveLength(0);
+    // And it did not scan the file to find that out.
+    expect(feed.scannedRows).toBe(0);
+  });
+
+  it('finds a stop by name in the header rather than by column position', async () => {
+    // A published feed gains a column eventually, and reading by index would then take the
+    // stop sequence for the stop id.
+    const reordered = join(dir, 'stop_times_reordered.txt');
+    writeFileSync(
+      reordered,
+      [
+        'stop_id,trip_id,stop_sequence,departure_time,arrival_time,extra_new_column',
+        '90002,T1,1,07:23:00,07:23:00,whatever',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const feed = await readFilteredFeed({ ...paths, stopTimes: reordered }, ['90002']);
+    expect(feed.departures).toHaveLength(1);
+    expect(feed.departures[0]!.departureMinute).toBe(7 * 60 + 23);
+  });
+});

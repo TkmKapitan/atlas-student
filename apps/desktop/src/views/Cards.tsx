@@ -1,0 +1,465 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, type CardDeck, type CardRating, type CardRow, type CardStats } from '../api.ts';
+import { Card, Empty, Pill } from '../ui.tsx';
+import { Markdown } from '../markdown.tsx';
+import { MathText } from '../math.tsx';
+import { CardEditor } from '../card-editor.tsx';
+import { firstPicture, MaskedPicture } from '../card-masks.tsx';
+import { HarvestPanel } from './CardHarvest.tsx';
+import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
+
+/**
+ * Flashcards: the decks (a course, its topics), the review, and the cards themselves.
+ *
+ * The review is a flashcard program's: the front, Space to see the back, then how well it came back
+ * — Again, Hard, Good, Easy (1–4), each with when the card will be seen next. Cards in their
+ * learning steps come back within the session when their minutes are up.
+ */
+
+type Tab = 'decks' | 'browse';
+interface Scope {
+  courseId?: string | null;
+  nodeId?: string | null;
+  label: string;
+}
+
+const RATINGS: { rating: CardRating; label: string; key: string }[] = [
+  { rating: 'again', label: 'Again', key: '1' },
+  { rating: 'hard', label: 'Hard', key: '2' },
+  { rating: 'good', label: 'Good', key: '3' },
+  { rating: 'easy', label: 'Easy', key: '4' },
+];
+
+export function Cards({
+  notify, onChanged, find,
+}: {
+  notify: (text: string, danger?: boolean) => void;
+  onChanged?: () => void;
+  /** Words to look for in Browse — from the search box. */
+  find?: { text: string; n: number };
+}) {
+  const [tab, setTab] = useState<Tab>(find ? 'browse' : 'decks');
+  useEffect(() => {
+    if (find) setTab('browse');
+  }, [find?.n]);
+  const [decks, setDecks] = useState<CardDeck[]>([]);
+  const [summary, setSummary] = useState({ dueNow: 0, newLeft: 0 });
+  const [reviewing, setReviewing] = useState<Scope | null>(null);
+  const [making, setMaking] = useState(false);
+  const [stats, setStats] = useState<CardStats | null>(null);
+
+  const fail = useCallback((e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true), [notify]);
+  const load = useCallback(async () => {
+    try {
+      const d = await api.cardDecks();
+      void api.cardStats().then(setStats).catch(() => undefined);
+      setDecks(d.decks);
+      setSummary({ dueNow: d.dueNow, newLeft: d.newLeft });
+    } catch (e) {
+      fail(e);
+    }
+  }, [fail]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (reviewing) {
+    return (
+      <Review
+        scope={reviewing}
+        notify={notify}
+        onDone={() => {
+          setReviewing(null);
+          void load();
+          onChanged?.();
+        }}
+      />
+    );
+  }
+
+  const courses = [...new Map(decks.map((d) => [d.courseId ?? 'none', d.courseLabel])).entries()];
+  const waiting = (d: CardDeck) => d.due + Math.min(d.fresh, summary.newLeft);
+
+  return (
+    <div className="grid" style={{ gap: 14 }}>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <h2 style={{ margin: 0 }}>Cards</h2>
+        <Pill tone={summary.dueNow > 0 ? 'ok' : undefined}>{summary.dueNow} due</Pill>
+        <span className="small muted">{summary.newLeft} new left today</span>
+        <div className="spacer" />
+        <button className={`btn small${tab === 'decks' ? ' primary' : ''}`} onClick={() => setTab('decks')}>Decks</button>
+        <button className={`btn small${tab === 'browse' ? ' primary' : ''}`} onClick={() => setTab('browse')}>Browse</button>
+        <button className="btn small" onClick={() => setMaking(true)}>＋ New card</button>
+        <button className="btn small primary" disabled={summary.dueNow + summary.newLeft === 0 || decks.length === 0} onClick={() => setReviewing({ label: 'All cards' })}>
+          Review all
+        </button>
+      </div>
+
+      {tab === 'decks' && <HarvestPanel notify={notify} onChanged={() => { void load(); onChanged?.(); }} />}
+      {tab === 'decks' && stats && stats.total > 0 && <StatsPanel stats={stats} />}
+
+      {tab === 'decks' && (
+        <Card>
+          {decks.length === 0 ? (
+            <Empty>
+              No cards yet. Make them while you read: select a sentence or press ＋ Card above a page to clip a part of it, or select
+              words in a note and press 🃏 — the back is filled in, and ATLAS suggests the front.
+            </Empty>
+          ) : (
+            <>
+              <div className="deck-row small muted">
+                <span>Deck</span>
+                <span className="num">Due</span>
+                <span className="num">New</span>
+                <span className="num">All</span>
+                <span />
+              </div>
+              {courses.map(([key, label]) => {
+                const rows = decks.filter((d) => (d.courseId ?? 'none') === key);
+                const sum = rows.reduce((a, d) => ({ due: a.due + d.due, fresh: a.fresh + d.fresh, total: a.total + d.total }), { due: 0, fresh: 0, total: 0 });
+                const courseId = key === 'none' ? null : key;
+                return (
+                  <div key={key}>
+                    <div className="deck-row course">
+                      <span>{label}</span>
+                      <span className="num due">{sum.due}</span>
+                      <span className="num new">{sum.fresh}</span>
+                      <span className="num">{sum.total}</span>
+                      <button className="btn small" disabled={sum.due + Math.min(sum.fresh, summary.newLeft) === 0} onClick={() => setReviewing({ courseId, label })}>Review</button>
+                    </div>
+                    {rows.filter((d) => d.nodeId).map((d) => (
+                      <div key={d.nodeId} className="deck-row">
+                        <span className="small" style={{ paddingLeft: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.nodeLabel}</span>
+                        <span className="num due small">{d.due}</span>
+                        <span className="num new small">{d.fresh}</span>
+                        <span className="num small">{d.total}</span>
+                        <button className="btn small ghost" disabled={waiting(d) === 0} onClick={() => setReviewing({ courseId: d.courseId, nodeId: d.nodeId, label: d.nodeLabel ?? label })}>Review</button>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </Card>
+      )}
+
+      {tab === 'browse' && <Browse key={find?.n ?? 0} notify={notify} onChanged={() => void load()} initial={find?.text ?? ''} />}
+
+      {making && (
+        <CardEditor
+          draft={{ back: '', origin: 'manual' }}
+          onClose={() => setMaking(false)}
+          onSaved={() => {
+            notify('Card added.');
+            void load();
+          }}
+          notify={notify}
+        />
+      )}
+    </div>
+  );
+}
+
+/** How the deck is doing: the week ahead, what is being remembered, and the cards that keep failing. */
+function StatsPanel({ stats }: { stats: CardStats }) {
+  const most = Math.max(1, ...stats.forecast.map((d) => d.due));
+  const weekday = (date: string, i: number): string => (i === 0 ? 'Today' : new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' }));
+  return (
+    <Card title="The week ahead">
+      <div className="card-stats">
+        <div className="forecast" role="img" aria-label="Cards due on each of the next seven days">
+          {stats.forecast.map((d, i) => (
+            <div key={d.date} className="forecast-day" title={`${d.due} card${d.due === 1 ? '' : 's'} due`}>
+              <span className="forecast-n">{d.due}</span>
+              <span className="forecast-bar"><i style={{ height: `${Math.round((d.due / most) * 100)}%` }} /></span>
+              <span className="forecast-label">{weekday(d.date, i)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="card-facts small">
+          <div><strong>{stats.reviewedToday}</strong> answered today{stats.streakDays > 1 ? ` · ${stats.streakDays} days in a row` : ''}</div>
+          <div>
+            {stats.retention.pct === null
+              ? <span className="muted">Remembered: not enough answers yet to say</span>
+              : <><strong>{stats.retention.pct}%</strong> remembered over 30 days <span className="muted">({stats.retention.remembered} of {stats.retention.answers}; about 90% is the aim)</span></>}
+          </div>
+          <div className="muted">
+            {stats.total} cards · {stats.byState.new ?? 0} new · {(stats.byState.learning ?? 0) + (stats.byState.relearning ?? 0)} being learned · {stats.byState.review ?? 0} learned
+            {(stats.byState.suspended ?? 0) > 0 ? ` · ${stats.byState.suspended} suspended` : ''}
+          </div>
+        </div>
+      </div>
+      {stats.leeches.length > 0 && (
+        <div className="leeches">
+          <div className="small"><strong>{stats.leeches.length} card{stats.leeches.length === 1 ? ' keeps' : 's keep'} being forgotten.</strong>{' '}
+            <span className="muted">The card is the problem, not your memory: make it ask one thing, split it, or read the topic again. Find them in Browse.</span>
+          </div>
+          {stats.leeches.slice(0, 5).map((l) => (
+            <div key={l.id} className="small leech"><span className="mono muted">{l.lapses}×</span> <MathText text={l.front.length > 110 ? `${l.front.slice(0, 110)}…` : l.front} /></div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string, danger?: boolean) => void; onDone: () => void }) {
+  const [queue, setQueue] = useState<CardRow[] | null>(null);
+  const [shown, setShown] = useState(false);
+  const [done, setDone] = useState(0);
+  const [editing, setEditing] = useState<CardRow | null>(null);
+  const [, setTick] = useState(0);
+  const shownAt = useRef(Date.now());
+  // The last card answered, for taking the answer back.
+  const [last, setLast] = useState<{ id: string; rating: CardRating } | null>(null);
+
+  const undo = async () => {
+    if (!last) return;
+    try {
+      const card = await api.undoCardReview(last.id);
+      setLast(null);
+      setDone((n) => Math.max(0, n - 1));
+      // Back to the front of the queue, as it was before the answer.
+      setQueue((q) => [card, ...(q ?? []).filter((c) => c.id !== card.id)]);
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    }
+  };
+
+  useEffect(() => {
+    void api
+      .cardQueue({ courseId: scope.courseId ?? null, nodeId: scope.nodeId ?? null })
+      .then((q) => setQueue(q.cards))
+      .catch((e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true));
+  }, [notify, scope.courseId, scope.nodeId]);
+
+  // The first card that is due; a card still in its minutes waits behind the others.
+  const now = Date.now();
+  const current = queue?.find((c) => c.state === 'new' || !c.dueAt || Date.parse(c.dueAt) <= now) ?? null;
+  const waitingFor = queue && queue.length > 0 && !current ? queue.reduce((m, c) => Math.min(m, Date.parse(c.dueAt ?? '') || Infinity), Infinity) : null;
+
+  useEffect(() => {
+    if (waitingFor === null) return;
+    const t = setInterval(() => setTick((n) => n + 1), 5000);
+    return () => clearInterval(t);
+  }, [waitingFor]);
+
+  useEffect(() => {
+    shownAt.current = Date.now();
+    setShown(false);
+  }, [current?.id]);
+
+  const rate = async (rating: CardRating) => {
+    if (!current) return;
+    try {
+      const after = await api.reviewCard(current.id, rating, Date.now() - shownAt.current);
+      setLast({ id: current.id, rating });
+      setDone((n) => n + 1);
+      setQueue((q) => {
+        const rest = (q ?? []).filter((c) => c.id !== current.id);
+        // Back within the session if it is due again within twenty minutes.
+        if (after && after.dueAt && Date.parse(after.dueAt) - Date.now() <= 20 * 60_000 && after.state !== 'review') return [...rest, after];
+        return rest;
+      });
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (editing || (e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)))) return;
+      if (last && ((e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) || e.key.toLowerCase() === 'u')) {
+        e.preventDefault();
+        void undo();
+        return;
+      }
+      if (!current) return;
+      if (!shown && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        setShown(true);
+        return;
+      }
+      if (shown) {
+        const r = RATINGS.find((x) => x.key === e.key) ?? (e.key === ' ' || e.key === 'Enter' ? RATINGS[2] : undefined);
+        if (r) {
+          e.preventDefault();
+          void rate(r.rating);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const left = queue?.length ?? 0;
+
+  return (
+    <div className="flash">
+      <div className="row" style={{ marginBottom: 10, gap: 8 }}>
+        <button className="btn small" onClick={onDone}>← Decks</button>
+        <strong>{scope.label}</strong>
+        <div className="spacer" />
+        {last && (
+          <button className="btn small ghost" title="Take the last answer back (U, or Ctrl+Z)" onClick={() => void undo()}>
+            ↶ Undo “{last.rating}”
+          </button>
+        )}
+        <span className="small muted">{done} done · {left} left</span>
+        {current && <button className="btn small ghost" title="Edit this card" onClick={() => setEditing(current)}>✎</button>}
+      </div>
+
+      {queue === null ? (
+        <Empty>Loading…</Empty>
+      ) : !current ? (
+        waitingFor !== null && Number.isFinite(waitingFor) ? (
+          <Card>
+            <p>The cards you are learning come back in {Math.max(1, Math.ceil((waitingFor - now) / 60_000))} min.</p>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn small" onClick={() => setQueue((q) => (q ?? []).map((c) => ({ ...c, dueAt: new Date().toISOString() })))}>Show them now</button>
+              <button className="btn small primary" onClick={onDone}>Done for now</button>
+            </div>
+          </Card>
+        ) : (
+          <Card>
+            <p><strong>Done.</strong> {done > 0 ? `${done} card${done === 1 ? '' : 's'} reviewed.` : 'Nothing is due here right now.'}</p>
+            <button className="btn small primary" onClick={onDone}>Back to the decks</button>
+          </Card>
+        )
+      ) : (
+        <>
+          <div className="flash-card">
+            <div className="row small muted" style={{ gap: 6 }}>
+              {current.courseLabel && <span>{current.courseLabel}</span>}
+              {current.nodeLabel && <span>· {current.nodeLabel.slice(0, 60)}</span>}
+              <div className="spacer" />
+              {current.state === 'new' && <Pill>new</Pill>}
+            </div>
+            <div className={`flash-front${shown && hasCloze(current.front) ? ' filled' : ''}`}>
+              <MathText text={shown ? clozeFull(current.front) : clozeFront(current.front)} />
+            </div>
+            {!shown && current.masks.length > 0 && firstPicture(current.back) && (
+              <MaskedPicture src={firstPicture(current.back)!} masks={current.masks} />
+            )}
+            {shown ? (
+              <div className="flash-back">
+                {current.back.trim() !== clozeFull(current.front).trim() && (
+                  <Markdown source={current.back} math onOpenNote={() => undefined} onOpenTag={() => undefined} />
+                )}
+                {current.sourceFilename && (
+                  <div className="flash-source">from {current.sourceFilename}{current.sourcePage ? `, p. ${current.sourcePage}` : ''}</div>
+                )}
+              </div>
+            ) : (
+              <button className="btn primary" style={{ alignSelf: 'center', marginTop: 'auto' }} onClick={() => setShown(true)}>
+                Show answer <span className="small muted">(Space)</span>
+              </button>
+            )}
+          </div>
+          {shown && (
+            <div className="flash-rate">
+              {RATINGS.map((r) => (
+                <button key={r.rating} className={r.rating} onClick={() => void rate(r.rating)} title={`${r.label} (${r.key})`}>
+                  <strong>{r.label}</strong>
+                  <span>{current.preview[r.rating]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {editing && (
+        <CardEditor
+          editing={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => setQueue((q) => (q ?? []).map((c) => (c.id === saved.id ? { ...saved } : c)))}
+          onDeleted={(id) => setQueue((q) => (q ?? []).filter((c) => c.id !== id))}
+          notify={notify}
+        />
+      )}
+    </div>
+  );
+}
+
+function Browse({ notify, onChanged, initial }: { notify: (text: string, danger?: boolean) => void; onChanged: () => void; initial: string }) {
+  const [query, setQuery] = useState(initial);
+  const [cards, setCards] = useState<CardRow[]>([]);
+  const [editing, setEditing] = useState<CardRow | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setCards((await api.cards(query.trim() ? { q: query.trim() } : {})).cards);
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    }
+  }, [notify, query]);
+  useEffect(() => {
+    const t = setTimeout(() => void load(), 200);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  const act = async (work: () => Promise<unknown>) => {
+    try {
+      await work();
+      await load();
+      onChanged();
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    }
+  };
+
+  const due = (c: CardRow): string => {
+    if (c.state === 'suspended') return 'suspended';
+    if (c.state === 'new') return 'new';
+    if (!c.dueAt) return '—';
+    const days = Math.round((Date.parse(c.dueAt) - Date.now()) / 86_400_000);
+    return days <= 0 ? 'due' : `in ${days} d`;
+  };
+
+  return (
+    <Card>
+      <input className="input" style={{ width: 280, marginBottom: 10 }} placeholder="Search the cards" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {cards.length === 0 ? (
+        <Empty>{query ? 'No card says that.' : 'No cards yet.'}</Empty>
+      ) : (
+        cards.map((c) => (
+          <div key={c.id} className="card-list-row">
+            <span className="front" title="Edit" onClick={() => setEditing(c)}><MathText text={clozeFront(c.front)} /></span>
+            <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.courseLabel ?? '—'}</span>
+            <span className="small">{due(c)}</span>
+            <span className="row" style={{ gap: 4 }}>
+              <button className="btn sm ghost" onClick={() => void act(() => api.updateCard(c.id, { suspended: c.state !== 'suspended' }))}>
+                {c.state === 'suspended' ? 'Unsuspend' : 'Suspend'}
+              </button>
+              <button
+                className={`btn sm ${confirm === c.id ? 'danger' : 'ghost'}`}
+                onClick={() => {
+                  if (confirm !== c.id) {
+                    setConfirm(c.id);
+                    return;
+                  }
+                  setConfirm(null);
+                  void act(() => api.deleteCard(c.id));
+                }}
+              >
+                {confirm === c.id ? 'Delete?' : 'Delete'}
+              </button>
+            </span>
+          </div>
+        ))
+      )}
+      {editing && (
+        <CardEditor
+          editing={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => void load()}
+          onDeleted={() => void load()}
+          notify={notify}
+        />
+      )}
+    </Card>
+  );
+}

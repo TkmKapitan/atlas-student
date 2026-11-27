@@ -1,0 +1,16 @@
+{
+  "name": "@atlas/shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ATLAS as an application: its own window, its own icon, and no address bar.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "node tools/make-icon.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "electron": "^38.4.0"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@atlas/run",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Starts ATLAS, pulls what the remote has before serving, and keeps pushing while it runs.",
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@atlas/contracts": "workspace:*",
+    "@atlas/server": "workspace:*",
+    "@atlas/services": "workspace:*",
+    "@atlas/store": "workspace:*",
+    "@atlas/sync": "workspace:*"
+  }
+}
