@@ -6,6 +6,8 @@
  */
 
 export { AtlasApp, type AppOptions } from './app.ts';
+export * from './ai-endpoints.ts';
+export * from './academic-calendar.ts';
 export * from './setup.ts';
 export * from './learning.ts';
 export * from './mission.ts';

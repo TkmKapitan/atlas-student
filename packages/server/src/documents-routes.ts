@@ -21,6 +21,11 @@ import {
   runOcr,
   aiStatus,
   discoverModels,
+  aiChoice,
+  addEndpoint,
+  removeEndpoint,
+  testEndpoint,
+  setAiDeclined,
   confirmDocument,
   pageImage,
   documentFile,
@@ -270,6 +275,36 @@ export function registerDocumentRoutes(
   server.get('/api/ai', async () => aiStatus(app));
 
   server.post('/api/ai/refresh', async (_request, reply) => send(reply, await discoverModels(app)));
+
+  // --- the AI the student connects (keys go to the sealed secrets file, never back out) --------
+  const endpointBody = z.object({
+    kind: z.enum(['openai_compatible', 'openrouter']),
+    label: z.string().max(80).optional(),
+    baseUrl: z.string().max(300).optional(),
+    apiKey: z.string().max(4096).optional(),
+    models: z.array(z.string().max(200)).max(20).optional(),
+  });
+  server.get('/api/ai/choice', async () => aiChoice(app));
+  server.post('/api/ai/endpoints/test', async (request, reply) => {
+    const parsed = endpointBody.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: 'validation_failed', message: 'not an endpoint' });
+    return send(reply, await testEndpoint(parsed.data));
+  });
+  server.post('/api/ai/endpoints', async (request, reply) => {
+    const parsed = endpointBody.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: 'validation_failed', message: 'not an endpoint' });
+    return send(reply, await addEndpoint(app, parsed.data));
+  });
+  server.delete('/api/ai/endpoints/:id', async (request, reply) => {
+    const id = String((request.params as { id?: string }).id ?? '');
+    if (!/^(endpoint:[0-9a-f]{8}|openrouter)$/.test(id)) return reply.code(400).send({ error: 'validation_failed', message: 'not an endpoint id' });
+    return send(reply, await removeEndpoint(app, id));
+  });
+  server.post('/api/ai/decline', async (request, reply) => {
+    const parsed = z.object({ declined: z.boolean() }).safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: 'validation_failed', message: 'declined is true or false' });
+    return setAiDeclined(app, parsed.data.declined);
+  });
 
   server.get('/api/conflicts', async () => listConflicts(app));
 

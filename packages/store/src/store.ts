@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { isErr, ok, err, atlasError, type Result, type AtlasError } from '@atlas/contracts';
 import { Db, openDb, isPlaintextSqlite, encryptFileInPlace, type DbOptions } from './db.ts';
 import { dataKey, KEY_FILE } from './keyring.ts';
+import { SecretStore } from './secrets.ts';
 import { existsSync, readdirSync } from 'node:fs';
 import { migrate, currentVersion, SCHEMA_VERSION } from './schema/migrate.ts';
 import { DATA_CLASS } from './schema/data-class.ts';
@@ -49,6 +50,8 @@ export class Store {
   readonly db: Db;
   readonly events: EventWriter;
   readonly blobs: BlobStore;
+  /** API keys and the like: sealed under the data key in a file of their own, never in a table. */
+  readonly secrets: SecretStore;
   readonly dataDir: string;
 
   readonly #repos = new Map<string, TableRepository>();
@@ -67,6 +70,7 @@ export class Store {
     this.#persistent = persistent;
     this.events = new EventWriter(db);
     this.blobs = new BlobStore(blobDirFor(dataDir), key);
+    this.secrets = new SecretStore(persistent ? dataDir : null, key);
   }
 
   static open(options: StoreOptions = {}): Result<Store, AtlasError> {

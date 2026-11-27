@@ -19,6 +19,7 @@ import {
   ok,
 } from '@atlas/contracts';
 import { Store, openAtlas, type OpenOptions, type BackupInfo } from '@atlas/store';
+import { registerEndpoints } from './ai-endpoints.ts';
 import {
   Orchestrator,
   ProviderRegistry,
@@ -93,6 +94,9 @@ export class AtlasApp {
           'An OpenRouter key is set but ATLAS_CLOUD_ENABLED is not 1, so no cloud model is registered.',
         );
       }
+
+      // Whatever the student connected on the AI screen: a local server, OpenRouter, an API.
+      registerEndpoints(store, registry);
     }
 
     // A malformed budget must fail closed. `Number('abc')` is NaN, and every comparison

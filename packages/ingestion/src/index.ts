@@ -56,6 +56,7 @@ export { exifTakenAt, filenameTakenAt } from './taken-at.ts';
 export { makePdf, makeImagePdf, makeZip, textLikePage, blankPage, blurredPage, makeJpegHeader } from './fixtures.ts';
 export type { GreyBitmap } from './fixtures.ts';
 export * from './gtfs.ts';
+export * from './calendar/academic.ts';
 
 export {
   parseProgrammeIndex,

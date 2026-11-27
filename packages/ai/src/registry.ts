@@ -61,6 +61,14 @@ export class ProviderRegistry {
     return this;
   }
 
+  /** A provider the student removed: gone, with every model it offered. */
+  unregister(providerId: string): this {
+    this.#providers.delete(providerId);
+    this.#models = this.#models.filter((m) => m.provider !== providerId);
+    this.#health.delete(providerId);
+    return this;
+  }
+
   addModels(...models: ModelEntry[]): this {
     for (const m of models) {
       const i = this.#models.findIndex((x) => x.provider === m.provider && x.model === m.model);

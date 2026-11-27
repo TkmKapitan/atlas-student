@@ -22,6 +22,10 @@ import {
   getProfile,
   createInstitution,
   createTerm,
+  proposeTerm,
+  adoptProposedTerm,
+  termSource,
+  confirmTermSource,
   activeTerm,
   createCourse,
   updateCourse,
@@ -318,6 +322,20 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
   });
 
   server.get('/api/term', async () => activeTerm(app) ?? {});
+
+  // The term out of the university's published calendar, kept as unconfirmed until checked.
+  server.get('/api/term/proposal', async (request, reply) => {
+    const parsed = z.object({ university: z.string().regex(/^[a-z]{2,12}$/) }).safeParse(request.query);
+    if (!parsed.success) return send(reply, err(atlasError('validation_failed', 'which university?')));
+    return { proposal: proposeTerm(app, parsed.data.university) };
+  });
+  server.post('/api/term/adopt', async (request, reply) => {
+    const parsed = body(z.object({ university: z.string().regex(/^[a-z]{2,12}$/) }), request.body ?? {});
+    if (isErr(parsed)) return send(reply, parsed);
+    return send(reply, adoptProposedTerm(app, parsed.value.university));
+  });
+  server.get('/api/term/source', async () => ({ source: termSource(app) }));
+  server.post('/api/term/source/confirm', async (_request, reply) => send(reply, confirmTermSource(app)));
 
   server.post('/api/term', async (request, reply) => {
     const schema = termInput.extend({ institutionName: z.string().min(1).max(200).optional() });

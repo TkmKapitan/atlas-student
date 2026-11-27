@@ -71,3 +71,4 @@ export {
   isExported,
 } from './schema/data-class.ts';
 export * from './keyring.ts';
+export { SecretStore, SECRETS_FILE } from './secrets.ts';
