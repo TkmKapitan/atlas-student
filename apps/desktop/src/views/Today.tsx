@@ -2,6 +2,7 @@ import { QuestPanel } from './Quests.tsx';
 import { useEffect, useState } from 'react';
 import { api, ApiError, type Dashboard, type MissionTask, type Runway, type RunwayCourse, type RunwayStep } from '../api.ts';
 import { Card, Stat, Bar, Tier, Pill, Empty, pct, toneForStatus, STATUS_LABEL, titleCase } from '../ui.tsx';
+import { t, tp, dateLocale, type Key } from '../i18n.ts';
 
 /**
  * The dashboard. It has to answer §63's six questions without the student hunting:
@@ -65,20 +66,20 @@ export function Today({
       <div className="page-head">
         <div>
           <h1>{greeting()}</h1>
-          <div className="page-sub">Today · {longDate(dashboard.today)}{state ? ` · week ${state.currentWeek} of term` : ''}</div>
+          <div className="page-sub">{t('today.sub', { date: longDate(dashboard.today) })}{state ? t('today.sub.week', { n: state.currentWeek }) : ''}</div>
         </div>
-        <button className="btn sm" disabled={busy} title="Plan the day again — after adding an exam date, a course, or finishing something elsewhere" onClick={() => void act(api.rebuildMission, 'Plan rebuilt.')}>
-          Rebuild plan
+        <button className="btn sm" disabled={busy} title={t('today.rebuild.title')} onClick={() => void act(api.rebuildMission, t('today.rebuilt'))}>
+          {t('today.rebuild')}
         </button>
       </div>
 
       <section className="hero">
         <div className="hero-label">
-          Do this now
+          {t('today.now')}
           {runway && (runway.streakDays > 0 || runway.today.cards + runway.today.answers + runway.today.readings + runway.today.recalls > 0) && (
-            <span className="hero-streak" title="Days in a row with something answered, reviewed, read or written from memory">
-              {runway.streakDays > 1 ? `${runway.streakDays} days in a row` : runway.streakDays === 1 ? 'day 1' : ''}
-              {doneToday(runway.today) ? `${runway.streakDays > 0 ? ' · ' : ''}today: ${doneToday(runway.today)}` : runway.streakDays > 0 ? ' · nothing yet today' : ''}
+            <span className="hero-streak" title={t('today.streak.title')}>
+              {runway.streakDays > 1 ? t('today.streak.days', { n: runway.streakDays }) : runway.streakDays === 1 ? t('today.streak.day1') : ''}
+              {doneToday(runway.today) ? `${runway.streakDays > 0 ? ' · ' : ''}${t('today.streak.today', { what: doneToday(runway.today) })}` : runway.streakDays > 0 ? ` · ${t('today.streak.nothing')}` : ''}
             </span>
           )}
         </div>
@@ -90,12 +91,12 @@ export function Today({
                 <div className="hero-detail">{first.detail}</div>
               </div>
               <button className="btn primary hero-go" autoFocus onClick={() => go(first)}>
-                {first.kind === 'cards' ? 'Review cards' : first.kind === 'check' ? 'Open the check' : first.kind === 'start' ? 'Start' : 'Continue'} →
+                {first.kind === 'cards' ? t('today.go.cards') : first.kind === 'check' ? t('today.go.check') : first.kind === 'start' ? t('today.go.start') : t('today.go.continue')} →
               </button>
             </div>
             {then.length > 0 && (
               <div className="hero-then">
-                <span className="small muted">Then</span>
+                <span className="small muted">{t('today.then')}</span>
                 {then.map((step, i) => (
                   <button key={i} className="then-step" onClick={() => go(step)} title={step.detail}>
                     <span className="then-n">{i + 2}</span>
@@ -109,12 +110,12 @@ export function Today({
         ) : runway ? (
           <div className="hero-row">
             <div>
-              <h2>Everything taught so far is learned.</h2>
-              <div className="hero-detail">Nothing is open. Prepare the next class, or sit a practice paper.</div>
+              <h2>{t('today.allLearned')}</h2>
+              <div className="hero-detail">{t('today.allLearned.detail')}</div>
             </div>
           </div>
         ) : (
-          <div className="hero-detail">Looking at where each course stands…</div>
+          <div className="hero-detail">{t('today.looking')}</div>
         )}
       </section>
 
@@ -123,21 +124,21 @@ export function Today({
       <div className="grid cols-4" style={{ marginBottom: 16 }}>
         <Stat
           value={runway ? runway.cards.due + runway.cards.fresh : dashboard.reviewsDue}
-          label={runway ? `card${runway.cards.due + runway.cards.fresh === 1 ? '' : 's'} to review today` : 'Reviews due'}
+          label={runway ? tp('today.stat.cards', runway.cards.due + runway.cards.fresh) : t('today.stat.reviews')}
           {...(runway && runway.cards.due > 0 ? { tone: 'warn' as const } : {})}
         />
         <Stat
           value={hours === null ? '—' : hours === 0 ? '0 h' : `${hours} h`}
           label={
             runway && runway.daysOfWork !== null && runway.minutesNeeded > 0
-              ? `of reading and checks to catch up — ${runway.daysOfWork} day${runway.daysOfWork === 1 ? '' : 's'} at your ${runway.minutesPlanned} min a day`
-              : 'of work open on what has been taught'
+              ? tp('today.stat.catchup', runway.daysOfWork, { d: runway.daysOfWork, m: runway.minutesPlanned })
+              : t('today.stat.open')
           }
         />
-        <Stat value={`${open.length}`} label={`outcome${open.length === 1 ? '' : 's'} planned for today · ${mission?.completionPct ?? 0}% done`} />
+        <Stat value={`${open.length}`} label={tp('today.stat.outcomes', open.length, { p: mission?.completionPct ?? 0 })} />
         <Stat
           value={nextExam ? `${nextExam.daysAway} d` : '—'}
-          label={nextExam ? `to ${nextExam.course ?? ''} ${nextExam.title}`.replace('  ', ' ') : 'No dated exams'}
+          label={nextExam ? t('today.stat.exam', { name: `${nextExam.course ?? ''} ${nextExam.title}`.trim() }) : t('today.stat.noExam')}
           {...(nextExam && nextExam.daysAway <= 7 ? { tone: 'danger' as const } : {})}
         />
       </div>
@@ -146,28 +147,27 @@ export function Today({
         <div className="banner warn">
           <div className="row" style={{ gap: 12 }}>
             <div>
-              <strong>{runway.undated.length} exam{runway.undated.length === 1 ? ' has' : 's have'} no date.</strong>{' '}
-              Nothing can be paced toward a paper whose day is unknown:{' '}
-              {summariseUndated(runway.undated)}. Enter each date as soon as it is announced.
+              <strong>{tp('today.undated', runway.undated.length)}</strong>{' '}
+              {t('today.undated.body', { list: summariseUndated(runway.undated) })}
             </div>
             <div className="spacer" />
-            <button className="btn sm" onClick={() => onOpen('exams')}>Enter dates</button>
+            <button className="btn sm" onClick={() => onOpen('exams')}>{t('today.undated.enter')}</button>
           </div>
         </div>
       )}
 
       {mission && mission.needsDecision.length > 0 && (
         <div className="banner danger">
-          <strong>These need a decision from you.</strong>{' '}
-          They have been postponed five times, and rescheduling them again would not be honest.
+          <strong>{t('today.decide.title')}</strong>{' '}
+          {t('today.decide.body')}
           <div className="list" style={{ marginTop: 10 }}>
-            {mission.needsDecision.map((t) => (
-              <div key={t.id} className="list-row">
-                <span>{t.title}</span>
+            {mission.needsDecision.map((task) => (
+              <div key={task.id} className="list-row">
+                <span>{task.title}</span>
                 <div className="spacer" />
-                <Pill tone="danger">postponed {t.carryCount}×</Pill>
-                <button className="btn sm" disabled={busy} onClick={() => void act(() => api.decideTask(t.id, 'again'), 'Planned again, from today.')}>Plan it again</button>
-                <button className="btn sm ghost" disabled={busy} title="Take it out of the plan. The topic stays in the course." onClick={() => void act(() => api.decideTask(t.id, 'drop'), 'Dropped from the plan.')}>Drop it</button>
+                <Pill tone="danger">{t('today.decide.postponed', { n: task.carryCount })}</Pill>
+                <button className="btn sm" disabled={busy} onClick={() => void act(() => api.decideTask(task.id, 'again'), t('today.decide.again.done'))}>{t('today.decide.again')}</button>
+                <button className="btn sm ghost" disabled={busy} title={t('today.decide.drop.title')} onClick={() => void act(() => api.decideTask(task.id, 'drop'), t('today.decide.drop.done'))}>{t('today.decide.drop')}</button>
               </div>
             ))}
           </div>
@@ -175,13 +175,13 @@ export function Today({
       )}
 
       <Card
-        title="Your courses"
-        action={<span className="small muted">each square is a week taught — <i className="wk learned" /> learned <i className="wk started" /> started <i className="wk untouched" /> not yet</span>}
+        title={t('today.courses')}
+        action={<span className="small muted">{t('today.courses.legend')} <i className="wk learned" /> {t('today.legend.learned')} <i className="wk started" /> {t('today.legend.started')} <i className="wk untouched" /> {t('today.legend.untouched')}</span>}
       >
         {!runway ? (
-          <Empty>Loading…</Empty>
+          <Empty>{t('common.loading')}</Empty>
         ) : runway.courses.length === 0 ? (
-          <Empty>No courses yet.</Empty>
+          <Empty>{t('today.noCourses')}</Empty>
         ) : (
           <div className="runway">
             {runway.courses.map((course) => (
@@ -194,17 +194,17 @@ export function Today({
       <div className="grid cols-2" style={{ marginTop: 14 }}>
         <div>
           <Card
-            title="Today's plan"
+            title={t('today.plan')}
             action={
               mission && (
                 <span className="small muted">
-                  ~{Math.round(mission.totalEstMinutes)} of {mission.capacityMinutes} min
+                  {t('today.plan.minutes', { a: Math.round(mission.totalEstMinutes), b: mission.capacityMinutes })}
                 </span>
               )
             }
           >
             {!mission || mission.tasks.length === 0 ? (
-              <Empty>Nothing planned. Add topics to a course, then rebuild the plan.</Empty>
+              <Empty>{t('today.plan.empty')}</Empty>
             ) : (
               <>
                 <div style={{ marginBottom: 12 }}>
@@ -215,14 +215,14 @@ export function Today({
                     key={task.id}
                     task={task}
                     busy={busy}
-                    onComplete={() => void act(() => api.completeTask(task.taskId!), 'Marked done.')}
+                    onComplete={() => void act(() => api.completeTask(task.taskId!), t('today.marked'))}
                     onStudy={() => task.nodeId && onStudy(task.nodeId, task.taskId, task.title)}
                     onTest={() => task.nodeId && onStudy(task.nodeId, task.taskId, task.title, 'test')}
                   />
                 ))}
                 {mission.tasks.length > 5 && (
                   <button className="btn sm ghost" style={{ marginTop: 8 }} onClick={() => setAllTasks(!allTasks)}>
-                    {allTasks ? 'Show fewer' : `Show all ${mission.tasks.length}`}
+                    {allTasks ? t('today.showFewer') : t('today.showAll', { n: mission.tasks.length })}
                   </button>
                 )}
               </>
@@ -231,11 +231,11 @@ export function Today({
         </div>
 
         <div className="grid" style={{ alignContent: 'start' }}>
-          <Card title="Upcoming">
+          <Card title={t('today.upcoming')}>
             {dashboard.upcomingAssessments.length === 0 && dashboard.undatedAssessments.length === 0 ? (
-              <Empty>No assessments recorded yet.</Empty>
+              <Empty>{t('today.upcoming.none')}</Empty>
             ) : dashboard.upcomingAssessments.length === 0 ? (
-              <Empty>No exam has a date yet.</Empty>
+              <Empty>{t('today.upcoming.undated')}</Empty>
             ) : (
               <div className="list">
                 {dashboard.upcomingAssessments.map((a) => (
@@ -255,7 +255,7 @@ export function Today({
           </Card>
 
           {dashboard.criticalWeaknesses.length > 0 && (
-            <Card title="Weakest where it matters">
+            <Card title={t('today.weakest')}>
               <div className="list">
                 {dashboard.criticalWeaknesses.slice(0, 5).map((w) => (
                   <div key={w.nodeId} className="list-row">
@@ -265,7 +265,7 @@ export function Today({
                       <div className="small" style={{ color: 'var(--dim)' }}>{w.reason}</div>
                     </div>
                     <div className="spacer" />
-                    <button className="btn sm ghost" onClick={() => onStudy(w.nodeId, null, w.label)}>Study</button>
+                    <button className="btn sm ghost" onClick={() => onStudy(w.nodeId, null, w.label)}>{t('common.study')}</button>
                   </div>
                 ))}
               </div>
@@ -273,14 +273,14 @@ export function Today({
           )}
 
           {dashboard.openRepairs.length > 0 && (
-            <Card title="Foundations being repaired">
+            <Card title={t('today.repairs')}>
               <div className="list">
                 {dashboard.openRepairs.map((r) => (
                   <div key={r.id} className="list-row">
                     <div>
                       <div>{r.targetLabel}</div>
                       <div className="small" style={{ color: 'var(--dim)' }}>
-                        blocked by <strong>{r.prerequisiteLabel}</strong> — new work here is paused
+                        {t('today.repairs.blocked')} <strong>{r.prerequisiteLabel}</strong> {t('today.repairs.paused')}
                       </div>
                     </div>
                     <div className="spacer" />
@@ -291,22 +291,22 @@ export function Today({
             </Card>
           )}
 
-          <Card title="Are you improving?">
+          <Card title={t('today.improving')}>
             {dashboard.trend.samples === 0 ? (
-              <Empty>Not enough evidence yet. Pass a check or two and this becomes real.</Empty>
+              <Empty>{t('today.improving.none')}</Empty>
             ) : (
               <>
                 <div className="stat" style={{ color: dashboard.trend.deltaAvg >= 0 ? 'var(--ok)' : 'var(--danger)' }}>
                   {dashboard.trend.deltaAvg >= 0 ? '+' : ''}{pct(dashboard.trend.deltaAvg)}
                 </div>
                 <div className="stat-sub">
-                  average mastery change per attempt, over {dashboard.trend.samples} measurements in 14 days
+                  {t('today.improving.sub', { n: dashboard.trend.samples })}
                 </div>
               </>
             )}
             {state && (
               <p className="small muted" style={{ marginTop: 10 }} title={state.summary}>
-                By the evidence so far: <span style={{ color: toneColor(toneForStatus(state.status)) }}>{(STATUS_LABEL[state.status] ?? state.status).toLowerCase()}</span>.
+                {t('today.improving.evidence')} <span style={{ color: toneColor(toneForStatus(state.status)) }}>{(STATUS_LABEL[state.status] ?? state.status).toLowerCase()}</span>.
               </p>
             )}
           </Card>
@@ -321,7 +321,7 @@ const toneColor = (tone: 'ok' | 'warn' | 'danger' | undefined): string =>
 
 function longDate(iso: string): string {
   const d = new Date(`${iso}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 /** "MATH 101 Midterm, Final · MATH 102 Midterm, Final …", cut to what a line holds. */
@@ -344,13 +344,13 @@ function CourseRow({
   return (
     <div className="runway-row">
       <div className="runway-name">
-        <div className="mono small muted">{course.code ?? ''}{course.exempt ? ' · exempt' : ''}</div>
+        <div className="mono small muted">{course.code ?? ''}{course.exempt ? t('today.course.exempt') : ''}</div>
         <div className="runway-title" title={course.title}>{titleCase(course.title)}</div>
       </div>
 
       <div className="runway-weeks">
         {course.weeks.length === 0 ? (
-          <span className="small muted">no weekly plan yet</span>
+          <span className="small muted">{t('today.course.noPlan')}</span>
         ) : (
           course.weeks.map((week) => {
             const target = week.topics.find((t) => t.state !== 'learned') ?? week.topics[0];
@@ -358,7 +358,7 @@ function CourseRow({
               <button
                 key={week.weekNo}
                 className={`wk ${week.state}`}
-                title={`Week ${week.weekNo} — ${week.topics.map((t) => `${t.title} (${TOPIC_WORD[t.state]}${t.scorePct !== null ? ` ${Math.round(t.scorePct)}%` : ''})`).join('; ')}`}
+                title={`${t('today.course.week', { n: week.weekNo })} — ${week.topics.map((topic) => `${topic.title} (${topicWord(topic.state)}${topic.scorePct !== null ? ` ${Math.round(topic.scorePct)}%` : ''})`).join('; ')}`}
                 onClick={() => target && onStudy(target.nodeId, null, target.title)}
               >
                 {week.weekNo}
@@ -369,11 +369,11 @@ function CourseRow({
       </div>
 
       <div className="runway-facts small">
-        <div>{learnedWeeks} of {course.weeks.length} week{course.weeks.length === 1 ? '' : 's'} learned</div>
+        <div>{tp('today.course.learned', course.weeks.length, { a: learnedWeeks, b: course.weeks.length })}</div>
         <div className="muted">
           {course.minutesNeeded === 0
-            ? 'nothing open'
-            : `≈ ${hours} h open${course.minutesPerDay !== null ? ` · ${course.minutesPerDay} min a day` : ''}`}
+            ? t('today.course.nothingOpen')
+            : `${t('today.course.open', { h: hours })}${course.minutesPerDay !== null ? t('today.course.perDay', { m: course.minutesPerDay }) : ''}`}
         </div>
       </div>
 
@@ -383,31 +383,32 @@ function CourseRow({
             {course.nextExam.title} · {course.nextExam.daysAway}d
           </Pill>
         ) : course.undatedExams.length > 0 ? (
-          <span className="small muted" title={course.undatedExams.join(', ')}>no exam date</span>
+          <span className="small muted" title={course.undatedExams.join(', ')}>{t('today.course.noExamDate')}</span>
         ) : null}
       </div>
 
       <div className="runway-go">
         {course.next ? (
           <button className="btn sm" title={course.next.title} onClick={() => go(course.next!)}>
-            {course.next.kind === 'check' ? 'Finish check' : course.next.kind === 'start' ? `Week ${course.next.detail.replace(/^.*week /, '')}` : 'Continue'} →
+            {course.next.kind === 'check' ? t('today.course.finishCheck') : course.next.kind === 'start' ? t('today.course.week', { n: course.next.detail.replace(/^.*week /, '') }) : t('today.go.continue')} →
           </button>
         ) : (
-          course.weeks.length > 0 && <Pill tone="ok">all learned</Pill>
+          course.weeks.length > 0 && <Pill tone="ok">{t('today.course.allLearned')}</Pill>
         )}
       </div>
     </div>
   );
 }
 
-const TOPIC_WORD: Record<string, string> = {
-  learned: 'learned',
-  reread: 'to read again',
-  checking: 'check open',
-  reading: 'being read',
-  practised: 'practised, no check passed',
-  untouched: 'not started',
+const TOPIC_KEYS: Record<string, Key> = {
+  learned: 'today.topic.learned',
+  reread: 'today.topic.reread',
+  checking: 'today.topic.checking',
+  reading: 'today.topic.reading',
+  practised: 'today.topic.practised',
+  untouched: 'today.topic.untouched',
 };
+const topicWord = (state: string): string => (TOPIC_KEYS[state] ? t(TOPIC_KEYS[state]) : state);
 
 function TaskRow({
   task, busy, onComplete, onStudy, onTest,
@@ -420,7 +421,7 @@ function TaskRow({
         data-done={done}
         disabled={busy || done || !task.taskId}
         onClick={onComplete}
-        title={done ? 'Completed' : 'Mark as done'}
+        title={done ? t('today.task.completed') : t('today.task.mark')}
       >
         {done ? '✓' : ''}
       </button>
@@ -429,8 +430,8 @@ function TaskRow({
         <div className="row" style={{ gap: 8 }}>
           <Tier tier={task.tier} />
           <h4>{task.title}</h4>
-          {task.isRepairStep && <Pill tone="danger">repair</Pill>}
-          {task.carryCount > 1 && <Pill tone="warn">waiting {task.carryCount} days</Pill>}
+          {task.isRepairStep && <Pill tone="danger">{t('today.task.repair')}</Pill>}
+          {task.carryCount > 1 && <Pill tone="warn">{t('today.task.waiting', { n: task.carryCount })}</Pill>}
         </div>
         <div className="dod">{task.definitionOfDone}</div>
       </div>
@@ -439,9 +440,9 @@ function TaskRow({
         <div className="small muted mono">{Math.round(task.estMinutes)}m</div>
         {task.nodeId && !done && (
           <span className="row" style={{ gap: 6, marginTop: 6 }}>
-            <button className="btn sm" onClick={onStudy}>Study</button>
-            <button className="btn sm ghost" title="I studied it already — the check decides whether it is learned" onClick={onTest}>
-              Test me
+            <button className="btn sm" onClick={onStudy}>{t('common.study')}</button>
+            <button className="btn sm ghost" title={t('today.task.test.title')} onClick={onTest}>
+              {t('today.task.test')}
             </button>
           </span>
         )}
@@ -453,15 +454,15 @@ function TaskRow({
 /** "12 cards, 3 answers" — what was actually done today, in words. */
 function doneToday(today: { cards: number; answers: number; readings: number; recalls: number }): string {
   const parts: string[] = [];
-  if (today.cards > 0) parts.push(`${today.cards} card${today.cards === 1 ? '' : 's'}`);
-  if (today.answers > 0) parts.push(`${today.answers} answer${today.answers === 1 ? '' : 's'}`);
-  if (today.readings > 0) parts.push(`${today.readings} reading${today.readings === 1 ? '' : 's'}`);
-  if (today.recalls > 0) parts.push(`${today.recalls} page${today.recalls === 1 ? '' : 's'} from memory`);
+  if (today.cards > 0) parts.push(tp('today.done.cards', today.cards));
+  if (today.answers > 0) parts.push(tp('today.done.answers', today.answers));
+  if (today.readings > 0) parts.push(tp('today.done.readings', today.readings));
+  if (today.recalls > 0) parts.push(tp('today.done.recalls', today.recalls));
   return parts.join(', ');
 }
 
 /** Good morning, afternoon or evening, by the clock on this computer. */
 function greeting(): string {
   const h = new Date().getHours();
-  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  return t(h < 5 ? 'today.greet.late' : h < 12 ? 'today.greet.morning' : h < 18 ? 'today.greet.afternoon' : 'today.greet.evening');
 }
