@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "ATLAS — personal academic intelligence system. Local-first, adaptive, multi-course.",
+  "description": "ATLAS — a free, local-first study system for university students.",
   "engines": {
     "node": ">=24.0.0"
   },
@@ -39,5 +39,10 @@
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.41.0",
     "vitest": "^3.2.4"
+  },
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TkmKapitan/atlas-student.git"
   }
 }
