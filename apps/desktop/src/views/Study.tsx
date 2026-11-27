@@ -1122,7 +1122,9 @@ const tutorKey = (nodeId: string): string => `atlas.tutor.${nodeId}`;
 
 function loadTurns(nodeId: string): TutorTurn[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(tutorKey(nodeId)) ?? '[]') as unknown;
+    // Session storage: a conversation about the student's work is not left on disk, unencrypted,
+    // after the window closes.
+    const parsed = JSON.parse(sessionStorage.getItem(tutorKey(nodeId)) ?? '[]') as unknown;
     return Array.isArray(parsed) ? (parsed as TutorTurn[]).filter((t) => typeof t?.q === 'string' && typeof t?.a?.answer === 'string') : [];
   } catch {
     return [];
@@ -1131,7 +1133,7 @@ function loadTurns(nodeId: string): TutorTurn[] {
 
 function saveTurns(nodeId: string, turns: readonly TutorTurn[]): void {
   try {
-    localStorage.setItem(tutorKey(nodeId), JSON.stringify(turns.slice(-TUTOR_KEEP)));
+    sessionStorage.setItem(tutorKey(nodeId), JSON.stringify(turns.slice(-TUTOR_KEEP)));
   } catch {
     // Not kept; the conversation still works for this visit.
   }

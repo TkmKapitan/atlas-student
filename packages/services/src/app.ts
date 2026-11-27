@@ -20,6 +20,8 @@ import {
 } from '@atlas/contracts';
 import { Store, openAtlas, type OpenOptions, type BackupInfo } from '@atlas/store';
 import { registerEndpoints } from './ai-endpoints.ts';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   Orchestrator,
   ProviderRegistry,
@@ -69,6 +71,12 @@ export class AtlasApp {
 
     const registry = options.registry ?? new ProviderRegistry();
     const warnings: string[] = [...openWarnings];
+    // A sync key left in the data folder makes a copy of the folder a copy of everything synced.
+    if (store.dataDir && existsSync(join(store.dataDir, 'SYNC-RECOVERY-KEY.txt'))) {
+      warnings.push(
+        'SYNC-RECOVERY-KEY.txt is in the data folder. Keep the key in a password manager or somewhere off this computer, then delete the file: anyone with a copy of the folder could open your synced history with it.',
+      );
+    }
 
     if (!options.noProviders && !options.registry) {
       // Local first, and always first: a model on this machine costs nothing, leaks nothing and

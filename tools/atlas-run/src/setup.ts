@@ -11,6 +11,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
+import { resolve, relative, isAbsolute } from 'node:path';
 import { isErr } from '@atlas/contracts';
 import { defaultDataDir, Store } from '@atlas/store';
 import {
@@ -18,7 +19,6 @@ import {
   canStoreKey,
   configPath,
   readPassphrase,
-  recoveryPath,
   storePassphrase,
   writeConfig,
   type SyncConfig,
@@ -101,7 +101,20 @@ const note = [
   '',
 ].join('\n');
 
-writeFileSync(recoveryPath(dataDir), note, 'utf8');
+/*
+ * Never into the data folder. The batches are cloned there too, so a key beside them would make a
+ * copy of the folder a copy of the whole history. Written only where the student says, outside
+ * the data folder — or not written at all, and shown once.
+ */
+const notePath = flag('--note');
+if (notePath) {
+  const target = resolve(notePath);
+  const inside = relative(resolve(dataDir), target);
+  if (!inside.startsWith('..') && !isAbsolute(inside)) {
+    fail('the recovery note must go outside the data folder (a USB stick, a password manager export)');
+  }
+  writeFileSync(target, note, { encoding: 'utf8', flag: 'wx' });
+}
 
 console.log('  Backup configured');
 console.log('');
@@ -109,9 +122,9 @@ console.log(`    Remote      ${config.remote === 'git' ? config.url : config.dir
 console.log(`    Every       ${config.everyMinutes} min while ATLAS is running, and on exit`);
 console.log(`    Settings    ${configPath(dataDir)}`);
 console.log(`    Key         sealed under this Windows account`);
-console.log(`    Recovery    ${recoveryPath(dataDir)}`);
+console.log(notePath ? `    Recovery    ${resolve(notePath)}` : `    Recovery    ${passphrase}`);
 console.log('');
-console.log('    Move the recovery note somewhere that is not this computer, then delete it.');
+console.log(notePath ? '    Keep the recovery note somewhere that is not this computer.' : '    Write the key above into a password manager now. It is not stored anywhere readable.');
 console.log('    Without it, a backup cannot be restored — that is the point of it.');
 console.log('');
 

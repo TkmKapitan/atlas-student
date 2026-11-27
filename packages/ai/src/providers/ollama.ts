@@ -191,6 +191,8 @@ export class OllamaProvider implements Provider {
 
     try {
       const response = await this.#fetch(`${this.#baseUrl}${path}`, {
+        // A local model gets everything unredacted; a redirect must not carry that elsewhere.
+        redirect: 'error',
         method,
         signal: controller.signal,
         ...(body !== undefined

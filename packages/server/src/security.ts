@@ -92,6 +92,15 @@ export const isHelloPath = (url: string): boolean => path(url) === '/api/pair/he
  * through as "not the API". Decoded once, as the router does; a path that will not decode is kept
  * raw (the router refuses it too).
  */
+const decodes = (raw: string): boolean => {
+  try {
+    decodeURIComponent(raw);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const path = (url: string): string => {
   const raw = url.split('?')[0] ?? '';
   try {
@@ -253,6 +262,16 @@ export function guard(
   limiter: RateLimiter,
   pairingLimiter?: RateLimiter,
 ): GuardResult {
+  /*
+   * Only a plain path: "/…", no fragment, escapes that decode. The router rewrites an absolute
+   * target ("http://host/api/…") and cuts at "#", and a guard reading the raw string differently
+   * from the router is a guard that can be walked past. No browser sends anything else.
+   */
+  const target = request.url;
+  if (!target.startsWith('/') || target.startsWith('//') || target.includes('#') || !decodes(target.split('?')[0] ?? '')) {
+    return { ok: false, status: 400, message: 'that is not a path this server answers' };
+  }
+
   if (!isAllowedHost(request.headers.host, options)) {
     // Checked before anything else, phone or not: DNS rebinding turns an attacker's domain into
     // 127.0.0.1, and the Host header is the only thing that still distinguishes their page.

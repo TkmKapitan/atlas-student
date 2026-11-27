@@ -264,7 +264,7 @@ describe('portable export and import (§54)', () => {
       const fresh = Store.open({ dataDir: otherDir, wal: false });
       if (!fresh.ok) throw new Error(fresh.error.message);
 
-      const imported = importBundle(fresh.value, bundlePath);
+      const imported = importBundle(fresh.value, bundlePath, { allowPlaintext: true });
       expect(imported.ok).toBe(true);
       if (imported.ok) {
         expect(imported.value.rowsImported).toBeGreaterThan(0);
@@ -300,7 +300,7 @@ describe('portable export and import (§54)', () => {
     try {
       const fresh = Store.open({ dataDir: otherDir, wal: false });
       if (!fresh.ok) throw new Error(fresh.error.message);
-      const r = importBundle(fresh.value, bundlePath);
+      const r = importBundle(fresh.value, bundlePath, { allowPlaintext: true });
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.error.kind).toBe('corrupt_data');
       fresh.value.close();
@@ -315,7 +315,7 @@ describe('portable export and import (§54)', () => {
     const bundlePath = join(dataDir, 'export', 'b.atlasbundle');
     exportBundle(store, bundlePath);
 
-    const r = importBundle(store, bundlePath);
+    const r = importBundle(store, bundlePath, { allowPlaintext: true });
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.error.kind).toBe('conflict');
@@ -421,7 +421,7 @@ describe('bundle encryption', () => {
       const fresh = Store.open({ dataDir: otherDir, wal: false });
       if (!fresh.ok) throw new Error(fresh.error.message);
 
-      const noPass = importBundle(fresh.value, bundlePath);
+      const noPass = importBundle(fresh.value, bundlePath, { allowPlaintext: true });
       expect(noPass.ok).toBe(false);
       if (!noPass.ok) expect(noPass.error.message).toMatch(/encrypted/);
 
@@ -523,7 +523,7 @@ describe('a bundle is untrusted input', () => {
     const fresh = Store.open({ dataDir: join(dataDir, 'target'), wal: false });
     if (!fresh.ok) throw new Error(fresh.error.message);
 
-    const result = importBundle(fresh.value, path);
+    const result = importBundle(fresh.value, path, { allowPlaintext: true });
     // The unknown column is dropped, the legitimate row still lands, and course survives.
     expect(result.ok).toBe(true);
     expect(fresh.value.db.tableNames()).toContain('course');
@@ -548,7 +548,7 @@ describe('a bundle is untrusted input', () => {
 
     const fresh = Store.open({ dataDir: join(dataDir, 'target2'), wal: false });
     if (!fresh.ok) throw new Error(fresh.error.message);
-    expect(importBundle(fresh.value, path).ok).toBe(true);
+    expect(importBundle(fresh.value, path, { allowPlaintext: true }).ok).toBe(true);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     fresh.value.close();
   });
@@ -563,7 +563,7 @@ describe('a bundle is untrusted input', () => {
 
     const fresh = Store.open({ dataDir: join(dataDir, 'target3'), wal: false });
     if (!fresh.ok) throw new Error(fresh.error.message);
-    const result = importBundle(fresh.value, path);
+    const result = importBundle(fresh.value, path, { allowPlaintext: true });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.value.rowsImported).toBe(0);
     fresh.value.close();

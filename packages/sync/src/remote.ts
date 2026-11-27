@@ -265,7 +265,7 @@ export class GitRemote implements Remote {
         mkdirSync(this.#workDir, { recursive: true });
         try {
           // Cloned without writing anything out: the tree is checked first (see `#checkTree`).
-          execFileSync(git(), ['clone', '--no-checkout', '--depth', '50', '-b', this.#branch, this.#url, '.'], {
+          execFileSync(git(), ['clone', '--no-checkout', '--depth', '50', '-b', this.#branch, '--', this.#url, '.'], {
             cwd: this.#workDir,
             stdio: HIDDEN_STDIO,
             env: { ...process.env, ...GIT_ENV },
@@ -383,6 +383,8 @@ export class GitRemote implements Remote {
         } catch (pushError) {
           if (attempt >= 4) throw pushError;
           await this.#gitNet(['fetch', '-q', '--depth', '50', 'origin', this.#branch]);
+          // What another device pushed meanwhile is checked like any fetch before it is written out.
+          this.#checkTree(`origin/${this.#branch}`);
           this.#git(['reset', '-q', '--mixed', `origin/${this.#branch}`]);
           this.#git(['checkout', '--', '.']);
           this.#git(['add', '-A', '--', '.']);

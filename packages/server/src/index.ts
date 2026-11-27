@@ -166,6 +166,9 @@ export async function createServer(
     if (!verdict.ok) {
       return reply.code(verdict.status ?? 403).send({ error: 'forbidden', message: verdict.message });
     }
+    // The term's notes, grades and files: never into the browser's disk cache, which sits
+    // unencrypted in the profile folder whatever the data folder is.
+    if (request.url.startsWith('/api/') || request.url.startsWith('/mobile/')) reply.header('cache-control', 'no-store');
     return undefined;
   });
 

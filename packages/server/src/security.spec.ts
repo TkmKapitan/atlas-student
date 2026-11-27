@@ -186,6 +186,13 @@ describe('session token', () => {
     // The same path percent-encoded is the same route, and needs the same token.
     const encoded = await api('/%61pi/courses', { method: 'POST', body: JSON.stringify({ title: 'Encoded' }) });
     expect(encoded.status).toBe(403);
+    // Targets the router reads differently from a plain path are not answered at all.
+    const limiter = new RateLimiter();
+    const opts = { port: 47_317, allowLanHosts: [] } as never;
+    for (const url of ['http://127.0.0.1:47317/api/courses', '/%61pi/courses#%ZZ', '/api/x%ZZ', '//api/courses']) {
+      const verdict = guard({ ip: '127.0.0.1', url, method: 'POST', headers: { host: '127.0.0.1:47317' } } as unknown as FastifyRequest, opts, limiter);
+      expect(verdict.ok, url).toBe(false);
+    }
 
     const withToken = await api('/api/courses', {
       method: 'POST',

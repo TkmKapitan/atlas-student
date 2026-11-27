@@ -38,7 +38,10 @@ export const DEFAULT_EVERY_MINUTES = 15;
 export const configPath = (dataDir: string): string => join(dataDir, 'sync', 'sync.json');
 export const keyPath = (dataDir: string): string => join(dataDir, 'sync', 'sync.key');
 
-/** The recovery note, written where the student can find it and told to move it off the machine. */
+/**
+ * Where older versions left the recovery note. Nothing writes it there any more (it put the key
+ * beside the batches it opens); the app warns while one is still there.
+ */
 export const recoveryPath = (dataDir: string): string => join(dataDir, 'SYNC-RECOVERY-KEY.txt');
 
 export function readConfig(dataDir: string): SyncConfig | null {

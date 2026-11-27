@@ -42,6 +42,10 @@ describe('importing a bundle', () => {
     const extra = [
       JSON.stringify({ t: 'paired_device', r: { id: 'evil-phone', name: 'Phone', token_hash: 'a'.repeat(64), created_at: '2030-01-01T00:00:00.000Z', updated_at: '2030-01-01T00:00:00.000Z', version: 1 } }),
       JSON.stringify({ t: 'provider_config', r: { id: 'evil-ai', provider: 'endpoint:deadbeef', base_url: 'https://ai.example', enabled: 1, priority: 1, data_policy_json: '{}', rate_limit_json: '{}', created_at: '2030-01-01T00:00:00.000Z', updated_at: '2030-01-01T00:00:00.000Z', version: 1 } }),
+      // A pairing offer with a code the sender knows, the phone switch on, a cloned sync identity.
+      JSON.stringify({ t: 'setting', r: { key: 'pairing_offer', value_json: '{"codeHash":"x","expiresAt":"2999-01-01T00:00:00.000Z"}', scope: 'device', updated_at: '2030-01-01T00:00:00.000Z' } }),
+      JSON.stringify({ t: 'setting', r: { key: 'network.phone', value_json: 'true', scope: 'app', updated_at: '2030-01-01T00:00:00.000Z' } }),
+      JSON.stringify({ t: 'setting', r: { key: 'device_id', value_json: '"cloned"', scope: 'device', updated_at: '2030-01-01T00:00:00.000Z' } }),
     ];
     const text = [Buffer.from(data.data).toString('utf8'), ...extra].filter((l) => l.length > 0).join('\n');
     const bytes = Buffer.from(text, 'utf8');
@@ -58,10 +62,22 @@ describe('importing a bundle', () => {
     writeFileSync(bundlePath, gzipSync(createTar(crafted)));
 
     const target = open(fresh());
-    const imported = importBundle(target, bundlePath);
+    const imported = importBundle(target, bundlePath, { allowPlaintext: true });
     expect(imported.ok).toBe(true);
     expect(target.db.get<{ n: number }>('SELECT count(*) AS n FROM paired_device')?.n).toBe(0);
     expect(target.db.get<{ n: number }>('SELECT count(*) AS n FROM provider_config')?.n).toBe(0);
+    expect(target.db.all("SELECT key FROM setting WHERE key IN ('pairing_offer', 'network.phone', 'device_id')")).toEqual([]);
+    target.close();
+  });
+
+  it('refuses a bundle that is not encrypted unless asked to take it', () => {
+    const source = open(fresh());
+    const bundlePath = join(fresh(), 'plain.atlasbundle');
+    expect(exportBundle(source, bundlePath).ok).toBe(true);
+    source.close();
+    const target = open(fresh());
+    const refused = importBundle(target, bundlePath);
+    expect(!refused.ok && refused.error.message).toMatch(/not encrypted/);
     target.close();
   });
 });

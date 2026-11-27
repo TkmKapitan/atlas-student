@@ -43,7 +43,7 @@ describe('fetching an address someone else chose', () => {
 
   it('reads IPv4 inside IPv6 in every notation, and the other IPv6 private ranges', async () => {
     // What the URL parser turns [::ffff:127.0.0.1] into, and the other ways of writing it.
-    for (const ip of ['::ffff:7f00:1', '::ffff:c0a8:101', '0:0:0:0:0:ffff:7f00:1', '::127.0.0.1', '64:ff9b::7f00:1', 'fec0::1', 'ff02::1', 'fe80::1%eth0', '::', '::1']) {
+    for (const ip of ['::ffff:7f00:1', '::ffff:c0a8:101', '0:0:0:0:0:ffff:7f00:1', '::127.0.0.1', '64:ff9b::7f00:1', 'fec0::1', 'ff02::1', 'fe80::1%eth0', '::', '::1', '::ffff:0:7f00:1', '2002:c0a8:101::1', '64:ff9b:1::7f00:1', '198.18.0.1', '192.0.0.8']) {
       expect(isPrivateAddress(ip), ip).toBe(true);
     }
     for (const ip of ['2606:4700:4700::1111', '::ffff:808:808', '2a00:1450:4001::200e']) {

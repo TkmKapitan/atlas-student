@@ -58,7 +58,20 @@ export interface ExportResult {
 export interface ExportOptions {
   /** When set, the bundle is encrypted with AES-256-GCM before it touches the disk. */
   readonly passphrase?: string;
+  /**
+   * Import only: take a bundle that is not encrypted. Off unless asked for — an unencrypted
+   * bundle is one anybody could have written, and the student should know they are trusting it.
+   */
+  readonly allowPlaintext?: boolean;
 }
+
+/**
+ * Settings that belong to this computer, not to the student: the pairing offer, the phone switch,
+ * this device's sync identity, the choice about AI. They never leave in a bundle and are never
+ * taken from one — a bundle carrying them would act on the desk that imports it.
+ */
+const isDeviceSetting = (table: string, row: Record<string, unknown>): boolean =>
+  table === 'setting' && (row.scope === 'device' || ['pairing_offer', 'network.phone', 'device_id', 'ai.declined'].includes(String(row.key)));
 
 export function exportBundle(
   store: Store,
@@ -75,7 +88,7 @@ export function exportBundle(
     const blobHashes = new Set<string>();
 
     for (const table of tables) {
-      const rows = store.db.all<Record<string, unknown>>(`SELECT * FROM ${table}`);
+      const rows = store.db.all<Record<string, unknown>>(`SELECT * FROM ${table}`).filter((row) => !isDeviceSetting(table, row));
       counts[table] = rows.length;
       for (const row of rows) {
         lines.push(JSON.stringify({ t: table, r: serialiseRow(row) }));
@@ -181,12 +194,19 @@ export function importBundle(
     const decrypted = decryptBundle(raw, options.passphrase);
     if (isErr(decrypted)) return decrypted;
     raw = decrypted.value;
+  } else if (!options.allowPlaintext) {
+    return err(
+      atlasError(
+        'validation_failed',
+        'this bundle is not encrypted, so anyone could have written it — import it only if you made it yourself (--allow-plaintext)',
+      ),
+    );
   }
 
   let entries: TarEntry[];
   try {
     // A bundle that inflates past this is not a term's work but a decompression bomb.
-    entries = readTar(gunzipSync(raw, { maxOutputLength: 4 * 1024 * 1024 * 1024 - 1 }));
+    entries = readTar(gunzipSync(raw, { maxOutputLength: 2 * 1024 * 1024 * 1024 }));
   } catch (e) {
     return err(
       atlasError('corrupt_data', `${bundlePath} is not a readable ATLAS bundle`, { cause: e }),
@@ -266,6 +286,7 @@ export function importBundle(
         // somebody handed over, and those rows would act on this desk's behalf.
         if (!isExported(t)) continue;
         if (typeof r !== 'object' || r === null || Array.isArray(r)) continue;
+        if (isDeviceSetting(t, r as Record<string, unknown>)) continue;
 
         let columns = columnCache.get(t);
         if (!columns) {

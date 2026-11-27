@@ -184,7 +184,10 @@ switch (command) {
     if (!bundle) fail('usage: pnpm data import <bundle> --data-dir <empty-dir>');
     const passphrase = flag('--passphrase') ?? process.env.ATLAS_EXPORT_PASSPHRASE;
     const store = openForMaintenance();
-    const result = importBundle(store, bundle, passphrase ? { passphrase } : {});
+    const result = importBundle(store, bundle, {
+      ...(passphrase ? { passphrase } : {}),
+      ...(process.argv.includes('--allow-plaintext') ? { allowPlaintext: true } : {}),
+    });
     store.close();
     if (isErr(result)) fail(result.error.message);
     console.log(`\n  Imported ${result.value.rowsImported} rows, ${result.value.blobsImported} files`);

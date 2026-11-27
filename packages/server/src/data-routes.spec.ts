@@ -39,6 +39,8 @@ describe('the encryption card', () => {
   it('says the folder is encrypted and has no recovery password yet, and shows no key', async () => {
     const res = await call('/api/data/encryption');
     expect(res.status).toBe(200);
+    // Never into the browser's disk cache.
+    expect(res.headers.get('cache-control')).toBe('no-store');
     const body = await res.json();
     expect(body).toEqual({ encrypted: true, holder: 'test', recovery: false });
     const key = JSON.parse(readFileSync(join(dir, KEY_FILE), 'utf8')).held as string;

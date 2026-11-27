@@ -28,9 +28,12 @@ export function isPrivateAddress(ip: string): boolean {
     // in whatever notation the URL parser rewrote it to — is judged as the IPv4 it carries.
     const embedded =
       (zero(0, 10) && bytes[10] === 0xff && bytes[11] === 0xff) ||
+      (zero(0, 8) && bytes[8] === 0xff && bytes[9] === 0xff && zero(10, 12)) || // ::ffff:0:0/96, IPv4-translated
       (zero(0, 12) && !zero(12, 16)) ||
-      (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && zero(4, 12));
+      (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && (zero(4, 12) || (bytes[4] === 0x00 && bytes[5] === 0x01)));
     if (embedded) return isPrivateAddress(bytes.slice(12, 16).join('.'));
+    // 6to4 (2002::/16) carries an IPv4 in its next four bytes.
+    if (bytes[0] === 0x20 && bytes[1] === 0x02) return isPrivateAddress(bytes.slice(2, 6).join('.'));
     if (zero(0, 15) && (bytes[15] === 0 || bytes[15] === 1)) return true; // :: and ::1
     const first = bytes[0]!;
     const second = bytes[1]!;
@@ -48,6 +51,8 @@ export function isPrivateAddress(ip: string): boolean {
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking
+  if (a === 192 && b === 0 && parts[2] === 0) return true; // IETF protocol assignments
   if (a >= 224) return true;
   return false;
 }
