@@ -33,6 +33,39 @@
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 
+/* Day: the same tokens, light. Every component reads the tokens, so the whole app follows. */
+:root[data-theme="light"] {
+  --bg: #f4f5fa;
+  --bg-2: #eceef5;
+  --panel: #ffffff;
+  --panel-2: #f3f4f9;
+  --panel-3: #e7eaf2;
+  --line: rgba(30, 40, 80, 0.12);
+  --line-strong: rgba(30, 40, 80, 0.22);
+  --text: #141925;
+  --muted: #4a5368;
+  --dim: #6b7389;
+
+  --accent: #6553f0;
+  --accent-2: #0b93c4;
+  --accent-dim: rgba(101, 83, 240, 0.18);
+  --accent-soft: rgba(101, 83, 240, 0.09);
+  --gold: #a86b08;
+
+  --ok: #13865a;
+  --warn: #a86b08;
+  --danger: #d1344d;
+
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 8px 24px rgba(20, 30, 60, 0.08);
+}
+:root[data-theme="light"] body {
+  background:
+    radial-gradient(1200px 600px at 12% -10%, rgba(101, 83, 240, 0.07), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(11, 147, 196, 0.05), transparent 55%),
+    var(--bg);
+}
+:root[data-theme="light"] ::selection { background: rgba(101, 83, 240, 0.25); }
+
 body {
   font: 14.5px/1.55 var(--font);
   background:
@@ -440,3 +473,33 @@ select, label.field select, label.field input { max-width: 100%; min-width: 0; }
 .play-quest { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(148, 163, 214, 0.1); color: var(--muted); }
 .play-quest.done { color: var(--ok); background: rgba(61, 220, 151, 0.1); }
 .play-quest.chest { color: var(--gold); }
+
+/* --- day theme: the surfaces drawn with fixed night colours ------------------------------------- */
+:root[data-theme="light"] .sidebar { background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(240, 242, 248, 0.92)); }
+:root[data-theme="light"] .brand { background: linear-gradient(90deg, #141925 0%, #5848d8 50%, var(--accent-2) 100%); -webkit-background-clip: text; background-clip: text; }
+:root[data-theme="light"] .card { background: linear-gradient(180deg, #ffffff, #f8f9fc); }
+:root[data-theme="light"] .hero {
+  background:
+    radial-gradient(600px 220px at 100% 0%, rgba(11, 147, 196, 0.10), transparent 70%),
+    radial-gradient(700px 260px at 0% 100%, rgba(101, 83, 240, 0.12), transparent 70%),
+    linear-gradient(180deg, #ffffff, #f4f3ff) !important;
+  box-shadow: 0 12px 32px rgba(60, 50, 160, 0.12);
+}
+:root[data-theme="light"] .boss-card {
+  background:
+    radial-gradient(400px 200px at 100% 0%, rgba(209, 52, 77, 0.08), transparent 70%),
+    linear-gradient(180deg, #ffffff, #f8f9fc) !important;
+}
+:root[data-theme="light"] .toast { background: rgba(255, 255, 255, 0.97); box-shadow: 0 14px 36px rgba(20, 30, 60, 0.18), 0 0 0 1px rgba(101, 83, 240, 0.15); }
+:root[data-theme="light"] .web-stage { background: radial-gradient(900px 600px at 50% 45%, rgba(101, 83, 240, 0.06), transparent 70%), #eef0f6; }
+:root[data-theme="light"] .web-panel { background: rgba(255, 255, 255, 0.95); box-shadow: 0 14px 32px rgba(20, 30, 60, 0.15); }
+:root[data-theme="light"] .web-course, :root[data-theme="light"] .web-key { background: rgba(255, 255, 255, 0.85); }
+:root[data-theme="light"] .banner.danger { border-color: rgba(209, 52, 77, 0.35); background: #fdf0f2; }
+:root[data-theme="light"] .banner.warn { border-color: rgba(168, 107, 8, 0.35); background: #fdf7ea; }
+:root[data-theme="light"] .banner.ok { border-color: rgba(19, 134, 90, 0.35); background: #edf8f2; }
+:root[data-theme="light"] .legend-key i.mastered, :root[data-theme="light"] .wk.learned { background: #e3f5ec; border-color: #9fd6bb; }
+:root[data-theme="light"] .legend-key i.ready { background: #ecebff; }
+:root[data-theme="light"] .legend-key i.blocked { background: #fdf0f2; border-color: #f0b3be; }
+:root[data-theme="light"] .wk.started { background: #fbf1d8; border-color: #e7cf8f; }
+:root[data-theme="light"] .card-editor-backdrop, :root[data-theme="light"] .palette-backdrop { background: rgba(30, 40, 70, 0.35); }
+:root[data-theme="light"] .paths-node { box-shadow: 0 4px 0 rgba(20, 30, 60, 0.15); }

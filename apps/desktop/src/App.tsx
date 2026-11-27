@@ -3,6 +3,7 @@ import { api, connect, ApiError, type Session, type Dashboard, type TermSourceVi
 import { Icon } from './icons.tsx';
 import { Setup } from './views/Setup.tsx';
 import { setLang, t, useLang } from './i18n.ts';
+import { setTheme, useTheme, type ThemeChoice } from './theme.ts';
 import { Today } from './views/Today.tsx';
 import { Courses } from './views/Courses.tsx';
 import { Study } from './views/Study.tsx';
@@ -43,6 +44,7 @@ export function App() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   // Where the student was when ATLAS was last closed: the screen, and the topic being studied.
   const lang = useLang();
+  const theme = useTheme();
   const [view, setViewState] = useState<View>(() => resumeState().view ?? 'today');
   // Whether an AI is connected, or knowingly declined: until one or the other, setup asks.
   const [aiSettled, setAiSettled] = useState<boolean | null>(null);
@@ -357,6 +359,17 @@ export function App() {
         <div className="lang-switch" role="group" aria-label={t('nav.language')}>
           {(['tr', 'en'] as const).map((l) => (
             <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+          ))}
+        </div>
+        <div className="lang-switch" role="group" aria-label={t('nav.theme')}>
+          {([
+            ['dark', '🌙', 'nav.theme.dark'],
+            ['light', '☀', 'nav.theme.light'],
+            ['system', 'A', 'nav.theme.system'],
+          ] as const).map(([value, glyph, label]) => (
+            <button key={value} className={theme === value ? 'on' : ''} title={t(label)} aria-label={t(label)} onClick={() => setTheme(value as ThemeChoice)}>
+              {glyph}
+            </button>
           ))}
         </div>
 

@@ -42,6 +42,10 @@ const EN = {
   'nav.data': 'Data safety',
   'nav.ai': 'AI',
   'nav.language': 'Language',
+  'nav.theme': 'Theme',
+  'nav.theme.dark': 'Night',
+  'nav.theme.light': 'Day',
+  'nav.theme.system': 'As Windows is set',
 
   // --- shared ---------------------------------------------------------------------------
   'common.continue': 'Continue',
@@ -326,6 +330,10 @@ const TR: Partial<Record<Key, string>> = {
   'nav.data': 'Veri güvenliği',
   'nav.ai': 'Yapay zekâ',
   'nav.language': 'Dil',
+  'nav.theme': 'Tema',
+  'nav.theme.dark': 'Gece',
+  'nav.theme.light': 'Gündüz',
+  'nav.theme.system': 'Windows ayarına göre',
 
   'common.continue': 'Devam',
   'common.back': 'Geri',
