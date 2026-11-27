@@ -257,6 +257,7 @@ export function Setup({
   const [address, setAddress] = useState('http://127.0.0.1:1234/v1');
   const [key, setKey] = useState('');
   const [modelNames, setModelNames] = useState('');
+  const [endpointName, setEndpointName] = useState('');
   const [tried, setTried] = useState<string | null>(null);
   const [noAi, setNoAi] = useState(false);
 
@@ -286,6 +287,7 @@ export function Setup({
     if (form === 'openrouter') return { kind: 'openrouter', apiKey: key.trim() };
     return {
       kind: 'openai_compatible',
+      ...(endpointName.trim() ? { label: endpointName.trim() } : {}),
       baseUrl: address.trim(),
       ...(key.trim() ? { apiKey: key.trim() } : {}),
       ...(models.length ? { models } : {}),
@@ -310,6 +312,7 @@ export function Setup({
     try {
       await api.addEndpoint(endpointInput());
       setKey('');
+      setEndpointName('');
       setForm(null);
       setTried(null);
       await checkAi();
@@ -505,8 +508,9 @@ export function Setup({
                 <CourseGroup key={g.group} label={groupLabel(g)} courses={g.courses} picked={picked} toggle={toggle} courseKey={courseKey} />
               ))}
               {groups.others.length > 0 && (
-                <details className="advanced" style={{ marginTop: 10 }}>
+                <details className="advanced" style={{ marginTop: 10 }} open={groups.others.some((g) => g.courses.some((c) => picked.has(courseKey(c))))}>
                   <summary>{t('setup.courses.otherTerm')}</summary>
+                  <p className="small dim" style={{ margin: '6px 0 0' }}>{t('setup.courses.otherTermHint')}</p>
                   {groups.others.map((g) => (
                     <CourseGroup key={g.group} label={groupLabel(g)} courses={g.courses} picked={picked} toggle={toggle} courseKey={courseKey} />
                   ))}
@@ -625,6 +629,12 @@ export function Setup({
                     </button>
                     {form === kind && (
                       <div className="grid" style={{ marginTop: 8, gap: 8 }}>
+                        {kind !== 'openrouter' && (
+                          <label className="field">
+                            {t('setup.ai.name')}
+                            <input value={endpointName} onChange={(e) => setEndpointName(e.target.value)} maxLength={80} placeholder={kind === 'local' ? 'LM Studio' : 'Groq'} />
+                          </label>
+                        )}
                         {kind !== 'openrouter' && (
                           <label className="field">
                             {t('setup.ai.address')}
