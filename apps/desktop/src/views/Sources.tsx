@@ -12,6 +12,7 @@ import { Card, Empty, Pill, Bar, pct } from '../ui.tsx';
 import { ConceptPrimer } from './ConceptPrimer.tsx';
 import { BookPage } from './Study.tsx';
 import { MathText } from '../math.tsx';
+import { t } from '../i18n.ts';
 
 const KIND: Record<IntelView['kind'], string> = {
   must_know: 'key point',
@@ -76,7 +77,7 @@ export function SourcesCard({ courseId, notify, onChanged }: { courseId: string;
 
   return (
     <Card
-      title="What the sources say"
+      title={t('sources.what_the_sources_say')}
       action={
         <button className="btn sm ghost" disabled={busy} onClick={() => void refresh()}>
           {busy ? 'Reading…' : 'Read my uploads again'}
@@ -84,12 +85,10 @@ export function SourcesCard({ courseId, notify, onChanged }: { courseId: string;
       }
     >
       <p className="small muted" style={{ marginTop: 0 }}>
-        Read from your photos and handouts: what the lecturer stressed, homework, what a paper covers or
-        leaves out, its format and weight. Each was put where it belongs; anything that would remove or
-        contradict something waits for you.
+        {t('sources.read_from_your_photos_and')}
       </p>
       {live.length === 0 ? (
-        <Empty>Nothing about the exams in this course's uploads yet.</Empty>
+        <Empty>{t('sources.nothing_about_the_exams_in')}</Empty>
       ) : (
         <div className="list">
           {live.map((i) => (
@@ -101,11 +100,11 @@ export function SourcesCard({ courseId, notify, onChanged }: { courseId: string;
                 <div className="spacer" />
                 {i.state === 'proposed' ? (
                   <>
-                    <button className="btn sm primary" onClick={() => void act(() => api.confirmIntel(i.id))}>Yes, do it</button>
-                    <button className="btn sm ghost" onClick={() => void act(() => api.dismissIntel(i.id))}>No</button>
+                    <button className="btn sm primary" onClick={() => void act(() => api.confirmIntel(i.id))}>{t('sources.yes_do_it')}</button>
+                    <button className="btn sm ghost" onClick={() => void act(() => api.dismissIntel(i.id))}>{t('sources.no')}</button>
                   </>
                 ) : (
-                  <button className="btn sm ghost" onClick={() => void act(() => api.dismissIntel(i.id))}>Take back</button>
+                  <button className="btn sm ghost" onClick={() => void act(() => api.dismissIntel(i.id))}>{t('sources.take_back')}</button>
                 )}
               </div>
               <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{i.text}</div>
@@ -182,8 +181,8 @@ export function BookPracticeCard({
 
   return (
     <Card
-      title="From the book, in the lecturer's style"
-      action={shelf.uploaded.length > 0 ? <button className="btn sm ghost" onClick={() => void harvest()}>Rank again</button> : undefined}
+      title={t('sources.from_the_book_in_the')}
+      action={shelf.uploaded.length > 0 ? <button className="btn sm ghost" onClick={() => void harvest()}>{t('sources.rank_again')}</button> : undefined}
     >
       <p className="small muted" style={{ marginTop: 0 }}>
         The exercises your books set, ranked by how much they look like the questions this lecturer
@@ -192,9 +191,9 @@ export function BookPracticeCard({
       </p>
 
       {shelf.uploaded.length === 0 ? (
-        <Empty>No book for this course is uploaded. Add a PDF under Add anything.</Empty>
+        <Empty>{t('sources.no_book_for_this_course')}</Empty>
       ) : exercises.length === 0 ? (
-        <Empty>No exercise in your books falls in this paper's weeks yet.</Empty>
+        <Empty>{t('sources.no_exercise_in_your_books')}</Empty>
       ) : (
         <>
           <div className="list">
@@ -208,7 +207,7 @@ export function BookPracticeCard({
                     {x.topic ? ` · W${x.topic.weekNo ?? '?'}` : ''}
                   </span>
                   <div className="spacer" />
-                  <span className="small muted">exam-like</span>
+                  <span className="small muted">{t('sources.exam_like')}</span>
                   <span style={{ width: 70 }}><Bar value={x.likeness} tone={x.likeness >= 0.6 ? 'danger' : x.likeness >= 0.4 ? 'warn' : 'ok'} /></span>
                 </div>
                 <div className="past-q-prompt"><MathText question text={x.prompt} /></div>
@@ -220,7 +219,7 @@ export function BookPracticeCard({
                     </Pill>
                   ))}
                   <div className="spacer" />
-                  <button className="btn sm" onClick={() => onPractice([x])}>Practise this</button>
+                  <button className="btn sm" onClick={() => onPractice([x])}>{t('sources.practise_this')}</button>
                 </div>
               </div>
             ))}
@@ -232,7 +231,7 @@ export function BookPracticeCard({
               </button>
             )}
             <div className="spacer" />
-            <button className="btn primary" onClick={() => onPractice(exercises.slice(0, 5))}>Practise the top 5</button>
+            <button className="btn primary" onClick={() => onPractice(exercises.slice(0, 5))}>{t('sources.practise_the_top_5')}</button>
           </div>
         </>
       )}
@@ -250,11 +249,11 @@ export function BookPracticeCard({
             ))}
             {shelf.uploaded.filter((u) => !u.inCatalogue).map((u) => (
               <li key={u.documentId}>
-                <Pill tone="ok">uploaded</Pill> {u.filename} <span className="muted">(not on the catalogue's list — used all the same)</span>
+                <Pill tone="ok">{t('sources.uploaded')}</Pill> {u.filename} <span className="muted">{t('sources.not_on_the_catalogue_s')}</span>
               </li>
             ))}
           </ul>
-          <div className="small muted">Upload a PDF of any of these under Add anything, filed to this course, and its exercises are ranked here too.</div>
+          <div className="small muted">{t('sources.upload_a_pdf_of_any')}</div>
         </details>
       )}
     </Card>
@@ -318,12 +317,12 @@ export function PracticeRoom({
   if (!exercise) {
     const mean = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
     return (
-      <Card title="Practice finished">
+      <Card title={t('sources.practice_finished')}>
         <p>
           {scores.length} of {exercises.length} marked{mean !== null ? ` · average ${pct(mean)}` : ''}. Each one counts as
           evidence for its topic, and each idea you used correctly is now marked as known.
         </p>
-        <button className="btn primary" onClick={onClose}>Back</button>
+        <button className="btn primary" onClick={onClose}>{t('sources.back')}</button>
       </Card>
     );
   }
@@ -333,7 +332,7 @@ export function PracticeRoom({
       <div className="row">
         <span className="small muted">Question {index + 1} of {exercises.length}</span>
         <div className="spacer" />
-        <button className="btn sm ghost" onClick={onClose}>Stop practising</button>
+        <button className="btn sm ghost" onClick={onClose}>{t('sources.stop_practising')}</button>
       </div>
 
       {!ready && (
@@ -346,7 +345,7 @@ export function PracticeRoom({
           <p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}><MathText question text={exercise.prompt} /></p>
           {exercise.page && <BookPage from={{ documentId: exercise.documentId, page: exercise.page }} documents={documents} notify={notify} />}
           <label className="field">
-            Your answer
+            {t('sources.your_answer')}
             <textarea rows={8} value={answer} maxLength={20_000} disabled={marked !== null} onChange={(e) => setAnswer(e.target.value)} />
           </label>
           {marked === null ? (
@@ -354,7 +353,7 @@ export function PracticeRoom({
               <button className="btn primary" disabled={busy} onClick={() => void mark()}>
                 {busy ? 'Marking…' : 'Mark it'}
               </button>
-              <span className="small muted">The book prints no answer key: the marker works the problem itself.</span>
+              <span className="small muted">{t('sources.the_book_prints_no_answer')}</span>
             </div>
           ) : (
             <div className="grid" style={{ gap: 6 }}>

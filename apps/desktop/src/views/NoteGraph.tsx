@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { layoutGraph, neighbourhood, type LayoutEdge } from '@atlas/kernel/layout';
 import type { NoteGraphView } from '../api.ts';
+import { t } from '../i18n.ts';
 
 /**
  * The picture of the notebook.
@@ -116,7 +117,7 @@ export function NoteGraph({
 
         {local && (
           <>
-            <span className="muted" style={{ marginLeft: 8 }}>depth</span>
+            <span className="muted" style={{ marginLeft: 8 }}>{t('notegraph.depth')}</span>
             {[1, 2, 3].map((d) => (
               <button
                 key={d}
@@ -132,7 +133,7 @@ export function NoteGraph({
         <div className="spacer" />
         <button className="btn small" onClick={() => zoom(1)}>−</button>
         <button className="btn small" onClick={() => zoom(-1)}>+</button>
-        <button className="btn small" onClick={() => setView({ x: 0, y: 0, scale: 1 })}>Reset</button>
+        <button className="btn small" onClick={() => setView({ x: 0, y: 0, scale: 1 })}>{t('notegraph.reset')}</button>
       </div>
 
       <svg
@@ -214,7 +215,7 @@ export function NoteGraph({
       <div className="row small muted graph-legend">
         <span>{nodes.length} notes</span>
         <span>{drawnEdges.length} links</span>
-        <span className="legend-key unwritten">not written yet</span>
+        <span className="legend-key unwritten">{t('notegraph.not_written_yet')}</span>
         {graph.orphans.length > 0 && <span>{graph.orphans.length} unconnected</span>}
       </div>
     </div>

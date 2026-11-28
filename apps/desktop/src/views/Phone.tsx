@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type PairedDeviceRow } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * The phone, from the desk's side.
@@ -64,21 +65,21 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
     <>
       <div className="page-head">
         <div>
-          <h1>Phone</h1>
+          <h1>{t('phone.phone')}</h1>
           <div className="page-sub">
-            Alarms, the journey, and the trips you log — the parts that belong in a pocket.
+            {t('phone.alarms_the_journey_and_the')}
           </div>
         </div>
       </div>
 
       <div className="grid cols-2">
         <div className="grid">
-          <Card title="Pair a phone">
+          <Card title={t('phone.pair_a_phone')}>
             {offer ? (
               <>
-                <div className="small muted">On the phone, Desk tab — address:</div>
+                <div className="small muted">{t('phone.on_the_phone_desk_tab')}</div>
                 <div className="pair-code mono" style={{ fontSize: '1.2rem' }}>{address || 'no network address'}</div>
-                <div className="small muted">code:</div>
+                <div className="small muted">{t('phone.code')}</div>
                 <div className="pair-code">{offer.code}</div>
                 <p className="small muted">
                   The phone must be on the same Wi-Fi as this computer. The code works once, and expires at{' '}
@@ -97,7 +98,7 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
                       .catch(fail)
                   }
                 >
-                  Cancel
+                  {t('phone.cancel')}
                 </button>
               </>
             ) : (
@@ -105,21 +106,21 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
                 {!open ? (
                   <p className="small" style={{ marginTop: 0, color: 'var(--warn)' }}>
                     ATLAS is listening on this computer only, so no phone can reach it. Set{' '}
-                    <code className="mono">ATLAS_BIND=0.0.0.0</code> in <code className="mono">.env</code> and restart.
+                    <code className="mono">{t('phone.atlas_bind_0_0_0')}</code> in <code className="mono">{t('phone.env')}</code> and restart.
                   </p>
                 ) : addresses.length === 0 ? (
                   <p className="small" style={{ marginTop: 0, color: 'var(--warn)' }}>
-                    This computer is not on a network right now. Connect it to the same Wi-Fi as the phone.
+                    {t('phone.this_computer_is_not_on')}
                   </p>
                 ) : (
                   <>
                     <p className="small muted" style={{ marginTop: 0 }}>
-                      In the ATLAS app on the phone (Desk tab), the desk address is:
+                      {t('phone.in_the_atlas_app_on')}
                     </p>
                     <div className="pair-code mono" style={{ fontSize: '1.2rem' }}>{address}</div>
                     {addresses.length > 1 && (
                       <label className="field small">
-                        <span className="muted">This computer has more than one address — pick the one on the phone's Wi-Fi</span>
+                        <span className="muted">{t('phone.this_computer_has_more_than')}</span>
                         <select value={address} onChange={(e) => setAddress(e.target.value)}>
                           {addresses.map((a) => (
                             <option key={a} value={a}>{a}</option>
@@ -128,7 +129,7 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
                       </label>
                     )}
                     <p className="small muted">
-                      The phone must be on the same Wi-Fi. Then ask for a code here and type both into the phone.
+                      {t('phone.the_phone_must_be_on')}
                     </p>
                   </>
                 )}
@@ -136,7 +137,7 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
                   className="btn primary"
                   onClick={() => void api.pairCode().then(setOffer).catch(fail)}
                 >
-                  Show a pairing code
+                  {t('phone.show_a_pairing_code')}
                 </button>
               </>
             )}
@@ -144,21 +145,20 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
 
           <PhoneSwitch fail={fail} />
 
-          <Card title="What a paired phone can do">
+          <Card title={t('phone.what_a_paired_phone_can')}>
             <ul className="plain small">
-              <li>Fetch the day: alarms, the journey, the plan, and the notes to read.</li>
-              <li>Send back the trips you log, including which stop you actually changed at.</li>
+              <li>{t('phone.fetch_the_day_alarms_the')}</li>
+              <li>{t('phone.send_back_the_trips_you')}</li>
             </ul>
             <p className="small muted">
-              And nothing else. A phone cannot export the database, read the question bank, or
-              change a setting — so a phone left on a bus takes one day&rsquo;s plan with it.
+              {t('phone.and_nothing_else_a_phone')}
             </p>
           </Card>
         </div>
 
-        <Card title="Paired phones">
+        <Card title={t('phone.paired_phones')}>
           {devices.length === 0 ? (
-            <Empty>No phone yet.</Empty>
+            <Empty>{t('phone.no_phone_yet')}</Empty>
           ) : (
             <div className="list">
               {devices.map((device) => (
@@ -184,7 +184,7 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
                         .catch(fail)
                     }
                   >
-                    Revoke
+                    {t('phone.revoke')}
                   </button>
                 </div>
               ))}
@@ -213,7 +213,7 @@ function PhoneSwitch({ fail }: { fail: (e: unknown) => void }) {
   }, [fail]);
   if (!state) return null;
   return (
-    <Card title="Phone over Wi-Fi">
+    <Card title={t('phone.phone_over_wi_fi')}>
       <label className="row" style={{ gap: 10, alignItems: 'center' }}>
         <input
           type="checkbox"

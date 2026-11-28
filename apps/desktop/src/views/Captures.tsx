@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type CaptureStateView, type CaptureView, type Course, type CoursePaceView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 const KIND_LABEL: Record<NonNullable<CaptureView['kind']>, string> = {
   notes: 'notes',
@@ -107,8 +108,8 @@ export function Captures({
 
   const row = (c: CaptureView) => (
     <div key={c.id} className="capture-row">
-      <a href={api.documentFileUrl(c.documentId)} target="_blank" rel="noreferrer" className="capture-thumb" title="Open the original">
-        {/\.(jpe?g|png)$/i.test(c.filename) ? <img src={api.documentFileUrl(c.documentId)} alt="" loading="lazy" /> : <span>PDF</span>}
+      <a href={api.documentFileUrl(c.documentId)} target="_blank" rel="noreferrer" className="capture-thumb" title={t('captures.open_the_original')}>
+        {/\.(jpe?g|png)$/i.test(c.filename) ? <img src={api.documentFileUrl(c.documentId)} alt="" loading="lazy" /> : <span>{t('captures.pdf')}</span>}
       </a>
       <div className="capture-body">
         <div className="row wrap" style={{ gap: 6 }}>
@@ -119,7 +120,7 @@ export function Captures({
           {c.courseTitle && <strong className="small">{c.courseTitle}</strong>}
           {c.weekNo !== null && <span className="small">week {c.weekNo}</span>}
           {c.topicTitle && <span className="small muted">· {c.topicTitle}</span>}
-          {c.origin === 'phone' && <span className="small muted">· from the phone</span>}
+          {c.origin === 'phone' && <span className="small muted">{t('captures.from_the_phone')}</span>}
         </div>
         <div className="small muted capture-name">{c.filename}</div>
         {c.reason && <div className="small">{c.reason}</div>}
@@ -150,7 +151,7 @@ export function Captures({
                 })
               }
             >
-              Add these classes
+              {t('captures.add_these_classes')}
             </button>
           </div>
         )}
@@ -162,7 +163,7 @@ export function Captures({
               onChange={(e) => {
                 if (e.target.value) void act(() => api.assignCapture(c.id, e.target.value), 'Filed.');
               }}
-              title="Which course this belongs to"
+              title={t('captures.which_course_this_belongs_to')}
             >
               <option value="">{c.courseId ? 'move to…' : 'which course?'}</option>
               {courses.map((co) => (
@@ -176,13 +177,13 @@ export function Captures({
           {c.state === 'sorted' && (
             <select
               value={c.weekNo ?? ''}
-              title="Which week of the syllabus this belongs to"
+              title={t('captures.which_week_of_the_syllabus')}
               onChange={(e) => {
                 const week = e.target.value === '' ? null : Number(e.target.value);
                 void act(() => api.retagCapture(c.id, { weekNo: week }), 'Week changed.');
               }}
             >
-              <option value="">no week</option>
+              <option value="">{t('captures.no_week')}</option>
               {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w}>week {w}</option>
               ))}
@@ -190,7 +191,7 @@ export function Captures({
           )}
           {(c.state === 'failed' || c.state === 'needs_you') && (
             <button className="btn sm ghost" onClick={() => void act(() => api.retryCapture(c.id), 'Queued to read again.')}>
-              Read again
+              {t('captures.read_again')}
             </button>
           )}
           <div className="spacer" />
@@ -216,10 +217,10 @@ export function Captures({
 
   if (courseId && byWeek) {
     return (
-      <Card title="Class photos and notes">
+      <Card title={t('captures.class_photos_and_notes')}>
         {paceFor(courseId) && <p className="small muted" style={{ marginTop: 0 }}>{paceFor(courseId)!.line}</p>}
         {byWeek.length === 0 ? (
-          <Empty>Nothing filed under this course yet. Photos you add are filed here by week.</Empty>
+          <Empty>{t('captures.nothing_filed_under_this_course')}</Empty>
         ) : (
           byWeek.map(([week, list]) => (
             <details key={week} open={week === byWeek[0]?.[0]}>
@@ -237,7 +238,7 @@ export function Captures({
   const coursesInPile = [...new Set(items.filter((c) => c.courseId).map((c) => c.courseId!))];
 
   return (
-    <Card title="The daily pile">
+    <Card title={t('captures.the_daily_pile')}>
       {coursesInPile.length > 0 && pace.length > 0 && (
         <div className="pace-lines">
           {coursesInPile.map((id) => {
@@ -258,11 +259,11 @@ export function Captures({
               {f !== 'all' ? ` ${f === 'queued' ? counts.queued + counts.reading : counts[f]}` : ''}
             </button>
           ))}
-          {busy && <span className="muted">reading in the background — this fills in on its own</span>}
+          {busy && <span className="muted">{t('captures.reading_in_the_background_this')}</span>}
         </div>
       )}
       {shown.length === 0 ? (
-        <Empty>Nothing here yet. Drop photos, several at once, or a zip.</Empty>
+        <Empty>{t('captures.nothing_here_yet_drop_photos')}</Empty>
       ) : (
         <div className="list">{(compact ? shown.slice(0, 30) : shown).map(row)}</div>
       )}

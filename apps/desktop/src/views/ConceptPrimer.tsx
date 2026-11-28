@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type ConceptView } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Before the question: the ideas it rests on.
@@ -46,7 +47,7 @@ export function ConceptPrimer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courseId, key]);
 
-  if (concepts === null) return <Card><span className="small muted">Checking which ideas these questions need…</span></Card>;
+  if (concepts === null) return <Card><span className="small muted">{t('primer.checking_which_ideas_these_questions')}</span></Card>;
   const open = concepts.filter((c) => c.state !== 'known' && c.state !== 'taught');
   if (open.length === 0) return null;
 
@@ -57,7 +58,7 @@ export function ConceptPrimer({
   };
 
   return (
-    <Card title="Before the question: the ideas it needs">
+    <Card title={t('primer.before_the_question_the_ideas')}>
       <p className="small muted" style={{ marginTop: 0 }}>
         {concepts.length === 1 ? 'This question rests on one idea' : `These questions rest on ${concepts.length} ideas`}.{' '}
         {concepts.length - open.length > 0 && `${concepts.length - open.length} you have already shown you know. `}
@@ -70,7 +71,7 @@ export function ConceptPrimer({
       </div>
       <div className="row" style={{ marginTop: 8 }}>
         <div className="spacer" />
-        <button className="btn sm ghost" onClick={onReady}>Skip — ask me the question now</button>
+        <button className="btn sm ghost" onClick={onReady}>{t('primer.skip_ask_me_the_question')}</button>
       </div>
     </Card>
   );
@@ -157,10 +158,10 @@ function ConceptItem({
           />
           <div className="row" style={{ gap: 8, marginTop: 4 }}>
             <button className="btn sm primary" disabled={busy || answer.trim().length < 3} onClick={() => void check(answer)}>
-              Check me
+              {t('primer.check_me')}
             </button>
             <button className="btn sm" disabled={busy} onClick={() => void check(null)}>
-              I don't know it — teach me
+              {t('primer.i_don_t_know_it')}
             </button>
           </div>
         </div>
@@ -168,11 +169,11 @@ function ConceptItem({
 
       {compare && (
         <div style={{ marginTop: 6 }}>
-          <div className="small muted">No marker is available. Compare yours with the definition:</div>
+          <div className="small muted">{t('primer.no_marker_is_available_compare')}</div>
           <Definitions concept={concept} />
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn sm primary" onClick={() => void verdict('known')}>I had it</button>
-            <button className="btn sm" onClick={() => void verdict('unknown')}>I didn't — teach me</button>
+            <button className="btn sm primary" onClick={() => void verdict('known')}>{t('primer.i_had_it')}</button>
+            <button className="btn sm" onClick={() => void verdict('unknown')}>{t('primer.i_didn_t_teach_me')}</button>
           </div>
         </div>
       )}
@@ -182,22 +183,22 @@ function ConceptItem({
       {concept.state === 'unknown' && (
         <div className="concept-lesson">
           <Definitions concept={shown} />
-          {busy && !lesson && <div className="small muted">Writing the lesson…</div>}
+          {busy && !lesson && <div className="small muted">{t('primer.writing_the_lesson')}</div>}
           {shown.lesson?.plain && (
             <>
-              <div className="small muted">In plain words</div>
+              <div className="small muted">{t('primer.in_plain_words')}</div>
               <p className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 2 }}><MathText text={shown.lesson.plain} /></p>
             </>
           )}
           {shown.lesson?.example && (
             <>
-              <div className="small muted">An example</div>
+              <div className="small muted">{t('primer.an_example')}</div>
               <p className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 2 }}><MathText text={shown.lesson.example} /></p>
             </>
           )}
           {shown.examples.length > 0 && (
             <>
-              <div className="small muted">From your class notes</div>
+              <div className="small muted">{t('primer.from_your_class_notes')}</div>
               <ul className="small prepare-list">
                 {shown.examples.map((x) => (
                   <li key={x}>{x}</li>
@@ -207,25 +208,25 @@ function ConceptItem({
           )}
           {shown.lesson?.check && (
             <div className="concept-check">
-              <div className="small"><strong>Quick check:</strong> <MathText text={shown.lesson.check.prompt} /></div>
+              <div className="small"><strong>{t('primer.quick_check')}</strong> <MathText text={shown.lesson.check.prompt} /></div>
               {showCheck ? (
                 <>
                   <div className="small past-q-answer"><MathText text={shown.lesson.check.answer} /></div>
                   <div className="row" style={{ gap: 8, marginTop: 4 }}>
-                    <button className="btn sm primary" onClick={() => void verdict('taught')}>I got it</button>
-                    <button className="btn sm" onClick={() => { setShowCheck(false); void verdict('unknown'); }}>Not yet — read again</button>
+                    <button className="btn sm primary" onClick={() => void verdict('taught')}>{t('primer.i_got_it')}</button>
+                    <button className="btn sm" onClick={() => { setShowCheck(false); void verdict('unknown'); }}>{t('primer.not_yet_read_again')}</button>
                   </div>
                 </>
               ) : (
                 <button className="btn sm" style={{ marginTop: 4 }} onClick={() => setShowCheck(true)}>
-                  I've answered it — show me
+                  {t('primer.i_ve_answered_it_show')}
                 </button>
               )}
             </div>
           )}
           {!shown.lesson?.check && !busy && (
             <button className="btn sm primary" style={{ marginTop: 4 }} onClick={() => void verdict('taught')}>
-              I've read it — I understand it now
+              {t('primer.i_ve_read_it_i')}
             </button>
           )}
         </div>
@@ -236,7 +237,7 @@ function ConceptItem({
 
 function Definitions({ concept }: { concept: ConceptView }) {
   if (concept.definitions.length === 0) {
-    return <div className="small muted">Neither your notes nor your book define it in a form ATLAS could read.</div>;
+    return <div className="small muted">{t('primer.neither_your_notes_nor_your')}</div>;
   }
   return (
     <div className="list" style={{ margin: '6px 0' }}>

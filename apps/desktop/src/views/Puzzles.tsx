@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type PuzzleDropReason, type PuzzleView, type PuzzlesView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
+import { t } from '../i18n.ts';
 
 const STARS = ['', '★', '★★', '★★★'];
 
@@ -59,7 +60,7 @@ export function Puzzles({ notify }: { notify: (text: string, danger?: boolean) =
     }
   };
 
-  if (view === null) return <Card title="Puzzles"><Empty>Reading…</Empty></Card>;
+  if (view === null) return <Card title={t('puzzles.puzzles')}><Empty>{t('puzzles.reading')}</Empty></Card>;
   const all = [...view.fresh, ...view.yours, ...view.classics];
   const current = all.find((p) => p.id === openId) ?? view.today;
 
@@ -88,7 +89,7 @@ export function Puzzles({ notify }: { notify: (text: string, danger?: boolean) =
           onDropped={() => setOpenId(null)}
         />
       ) : (
-        <Card title="Puzzles"><Empty>Nothing open — look for new puzzles below.</Empty></Card>
+        <Card title={t('puzzles.puzzles')}><Empty>{t('puzzles.nothing_open_look_for_new')}</Empty></Card>
       )}
 
       <Card title={`New · ${view.fresh.length}`}>
@@ -98,7 +99,7 @@ export function Puzzles({ notify }: { notify: (text: string, danger?: boolean) =
           and “too hard” move it. {view.feed.line}
         </p>
         <div className="row wrap" style={{ gap: 6 }}>
-          {view.fresh.length === 0 ? <span className="small muted">None waiting.</span> : view.fresh.map(chip)}
+          {view.fresh.length === 0 ? <span className="small muted">{t('puzzles.none_waiting')}</span> : view.fresh.map(chip)}
         </div>
         <div className="row" style={{ marginTop: 10 }}>
           <button className="btn sm" disabled={looking} onClick={() => void lookNow()}>
@@ -118,7 +119,7 @@ export function Puzzles({ notify }: { notify: (text: string, danger?: boolean) =
           <div className="row wrap" style={{ gap: 6 }}>{view.classics.map(chip)}</div>
         ) : (
           <button className="btn sm ghost" onClick={() => setShowClassics(true)}>
-            Show the classics (the thousand bottles, two eggs, the blue-eyed islanders…)
+            {t('puzzles.show_the_classics_the_thousand')}
           </button>
         )}
       </Card>
@@ -191,8 +192,8 @@ function PuzzleCard({
         <Pill>{puzzle.category}</Pill>
         <span>{puzzleLevelLabel(puzzle)}</span>
         {puzzle.attempts > 0 && <span>{puzzle.attempts} tr{puzzle.attempts === 1 ? 'y' : 'ies'}</span>}
-        {puzzle.state === 'solved' && <Pill tone="ok">solved</Pill>}
-        {puzzle.state === 'revealed' && <Pill>shown</Pill>}
+        {puzzle.state === 'solved' && <Pill tone="ok">{t('puzzles.solved')}</Pill>}
+        {puzzle.state === 'revealed' && <Pill>{t('puzzles.shown')}</Pill>}
       </div>
 
       <p className="exam-prompt"><MathText text={puzzle.text} /></p>
@@ -205,7 +206,7 @@ function PuzzleCard({
           {puzzle.url && (
             <>
               {' '}
-              <a href={puzzle.url} target="_blank" rel="noreferrer noopener">Open at the source ↗</a>
+              <a href={puzzle.url} target="_blank" rel="noreferrer noopener">{t('puzzles.open_at_the_source')}</a>
             </>
           )}
         </p>
@@ -216,7 +217,7 @@ function PuzzleCard({
 
       {puzzle.cases.length > 0 && (
         <div style={{ marginTop: 10 }}>
-          <div className="small muted" style={{ marginBottom: 4 }}>Try a case first — checked exactly against the source’s own example:</div>
+          <div className="small muted" style={{ marginBottom: 4 }}>{t('puzzles.try_a_case_first_checked')}</div>
           {puzzle.cases.map((c, i) => (
             <div key={i} className="row wrap" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }}>
               <span className="small" style={{ flex: '1 1 260px' }}>{c.ask}</span>
@@ -233,9 +234,9 @@ function PuzzleCard({
                       if (e.key === 'Enter' && (caseAnswers[i] ?? '').trim()) void checkCase(i);
                     }}
                   />
-                  <button className="btn sm" disabled={busy || !(caseAnswers[i] ?? '').trim()} onClick={() => void checkCase(i)}>Check</button>
-                  {caseMarks[i] === true && <Pill tone="ok">right</Pill>}
-                  {caseMarks[i] === false && <Pill tone="warn">not that</Pill>}
+                  <button className="btn sm" disabled={busy || !(caseAnswers[i] ?? '').trim()} onClick={() => void checkCase(i)}>{t('puzzles.check')}</button>
+                  {caseMarks[i] === true && <Pill tone="ok">{t('puzzles.right')}</Pill>}
+                  {caseMarks[i] === false && <Pill tone="warn">{t('puzzles.not_that')}</Pill>}
                 </>
               )}
             </div>
@@ -266,12 +267,12 @@ function PuzzleCard({
             </button>
             {confirmTell ? (
               <>
-                <span className="small muted">Show the answer?</span>
-                <button className="btn sm" onClick={() => void act(() => api.revealPuzzle(puzzle.id))}>Yes, tell me</button>
-                <button className="btn sm ghost" onClick={() => setConfirmTell(false)}>Not yet</button>
+                <span className="small muted">{t('puzzles.show_the_answer')}</span>
+                <button className="btn sm" onClick={() => void act(() => api.revealPuzzle(puzzle.id))}>{t('puzzles.yes_tell_me')}</button>
+                <button className="btn sm ghost" onClick={() => setConfirmTell(false)}>{t('puzzles.not_yet')}</button>
               </>
             ) : (
-              <button className="btn sm ghost" disabled={busy} onClick={() => setConfirmTell(true)}>Tell me</button>
+              <button className="btn sm ghost" disabled={busy} onClick={() => setConfirmTell(true)}>{t('puzzles.tell_me')}</button>
             )}
             {found && puzzle.attempts === 0 && (
               dropping ? (
@@ -279,10 +280,10 @@ function PuzzleCard({
                   {DROP.map((d) => (
                     <button key={d.reason} className="btn sm ghost" disabled={busy} onClick={() => void drop(d.reason)}>{d.label}</button>
                   ))}
-                  <button className="btn sm ghost" onClick={() => setDropping(false)}>Keep it</button>
+                  <button className="btn sm ghost" onClick={() => setDropping(false)}>{t('puzzles.keep_it')}</button>
                 </>
               ) : (
-                <button className="btn sm ghost" disabled={busy} onClick={() => setDropping(true)}>Not for me…</button>
+                <button className="btn sm ghost" disabled={busy} onClick={() => setDropping(true)}>{t('puzzles.not_for_me')}</button>
               )
             )}
           </div>
@@ -297,8 +298,8 @@ function PuzzleCard({
 
       {done && (
         <div style={{ marginTop: 10 }}>
-          <p><strong>Answer:</strong> <MathText text={puzzle.answer} /></p>
-          {found && <div className="small muted" style={{ marginBottom: 4 }}>The solution, as the source published it:</div>}
+          <p><strong>{t('puzzles.answer')}</strong> <MathText text={puzzle.answer} /></p>
+          {found && <div className="small muted" style={{ marginBottom: 4 }}>{t('puzzles.the_solution_as_the_source')}</div>}
           <p className="small" style={{ lineHeight: 1.6, whiteSpace: 'pre-wrap' }}><MathText text={puzzle.solution} /></p>
         </div>
       )}
@@ -309,7 +310,7 @@ function PuzzleCard({
           {puzzle.url && (
             <>
               {' · '}
-              <a href={puzzle.url} target="_blank" rel="noreferrer noopener">source</a>
+              <a href={puzzle.url} target="_blank" rel="noreferrer noopener">{t('puzzles.source')}</a>
             </>
           )}
         </p>

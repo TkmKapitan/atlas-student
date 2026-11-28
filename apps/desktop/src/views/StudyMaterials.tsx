@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type DocumentRow, type NodeMaterialsView } from '../api.ts';
 import { Empty, Pill } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Everything else that teaches the topic being read, beside the book.
@@ -47,15 +48,15 @@ export function StudyMaterials({
     void load();
   }, [load]);
 
-  if (data === null) return <Empty>Loading…</Empty>;
-  if (data.topicId === null) return <Empty>This topic is not part of a course syllabus, so nothing is filed under it.</Empty>;
+  if (data === null) return <Empty>{t('materials.loading')}</Empty>;
+  if (data.topicId === null) return <Empty>{t('materials.this_topic_is_not_part')}</Empty>;
   const topicId = data.topicId;
 
   if (view === 'class') {
     const stressed =
       data.keyPoints.length > 0 ? (
         <div className="keypoints">
-          <div className="small muted">What the lecturer stressed</div>
+          <div className="small muted">{t('materials.what_the_lecturer_stressed')}</div>
           <ul className="small prepare-list">
             {data.keyPoints.map((k) => (
               <li key={k.id}><strong>{k.text}</strong></li>
@@ -66,7 +67,7 @@ export function StudyMaterials({
     return data.notes.length === 0 ? (
       <>
         {stressed}
-        <Empty>No class photos filed under this topic or its week yet. Add them on Add anything, or with Snap on the phone.</Empty>
+        <Empty>{t('materials.no_class_photos_filed_under')}</Empty>
       </>
     ) : (
       <div className="list">
@@ -74,7 +75,7 @@ export function StudyMaterials({
         {data.notes.map((n) => (
           <div key={n.captureId} className="class-note">
             <a href={api.documentFileUrl(n.documentId)} target="_blank" rel="noreferrer" className="class-note-img">
-              {/\.(jpe?g|png)$/i.test(n.filename) ? <img src={api.documentFileUrl(n.documentId)} alt="" loading="lazy" /> : <span>PDF</span>}
+              {/\.(jpe?g|png)$/i.test(n.filename) ? <img src={api.documentFileUrl(n.documentId)} alt="" loading="lazy" /> : <span>{t('materials.pdf')}</span>}
             </a>
             <div className="small muted">
               {n.weekNo !== null ? `Week ${n.weekNo}` : ''}
@@ -104,7 +105,7 @@ export function StudyMaterials({
   return (
     <div className="list">
       {data.materials.length === 0 ? (
-        <Empty>Nothing kept for this topic yet.</Empty>
+        <Empty>{t('materials.nothing_kept_for_this_topic')}</Empty>
       ) : (
         data.materials.map((m) => (
           <div key={m.id} className="list-row">
@@ -120,13 +121,13 @@ export function StudyMaterials({
                   {m.title}
                 </button>
               )}
-              {m.origin === 'atlas' && <Pill>found</Pill>}
+              {m.origin === 'atlas' && <Pill>{t('materials.found')}</Pill>}
               {m.why && <div className="small muted">{m.why}</div>}
             </div>
             <div className="spacer" />
             <button
               className="btn sm ghost"
-              title="Remove"
+              title={t('materials.remove')}
               onClick={() => void api.removeTopicMaterial(m.id).then(load).catch(fail)}
             >
               ×
@@ -136,7 +137,7 @@ export function StudyMaterials({
       )}
 
       <div className="material-add">
-        <div className="small"><strong>Add the pages in the reader</strong></div>
+        <div className="small"><strong>{t('materials.add_the_pages_in_the')}</strong></div>
         {reading ? (
           <div className="row wrap" style={{ gap: 6 }}>
             <span className="small muted">{reading.filename}, from p. {page} to</span>
@@ -155,17 +156,17 @@ export function StudyMaterials({
                 void add({ topicId, kind: 'book_pages', documentId: reading.id, pageFrom: page, pageTo: to === '' ? page : Math.max(page, Number(to)) })
               }
             >
-              Keep these pages
+              {t('materials.keep_these_pages')}
             </button>
           </div>
         ) : (
-          <div className="small muted">Open a book in the reader first.</div>
+          <div className="small muted">{t('materials.open_a_book_in_the')}</div>
         )}
 
-        <div className="small" style={{ marginTop: 8 }}><strong>Add a link</strong></div>
+        <div className="small" style={{ marginTop: 8 }}><strong>{t('materials.add_a_link')}</strong></div>
         <div className="row wrap" style={{ gap: 6 }}>
-          <input className="input" style={{ flex: 2, minWidth: 160 }} value={url} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} />
-          <input className="input" style={{ flex: 1, minWidth: 100 }} value={title} placeholder="what it is" onChange={(e) => setTitle(e.target.value)} />
+          <input className="input" style={{ flex: 2, minWidth: 160 }} value={url} placeholder={t('materials.https')} onChange={(e) => setUrl(e.target.value)} />
+          <input className="input" style={{ flex: 1, minWidth: 100 }} value={title} placeholder={t('materials.what_it_is')} onChange={(e) => setTitle(e.target.value)} />
           <button
             className="btn sm"
             disabled={!/^https:\/\/\S+$/i.test(url.trim())}
@@ -176,14 +177,14 @@ export function StudyMaterials({
               });
             }}
           >
-            Keep
+            {t('materials.keep')}
           </button>
         </div>
       </div>
 
       {data.videos.length > 0 && (
         <>
-          <div className="small" style={{ marginTop: 8 }}><strong>Worth watching</strong></div>
+          <div className="small" style={{ marginTop: 8 }}><strong>{t('materials.worth_watching')}</strong></div>
           <div className="video-list">
             {data.videos.map((v) => (
               <a key={v.videoId} className="video-card" href={v.url} target="_blank" rel="noreferrer noopener">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type CampusLocation } from '../api.ts';
 import { Calendar } from './Calendar.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * The calendar on its own: the week with every class's start and end, the exams, and the
@@ -32,15 +33,14 @@ export function CalendarPage({
     <>
       <div className="page-head">
         <div>
-          <h1>Calendar</h1>
+          <h1>{t('calpage.calendar')}</h1>
           <div className="page-sub">
-            Every class with when it starts and ends, your exams, and your own events. Click an empty
-            slot to add an event; only your own events can be changed or removed.
+            {t('calpage.every_class_with_when_it')}
           </div>
         </div>
         {!standalone && (
           <button className="btn sm" onClick={popOut}>
-            Open in its own window
+            {t('calpage.open_in_its_own_window')}
           </button>
         )}
       </div>

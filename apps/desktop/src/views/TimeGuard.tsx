@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { timeGuard } from '@atlas/kernel/time-guard';
 import { api, type FocusSession } from '../api.ts';
+import { t } from '../i18n.ts';
 
 /**
  * The time guard, across the top of every screen while a focus session is open (the work itself
@@ -126,7 +127,7 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
         <span>Break — {left} min left. Stand up, look away from the screen.</span>
         <div className="spacer" />
         <button className="btn sm" onClick={() => { write(`${key}.breakEnds`, Date.now()); write(`${key}.workFrom`, Date.now()); bump((n) => n + 1); }}>
-          Back now
+          {t('timeguard.back_now')}
         </button>
       </div>
     );
@@ -139,8 +140,8 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
       {state.kind === 'break' && (
         <button className="btn sm primary" onClick={() => void takeBreak()}>Take {BREAK_MINUTES} min</button>
       )}
-      {state.kind !== 'fine' && <button className="btn sm" onClick={later}>10 more minutes</button>}
-      <button className="btn sm ghost" title="How long a block of work runs before a break is suggested" onClick={cycleBlock}>
+      {state.kind !== 'fine' && <button className="btn sm" onClick={later}>{t('timeguard.10_more_minutes')}</button>}
+      <button className="btn sm ghost" title={t('timeguard.how_long_a_block_of')} onClick={cycleBlock}>
         {block === 0 ? 'No break reminders' : `Blocks: ${block} min`}
       </button>
     </div>

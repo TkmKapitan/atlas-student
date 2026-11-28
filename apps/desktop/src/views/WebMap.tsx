@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type WebGraphData } from '../api.ts';
 import { mountGraph, courseColours, type GraphHandle } from '../graph-view.ts';
 import { Pill } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * The web: every course, topic and note, and what connects them — Obsidian's graph view over the
@@ -70,23 +71,23 @@ export function WebMap({
   return (
     <div className="web-map">
       <div className="web-toolbar">
-        <input className="web-search" placeholder="Find a topic or a note…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="web-search" placeholder={t('webmap.find_a_topic_or_a')} value={query} onChange={(e) => setQuery(e.target.value)} />
         <select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-          <option value="">Every course</option>
+          <option value="">{t('webmap.every_course')}</option>
           {(data?.courses ?? []).map((c) => (
             <option key={c.id} value={c.id}>{c.label} · {c.title}</option>
           ))}
         </select>
-        <label className="web-toggle"><input type="checkbox" checked={showNotes} onChange={(e) => setShowNotes(e.target.checked)} /> Notes</label>
-        <label className="web-toggle"><input type="checkbox" checked={showPrereq} onChange={(e) => setShowPrereq(e.target.checked)} /> Prerequisites</label>
-        <label className="web-toggle"><input type="checkbox" checked={showCourse} onChange={(e) => setShowCourse(e.target.checked)} /> Courses</label>
+        <label className="web-toggle"><input type="checkbox" checked={showNotes} onChange={(e) => setShowNotes(e.target.checked)} />{' '}{t('webmap.notes')}</label>
+        <label className="web-toggle"><input type="checkbox" checked={showPrereq} onChange={(e) => setShowPrereq(e.target.checked)} />{' '}{t('webmap.prerequisites')}</label>
+        <label className="web-toggle"><input type="checkbox" checked={showCourse} onChange={(e) => setShowCourse(e.target.checked)} />{' '}{t('webmap.courses')}</label>
         <div className="spacer" />
-        <button className="btn sm" onClick={() => handle.current?.fit()}>Fit</button>
+        <button className="btn sm" onClick={() => handle.current?.fit()}>{t('webmap.fit')}</button>
       </div>
 
       <div className="web-stage">
         <canvas ref={canvas} className="web-canvas" />
-        {!data && <div className="web-empty">Drawing the web…</div>}
+        {!data && <div className="web-empty">{t('webmap.drawing_the_web')}</div>}
 
         <div className="web-legend">
           {(data?.courses ?? []).map((c) => (
@@ -115,20 +116,20 @@ export function WebMap({
                   {node.cards > 0 && <Pill>{node.cards} card{node.cards === 1 ? '' : 's'}</Pill>}
                 </div>
                 <div className="row" style={{ gap: 8, marginTop: 12 }}>
-                  <button className="btn sm primary" onClick={() => onStudy(node.id, null, node.label, 'read')}>Study</button>
-                  <button className="btn sm" onClick={() => onStudy(node.id, null, node.label, 'test')}>Test me</button>
+                  <button className="btn sm primary" onClick={() => onStudy(node.id, null, node.label, 'read')}>{t('webmap.study')}</button>
+                  <button className="btn sm" onClick={() => onStudy(node.id, null, node.label, 'test')}>{t('webmap.test_me')}</button>
                 </div>
               </>
             )}
             {node.kind === 'note' && (
-              <button className="btn sm primary" style={{ marginTop: 8 }} onClick={() => onOpenNote(node.id.replace(/^note:/, ''))}>Open the note</button>
+              <button className="btn sm primary" style={{ marginTop: 8 }} onClick={() => onOpenNote(node.id.replace(/^note:/, ''))}>{t('webmap.open_the_note')}</button>
             )}
             {node.kind === 'course' && (
-              <button className="btn sm" style={{ marginTop: 8 }} onClick={() => setCourseId(node.courseId ?? '')}>Show only this course</button>
+              <button className="btn sm" style={{ marginTop: 8 }} onClick={() => setCourseId(node.courseId ?? '')}>{t('webmap.show_only_this_course')}</button>
             )}
             {links.length > 0 && (
               <>
-                <div className="small muted" style={{ marginTop: 14 }}>Connected to</div>
+                <div className="small muted" style={{ marginTop: 14 }}>{t('webmap.connected_to')}</div>
                 <div className="web-links">
                   {links.slice(0, 30).map((l) => (
                     <button key={l.id} className="web-link" onClick={() => { setSelected(l.id); handle.current?.select(l.id); }}>

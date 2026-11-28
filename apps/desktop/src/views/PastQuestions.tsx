@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Course, type PastQuestionView, type Topic } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
+import { t } from '../i18n.ts';
 
 const SOURCE_LABEL: Record<'exam' | 'practice' | 'homework' | 'example', string> = {
   exam: 'exam',
@@ -123,15 +124,13 @@ export function PastQuestions({
   };
 
   return (
-    <Card title="Past and practice questions">
+    <Card title={t('pastq.past_and_practice_questions')}>
       <p className="small muted" style={{ marginTop: 0 }}>
-        Questions that were really asked — in quizzes and exams, and in practice sessions. Practice
-        papers put them first, the exam room marks them “asked before”, and the predicted paper is
-        modelled on them.
+        {t('pastq.questions_that_were_really_asked')}
       </p>
 
       <label className="field">
-        Course
+        {t('pastq.course')}
         <select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
@@ -143,7 +142,7 @@ export function PastQuestions({
       </label>
 
       {items.length === 0 ? (
-        <Empty>None for this course yet.</Empty>
+        <Empty>{t('pastq.none_for_this_course_yet')}</Empty>
       ) : (
         <div className="list" style={{ marginTop: 10 }}>
           {items.map((q) => (
@@ -167,9 +166,9 @@ export function PastQuestions({
                   onChange={(e) => {
                     if (e.target.value !== '') void move(q.id, e.target.value);
                   }}
-                  title="The week this question belongs to"
+                  title={t('pastq.the_week_this_question_belongs')}
                 >
-                  {q.nodeId === null && <option value="">no topic — pick one</option>}
+                  {q.nodeId === null && <option value="">{t('pastq.no_topic_pick_one')}</option>}
                   {topics.map((t) => (
                     <option key={t.id} value={t.nodeId ?? ''}>
                       {t.weekNo !== null ? `W${t.weekNo} · ` : ''}
@@ -195,11 +194,11 @@ export function PastQuestions({
 
       <details style={{ marginTop: 14 }}>
         <summary className="small" style={{ cursor: 'pointer' }}>
-          Add a question you were asked
+          {t('pastq.add_a_question_you_were')}
         </summary>
         <div className="grid cols-2" style={{ marginTop: 10 }}>
           <label className="field">
-            Kind
+            {t('pastq.kind')}
             <select
               value={sourceKind}
               onChange={(e) => {
@@ -208,18 +207,18 @@ export function PastQuestions({
                 if (next === 'practice' && /^quiz/i.test(label)) setLabel('Practice week 1');
               }}
             >
-              <option value="exam">asked in a quiz or exam</option>
-              <option value="practice">practice session (uygulama)</option>
-              <option value="homework">homework</option>
-              <option value="example">worked example from class</option>
+              <option value="exam">{t('pastq.asked_in_a_quiz_or')}</option>
+              <option value="practice">{t('pastq.practice_session_uygulama')}</option>
+              <option value="homework">{t('pastq.homework')}</option>
+              <option value="example">{t('pastq.worked_example_from_class')}</option>
             </select>
           </label>
           <label className="field">
-            Where
-            <input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder="Quiz 1, Midterm…" />
+            {t('pastq.where')}
+            <input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder={t('pastq.quiz_1_midterm')} />
           </label>
           <label className="field">
-            Year
+            {t('pastq.year')}
             <input
               type="number"
               min={1950}
@@ -229,13 +228,13 @@ export function PastQuestions({
             />
           </label>
           <label className="field">
-            What it covered
-            <input value={scope} maxLength={300} onChange={(e) => setScope(e.target.value)} placeholder="topics up to week 4" />
+            {t('pastq.what_it_covered')}
+            <input value={scope} maxLength={300} onChange={(e) => setScope(e.target.value)} placeholder={t('pastq.topics_up_to_week_4')} />
           </label>
           <label className="field">
-            Topic
+            {t('pastq.topic')}
             <select value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
-              <option value="">let ATLAS decide from the question</option>
+              <option value="">{t('pastq.let_atlas_decide_from_the')}</option>
               {topics.map((t) => (
                 <option key={t.id} value={t.nodeId ?? ''}>
                   {t.weekNo !== null ? `W${t.weekNo} · ` : ''}
@@ -246,17 +245,17 @@ export function PastQuestions({
           </label>
         </div>
         <label className="field" style={{ marginTop: 8 }}>
-          The question
+          {t('pastq.the_question')}
           <textarea rows={3} value={prompt} maxLength={8000} onChange={(e) => setPrompt(e.target.value)} />
         </label>
         <label className="field" style={{ marginTop: 8 }}>
-          The answer, if you know it (optional)
+          {t('pastq.the_answer_if_you_know')}
           <textarea rows={3} value={answer} maxLength={8000} onChange={(e) => setAnswer(e.target.value)} />
         </label>
         <div className="row" style={{ marginTop: 10 }}>
           <div className="spacer" />
           <button className="btn primary" disabled={busy} onClick={() => void add()}>
-            Add
+            {t('pastq.add')}
           </button>
         </div>
       </details>

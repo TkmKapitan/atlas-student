@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, type FocusMusicView } from '../api.ts';
 import { music, useMusic, MusicControls } from '../music.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Something to keep a dull page company: the student's own YouTube playlist, played inside ATLAS,
@@ -49,7 +50,7 @@ export function FocusMusicCard({ notify }: { notify: (t: string, danger?: boolea
       <div className="row wrap" style={{ gap: 8 }}>
         <span className="small">
           ♪ Focus music — {view.title}
-          {!view.mine && <span className="muted"> (this week’s suggestion)</span>}
+          {!view.mine && <span className="muted">{' '}{t('music.this_week_s_suggestion')}</span>}
         </span>
         <div className="spacer" />
         {playingThis ? (
@@ -58,7 +59,7 @@ export function FocusMusicCard({ notify }: { notify: (t: string, danger?: boolea
             <button className="btn sm ghost" onClick={() => music.show(!now.shown)}>{now.shown ? 'Hide video' : 'Show video'}</button>
           </>
         ) : (
-          <button className="btn sm primary" onClick={() => play(view.embedUrl, view.title)}>▶ Play</button>
+          <button className="btn sm primary" onClick={() => play(view.embedUrl, view.title)}>{t('music.play')}</button>
         )}
         <button className="btn sm ghost" onClick={() => setEditing(!editing)}>{view.mine ? 'Change playlist' : 'Use my own playlist'}</button>
       </div>
@@ -68,12 +69,12 @@ export function FocusMusicCard({ notify }: { notify: (t: string, danger?: boolea
             className="input"
             style={{ minWidth: 260, flex: 1 }}
             value={url}
-            placeholder="https://www.youtube.com/playlist?list=…"
+            placeholder={t('music.https_www_youtube_com_playlist')}
             onChange={(e) => setUrl(e.target.value)}
           />
-          <button className="btn sm" onClick={() => void save(url)}>Use it</button>
-          {view.mine && <button className="btn sm ghost" onClick={() => void save(null)}>Use the weekly one</button>}
-          <a href={view.openUrl} target="_blank" rel="noreferrer noopener">Open on YouTube</a>
+          <button className="btn sm" onClick={() => void save(url)}>{t('music.use_it')}</button>
+          {view.mine && <button className="btn sm ghost" onClick={() => void save(null)}>{t('music.use_the_weekly_one')}</button>}
+          <a href={view.openUrl} target="_blank" rel="noreferrer noopener">{t('music.open_on_youtube')}</a>
           {view.mine && (
             <a href={view.weekly.openUrl} target="_blank" rel="noreferrer noopener">This week’s suggestion: {view.weekly.title}</a>
           )}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type CourseStanding, type GradeLine } from '../api.ts';
 import { Card, Empty, titleCase } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Real marks, and what they leave to be earned.
@@ -41,11 +42,11 @@ export function GradesCard({ notify, stamp }: { notify: (text: string, danger?: 
   };
 
   return (
-    <Card title="Results — and what the rest must be">
+    <Card title={t('grades.results_and_what_the_rest')}>
       {!courses ? (
-        <Empty>Loading…</Empty>
+        <Empty>{t('grades.loading')}</Empty>
       ) : courses.length === 0 ? (
-        <Empty>No papers recorded yet. Add each quiz, midterm and final below, with its weight.</Empty>
+        <Empty>{t('grades.no_papers_recorded_yet_add')}</Empty>
       ) : (
         <div className="standing">
           {courses.map((c) => (
@@ -124,8 +125,8 @@ function ResultLine({
       <input
         className="input sm result-weight"
         inputMode="decimal"
-        placeholder="weight"
-        title="What this paper counts for, in per cent of the course"
+        placeholder={t('grades.weight')}
+        title={t('grades.what_this_paper_counts_for')}
         aria-label={`Weight of ${line.title} in per cent`}
         value={weight}
         onChange={(e) => setWeight(e.target.value)}
@@ -136,20 +137,20 @@ function ResultLine({
       <input
         className="input sm result-num"
         inputMode="decimal"
-        placeholder="mark"
+        placeholder={t('grades.mark')}
         aria-label={`Mark for ${line.title}`}
         value={points}
         onChange={(e) => setPoints(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && dirty && onSave({ points: p, maxPoints: m })}
       />
       <span className="muted">/</span>
-      <input className="input sm result-num" inputMode="decimal" aria-label="Out of" value={max} onChange={(e) => setMax(e.target.value)} />
+      <input className="input sm result-num" inputMode="decimal" aria-label={t('grades.out_of')} value={max} onChange={(e) => setMax(e.target.value)} />
       {dirty ? (
-        <button className="btn sm primary" onClick={() => onSave({ points: p, maxPoints: m })}>Save</button>
+        <button className="btn sm primary" onClick={() => onSave({ points: p, maxPoints: m })}>{t('grades.save')}</button>
       ) : line.pct !== null ? (
         <>
           <span className="result-pct">{line.pct}%</span>
-          <button className="btn sm ghost" title="Take this mark away" onClick={() => onSave({ clear: true })}>×</button>
+          <button className="btn sm ghost" title={t('grades.take_this_mark_away')} onClick={() => onSave({ clear: true })}>×</button>
         </>
       ) : (
         <span className="result-pct muted"> </span>

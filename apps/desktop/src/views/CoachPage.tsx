@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type CoachView, type GapView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
+import { t } from '../i18n.ts';
 
 const KIND: Record<GapView['kind'], { label: string; tone?: 'warn' | 'danger' }> = {
   untested: { label: 'not measured' },
@@ -73,7 +74,7 @@ export function CoachPage({
     }
   };
 
-  if (view === null) return <Card title="Coach"><Empty>Reading…</Empty></Card>;
+  if (view === null) return <Card title={t('coach.coach')}><Empty>{t('coach.reading')}</Empty></Card>;
   const r = view.review?.review ?? null;
   const w = view.week;
 
@@ -81,14 +82,14 @@ export function CoachPage({
     <>
       <div className="page-head">
         <div>
-          <h1>Coach</h1>
-          <div className="page-sub">How the week went, what matters next, and the gaps in what has been taught — read from your own record, on this computer.</div>
+          <h1>{t('coach.coach')}</h1>
+          <div className="page-sub">{t('coach.how_the_week_went_what')}</div>
         </div>
       </div>
 
       <div className="grid">
         <Card
-          title="This week"
+          title={t('coach.this_week')}
           action={
             <button className="btn sm" disabled={busy !== null} onClick={() => void review()}>
               {busy === 'Writing…' ? busy : r ? 'Write a new review' : 'Write the review'}
@@ -96,7 +97,7 @@ export function CoachPage({
           }
         >
           {r === null ? (
-            <Empty>No review yet. One is written every Sunday evening — or now, with the button.</Empty>
+            <Empty>{t('coach.no_review_yet_one_is')}</Empty>
           ) : (
             <>
               <h3 style={{ marginTop: 0 }}>{r.headline}</h3>
@@ -109,7 +110,7 @@ export function CoachPage({
                   </li>
                 ))}
               </ol>
-              <div className="banner ok"><strong>Today:</strong> {r.today}</div>
+              <div className="banner ok"><strong>{t('coach.today')}</strong> {r.today}</div>
               {r.encouragement && <p className="small">{r.encouragement}</p>}
               <p className="small muted" style={{ marginBottom: 0 }}>
                 Written {ago(view.review!.at)}
@@ -119,7 +120,7 @@ export function CoachPage({
           )}
         </Card>
 
-        <Card title="The week in numbers">
+        <Card title={t('coach.the_week_in_numbers')}>
           <div className="list small">
             <div className="list-row">Daily missions finished <div className="spacer" /> <strong>{w.missionsDone}/{w.missionDays}</strong></div>
             <div className="list-row">Practice answers (good) <div className="spacer" /> <strong>{w.answers} ({w.answersRight})</strong></div>
@@ -129,7 +130,7 @@ export function CoachPage({
           </div>
           {view.examsSoon.length > 0 && (
             <>
-              <div className="small" style={{ fontWeight: 600, margin: '12px 0 6px' }}>Exams in the next three weeks</div>
+              <div className="small" style={{ fontWeight: 600, margin: '12px 0 6px' }}>{t('coach.exams_in_the_next_three')}</div>
               <div className="list small">
                 {view.examsSoon.map((e) => (
                   <div key={`${e.course}${e.at}`} className="list-row">
@@ -146,13 +147,13 @@ export function CoachPage({
         </Card>
       </div>
 
-      <Card title="Ask your coach">
+      <Card title={t('coach.ask_your_coach')}>
         <div className="row" style={{ gap: 8 }}>
           <textarea
             className="input"
             rows={2}
             style={{ flex: 1 }}
-            placeholder="Anything — what to do tonight, whether you are ready for the quiz, why a course feels hard…"
+            placeholder={t('coach.anything_what_to_do_tonight')}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
           />
@@ -166,12 +167,12 @@ export function CoachPage({
             <p style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}><MathText text={a.answer} /></p>
           </div>
         ))}
-        <p className="small muted" style={{ marginBottom: 0 }}>The coach runs only on a model on this computer: your record never leaves it.</p>
+        <p className="small muted" style={{ marginBottom: 0 }}>{t('coach.the_coach_runs_only_on')}</p>
       </Card>
 
-      <Card title="Gaps — what is taught and not known yet">
+      <Card title={t('coach.gaps_what_is_taught_and')}>
         {view.gaps.top.length === 0 ? (
-          <Empty>No gaps among what has been taught.</Empty>
+          <Empty>{t('coach.no_gaps_among_what_has')}</Empty>
         ) : (
           <div className="list">{view.gaps.top.map((g) => <GapRow key={g.topicId} gap={g} withCourse onStudy={onStudy} />)}</div>
         )}

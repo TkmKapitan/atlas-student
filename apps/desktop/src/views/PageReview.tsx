@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type OcrProgress, type OcrPageStatus } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Reading photographed pages, and checking what came back.
@@ -96,8 +97,8 @@ export function PageReview({
 
   if (!progress) {
     return (
-      <Card title="Pages">
-        <Empty>Loading…</Empty>
+      <Card title={t('pagereview.pages')}>
+        <Empty>{t('pagereview.loading')}</Empty>
       </Card>
     );
   }
@@ -106,7 +107,7 @@ export function PageReview({
 
   return (
     <>
-      <Card title="Reading pages">
+      <Card title={t('pagereview.reading_pages')}>
         <div className="row" style={{ marginBottom: 10 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{progress.filename}</div>
@@ -117,7 +118,7 @@ export function PageReview({
           </div>
           <div className="spacer" />
           <button className="btn sm ghost" onClick={onClose}>
-            Close
+            {t('pagereview.close')}
           </button>
         </div>
 
@@ -132,7 +133,7 @@ export function PageReview({
                 {busy ? 'Reading…' : `Read all ${progress.pagesPending} page(s)`}
               </button>
               <button className="btn" disabled={busy} onClick={() => void readPages(false)}>
-                Read one page
+                {t('pagereview.read_one_page')}
               </button>
               {busy && (
                 <button
@@ -156,8 +157,7 @@ export function PageReview({
 
         {progress.more && (
           <p className="small muted" style={{ marginBottom: 0 }}>
-            Each page is read twice and the two readings are compared. It is slower than reading
-            it once, and it is the only reason the confidence below means anything.
+            {t('pagereview.each_page_is_read_twice')}
           </p>
         )}
 
@@ -212,7 +212,7 @@ function PageCard({
   if (page.state === 'pending') {
     return (
       <Card title={`Page ${page.pageNo}`}>
-        <Empty>Not read yet.</Empty>
+        <Empty>{t('pagereview.not_read_yet')}</Empty>
       </Card>
     );
   }
@@ -220,7 +220,7 @@ function PageCard({
   if (page.state === 'has_text') {
     return (
       <Card title={`Page ${page.pageNo}`}>
-        <Pill tone="ok">read from the file</Pill>
+        <Pill tone="ok">{t('pagereview.read_from_the_file')}</Pill>
         <span className="small muted" style={{ marginLeft: 8 }}>
           {page.characters} characters — this page had real text, so nothing was transcribed.
         </span>
@@ -232,7 +232,7 @@ function PageCard({
     <Card title={`Page ${page.pageNo}`}>
       <div className="row wrap" style={{ marginBottom: 10 }}>
         {page.state === 'unreadable' ? (
-          <Pill tone="danger">not readable</Pill>
+          <Pill tone="danger">{t('pagereview.not_readable')}</Pill>
         ) : (
           <Pill tone={page.trusted ? 'ok' : 'warn'}>
             {page.trusted ? 'reliable' : 'needs your eyes'}
@@ -267,9 +267,9 @@ function PageCard({
         <div style={{ minWidth: 0 }}>
           {page.uncertainLines.length > 0 && (
             <>
-              <h3>Where the two readings differ</h3>
+              <h3>{t('pagereview.where_the_two_readings_differ')}</h3>
               <p className="small muted" style={{ marginTop: 0 }}>
-                The first reading is what was stored. Check these against the image.
+                {t('pagereview.the_first_reading_is_what')}
               </p>
               <div className="grid" style={{ gap: 8, marginBottom: 14 }}>
                 {page.uncertainLines.slice(0, 25).map((line, i) => (
@@ -284,9 +284,9 @@ function PageCard({
 
           {page.extraLines.length > 0 && (
             <>
-              <h3>Only in the second reading</h3>
+              <h3>{t('pagereview.only_in_the_second_reading')}</h3>
               <p className="small muted" style={{ marginTop: 0 }}>
-                Not added to the text — one of the two readings did not contain it.
+                {t('pagereview.not_added_to_the_text')}
               </p>
               <ul className="small muted" style={{ paddingLeft: 18 }}>
                 {page.extraLines.slice(0, 10).map((line, i) => (

@@ -5,6 +5,7 @@ import { ExamRoom } from './ExamRoom.tsx';
 import { PastQuestions } from './PastQuestions.tsx';
 import { SourcesCard, BookPracticeCard, PracticeRoom } from './Sources.tsx';
 import { MathText } from '../math.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * The next paper, guessed — and sat under its own clock.
@@ -99,8 +100,8 @@ export function PossibleExam({
       <>
         <div className="page-head">
           <div>
-            <h1>Possible exam — practice</h1>
-            <div className="page-sub">The book's exam-like problems, one at a time. The ideas each needs come first.</div>
+            <h1>{t('possible.possible_exam_practice')}</h1>
+            <div className="page-sub">{t('possible.the_book_s_exam_like')}</div>
           </div>
         </div>
         <PracticeRoom
@@ -121,8 +122,8 @@ export function PossibleExam({
       <>
         <div className="page-head">
           <div>
-            <h1>Possible exam</h1>
-            <div className="page-sub">Under the clock of the real paper. Nothing on this screen helps you.</div>
+            <h1>{t('possible.possible_exam')}</h1>
+            <div className="page-sub">{t('possible.under_the_clock_of_the')}</div>
           </div>
         </div>
         <div className="grid">
@@ -144,10 +145,9 @@ export function PossibleExam({
     <>
       <div className="page-head">
         <div>
-          <h1>Possible exam</h1>
+          <h1>{t('possible.possible_exam')}</h1>
           <div className="page-sub">
-            The next paper as this lecturer is likely to set it — from their past and practice
-            questions and your notes — to sit under time pressure.
+            {t('possible.the_next_paper_as_this')}
           </div>
         </div>
       </div>
@@ -156,10 +156,10 @@ export function PossibleExam({
 
       <div className="grid cols-2">
         <div className="grid">
-          <Card title="Predict the next paper">
+          <Card title={t('possible.predict_the_next_paper')}>
             <div className="grid cols-2">
               <label className="field">
-                Course
+                {t('possible.course')}
                 <select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -170,7 +170,7 @@ export function PossibleExam({
                 </select>
               </label>
               <label className="field">
-                Paper
+                {t('possible.paper')}
                 <select value={assessmentId} onChange={(e) => setAssessmentId(e.target.value)}>
                   <option value="">the next one{upcoming[0] ? ` (${upcoming[0].title})` : ''}</option>
                   {upcoming.map((a) => (
@@ -185,11 +185,11 @@ export function PossibleExam({
             <FreshTypes courseId={courseId} notify={notify} />
             <div className="row" style={{ marginTop: 10 }}>
               <span className="small muted">
-                The more past and practice questions you add below, the closer the guess.
+                {t('possible.the_more_past_and_practice')}
               </span>
               <div className="spacer" />
               <button className="btn primary" disabled={busy !== null || !courseId} onClick={() => void predict()}>
-                Predict
+                {t('possible.predict')}
               </button>
             </div>
           </Card>
@@ -271,7 +271,7 @@ function PredictionCard({
                   {q.level} · ~{Math.round(q.estMinutes)} min
                 </span>
                 <div className="spacer" />
-                <span className="small muted">likely</span>
+                <span className="small muted">{t('possible.likely')}</span>
                 <span style={{ width: 80 }}><Bar value={q.likelihood} tone={q.likelihood >= 0.6 ? 'danger' : q.likelihood >= 0.4 ? 'warn' : 'ok'} /></span>
               </div>
               <div className="past-q-prompt"><MathText question text={q.prompt} /></div>
@@ -289,8 +289,8 @@ function PredictionCard({
       </details>
       <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
         <select value={mode} onChange={(e) => setMode(e.target.value as 'simulation' | 'hardcore')}>
-          <option value="simulation">timed</option>
-          <option value="hardcore">timed, no going back</option>
+          <option value="simulation">{t('possible.timed')}</option>
+          <option value="hardcore">{t('possible.timed_no_going_back')}</option>
         </select>
         <button className="btn primary" onClick={onSit}>Sit it now ({prediction.durationMin} min)</button>
         <button className="btn small ghost" onClick={() => setShowAnswers((v) => !v)}>
@@ -342,13 +342,12 @@ function Lecturers({
   };
 
   return (
-    <Card title="Lecturers">
+    <Card title={t('possible.lecturers')}>
       <p className="small muted" style={{ marginTop: 0 }}>
-        What is known about how they set papers. Kept per lecturer, so it is used again in any course
-        they teach later.
+        {t('possible.what_is_known_about_how')}
       </p>
       {lecturers.length === 0 ? (
-        <Empty>No lecturer on record for this course — they are read from the timetable.</Empty>
+        <Empty>{t('possible.no_lecturer_on_record_for')}</Empty>
       ) : (
         lecturers.map((l) => (
           <div key={l.id} style={{ marginBottom: 10 }}>
@@ -359,7 +358,7 @@ function Lecturers({
               </span>
             </div>
             {l.insights.length === 0 ? (
-              <div className="small muted">Nothing noted yet.</div>
+              <div className="small muted">{t('possible.nothing_noted_yet')}</div>
             ) : (
               <ul className="small prepare-list">
                 {l.insights.map((i) => (
@@ -384,7 +383,7 @@ function Lecturers({
       {lecturers.length > 0 && (
         <div className="grid cols-2" style={{ marginTop: 8 }}>
           <label className="field">
-            Lecturer
+            {t('possible.lecturer')}
             <select value={who} onChange={(e) => setWho(e.target.value)}>
               {lecturers.map((l) => (
                 <option key={l.id} value={l.id}>{l.name}</option>
@@ -392,14 +391,14 @@ function Lecturers({
             </select>
           </label>
           <label className="field">
-            About
+            {t('possible.about')}
             <select value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="style">how questions are asked</option>
-              <option value="format">paper format</option>
-              <option value="topics">favourite topics</option>
-              <option value="difficulty">difficulty</option>
-              <option value="timing">timing</option>
-              <option value="other">other</option>
+              <option value="style">{t('possible.how_questions_are_asked')}</option>
+              <option value="format">{t('possible.paper_format')}</option>
+              <option value="topics">{t('possible.favourite_topics')}</option>
+              <option value="difficulty">{t('possible.difficulty')}</option>
+              <option value="timing">{t('possible.timing')}</option>
+              <option value="other">{t('possible.other')}</option>
             </select>
           </label>
         </div>
@@ -411,10 +410,10 @@ function Lecturers({
             style={{ flex: 1 }}
             value={text}
             maxLength={600}
-            placeholder="e.g. always one proof from the last week covered"
+            placeholder={t('possible.e_g_always_one_proof')}
             onChange={(e) => setText(e.target.value)}
           />
-          <button className="btn" onClick={() => void add()}>Add</button>
+          <button className="btn" onClick={() => void add()}>{t('possible.add')}</button>
         </div>
       )}
     </Card>
@@ -452,8 +451,7 @@ function FreshTypes({ courseId, notify }: { courseId: string; notify: (text: str
         }}
       />
       <span>
-        The lecturer changes the question types every year — use last year's papers for the topics, the level and how answers are
-        written, not as a template for the questions.
+        {t('possible.the_lecturer_changes_the_question')}
       </span>
     </label>
   );

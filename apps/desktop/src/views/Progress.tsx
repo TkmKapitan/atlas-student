@@ -8,6 +8,7 @@ import {
   type Dashboard,
 } from '../api.ts';
 import { Card, Bar, Pill, Empty, pct } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Progress: the gamification surface, kept honest.
@@ -48,16 +49,15 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
     <>
       <div className="page-head">
         <div>
-          <h1>Progress</h1>
+          <h1>{t('progress.progress')}</h1>
           <div className="page-sub">
-            All of this follows from work that moved the needle. None of it follows from time
-            spent with the app open.
+            {t('progress.all_of_this_follows_from')}
           </div>
         </div>
       </div>
 
       {level && (
-        <Card title="Level">
+        <Card title={t('progress.level')}>
           <div className="row wrap" style={{ gap: 20, marginBottom: 10 }}>
             <div>
               <div className="stat">{level.level}</div>
@@ -65,28 +65,26 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
             </div>
             <div>
               <div className="stat" style={{ fontSize: 22 }}>{level.xpTotal}</div>
-              <div className="stat-sub">XP earned</div>
+              <div className="stat-sub">{t('progress.xp_earned')}</div>
             </div>
             <div>
               <div className="stat" style={{ fontSize: 22 }}>{level.xpToNext}</div>
-              <div className="stat-sub">to the next level</div>
+              <div className="stat-sub">{t('progress.to_the_next_level')}</div>
             </div>
           </div>
           <Bar value={span === 0 ? 0 : level.xpIntoLevel / span} />
           <p className="small muted" style={{ marginBottom: 0 }}>
-            XP scales with how much a piece of work actually moved your mastery, so twenty easy
-            questions on something you already know earn about what one genuinely hard problem
-            does — deliberately, because otherwise the scoring would start shaping the studying.
+            {t('progress.xp_scales_with_how_much')}
           </p>
         </Card>
       )}
 
       {achievements && (
         <>
-          <Card title="Earned">
+          <Card title={t('progress.earned')}>
             <p className="small muted" style={{ marginTop: 0 }}>{achievements.note}</p>
             {achievements.earned.length === 0 ? (
-              <Empty>Nothing yet.</Empty>
+              <Empty>{t('progress.nothing_yet')}</Empty>
             ) : (
               <div className="grid cols-2">
                 {achievements.earned.map((a) => (
@@ -97,10 +95,9 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
           </Card>
 
           {achievements.lost.length > 0 && (
-            <Card title="No longer true">
+            <Card title={t('progress.no_longer_true')}>
               <p className="small muted" style={{ marginTop: 0 }}>
-                These describe a state rather than something that happened, and the state has
-                changed. Your best still stands, and they can be earned back.
+                {t('progress.these_describe_a_state_rather')}
               </p>
               <div className="grid cols-2">
                 {achievements.lost.map((a) => (
@@ -110,9 +107,9 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
             </Card>
           )}
 
-          <Card title="In reach">
+          <Card title={t('progress.in_reach')}>
             {achievements.inProgress.length === 0 ? (
-              <Empty>Everything available has been earned.</Empty>
+              <Empty>{t('progress.everything_available_has_been_earned')}</Empty>
             ) : (
               <div className="grid cols-2">
                 {achievements.inProgress.map((a) => (
@@ -125,10 +122,10 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
       )}
 
       {methods && (
-        <Card title="What works for you">
+        <Card title={t('progress.what_works_for_you')}>
           <p className="small muted" style={{ marginTop: 0 }}>{methods.note}</p>
           {methods.rows.length === 0 ? (
-            <Empty>No trials yet. Start one from the Study screen.</Empty>
+            <Empty>{t('progress.no_trials_yet_start_one')}</Empty>
           ) : (
             <div className="list">
               {methods.rows.map((row) => (

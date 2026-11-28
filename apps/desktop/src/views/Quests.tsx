@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type QuestBoard, type Quest } from '../api.ts';
 import { Icon } from '../icons.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Today's quests and the boss.
@@ -47,8 +48,8 @@ export function QuestPanel({
       <section className="card quests-card">
         <div className="quests-head">
           <div>
-            <h3 className="card-title">Today’s quests</h3>
-            <div className="small muted">Done when the work shows up — nothing to tick.</div>
+            <h3 className="card-title">{t('quests.today_s_quests')}</h3>
+            <div className="small muted">{t('quests.done_when_the_work_shows')}</div>
           </div>
           <div className="quests-score">
             <strong>{board.done}<span>/{board.total}</span></strong>
@@ -80,7 +81,7 @@ export function QuestPanel({
         {boss ? (
           <>
             <div className="boss-top">
-              <span className="boss-badge"><Icon name="sword" size={16} /> Boss</span>
+              <span className="boss-badge"><Icon name="sword" size={16} />{' '}{t('quests.boss')}</span>
               <span className="small muted">in {boss.daysAway} day{boss.daysAway === 1 ? '' : 's'}</span>
             </div>
             <div className="boss-name">{boss.course} · {boss.title}</div>
@@ -90,13 +91,13 @@ export function QuestPanel({
               {boss.minutesPerDay !== null && boss.hp > 0 && <span className="muted">{boss.minutesPerDay} min a day brings it down</span>}
             </div>
             <p className="small muted" style={{ margin: '10px 0 0' }}>
-              One hit point for every week taught and not learned yet. A week falls when every topic in it passes its check.
+              {t('quests.one_hit_point_for_every')}
             </p>
           </>
         ) : (
           <>
-            <div className="boss-top"><span className="boss-badge"><Icon name="sword" size={16} /> Boss</span></div>
-            <p className="small muted" style={{ margin: '10px 0 0' }}>No dated exam yet. Enter the dates under Exams and the nearest one becomes the boss.</p>
+            <div className="boss-top"><span className="boss-badge"><Icon name="sword" size={16} />{' '}{t('quests.boss')}</span></div>
+            <p className="small muted" style={{ margin: '10px 0 0' }}>{t('quests.no_dated_exam_yet_enter')}</p>
           </>
         )}
         <div className="streak-row">

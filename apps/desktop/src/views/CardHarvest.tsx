@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type HarvestView } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Cards ATLAS makes for you from each week's material: the lecturer's pages, the class photos and
@@ -41,7 +42,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
 
   return (
     <Card
-      title="Made for you from your material"
+      title={t('harvest.made_for_you_from_your')}
       action={
         <div className="row" style={{ gap: 8 }}>
           <button className="btn sm primary" disabled={busy !== null || pendingThisWeek === 0} onClick={() => void run('week')}>
@@ -54,10 +55,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
       }
     >
       <p className="small muted" style={{ marginTop: 0 }}>
-        For every topic your classes have reached, ATLAS reads the pages of the lecturer’s notes for that week, the class
-        photos filed under it and your own notes, and writes cards from them — definitions, theorems with their conditions,
-        formulas, methods. Never a problem to solve: that is Practice. It runs by itself every two hours, the current week
-        first; a topic is read again only when something new is added to it. The new cards come in at the day’s pace.
+        {t('harvest.for_every_topic_your_classes')}
       </p>
       <div className="row wrap" style={{ gap: 10 }}>
         <Pill tone="ok">{view.inDeck} card{view.inDeck === 1 ? '' : 's'} in your deck</Pill>

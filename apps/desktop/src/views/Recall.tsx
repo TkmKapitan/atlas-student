@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type RecallData, type RecallEntry, type RecallTopic } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
+import { t as say } from '../i18n.ts';
 
 /**
  * The blank page: a topic read a day or more ago, written out from memory with the notes closed,
@@ -60,7 +61,7 @@ export function RecallCard({
 
   return (
     <Card
-      title="Blank page"
+      title={say('recall.blank_page')}
       action={
         data && data.recent.length > 0 ? (
           <button className="btn sm ghost" onClick={() => setShowRecent((v) => !v)}>{showRecent ? 'Hide earlier pages' : `Earlier pages (${data.recent.length})`}</button>
@@ -68,9 +69,7 @@ export function RecallCard({
       }
     >
       <p className="small muted" style={{ marginTop: 0 }}>
-        Close the notes and write what you remember of a topic you read a day or more ago — the definitions, the theorems
-        with their conditions, how the method goes. Then it is compared with the pages you read. Three minutes of this
-        does more than rereading the chapter, because it shows exactly what is not there.
+        {say('recall.close_the_notes_and_write')}
       </p>
 
       {writing ? (
@@ -85,22 +84,22 @@ export function RecallCard({
             autoFocus
             maxLength={12000}
             value={text}
-            placeholder="Everything you remember — in your own words, Turkish or English. Formulas in $…$ if you like. Do not look anything up."
+            placeholder={say('recall.everything_you_remember_in_your')}
             onChange={(e) => setText(e.target.value)}
           />
           <div className="row" style={{ gap: 8, marginTop: 8 }}>
             <span className="small muted">{text.trim().length < 20 ? 'A few sentences at least.' : `${text.trim().split(/\s+/).length} words`}</span>
             <div className="spacer" />
-            <button className="btn sm ghost" disabled={busy} onClick={() => { setWriting(null); setText(''); }}>Cancel</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => { setWriting(null); setText(''); }}>{say('recall.cancel')}</button>
             <button className="btn sm primary" disabled={busy || text.trim().length < 20} onClick={() => void compare()}>
               {busy ? 'Reading your page…' : 'Compare with the pages'}
             </button>
           </div>
         </div>
       ) : !data ? (
-        <Empty>Loading…</Empty>
+        <Empty>{say('recall.loading')}</Empty>
       ) : data.topics.length === 0 ? (
-        <Empty>Nothing has rested long enough yet. A topic appears here the day after you read it.</Empty>
+        <Empty>{say('recall.nothing_has_rested_long_enough')}</Empty>
       ) : (
         <div className="list">
           {data.topics.slice(0, 6).map((t) => (
@@ -113,7 +112,7 @@ export function RecallCard({
                 </div>
               </div>
               <div className="spacer" />
-              <button className="btn sm primary" style={{ flex: 'none', whiteSpace: 'nowrap' }} onClick={() => { setResult(null); setWriting(t); }}>Write it</button>
+              <button className="btn sm primary" style={{ flex: 'none', whiteSpace: 'nowrap' }} onClick={() => { setResult(null); setWriting(t); }}>{say('recall.write_it')}</button>
             </div>
           ))}
         </div>
@@ -153,7 +152,7 @@ function RecallResult({
         {entry.marked && entry.coveredPct !== null ? (
           <Pill tone={entry.coveredPct >= 70 ? 'ok' : entry.coveredPct >= 40 ? 'warn' : 'danger'}>{entry.coveredPct}% of it was on your page</Pill>
         ) : (
-          <Pill>waiting to be read</Pill>
+          <Pill>{say('recall.waiting_to_be_read')}</Pill>
         )}
         <span className="small muted">{new Date(entry.writtenAt).toLocaleDateString()}</span>
       </div>
@@ -161,7 +160,7 @@ function RecallResult({
         <>
           {!entry.marked && (
             <div className="row" style={{ gap: 8, marginTop: 6 }}>
-              <span className="small muted">Your page is kept. It has not been compared with the pages yet.</span>
+              <span className="small muted">{say('recall.your_page_is_kept_it')}</span>
               <button className="btn sm" disabled={busy} onClick={onMark}>{busy ? '…' : 'Compare now'}</button>
             </div>
           )}
@@ -177,18 +176,18 @@ function RecallResult({
           )}
           {entry.wrong.length > 0 && (
             <div className="recall-wrong">
-              <div className="small"><strong>Stated wrongly</strong></div>
+              <div className="small"><strong>{say('recall.stated_wrongly')}</strong></div>
               <ul>{entry.wrong.map((w, i) => <li key={i}><MathText text={w} /></li>)}</ul>
             </div>
           )}
           {entry.marked && !entry.grounded && (
-            <div className="small muted">No reading with a text layer was found for this topic, so the page was judged against the topic in general.</div>
+            <div className="small muted">{say('recall.no_reading_with_a_text')}</div>
           )}
           {entry.marked && entry.ideas.some((i) => i.state !== 'have') && (
-            <button className="btn sm" style={{ marginTop: 6 }} onClick={() => onStudy(entry.nodeId, null, entry.topic, 'read')}>Read the missing parts again</button>
+            <button className="btn sm" style={{ marginTop: 6 }} onClick={() => onStudy(entry.nodeId, null, entry.topic, 'read')}>{say('recall.read_the_missing_parts_again')}</button>
           )}
           <details className="small" style={{ marginTop: 6 }}>
-            <summary className="muted">What you wrote</summary>
+            <summary className="muted">{say('recall.what_you_wrote')}</summary>
             <div className="recall-written"><MathText text={entry.written} /></div>
           </details>
         </>
