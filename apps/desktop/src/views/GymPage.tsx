@@ -13,6 +13,7 @@ import { reflexCorrect, reflexDrill, type ReflexItem } from '@atlas/kernel/refle
 import { api, ApiError, type ComprehensionItemView, type ProblemView, type ReflexSkillView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
+import { t } from '../i18n.ts';
 
 type Tab = 'reflex' | 'comprehension' | 'problem';
 
@@ -34,7 +35,7 @@ export function GymPage({
     <>
       <div className="page-head">
         <div>
-          <h1>Gym</h1>
+          <h1>{t('gym.gym')}</h1>
           <div className="page-sub">{TABS.find((t) => t.id === tab)?.hint}</div>
         </div>
       </div>
@@ -70,7 +71,7 @@ function Reflexes({ notify }: { notify: (text: string, danger?: boolean) => void
     void load();
   }, [load]);
 
-  if (skills === null) return <Card title="Reflexes"><Empty>Reading…</Empty></Card>;
+  if (skills === null) return <Card title={t('gym.reflexes')}><Empty>{t('gym.reading')}</Empty></Card>;
   if (drill) {
     return (
       <Drill
@@ -87,9 +88,9 @@ function Reflexes({ notify }: { notify: (text: string, danger?: boolean) => void
   }
 
   return (
-    <Card title="Reflexes">
+    <Card title={t('gym.reflexes')}>
       {skills.length === 0 ? (
-        <Empty>Nothing to drill yet — drills open as your classes reach the topics.</Empty>
+        <Empty>{t('gym.nothing_to_drill_yet_drills')}</Empty>
       ) : (
         <div className="list">
           {skills.map((s) => (
@@ -111,7 +112,7 @@ function Reflexes({ notify }: { notify: (text: string, danger?: boolean) => void
                   setDrill({ skill: s, seed, items: reflexDrill(s.skill, s.level, seed, 10, s.reach) });
                 }}
               >
-                Start 10
+                {t('gym.start_10')}
               </button>
             </div>
           ))}
@@ -194,7 +195,7 @@ function Drill({
     return (
       <Card title={skill.label}>
         <p>{summary ?? 'Saving…'}</p>
-        <button className="btn primary" onClick={() => void onDone()}>Done</button>
+        <button className="btn primary" onClick={() => void onDone()}>{t('gym.done')}</button>
       </Card>
     );
   }
@@ -228,7 +229,7 @@ function Drill({
               if (e.key === 'Enter' && typed.trim()) answer(typed.trim());
             }}
           />
-          <button className="btn primary" disabled={feedback !== null || !typed.trim()} onClick={() => answer(typed.trim())}>Answer</button>
+          <button className="btn primary" disabled={feedback !== null || !typed.trim()} onClick={() => answer(typed.trim())}>{t('gym.answer')}</button>
         </div>
       )}
       {feedback && (
@@ -236,7 +237,7 @@ function Drill({
           <strong>{feedback.correct ? 'Right.' : `It is: ${item.answer}.`}</strong> {item.why}
           {index < items.length - 1 && (
             <div style={{ marginTop: 8 }}>
-              <button className="btn sm primary" autoFocus onClick={next}>Next (Enter)</button>
+              <button className="btn sm primary" autoFocus onClick={next}>{t('gym.next_enter')}</button>
             </div>
           )}
         </div>
@@ -309,7 +310,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
   return (
     <>
       <Card
-        title="Fast comprehension"
+        title={t('gym.fast_comprehension')}
         action={
           <button className="btn sm primary" disabled={busy} onClick={() => void start()}>
             {busy && !item ? 'Finding one…' : item ? 'Another statement' : 'Give me a statement'}
@@ -317,7 +318,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
         }
       >
         {!item ? (
-          <Empty>A definition or theorem from what your classes have covered — from your own book when it has one. Read it once, as fast as you can really understand it; then three questions.</Empty>
+          <Empty>{t('gym.a_definition_or_theorem_from')}</Empty>
         ) : (
           <>
             <div className="row wrap small muted" style={{ gap: 8, marginBottom: 6 }}>
@@ -331,7 +332,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
                 <div className="row" style={{ gap: 8 }}>
                   <span className="mono">{((Date.now() - shownAt.current) / 1000).toFixed(0)} s</span>
                   <div className="spacer" />
-                  <button className="btn primary" onClick={() => { setReadMs(Date.now() - shownAt.current); setPhase('answer'); }}>I’ve got it</button>
+                  <button className="btn primary" onClick={() => { setReadMs(Date.now() - shownAt.current); setPhase('answer'); }}>{t('gym.i_ve_got_it')}</button>
                 </div>
               </>
             ) : (
@@ -366,7 +367,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
         )}
       </Card>
       {stats && stats.recent.length > 0 && (
-        <Card title="Lately">
+        <Card title={t('gym.lately')}>
           <p className="small muted" style={{ marginTop: 0 }}>
             Typical reading time {stats.medianReadMs !== null ? `${(stats.medianReadMs / 1000).toFixed(0)} s` : '—'}
             {stats.meanScore !== null ? ` · average score ${Math.round(stats.meanScore * 100)}%` : ''}
@@ -421,14 +422,14 @@ function Problem({
 
   return (
     <>
-      <Card title="Stuck on a problem">
-        <textarea className="input" rows={4} style={{ width: '100%' }} placeholder="Type or paste the problem…" value={text} onChange={(e) => setText(e.target.value)} />
+      <Card title={t('gym.stuck_on_a_problem')}>
+        <textarea className="input" rows={4} style={{ width: '100%' }} placeholder={t('gym.type_or_paste_the_problem')} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
           <button className="btn primary" disabled={busy !== null || text.trim().length < 5} onClick={() => void run('Reading…', () => api.problemText(text.trim()))}>
             {busy ?? 'Help me'}
           </button>
           <label className={`btn${busy ? ' disabled' : ''}`}>
-            Or a photo of it
+            {t('gym.or_a_photo_of_it')}
             <input
               type="file"
               accept="image/jpeg,image/png"
@@ -440,7 +441,7 @@ function Problem({
               }}
             />
           </label>
-          <span className="small muted">A photo is read on this computer.</span>
+          <span className="small muted">{t('gym.a_photo_is_read_on')}</span>
         </div>
       </Card>
 
@@ -450,7 +451,7 @@ function Problem({
           <p style={{ whiteSpace: 'pre-wrap' }}><MathText text={current.text} /></p>
           <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
             {current.lesson && <a className="btn sm ghost" href={current.lesson.url} target="_blank" rel="noreferrer noopener">Lesson: {current.lesson.channel}</a>}
-            {current.topic?.nodeId && <button className="btn sm ghost" onClick={() => onStudy(current.topic!.nodeId!, null, current.topic!.title, 'read')}>The book on this</button>}
+            {current.topic?.nodeId && <button className="btn sm ghost" onClick={() => onStudy(current.topic!.nodeId!, null, current.topic!.title, 'read')}>{t('gym.the_book_on_this')}</button>}
             {current.exercises.length > 0 && (
               <span className="small muted">Like it in the book: {current.exercises.map((x) => `${x.label ?? 'exercise'}${x.page ? ` (p. ${x.page})` : ''}`).join(', ')}</span>
             )}
@@ -466,12 +467,12 @@ function Problem({
             {current.solution === null &&
               (confirmSolution ? (
                 <>
-                  <span className="small muted">Show the full solution?</span>
-                  <button className="btn sm" onClick={() => void run('…', () => api.problemSolution(current.id))}>Yes</button>
-                  <button className="btn sm ghost" onClick={() => setConfirmSolution(false)}>Not yet</button>
+                  <span className="small muted">{t('gym.show_the_full_solution')}</span>
+                  <button className="btn sm" onClick={() => void run('…', () => api.problemSolution(current.id))}>{t('gym.yes')}</button>
+                  <button className="btn sm ghost" onClick={() => setConfirmSolution(false)}>{t('gym.not_yet')}</button>
                 </>
               ) : (
-                <button className="btn sm ghost" onClick={() => setConfirmSolution(true)}>Solution</button>
+                <button className="btn sm ghost" onClick={() => setConfirmSolution(true)}>{t('gym.solution')}</button>
               ))}
           </div>
           {current.solution && <div className="solution" style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}><MathText text={current.solution} /></div>}
@@ -479,7 +480,7 @@ function Problem({
       )}
 
       {recent.length > 0 && (
-        <Card title="Earlier problems">
+        <Card title={t('gym.earlier_problems')}>
           <div className="list small">
             {recent.map((p) => (
               <button key={p.id} className="list-row" style={{ textAlign: 'left' }} onClick={() => { setCurrent(p); setConfirmSolution(false); }}>

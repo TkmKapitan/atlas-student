@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Course, type GraphView, type GraphNode, type TopicRoute } from '../api.ts';
 import { Card, Pill, Empty, pct } from '../ui.tsx';
 import { WebMap } from './WebMap.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * The knowledge map.
@@ -30,7 +31,7 @@ export function KnowledgeMap({
     <>
       <div className="page-head">
         <div>
-          <h1>Knowledge map</h1>
+          <h1>{t('map.knowledge_map')}</h1>
           <div className="page-sub">
             {tab === 'web'
               ? 'Every course, topic and note, and what connects them. Drag, zoom, point at a dot to light its neighbours.'
@@ -38,8 +39,8 @@ export function KnowledgeMap({
           </div>
         </div>
         <div className="row" style={{ gap: 6 }}>
-          <button className={`btn sm${tab === 'web' ? ' primary' : ''}`} onClick={() => setTab('web')}>Web</button>
-          <button className={`btn sm${tab === 'order' ? ' primary' : ''}`} onClick={() => setTab('order')}>Order of study</button>
+          <button className={`btn sm${tab === 'web' ? ' primary' : ''}`} onClick={() => setTab('web')}>{t('map.web')}</button>
+          <button className={`btn sm${tab === 'order' ? ' primary' : ''}`} onClick={() => setTab('order')}>{t('map.order_of_study')}</button>
         </div>
       </div>
       {tab === 'web' ? <WebMap notify={notify} onStudy={onStudy} onOpenNote={onOpenNote} /> : <OrderMap notify={notify} />}
@@ -91,7 +92,7 @@ function OrderMap({ notify }: { notify: (text: string, danger?: boolean) => void
     <>
       <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>
         <select value={courseId} onChange={(e) => setCourseId(e.target.value)} style={{ maxWidth: 240 }}>
-          <option value="">All courses</option>
+          <option value="">{t('map.all_courses')}</option>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>{c.title}</option>
           ))}
@@ -101,9 +102,9 @@ function OrderMap({ notify }: { notify: (text: string, danger?: boolean) => void
       {graph?.note && <div className="banner warn">{graph.note}</div>}
 
       <div className="grid cols-2" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }}>
-        <Card title="The map">
+        <Card title={t('map.the_map')}>
           {!graph || graph.nodes.length === 0 ? (
-            <Empty>No topics yet.</Empty>
+            <Empty>{t('map.no_topics_yet')}</Empty>
           ) : (
             <>
               <Diagram graph={graph} selectedId={selected?.nodeId ?? null} onPick={(id) => void open(id)} />
@@ -118,13 +119,12 @@ function OrderMap({ notify }: { notify: (text: string, danger?: boolean) => void
         </Card>
 
         <div className="grid">
-          <Card title="Start here">
+          <Card title={t('map.start_here')}>
             <p className="small muted" style={{ marginTop: 0 }}>
-              Reachable now, ordered by how much finishing each one opens up — which is rarely
-              the same as what you are worst at.
+              {t('map.reachable_now_ordered_by_how')}
             </p>
             {!graph || graph.ready.length === 0 ? (
-              <Empty>Nothing is unblocked, or everything is done.</Empty>
+              <Empty>{t('map.nothing_is_unblocked_or_everything')}</Empty>
             ) : (
               <div className="list">
                 {graph.ready.map((topic) => (
@@ -146,7 +146,7 @@ function OrderMap({ notify }: { notify: (text: string, danger?: boolean) => void
           {selected && <Route route={selected} />}
 
           {graph && (
-            <Card title="Shape">
+            <Card title={t('map.shape')}>
               <div className="row wrap" style={{ gap: 18 }}>
                 <Figure value={graph.nodes.length} label="topics" />
                 <Figure value={graph.depth} label="longest chain" />
@@ -269,10 +269,9 @@ function Route({ route }: { route: TopicRoute }) {
 
       {route.blockers.length > 0 && (
         <>
-          <h3>In the way</h3>
+          <h3>{t('map.in_the_way')}</h3>
           <p className="small muted" style={{ marginTop: 0 }}>
-            Nearest first. Working backwards from the deepest one would send you somewhere you
-            cannot reach either.
+            {t('map.nearest_first_working_backwards_from')}
           </p>
           <div className="list" style={{ marginBottom: 14 }}>
             {route.route.map((step, i) => (
@@ -289,7 +288,7 @@ function Route({ route }: { route: TopicRoute }) {
 
       {route.unblocks.length > 0 && (
         <>
-          <h3>Finishing this opens</h3>
+          <h3>{t('map.finishing_this_opens')}</h3>
           <p className="small muted" style={{ marginTop: 0, marginBottom: 0 }}>
             {route.unblocks.map((u) => u.label).join(', ')}
           </p>

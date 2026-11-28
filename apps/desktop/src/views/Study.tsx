@@ -140,8 +140,8 @@ export function Study({
   if (!target) {
     return (
       <>
-        <div className="page-head"><h1>Study</h1></div>
-        <Card><Empty>Pick a task or a weak topic from Today to start studying.</Empty></Card>
+        <div className="page-head"><h1>{t('study.study')}</h1></div>
+        <Card><Empty>{t('study.pick_a_task_or_a')}</Empty></Card>
       </>
     );
   }
@@ -221,16 +221,16 @@ export function Study({
               })();
             }}
           >
-            Start over
+            {t('study.start_over')}
           </button>
         )}
       </div>
 
-      {starting && <Card><Empty>Finding where this is taught in your books…</Empty></Card>}
+      {starting && <Card><Empty>{t('study.finding_where_this_is_taught')}</Empty></Card>}
 
       {session?.gate?.state === 'reread' && session.state !== 'done' && (
         <div className="banner danger-banner">
-          <strong>Not learned yet.</strong> {session.gate.reason ?? 'The last check was not passed.'} The check opens
+          <strong>{t('study.not_learned_yet')}</strong> {session.gate.reason ?? 'The last check was not passed.'} The check opens
           again once you have read the pages.
         </div>
       )}
@@ -306,7 +306,7 @@ export function Study({
               })();
             }}
           >
-            Ask me new ones
+            {t('study.ask_me_new_ones')}
           </button>
         </div>
       )}
@@ -412,7 +412,7 @@ function SourcePicker({
 
   return (
     <div className="source-picker">
-      <span className="small" style={{ color: 'var(--dim)' }}>Read it in</span>
+      <span className="small" style={{ color: 'var(--dim)' }}>{t('study.read_it_in')}</span>
       {sources.map((source) => (
         <button
           key={source.documentId}
@@ -688,12 +688,12 @@ function ReadingRoom({
               </span>
               {parts.length > 1 && (
                 <div className="reading-parts" style={{ flexBasis: '100%' }}>
-                  <span className="small muted">Read in order:</span>
+                  <span className="small muted">{t('study.read_in_order')}</span>
                   {parts.map((part, i) => (
                     <button
                       key={`${part.documentId}-${part.firstPage}`}
                       className={`reading-part${i === partIndex ? ' on' : ''}`}
-                      title="Open this part"
+                      title={t('study.open_this_part')}
                       onClick={() => openPart(i)}
                     >
                       {i + 1}. {part.filename} pp. {part.firstPage}–{part.lastPage}
@@ -704,7 +704,7 @@ function ReadingRoom({
             </>
           ) : (
             <span className="small">
-              <strong>No reading found.</strong> {session.readingNote}
+              <strong>{t('study.no_reading_found')}</strong> {session.readingNote}
             </span>
           )}
           <div className="spacer" />
@@ -732,7 +732,7 @@ function ReadingRoom({
         {options !== null && (
           <div className="list" style={{ marginTop: 10 }}>
             {options.length === 0 ? (
-              <Empty>Nothing else in this course's documents covers it either.</Empty>
+              <Empty>{t('study.nothing_else_in_this_course')}</Empty>
             ) : (
               options.map((option) => (
                 <button
@@ -766,10 +766,10 @@ function ReadingRoom({
             )}
             <div className="row">
               <span className="small" style={{ color: 'var(--dim)' }}>
-                Or open any book from the reader's library and press <em>Use this page</em>.
+                Or open any book from the reader's library and press <em>{t('study.use_this_page')}</em>.
               </span>
               <div className="spacer" />
-              <button className="btn small" onClick={() => setOptions(null)}>Close</button>
+              <button className="btn small" onClick={() => setOptions(null)}>{t('study.close')}</button>
             </div>
           </div>
         )}
@@ -785,7 +785,7 @@ function ReadingRoom({
             <button className="btn small" title={sideOpen ? 'Hide the side panel' : 'Notes, Ask, Class notes, Pages & links'} onClick={() => setSideOpen(!sideOpen)}>
               {sideOpen ? '›' : '‹'}
             </button>
-            <button className="btn small" title="Leave full screen (Esc)" onClick={() => goFull(false)}>✕</button>
+            <button className="btn small" title={t('study.leave_full_screen_esc')} onClick={() => goFull(false)}>✕</button>
           </div>
         ) : null}
         <div className="study-reader">
@@ -878,36 +878,36 @@ function ReadingRoom({
                   })();
                 }}
               >
-                Use this page
+                {t('study.use_this_page')}
               </button>
             </div>
           )}
         </div>
 
-        <div className="split-handle" title="Drag to resize" onPointerDown={startDrag} onDoubleClick={() => { setSplit(57); keep('atlas.study.split', 57); }} />
+        <div className="split-handle" title={t('study.drag_to_resize')} onPointerDown={startDrag} onDoubleClick={() => { setSplit(57); keep('atlas.study.split', 57); }} />
 
         <div className="study-side">
           <div className="row small" style={{ marginBottom: 8 }}>
             <button className={`btn small${side === 'notes' ? ' primary' : ''}`} onClick={() => setSide('notes')}>
-              Notes
+              {t('study.notes')}
             </button>
             <button className={`btn small${side === 'tutor' ? ' primary' : ''}`} onClick={() => setSide('tutor')}>
-              Ask
+              {t('study.ask')}
             </button>
             <button className={`btn small${side === 'class' ? ' primary' : ''}`} onClick={() => setSide('class')}>
-              Class notes
+              {t('study.class_notes')}
             </button>
             <button className={`btn small${side === 'materials' ? ' primary' : ''}`} onClick={() => setSide('materials')}>
-              Pages &amp; links
+              {t('study.pages_amp_links')}
             </button>
             <button className={`btn small${side === 'summary' ? ' primary' : ''}`} onClick={() => setSide('summary')}>
               {t('summary.tab')}
             </button>
             <div className="spacer" />
-            <button className="btn small" title="Smaller" onClick={() => zoomSide(sideZoom - 0.1)}>A−</button>
-            <button className="btn small" title="Larger" onClick={() => zoomSide(sideZoom + 0.1)}>A+</button>
+            <button className="btn small" title={t('study.smaller')} onClick={() => zoomSide(sideZoom - 0.1)}>A−</button>
+            <button className="btn small" title={t('study.larger')} onClick={() => zoomSide(sideZoom + 0.1)}>A+</button>
             {!full && (
-              <button className="btn small" title="Read the page in full screen (Esc leaves)" onClick={() => goFull(true)}>⛶ Full screen</button>
+              <button className="btn small" title={t('study.read_the_page_in_full')} onClick={() => goFull(true)}>{t('study.full_screen')}</button>
             )}
           </div>
           <div className="side-zoom" style={{ zoom: sideZoom, ['--side-zoom' as string]: sideZoom }}>
@@ -951,10 +951,9 @@ function ReadingRoom({
       <Card>
         <div className="row wrap">
           <div>
-            <strong>Done reading?</strong>
+            <strong>{t('study.done_reading')}</strong>
             <div className="small" style={{ color: 'var(--dim)' }}>
-              Questions at your current rung. Answered in writing, marked properly, and recorded as
-              real evidence — this is what moves the mastery number, not a slider.
+              {t('study.questions_at_your_current_rung')}
             </div>
           </div>
           <div className="spacer" />
@@ -1075,7 +1074,7 @@ function NotePane({
   };
 
   return (
-    <Card title="Notes">
+    <Card title={t('study.notes')}>
       {/* A clip from the page lands where the cursor was in the note, on a line of its own. */}
       <RichEditor
         value={body}
@@ -1088,9 +1087,9 @@ function NotePane({
         }}
         insertRef={insertRef}
         fail={fail}
-        placeholder="What this section actually says, in your words. Select text on the page and press Send selection to quote it, or press ✂ Clip and drag a box on the page to put a picture of it here."
+        placeholder={t('study.what_this_section_actually_says')}
       >
-        <button title="Clip a region of the page into the note, at the cursor" onClick={onClip}>✂ Clip</button>
+        <button title={t('study.clip_a_region_of_the')} onClick={onClip}>{t('study.clip')}</button>
       </RichEditor>
       <div className="row small" style={{ color: 'var(--dim)' }}>
         <span>
@@ -1130,8 +1129,8 @@ function TutorAnswerText({ text }: { text: string }) {
       {open ? (
         <div className="tutor-solution"><MathText text={rest} /></div>
       ) : (
-        <button className="btn sm tutor-reveal" onClick={() => setOpen(true)} title="Try the first step on paper before opening it">
-          I have tried — show the full solution
+        <button className="btn sm tutor-reveal" onClick={() => setOpen(true)} title={t('study.try_the_first_step_on')}>
+          {t('study.i_have_tried_show_the')}
         </button>
       )}
     </div>
@@ -1261,19 +1260,18 @@ function TutorPane({
   );
 
   return (
-    <Card title="Ask">
+    <Card title={t('study.ask')}>
       <div className="tutor-thread">
         {here.length === 0 && !asking && (
           <p className="small" style={{ color: 'var(--dim)', margin: 0 }}>
-            Ask anything about this page or the topic — a definition, why a step holds, an example, whether your own
-            reasoning is right. The page is sent along as context; the answer is not limited to it.
+            {t('study.ask_anything_about_this_page')}
           </p>
         )}
         {here.map(bubble)}
         {asking && (
           <div className="tutor-turn">
             <div className="tutor-q">{asking}</div>
-            <div className="tutor-a" style={{ color: 'var(--dim)' }}>Thinking…</div>
+            <div className="tutor-a" style={{ color: 'var(--dim)' }}>{t('study.thinking')}</div>
           </div>
         )}
         <div ref={endRef} />
@@ -1299,7 +1297,7 @@ function TutorPane({
               void ask();
             }
           }}
-          placeholder="Ask about this page…  (Enter to send, Shift+Enter for a new line)"
+          placeholder={t('study.ask_about_this_page_enter')}
         />
         <button className="btn primary" disabled={asking !== null || question.trim().length === 0} onClick={() => void ask()}>
           {asking ? '…' : 'Ask'}
@@ -1307,7 +1305,7 @@ function TutorPane({
       </div>
       {turns.length > 0 && (
         <div className="row small" style={{ color: 'var(--dim)', marginTop: 6 }}>
-          <span>Kept on this computer, for this topic.</span>
+          <span>{t('study.kept_on_this_computer_for')}</span>
           <div className="spacer" />
           <button
             className="btn sm ghost"
@@ -1316,7 +1314,7 @@ function TutorPane({
               saveTurns(session.nodeId, []);
             }}
           >
-            Clear
+            {t('study.clear')}
           </button>
         </div>
       )}
@@ -1437,7 +1435,7 @@ function CheckRoom({
           {isBlock(check) ? (
             <div className="tf-block">
               <span className="small" style={{ color: 'var(--dim)' }}>
-                Each statement is worth 2 points. They are edge cases — look for the counterexample before you say true.
+                {t('study.each_statement_is_worth_2')}
               </span>
               {check.options.map((statement, i) => {
                 const said = verdicts[check.ord]?.[statement.id];
@@ -1451,8 +1449,8 @@ function CheckRoom({
                     <span className="mono small tf-n">{i + 1}.</span>
                     <span className="tf-text"><MathText text={statement.text} /></span>
                     <span className="tf-buttons">
-                      <button className={`choice${said === true ? ' on' : ''}`} aria-pressed={said === true} onClick={() => judge(true)}>True</button>
-                      <button className={`choice${said === false ? ' on' : ''}`} aria-pressed={said === false} onClick={() => judge(false)}>False</button>
+                      <button className={`choice${said === true ? ' on' : ''}`} aria-pressed={said === true} onClick={() => judge(true)}>{t('study.true')}</button>
+                      <button className={`choice${said === false ? ' on' : ''}`} aria-pressed={said === false} onClick={() => judge(false)}>{t('study.false')}</button>
                     </span>
                   </div>
                 );
@@ -1461,7 +1459,7 @@ function CheckRoom({
           ) : isChoice(check) ? (
             <div className="grid" style={{ gap: 8, marginBottom: 12 }}>
               <span className="small" style={{ color: 'var(--dim)' }}>
-                Choose every option you think is right. Each wrong one cancels a right one.
+                {t('study.choose_every_option_you_think')}
               </span>
               {check.options.map((option) => {
                 const on = (chosen[check.ord] ?? []).includes(option.id);
@@ -1484,14 +1482,14 @@ function CheckRoom({
             </div>
           ) : (
           <label className="field">
-            Your answer
+            {t('study.your_answer')}
             <textarea
               rows={6}
               value={answers[check.ord] ?? ''}
               maxLength={20_000}
               onChange={(e) => setAnswers({ ...answers, [check.ord]: e.target.value })}
               onBlur={() => void store(check)}
-              placeholder="Work it through. Partial credit is given for correct reasoning that lands on the wrong answer, so write the steps."
+              placeholder={t('study.work_it_through_partial_credit')}
             />
           </label>
           )}
@@ -1508,8 +1506,7 @@ function CheckRoom({
               onMouseUp={() => void store(check)}
             />
             <span className="small" style={{ color: 'var(--dim)' }}>
-              Asked before you see the mark, because that is the only point at which it means
-              anything. Confidently wrong is the state that does the damage in an exam.
+              {t('study.asked_before_you_see_the')}
             </span>
           </label>
         </Card>
@@ -1615,13 +1612,13 @@ function MarkedPaper({
           <strong>{result.gate.passed ? 'Learned.' : 'Not learned yet.'}</strong> {result.gate.reason}
         </div>
       )}
-      <Card title="How that went">
+      <Card title={t('study.how_that_went')}>
         <div className="row wrap" style={{ gap: 18, marginBottom: 10 }}>
           <div>
             <div className="stat">
               {session.score === null ? '—' : `${Math.round(session.score * 10) / 10}/${session.outOf}`}
             </div>
-            <div className="stat-sub">marked</div>
+            <div className="stat-sub">{t('study.marked')}</div>
           </div>
           {result && (
             <>
@@ -1629,11 +1626,11 @@ function MarkedPaper({
                 <div className="stat" style={{ fontSize: 22, color: delta >= 0 ? 'var(--ok)' : 'var(--danger)' }}>
                   {delta >= 0 ? '+' : ''}{pct(delta)}
                 </div>
-                <div className="stat-sub">mastery</div>
+                <div className="stat-sub">{t('study.mastery')}</div>
               </div>
               <div>
                 <div className="stat" style={{ fontSize: 22 }}>+{result.xpAwarded}</div>
-                <div className="stat-sub">XP</div>
+                <div className="stat-sub">{t('study.xp')}</div>
               </div>
             </>
           )}
@@ -1641,14 +1638,14 @@ function MarkedPaper({
           <span className="mono small" style={{ color: 'var(--dim)' }}>
             {session.minutesRead} min reading · {session.pagesRead} pages
           </span>
-          <button className="btn" onClick={onAgain}>Study it again</button>
+          <button className="btn" onClick={onAgain}>{t('study.study_it_again')}</button>
         </div>
 
         {session.verdict && <p style={{ marginBottom: 0 }}>{session.verdict}</p>}
 
         {result?.repairOpened && (
           <div className="banner danger" style={{ marginTop: 10 }}>
-            <strong>Foundations first.</strong> This topic is blocked by a weaker prerequisite, so
+            <strong>{t('study.foundations_first')}</strong> This topic is blocked by a weaker prerequisite, so
             ATLAS has paused new work here and scheduled a repair sequence. Continuing would be
             building on sand.
           </div>
@@ -1666,7 +1663,7 @@ function MarkedPaper({
         <Card key={check.ord} title={`Question ${check.ord}`}>
           <div className="row wrap" style={{ marginBottom: 8 }}>
             {check.score === null ? (
-              <Pill tone="warn">not marked</Pill>
+              <Pill tone="warn">{t('study.not_marked')}</Pill>
             ) : (
               <Pill tone={check.score >= 0.99 ? 'ok' : check.score >= 0.5 ? 'warn' : 'danger'}>
                 {pct(check.score)}
@@ -1681,13 +1678,13 @@ function MarkedPaper({
               </span>
             )}
             {check.selfConfidence !== null && check.score !== null && check.selfConfidence >= 0.7 && check.score < 0.5 && (
-              <Pill tone="danger">you were sure about this one</Pill>
+              <Pill tone="danger">{t('study.you_were_sure_about_this')}</Pill>
             )}
           </div>
 
           <p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}><MathText question text={check.prompt} /></p>
 
-          <div className="small" style={{ color: 'var(--dim)' }}>You wrote</div>
+          <div className="small" style={{ color: 'var(--dim)' }}>{t('study.you_wrote')}</div>
           {check.kind === 'true_false' && check.options.length > 0 ? (
             <ol className="small" style={{ marginTop: 4 }}>
               {check.options.map((statement) => (
@@ -1702,7 +1699,7 @@ function MarkedPaper({
           <p style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>
             {(check.kind === 'mcq' ? check.options.filter((o) => check.optionIds.includes(o.id)).map((o) => o.text).join(' · ') : null) || check.responseText
               ? <MathText text={(check.kind === 'mcq' ? check.options.filter((o) => check.optionIds.includes(o.id)).map((o) => o.text).join(' · ') : null) || check.responseText || ''} />
-              : <em>nothing</em>}
+              : <em>{t('study.nothing')}</em>}
           </p>
           )}
 
@@ -1712,7 +1709,7 @@ function MarkedPaper({
 
           {check.answerKey && (
             <>
-              <div className="small" style={{ color: 'var(--dim)' }}>The answer</div>
+              <div className="small" style={{ color: 'var(--dim)' }}>{t('study.the_answer')}</div>
               <p style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}><MathText text={check.answerKey} /></p>
             </>
           )}
@@ -1722,7 +1719,7 @@ function MarkedPaper({
               {check.expectedSteps.map((step, i) => (
                 <li key={i} style={check.missedStep === i + 1 ? { color: 'var(--danger)' } : undefined}>
                   <MathText text={step} />
-                  {check.missedStep === i + 1 && <strong> ← this is where it went wrong</strong>}
+                  {check.missedStep === i + 1 && <strong>{' '}{t('study.this_is_where_it_went')}</strong>}
                 </li>
               ))}
             </ol>
@@ -1737,15 +1734,15 @@ function MarkedPaper({
 
 function MasteryCard({ mastery }: { mastery: Mastery | null }) {
   return (
-    <Card title="Measured mastery">
+    <Card title={t('study.measured_mastery')}>
       {!mastery ? (
-        <Empty>No measurements yet for this topic.</Empty>
+        <Empty>{t('study.no_measurements_yet_for_this')}</Empty>
       ) : (
         <>
           <div className="row" style={{ marginBottom: 12 }}>
             <div className="stat">{pct(mastery.composite)}</div>
             <div className="spacer" />
-            {mastery.integrityFlag === 'anomalous' && <Pill tone="warn">unusually fast run</Pill>}
+            {mastery.integrityFlag === 'anomalous' && <Pill tone="warn">{t('study.unusually_fast_run')}</Pill>}
           </div>
 
           <div className="dims">
@@ -1800,13 +1797,11 @@ function ByHand({
 
   if (!open) {
     return (
-      <Card title="Studied it another way?">
+      <Card title={t('study.studied_it_another_way')}>
         <p className="small" style={{ marginTop: 0 }}>
-          Worked through a problem sheet on paper, or read something ATLAS does not have? Record it
-          by hand. It counts for less than a marked answer, because it is your own judgement of
-          your own work — which is exactly what the check above exists to replace.
+          {t('study.worked_through_a_problem_sheet')}
         </p>
-        <button className="btn small" onClick={() => setOpen(true)}>Record it by hand</button>
+        <button className="btn small" onClick={() => setOpen(true)}>{t('study.record_it_by_hand')}</button>
       </Card>
     );
   }
@@ -1840,16 +1835,16 @@ function ByHand({
   };
 
   return (
-    <Card title="Record an attempt by hand">
+    <Card title={t('study.record_an_attempt_by_hand')}>
       <div className="grid cols-2">
         <label className="field">
-          Difficulty attempted
+          {t('study.difficulty_attempted')}
           <select value={level} onChange={(e) => setLevel(e.target.value)}>
             {LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
           </select>
         </label>
         <label className="field">
-          What it tested
+          {t('study.what_it_tested')}
           <select value={dimension} onChange={(e) => setDimension(e.target.value)}>
             {DIMENSIONS.map((d) => <option key={d} value={d}>{d.replace('_', ' ')}</option>)}
           </select>
@@ -1869,19 +1864,19 @@ function ByHand({
       </label>
 
       <label className="field">
-        Minutes it took
+        {t('study.minutes_it_took')}
         <input type="number" min={1} max={600} value={minutes}
                onChange={(e) => setMinutes(Number(e.target.value))} />
       </label>
 
       <label className="field">
-        Notes <span style={{ color: 'var(--dim)' }}>(optional)</span>
+        Notes <span style={{ color: 'var(--dim)' }}>{t('study.optional')}</span>
         <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)}
-                  maxLength={20000} placeholder="What went wrong, or what finally clicked" />
+                  maxLength={20000} placeholder={t('study.what_went_wrong_or_what')} />
       </label>
 
       <div className="row">
-        <button className="btn small" onClick={() => setOpen(false)}>Close</button>
+        <button className="btn small" onClick={() => setOpen(false)}>{t('study.close')}</button>
         <div className="spacer" />
         <button className="btn primary" onClick={() => void submit()} disabled={busy}>
           {busy ? 'Recording…' : 'Record attempt'}
@@ -1918,7 +1913,7 @@ function MethodCard({
   const tone = method.basis === 'measured' ? 'ok' : method.basis === 'exploring' ? 'warn' : undefined;
 
   return (
-    <Card title="How to study this">
+    <Card title={t('study.how_to_study_this')}>
       <div className="row wrap" style={{ marginBottom: 8 }}>
         <strong>{method.name}</strong>
         <Pill tone={tone}>
@@ -1935,10 +1930,10 @@ function MethodCard({
         )}
         <div className="spacer" />
         {trial ? (
-          <Pill tone="warn">trial running</Pill>
+          <Pill tone="warn">{t('study.trial_running')}</Pill>
         ) : (
           <button className="btn sm primary" disabled={busy} onClick={() => void onStart()}>
-            Try it
+            {t('study.try_it')}
           </button>
         )}
       </div>
@@ -1948,8 +1943,7 @@ function MethodCard({
 
       {trial && (
         <p className="small muted" style={{ marginBottom: 0 }}>
-          The trial closes when you hand the check in, and is scored again in a week — when how
-          much you kept can actually be measured.
+          {t('study.the_trial_closes_when_you')}
         </p>
       )}
     </Card>
@@ -1967,7 +1961,7 @@ function LadderCard({ ladder }: { ladder: Ladder }) {
   const falling = ladder.consecutiveFailures > 0;
 
   return (
-    <Card title="Difficulty">
+    <Card title={t('study.difficulty')}>
       <div className="row wrap" style={{ marginBottom: 10 }}>
         <div className="rungs" aria-label={`Rung ${ladder.rung} of ${ladder.rungs}`}>
           {Array.from({ length: ladder.rungs }, (_, i) => (

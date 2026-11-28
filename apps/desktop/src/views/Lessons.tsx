@@ -22,6 +22,7 @@ import {
   type RejectReason,
 } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
+import { t as say } from '../i18n.ts';
 
 const WHY: Record<NonNullable<LessonTopicView['why']>, string> = {
   now: 'this week',
@@ -87,7 +88,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
       return r.view;
     });
 
-  if (view === null) return <Card title="Lessons"><Empty>Reading…</Empty></Card>;
+  if (view === null) return <Card title={say('lessons.lessons')}><Empty>{say('lessons.reading')}</Empty></Card>;
 
   // Courses with something to watch now first; the rest keep the catalogue's order.
   const watchable = (c: CourseLessonsView): number => (c.now.some((t) => t.teachers.length > 0) ? 0 : 1);
@@ -97,7 +98,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
   return (
     <>
       <Card
-        title="Your teachers"
+        title={say('lessons.your_teachers')}
         action={
           <button className="btn sm" disabled={busy !== null} onClick={() => void sync()}>
             {busy ?? 'Read channels now'}
@@ -105,14 +106,14 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
         }
       >
         <div className="row wrap" style={{ gap: 8, marginBottom: 10 }}>
-          {view.favourites.length === 0 && <span className="small muted">No favourite yet — add the teacher you like best.</span>}
+          {view.favourites.length === 0 && <span className="small muted">{say('lessons.no_favourite_yet_add_the')}</span>}
           {view.favourites.map((f) => (
             <span key={f.channelId} className="pill ok">
               ★ {f.name} · {f.videos} video{f.videos === 1 ? '' : 's'}
               <button
                 className="btn sm ghost"
                 style={{ marginLeft: 6, padding: '0 6px' }}
-                title="No longer a favourite"
+                title={say('lessons.no_longer_a_favourite')}
                 onClick={() => void run('…', () => api.setTeacher({ channelId: f.channelId, state: 'known' }))}
               >
                 ×
@@ -124,7 +125,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
           <input
             className="input"
             style={{ flex: 1, minWidth: 220 }}
-            placeholder="Add a favourite: YouTube channel link or @handle"
+            placeholder={say('lessons.add_a_favourite_youtube_channel')}
             value={ref}
             onChange={(e) => setRef(e.target.value)}
             onKeyDown={(e) => {
@@ -132,7 +133,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
             }}
           />
           <button className="btn sm primary" disabled={busy !== null || ref.trim().length < 2} onClick={() => void add()}>
-            Add
+            {say('lessons.add')}
           </button>
         </div>
         <p className="small muted" style={{ marginBottom: 0 }}>
@@ -190,7 +191,7 @@ function ReasonPicker({ onPick, onCancel }: { onPick: (reason: RejectReason) => 
       onBlur={onCancel}
       autoFocus
     >
-      <option value="" disabled>Why not?</option>
+      <option value="" disabled>{say('lessons.why_not')}</option>
       {REASONS.map((r) => (
         <option key={r.id} value={r.id}>{r.label}</option>
       ))}
@@ -243,8 +244,8 @@ function CourseLessons({
     <Card
       title={`${course.code ? `${course.code} · ` : ''}${course.title}`}
       action={
-        <button className="btn sm ghost" title="Take this course out of Lessons" onClick={() => void run('…', () => api.hideLessonCourse(course.courseId, true))}>
-          Hide
+        <button className="btn sm ghost" title={say('lessons.take_this_course_out_of')} onClick={() => void run('…', () => api.hideLessonCourse(course.courseId, true))}>
+          {say('lessons.hide')}
         </button>
       }
     >
@@ -262,17 +263,17 @@ function CourseLessons({
       {course.now.length > 0 ? (
         <div className="list">{course.now.map((topic) => row(topic, false))}</div>
       ) : (
-        <Empty>Nothing to watch for right now.</Empty>
+        <Empty>{say('lessons.nothing_to_watch_for_right')}</Empty>
       )}
 
       <details style={{ marginTop: 10 }}>
-        <summary className="small">Every week of the course</summary>
+        <summary className="small">{say('lessons.every_week_of_the_course')}</summary>
         <div className="list" style={{ marginTop: 8 }}>{course.topics.map((topic) => row(topic, true))}</div>
       </details>
 
       {(course.suggestions.length > 0 || keyReady) && (
         <div style={{ marginTop: 14 }}>
-          <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Try also</div>
+          <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>{say('lessons.try_also')}</div>
           {course.suggestions.map((s) => (
             <div key={s.channelId} className="list-row notice">
               <div className="row wrap">
@@ -283,7 +284,7 @@ function CourseLessons({
                 </span>
                 <div className="spacer" />
                 <button className="btn sm" disabled={busy !== null} onClick={() => void run('…', () => api.setTeacher({ channelId: s.channelId, state: 'favourite' }), `${s.name} is a favourite now.`)}>
-                  Make favourite
+                  {say('lessons.make_favourite')}
                 </button>
                 {rejecting?.channelId === s.channelId ? (
                   <ReasonPicker
@@ -298,10 +299,10 @@ function CourseLessons({
                 ) : (
                   <>
                     <button className="btn sm ghost" onClick={() => setRejecting({ channelId: s.channelId, scope: 'course' })}>
-                      Not for this course
+                      {say('lessons.not_for_this_course')}
                     </button>
                     <button className="btn sm ghost" onClick={() => setRejecting({ channelId: s.channelId, scope: 'everywhere' })}>
-                      Not anywhere
+                      {say('lessons.not_anywhere')}
                     </button>
                   </>
                 )}
@@ -314,7 +315,7 @@ function CourseLessons({
             title={keyReady ? 'Ask YouTube for full-course playlists on this course' : 'Needs the YouTube key'}
             onClick={() => void run('Looking…', () => api.findTeachers(course.courseId), 'Looked for more teachers.')}
           >
-            Find more teachers
+            {say('lessons.find_more_teachers')}
           </button>
         </div>
       )}
@@ -371,7 +372,7 @@ function TopicRow({
         <strong className="small">{topic.title}</strong>
       </div>
       {topic.teachers.length === 0 ? (
-        <div className="small muted">No lesson video for this week yet.</div>
+        <div className="small muted">{say('lessons.no_lesson_video_for_this')}</div>
       ) : (
         shown.map((teacher, t) => (
           <div key={teacher.channelId} style={{ marginTop: t === 0 ? 0 : 10 }}>
@@ -385,8 +386,8 @@ function TopicRow({
               {asking === teacher.channelId ? (
                 <ReasonPicker onCancel={() => setAsking(null)} onPick={(reason) => { setAsking(null); onSetAside(teacher, reason); }} />
               ) : (
-                <button className="btn sm ghost" title="Only for this topic — the teacher stays everywhere else" onClick={() => setAsking(teacher.channelId)}>
-                  Not for this topic
+                <button className="btn sm ghost" title={say('lessons.only_for_this_topic_the')} onClick={() => setAsking(teacher.channelId)}>
+                  {say('lessons.not_for_this_topic')}
                 </button>
               )}
             </div>
@@ -404,7 +405,7 @@ function TopicRow({
                     <button
                       key={value}
                       className={`btn sm${v.verdict === value ? ' primary' : ' ghost'}`}
-                      title="After watching"
+                      title={say('lessons.after_watching')}
                       onClick={() => onVerdict(v, value)}
                     >
                       {value === 'got_it' ? 'Got it' : value === 'partly' ? 'Partly' : 'Not'}
@@ -418,7 +419,7 @@ function TopicRow({
       )}
       {landed && topic.teachers.length > 1 && !more && (
         <button className="btn sm ghost" style={{ marginTop: 4 }} onClick={() => setMore(true)}>
-          Another teacher
+          {say('lessons.another_teacher')}
         </button>
       )}
     </div>

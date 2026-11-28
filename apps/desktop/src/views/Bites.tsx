@@ -6,6 +6,7 @@ import { MathText } from '../math.tsx';
 import { planBiteRun, biteRef, RUN_LENGTH, type BiteSlot } from '@atlas/kernel/bite-run';
 import { reflexDrill, reflexCorrect, type ReflexItem } from '@atlas/kernel/reflex';
 import { clozeFront, clozeFull } from '@atlas/kernel/cloze';
+import { t } from '../i18n.ts';
 
 /**
  * Bites: a run of twelve quick things, each over in seconds, each marked on the spot.
@@ -137,7 +138,7 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
   };
 
   if (error) return <Empty>{error}</Empty>;
-  if (!pack) return <Empty>Loading…</Empty>;
+  if (!pack) return <Empty>{t('bites.loading')}</Empty>;
 
   const right = log.filter((a) => a.correct).length;
 
@@ -145,8 +146,8 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
     <div className="bites">
       <div className="page-head">
         <div>
-          <h1>Bites</h1>
-          <div className="page-sub">Twelve quick ones from your own courses. Every sixth asks again something from earlier.</div>
+          <h1>{t('bites.bites')}</h1>
+          <div className="page-sub">{t('bites.twelve_quick_ones_from_your')}</div>
         </div>
         {today && (
           <div className="bites-today">
@@ -184,15 +185,15 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
         </div>
 
         <aside className="bites-side">
-          <Card title="This run">
+          <Card title={t('bites.this_run')}>
             {log.length === 0 ? (
-              <p className="small muted" style={{ margin: 0 }}>What you answer appears here, in order, so nothing is lost.</p>
+              <p className="small muted" style={{ margin: 0 }}>{t('bites.what_you_answer_appears_here')}</p>
             ) : (
               <ol className="bites-log">
                 {log.map((a, i) => (
                   <li key={i} className={a.correct ? 'ok' : 'miss'}>
                     <span className="mark">{a.correct ? '✓' : '✗'}</span>
-                    <span className="what">{a.recap && <em>again: </em>}<MathText text={a.label} /></span>
+                    <span className="what">{a.recap && <em>{t('bites.again')}{' '}</em>}<MathText text={a.label} /></span>
                   </li>
                 ))}
               </ol>
@@ -200,7 +201,7 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
             {log.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>{right} of {log.length} right</p>}
           </Card>
           {today && today.entries.length > log.length && (
-            <Card title="Earlier today">
+            <Card title={t('bites.earlier_today')}>
               <ol className="bites-log dim">
                 {today.entries.slice(log.length, log.length + 24).map((e, i) => (
                   <li key={i} className={e.correct ? 'ok' : 'miss'}>
@@ -279,7 +280,7 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
   return (
     <div className={`bite-card${result ? (result.correct ? ' right' : ' wrong') : ''}`}>
       <div className="bite-tag">
-        {recap && <span className="bite-recap">Again, from this run</span>}
+        {recap && <span className="bite-recap">{t('bites.again_from_this_run')}</span>}
         <span>{tag}</span>
         {where && <span className="muted">· {where}</span>}
       </div>
@@ -289,8 +290,8 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
           <div className="bite-body"><MathText text={dealt.statement.statement} /></div>
           {!result ? (
             <div className="bite-choices two">
-              <button className="btn bite-false" onClick={() => answer(!dealt.statement.truth)}>← False</button>
-              <button className="btn bite-true" onClick={() => answer(dealt.statement.truth)}>True →</button>
+              <button className="btn bite-false" onClick={() => answer(!dealt.statement.truth)}>{t('bites.false')}</button>
+              <button className="btn bite-true" onClick={() => answer(dealt.statement.truth)}>{t('bites.true')}</button>
             </div>
           ) : (
             <div className="bite-verdict">
@@ -310,11 +311,11 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
             </div>
           )}
           {!revealed ? (
-            <div className="bite-choices"><button className="btn primary" onClick={() => setRevealed(true)}>Show answer (Space)</button></div>
+            <div className="bite-choices"><button className="btn primary" onClick={() => setRevealed(true)}>{t('bites.show_answer_space')}</button></div>
           ) : !result ? (
             <div className="bite-choices two">
-              <button className="btn bite-false" onClick={() => answer(false)}>← Didn’t know</button>
-              <button className="btn bite-true" onClick={() => answer(true)}>Knew it →</button>
+              <button className="btn bite-false" onClick={() => answer(false)}>{t('bites.didn_t_know')}</button>
+              <button className="btn bite-true" onClick={() => answer(true)}>{t('bites.knew_it')}</button>
             </div>
           ) : null}
         </>
@@ -349,7 +350,7 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
                   if (e.key === 'Enter' && typed.trim()) answer(reflexCorrect(dealt.item, typed.trim()), typed.trim());
                 }}
               />
-              <button className="btn primary" disabled={result !== null || !typed.trim()} onClick={() => answer(reflexCorrect(dealt.item, typed.trim()), typed.trim())}>Answer</button>
+              <button className="btn primary" disabled={result !== null || !typed.trim()} onClick={() => answer(reflexCorrect(dealt.item, typed.trim()), typed.trim())}>{t('bites.answer')}</button>
             </div>
           )}
           {result && (
@@ -361,7 +362,7 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
       )}
 
       {result && !result.correct && (
-        <div className="bite-choices"><button className="btn primary" autoFocus onClick={onNext}>Next (Enter)</button></div>
+        <div className="bite-choices"><button className="btn primary" autoFocus onClick={onNext}>{t('bites.next_enter')}</button></div>
       )}
     </div>
   );
@@ -379,7 +380,7 @@ function RunEnd({ log, best, onAgain, empty, pack }: { log: Answered[]; best: nu
   if (empty) {
     return (
       <div className="bite-card">
-        <div className="bite-body">Nothing to bite on yet.</div>
+        <div className="bite-body">{t('bites.nothing_to_bite_on_yet')}</div>
         <p className="muted">
           {pack.statements.length === 0
             ? 'True-or-false statements are written from your cards in the background, a few at a time; they appear here as they are made. '
@@ -396,15 +397,15 @@ function RunEnd({ log, best, onAgain, empty, pack }: { log: Answered[]; best: nu
       <div className="bite-body">{right} of {log.length} right{best >= 3 ? ` · best streak ${best}` : ''}</div>
       {missed.length > 0 ? (
         <>
-          <p className="small muted" style={{ marginBottom: 6 }}>Worth another look:</p>
+          <p className="small muted" style={{ marginBottom: 6 }}>{t('bites.worth_another_look')}</p>
           <ul className="bites-missed">
             {missed.map((a, i) => <li key={i}><MathText text={a.label} /></li>)}
           </ul>
         </>
       ) : (
-        <p className="muted">A clean run.</p>
+        <p className="muted">{t('bites.a_clean_run')}</p>
       )}
-      <div className="bite-choices"><button className="btn primary" autoFocus onClick={onAgain}>Another run (Enter)</button></div>
+      <div className="bite-choices"><button className="btn primary" autoFocus onClick={onAgain}>{t('bites.another_run_enter')}</button></div>
     </div>
   );
 }

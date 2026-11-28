@@ -10,6 +10,7 @@ const ROLES: { value: DocumentRole; label: string }[] = [
 ];
 import { Card, Pill, Empty } from '../ui.tsx';
 import { PageReview } from './PageReview.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Import a syllabus.
@@ -105,9 +106,9 @@ export function Import({
     <>
       <div className="page-head">
         <div>
-          <h1>Import</h1>
+          <h1>{t('import.import')}</h1>
           <div className="page-sub">
-            Drop a syllabus and ATLAS reads it. Nothing is overwritten without asking.
+            {t('import.drop_a_syllabus_and_atlas')}
           </div>
         </div>
       </div>
@@ -142,11 +143,11 @@ export function Import({
       ) : (
       <div className="grid cols-2">
         <div className="grid">
-          <Card title="Add a document">
+          <Card title={t('import.add_a_document')}>
             <label className="field" style={{ marginBottom: 12 }}>
-              Add to course
+              {t('import.add_to_course')}
               <select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-                <option value="">(no course — just store it)</option>
+                <option value="">{t('import.no_course_just_store_it')}</option>
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code ? `${c.code} · ` : ''}{c.title}
@@ -182,11 +183,11 @@ export function Import({
                 onChange={(e) => void send(e.target.files)}
               />
               {busy ? (
-                <span>Reading…</span>
+                <span>{t('import.reading')}</span>
               ) : (
                 <>
-                  <strong>Drop a file here</strong>
-                  <span className="small muted">PDF · Word · PowerPoint · HTML · text · image</span>
+                  <strong>{t('import.drop_a_file_here')}</strong>
+                  <span className="small muted">{t('import.pdf_word_powerpoint_html_text')}</span>
                 </>
               )}
             </div>
@@ -194,9 +195,9 @@ export function Import({
 
           {result && <ImportSummary result={result} />}
 
-          <Card title="Imported documents">
+          <Card title={t('import.imported_documents')}>
             {documents.length === 0 ? (
-              <Empty>Nothing imported yet.</Empty>
+              <Empty>{t('import.nothing_imported_yet')}</Empty>
             ) : (
               <div className="list">
                 {documents.slice(0, 200).map((d) => {
@@ -207,7 +208,7 @@ export function Import({
                   <div key={d.id} className="list-row">
                     <div style={{ minWidth: 0 }}>
                       <div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {d.filename} {newer && <Pill tone="warn">older copy — a newer one was imported</Pill>}
+                        {d.filename} {newer && <Pill tone="warn">{t('import.older_copy_a_newer_one')}</Pill>}
                       </div>
                       <div className="small" style={{ color: 'var(--dim)' }}>
                         {course ? `${course.code ?? course.title} · ` : 'no course · '}
@@ -220,7 +221,7 @@ export function Import({
                     <select
                       className="input"
                       style={{ width: 'auto' }}
-                      title="What this is to its course. Solutions and hints follow the lecturer's notes."
+                      title={t('import.what_this_is_to_its')}
                       value={d.role ?? ''}
                       onChange={(e) => {
                         const role = (e.target.value || null) as DocumentRole | null;
@@ -230,7 +231,7 @@ export function Import({
                           .catch((err: unknown) => notify(err instanceof ApiError ? err.message : String(err), true));
                       }}
                     >
-                      <option value="">What is it?</option>
+                      <option value="">{t('import.what_is_it')}</option>
                       {ROLES.map((r) => (
                         <option key={r.value} value={r.value}>{r.label}</option>
                       ))}
@@ -251,7 +252,7 @@ export function Import({
                         button on the screen that takes something away. */}
                     <button
                       className="btn sm ghost"
-                      title="Removes the file from ATLAS everywhere: Study, the reader and the topics stop using it. Topics and weights already read into its course stay."
+                      title={t('import.removes_the_file_from_atlas')}
                       onClick={() => {
                         if (removing !== d.id) {
                           setRemoving(d.id);
@@ -278,13 +279,12 @@ export function Import({
         </div>
 
         <div className="grid">
-          <Card title="Disagreements">
+          <Card title={t('import.disagreements')}>
             <p className="small muted" style={{ marginTop: 0 }}>
-              When two sources say different things, ATLAS changes nothing and asks. Whichever
-              document was imported last is not a judgement.
+              {t('import.when_two_sources_say_different')}
             </p>
             {conflicts.length === 0 ? (
-              <Empty>No disagreements.</Empty>
+              <Empty>{t('import.no_disagreements')}</Empty>
             ) : (
               <div className="grid" style={{ gap: 12 }}>
                 {conflicts.map((c) => (
@@ -308,7 +308,7 @@ export function Import({
                             disabled={busy}
                             onClick={() => void chooseConflict(c.id, cand.factId)}
                           >
-                            Use this
+                            {t('import.use_this')}
                           </button>
                         </div>
                       ))}
@@ -319,16 +319,13 @@ export function Import({
             )}
           </Card>
 
-          <Card title="Photographed pages">
+          <Card title={t('import.photographed_pages')}>
             <p className="small muted" style={{ marginTop: 0 }}>
               A scan or a photographed book has no text to read, so ATLAS transcribes it with a
-              local vision model. Press <strong>Read pages</strong> on the document.
+              local vision model. Press <strong>{t('import.read_pages')}</strong> on the document.
             </p>
             <p className="small muted" style={{ marginBottom: 0 }}>
-              Every page is read twice and the readings are compared line by line. Where they
-              agree, the page is trustworthy; where they differ, both versions are shown next to
-              the original image and nothing is applied to the course from that page. A reading
-              that contains more text than the page has ink on it is discarded outright.
+              {t('import.every_page_is_read_twice')}
             </p>
           </Card>
         </div>
@@ -341,7 +338,7 @@ export function Import({
 function ImportSummary({ result }: { result: ImportResult }) {
   const { ingest } = result;
   return (
-    <Card title="What was read">
+    <Card title={t('import.what_was_read')}>
       <div className="row wrap" style={{ gap: 14, marginBottom: 10 }}>
         <Figure value={ingest.pageCount} label="pages" />
         <Figure value={result.topicsCreated} label="topics added" />
@@ -372,7 +369,7 @@ function ImportSummary({ result }: { result: ImportResult }) {
 
       {result.uncertainties.length > 0 && (
         <>
-          <h3 style={{ marginTop: 14 }}>The reader was unsure about</h3>
+          <h3 style={{ marginTop: 14 }}>{t('import.the_reader_was_unsure_about')}</h3>
           <ul className="small muted" style={{ paddingLeft: 18, marginBottom: 0 }}>
             {result.uncertainties.map((u) => (
               <li key={u}>{u}</li>
@@ -403,9 +400,9 @@ function TransitFeedCard({
   onSync: () => void;
 }) {
   return (
-    <Card title="Bus timetable">
+    <Card title={t('import.bus_timetable')}>
       <div className="row wrap" style={{ marginBottom: 8 }}>
-        {feed.stale ? <Pill tone="warn">newer feed available</Pill> : <Pill tone="ok">up to date</Pill>}
+        {feed.stale ? <Pill tone="warn">{t('import.newer_feed_available')}</Pill> : <Pill tone="ok">{t('import.up_to_date')}</Pill>}
         {feed.publishedAt && <span className="small muted mono">published {feed.publishedAt.slice(0, 10)}</span>}
       </div>
       <p className="small muted" style={{ marginTop: 0 }}>{feed.note}</p>

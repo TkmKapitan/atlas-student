@@ -15,6 +15,7 @@ import { api, ApiError, type Course, type IntakeResultView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { PageReview } from './PageReview.tsx';
 import { Captures } from './Captures.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * A programme's courses, to tick.
@@ -76,8 +77,8 @@ function ProgrammeCourses({
                   <span>{course.name}</span>
                   <div className="spacer" />
                   {course.ects !== null && <span className="small muted">{course.ects} AKTS</span>}
-                  {!course.compulsory && <Pill>seçmeli</Pill>}
-                  {course.alreadyAdded && <Pill tone="ok">added</Pill>}
+                  {!course.compulsory && <Pill>{t('intake.sec_meli')}</Pill>}
+                  {course.alreadyAdded && <Pill tone="ok">{t('intake.added')}</Pill>}
                 </label>
               ))}
             </div>
@@ -86,9 +87,7 @@ function ProgrammeCourses({
       })}
 
       <p className="small muted">
-        Adding a course brings its weekly topics, learning outcomes, recommended reading and exam
-        weights from the catalogue — but never an exam date, because the catalogue does not state
-        one.
+        {t('intake.adding_a_course_brings_its')}
       </p>
     </>
   );
@@ -233,10 +232,9 @@ export function Intake({
     <>
       <div className="page-head">
         <div>
-          <h1>Add anything</h1>
+          <h1>{t('intake.add_anything')}</h1>
           <div className="page-sub">
-            A syllabus, an announcement, a page from the department site. ATLAS reads it, works out
-            which course it is about, and does what follows from it.
+            {t('intake.a_syllabus_an_announcement_a')}
           </div>
         </div>
       </div>
@@ -245,7 +243,7 @@ export function Intake({
 
       <div className="grid cols-2">
         <div className="grid">
-          <Card title="A file">
+          <Card title={t('intake.a_file')}>
             <div
               className={`dropzone${dragging ? ' over' : ''}`}
               onDragOver={(e) => {
@@ -273,38 +271,37 @@ export function Intake({
                 accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.zip"
                 onChange={(e) => sendFiles(e.target.files)}
               />
-              <strong>Drop it here</strong>
-              <span className="small muted">PDF · Word · PowerPoint · HTML · text · photos, many at once · a zip</span>
+              <strong>{t('intake.drop_it_here')}</strong>
+              <span className="small muted">{t('intake.pdf_word_powerpoint_html_text')}</span>
             </div>
             <p className="small muted">
-              No need to say which course. If it can tell, it files it; if it cannot, it asks.
+              {t('intake.no_need_to_say_which')}
             </p>
           </Card>
 
-          <Card title="An address">
+          <Card title={t('intake.an_address')}>
             <div className="row wrap">
               <input
                 className="input mono"
                 style={{ flex: 1, minWidth: 220 }}
                 value={url}
-                placeholder="https://…"
+                placeholder={t('intake.https')}
                 onChange={(e) => setUrl(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') sendUrl();
                 }}
               />
               <button className="btn" disabled={busy !== null || url.trim().length === 0} onClick={sendUrl}>
-                Read it
+                {t('intake.read_it')}
               </button>
             </div>
             <p className="small muted">
-              Fetched once, now, by this machine. Addresses inside your own network are refused —
-              ATLAS will not be used to read its own private services back to you.
+              {t('intake.fetched_once_now_by_this')}
             </p>
           </Card>
         </div>
 
-        <Card title="What it made of it">
+        <Card title={t('intake.what_it_made_of_it')}>
           {reviewing ? (
             <PageReview
               documentId={reviewing}
@@ -319,7 +316,7 @@ export function Intake({
               refresh={async () => refresh()}
             />
           ) : result === null ? (
-            <Empty>Nothing yet. Drop something, or paste an address.</Empty>
+            <Empty>{t('intake.nothing_yet_drop_something_or')}</Empty>
           ) : (
             <>
               <div className="row wrap" style={{ marginBottom: 10 }}>
@@ -350,7 +347,7 @@ export function Intake({
 
               {result.state === 'needs_ocr' && result.documentId !== null && (
                 <button className="btn" onClick={() => setReviewing(result.documentId)}>
-                  Read it now
+                  {t('intake.read_it_now')}
                 </button>
               )}
 
@@ -400,7 +397,7 @@ export function Intake({
                           );
                         }}
                       >
-                        Add it and file this
+                        {t('intake.add_it_and_file_this')}
                       </button>
                     </div>
                   ))}
@@ -420,11 +417,10 @@ export function Intake({
                         void run('Reading a course out of it…', () => api.courseFromDocument(documentId));
                       }}
                     >
-                      It is a course I have not added — make it
+                      {t('intake.it_is_a_course_i')}
                     </button>
                     <span className="small muted">
-                      Reads the code and title off the first pages with your AI model, then files this
-                      under the new course.
+                      {t('intake.reads_the_code_and_title')}
                     </span>
                   </div>
                 )}
@@ -452,7 +448,7 @@ export function Intake({
 
                   {courses.length > 0 && (
                     <label className="field small" style={{ marginTop: 10 }}>
-                      <span className="muted">…or any other course</span>
+                      <span className="muted">{t('intake.or_any_other_course')}</span>
                       <select
                         className="input"
                         defaultValue=""
@@ -461,7 +457,7 @@ export function Intake({
                           if (e.target.value.length > 0) assign(e.target.value);
                         }}
                       >
-                        <option value="">Choose…</option>
+                        <option value="">{t('intake.choose')}</option>
                         {courses.map((course) => (
                           <option key={course.id} value={course.id}>
                             {course.code ? `${course.code} · ` : ''}
@@ -476,7 +472,7 @@ export function Intake({
 
               {result.followUp.length > 0 && (
                 <>
-                  <h4 className="muted small" style={{ margin: '14px 0 6px' }}>And then, on its own</h4>
+                  <h4 className="muted small" style={{ margin: '14px 0 6px' }}>{t('intake.and_then_on_its_own')}</h4>
                   <ul className="plain small">
                     {result.followUp.map((line) => (
                       <li key={line}>{line}</li>

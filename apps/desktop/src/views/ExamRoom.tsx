@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type ExamSession, type ExamQuestion } from '../api.ts';
 import { Card, Pill, Empty, Bar, pct } from '../ui.tsx';
 import { MathText } from '../math.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Sitting a paper, and reading it afterwards.
@@ -80,8 +81,8 @@ export function ExamRoom({
 
   if (!session) {
     return (
-      <Card title="Exam">
-        <Empty>Loading…</Empty>
+      <Card title={t('examroom.exam')}>
+        <Empty>{t('examroom.loading')}</Empty>
       </Card>
     );
   }
@@ -189,8 +190,7 @@ export function ExamRoom({
             </div>
             {!session.rules.allowNavigation && (
               <p className="small muted" style={{ marginBottom: 0 }}>
-                This paper does not allow going back. Answer, then move on — which is the habit
-                the mode exists to build.
+                {t('examroom.this_paper_does_not_allow')}
               </p>
             )}
           </>
@@ -200,10 +200,9 @@ export function ExamRoom({
       </Card>
 
       {live && asking && (
-        <Card title="Before it is marked">
+        <Card title={t('examroom.before_it_is_marked')}>
           <p className="small" style={{ marginTop: 0 }}>
-            What mark do you expect on this paper, out of 100? Say it before you see the marking. The gap between what you
-            expect and what you get is the most honest measure of how well you know what you know.
+            {t('examroom.what_mark_do_you_expect')}
           </p>
           <div className="row wrap" style={{ gap: 8 }}>
             <input
@@ -218,11 +217,11 @@ export function ExamRoom({
             />
             <span className="muted">%</span>
             <button className="btn primary" disabled={busy || expected === '' || Number(expected) > 100} onClick={() => void submit(Number(expected))}>
-              Hand in
+              {t('examroom.hand_in')}
             </button>
-            <button className="btn" disabled={busy} onClick={() => void submit(null)}>Hand in without guessing</button>
+            <button className="btn" disabled={busy} onClick={() => void submit(null)}>{t('examroom.hand_in_without_guessing')}</button>
             <div className="spacer" />
-            <button className="btn ghost" disabled={busy} onClick={() => setAsking(false)}>Back to the paper</button>
+            <button className="btn ghost" disabled={busy} onClick={() => setAsking(false)}>{t('examroom.back_to_the_paper')}</button>
           </div>
         </Card>
       )}
@@ -316,27 +315,27 @@ function LiveQuestion({
         </div>
       ) : (
         <label className="field">
-          Your answer, with your working
+          {t('examroom.your_answer_with_your_working')}
           <textarea
             rows={10}
             value={draft}
             disabled={busy}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Show the steps. Partial credit is given for correct reasoning."
+            placeholder={t('examroom.show_the_steps_partial_credit')}
           />
         </label>
       )}
 
       <div className="row wrap" style={{ marginTop: 14 }}>
         <button className="btn" disabled={busy || question.ord === 1} onClick={() => void onMove(question.ord - 1)}>
-          Back
+          {t('examroom.back')}
         </button>
         <button className="btn" disabled={busy || question.ord === total} onClick={() => void onMove(question.ord + 1)}>
-          Next
+          {t('examroom.next')}
         </button>
         <div className="spacer" />
         <button className="btn primary" disabled={busy} onClick={() => void onSubmit()}>
-          Hand in
+          {t('examroom.hand_in')}
         </button>
       </div>
     </Card>
@@ -359,7 +358,7 @@ function Verdict({ session }: { session: ExamSession }) {
         {(session.unmarked ?? 0) > 0 && (
           <div>
             <div className="stat" style={{ fontSize: 22 }}>{session.unmarked}</div>
-            <div className="stat-sub">awaiting your marking</div>
+            <div className="stat-sub">{t('examroom.awaiting_your_marking')}</div>
           </div>
         )}
         {analysis && (
@@ -367,7 +366,7 @@ function Verdict({ session }: { session: ExamSession }) {
             <div className="stat" style={{ fontSize: 22 }}>
               {Math.round(analysis.time.totalMin)}/{analysis.time.allowedMin}
             </div>
-            <div className="stat-sub">minutes used</div>
+            <div className="stat-sub">{t('examroom.minutes_used')}</div>
           </div>
         )}
       </div>
@@ -388,7 +387,7 @@ function Verdict({ session }: { session: ExamSession }) {
 
       {analysis?.strategy && analysis.strategy.perQuestion.some((q) => q.minutes > 0) && (
         <>
-          <h3 style={{ marginTop: 16 }}>How the time went</h3>
+          <h3 style={{ marginTop: 16 }}>{t('examroom.how_the_time_went')}</h3>
           <ul className="small" style={{ marginTop: 0 }}>
             {analysis.strategy.advice.map((line, i) => <li key={i}>{line}</li>)}
           </ul>
@@ -412,7 +411,7 @@ function Verdict({ session }: { session: ExamSession }) {
 
       {analysis && analysis.topics.length > 0 && (
         <>
-          <h3 style={{ marginTop: 16 }}>By topic</h3>
+          <h3 style={{ marginTop: 16 }}>{t('examroom.by_topic')}</h3>
           <div className="dims">
             {analysis.topics.map((topic) => (
               <div className="dim-row" key={topic.nodeId}>
@@ -427,7 +426,7 @@ function Verdict({ session }: { session: ExamSession }) {
 
       {analysis && analysis.levels.length > 0 && (
         <>
-          <h3 style={{ marginTop: 16 }}>By difficulty</h3>
+          <h3 style={{ marginTop: 16 }}>{t('examroom.by_difficulty')}</h3>
           <div className="dims">
             {analysis.levels.map((level) => (
               <div className="dim-row" key={level.level}>
@@ -458,7 +457,7 @@ function MarkedQuestion({
     <Card title={`Question ${question.ord} · ${question.topic}`}>
       <div className="row wrap" style={{ marginBottom: 10 }}>
         {unmarked ? (
-          <Pill tone="warn">not marked</Pill>
+          <Pill tone="warn">{t('examroom.not_marked')}</Pill>
         ) : (
           <Pill tone={question.score! >= 0.99 ? 'ok' : question.score! > 0 ? 'warn' : 'danger'}>
             {pct(question.score!)} of {question.points}
@@ -473,7 +472,7 @@ function MarkedQuestion({
 
       <div className="grid cols-2" style={{ gap: 14 }}>
         <div>
-          <h3>You wrote</h3>
+          <h3>{t('examroom.you_wrote')}</h3>
           <p className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}>
             <MathText text={question.responseText ??
               question.options.find((o) => o.id === question.responseOptionId)?.text ??
@@ -481,7 +480,7 @@ function MarkedQuestion({
           </p>
         </div>
         <div>
-          <h3>The answer</h3>
+          <h3>{t('examroom.the_answer')}</h3>
           <p className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}><MathText text={question.answerKey ?? '—'} /></p>
           {question.expectedSteps.length > 0 && (
             <ol className="small muted" style={{ paddingLeft: 18 }}>
@@ -497,10 +496,10 @@ function MarkedQuestion({
 
       {unmarked && (
         <div className="row wrap" style={{ marginTop: 12 }}>
-          <span className="small muted">Mark it yourself:</span>
-          <button className="btn sm" disabled={busy} onClick={() => onMark(0)}>Wrong</button>
-          <button className="btn sm" disabled={busy} onClick={() => onMark(0.5)}>Partly right</button>
-          <button className="btn sm" disabled={busy} onClick={() => onMark(1)}>Right</button>
+          <span className="small muted">{t('examroom.mark_it_yourself')}</span>
+          <button className="btn sm" disabled={busy} onClick={() => onMark(0)}>{t('examroom.wrong')}</button>
+          <button className="btn sm" disabled={busy} onClick={() => onMark(0.5)}>{t('examroom.partly_right')}</button>
+          <button className="btn sm" disabled={busy} onClick={() => onMark(1)}>{t('examroom.right')}</button>
         </div>
       )}
     </Card>

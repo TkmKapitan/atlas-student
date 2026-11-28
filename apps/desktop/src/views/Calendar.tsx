@@ -26,6 +26,7 @@ import {
   type DayView,
 } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 const UI_LOCALE = 'en-GB';
 
@@ -272,26 +273,26 @@ export function Calendar({
 
   return (
     <Card
-      title="Calendar"
+      title={t('cal.calendar')}
       action={
         <div className="row">
-          <button className="btn sm ghost" onClick={() => shift(view === 'week' ? -7 : -1)} aria-label="Previous">
+          <button className="btn sm ghost" onClick={() => shift(view === 'week' ? -7 : -1)} aria-label={t('cal.previous')}>
             ‹
           </button>
           <button className="btn sm" onClick={() => setAnchor(localDate(new Date()))}>
-            Today
+            {t('cal.today')}
           </button>
-          <button className="btn sm ghost" onClick={() => shift(view === 'week' ? 7 : 1)} aria-label="Next">
+          <button className="btn sm ghost" onClick={() => shift(view === 'week' ? 7 : 1)} aria-label={t('cal.next')}>
             ›
           </button>
           <button className={`btn sm${view === 'week' ? ' primary' : ' ghost'}`} onClick={() => setView('week')}>
-            Week
+            {t('cal.week')}
           </button>
           <button className={`btn sm${view === 'day' ? ' primary' : ' ghost'}`} onClick={() => setView('day')}>
-            Day
+            {t('cal.day')}
           </button>
           <button className="btn sm primary" onClick={() => openDraftAt(view === 'day' ? anchor : today, 9 * 60)}>
-            + Event
+            {t('cal.event')}
           </button>
         </div>
       }
@@ -299,11 +300,11 @@ export function Calendar({
       <div className="row wrap small muted" style={{ marginBottom: 8 }}>
         <strong style={{ color: 'var(--text)' }}>{title}</strong>
         <div className="spacer" />
-        <span className="cal-key class">class</span>
-        <span className="cal-key exam">exam</span>
-        <span className="cal-key event">your event</span>
-        <span className="cal-key trip">journey</span>
-        <span className="cal-key study">free for study</span>
+        <span className="cal-key class">{t('cal.class')}</span>
+        <span className="cal-key exam">{t('cal.exam')}</span>
+        <span className="cal-key event">{t('cal.your_event')}</span>
+        <span className="cal-key trip">{t('cal.journey')}</span>
+        <span className="cal-key study">{t('cal.free_for_study')}</span>
       </div>
 
       {draft !== null && (
@@ -445,7 +446,7 @@ export function Calendar({
       <p className="small muted">
         Click empty space to add an event there. Journeys are drawn from the moment you have to
         leave; the pale green behind a day is where study fits. Classes are edited under
-        <strong> Timetable &amp; places</strong>, exams on <strong>Courses</strong>.
+        <strong>{' '}{t('cal.timetable_amp_places')}</strong>, exams on <strong>{t('cal.courses')}</strong>.
       </p>
     </Card>
   );
@@ -471,16 +472,16 @@ function Detail({
         <span className="mono small">
           {clock(block.start)}–{clock(block.end)}
         </span>
-        {block.kind === 'commitment' && block.item.kind === 'exam' && <Pill tone="warn">exam</Pill>}
-        {block.kind === 'commitment' && !block.item.attendanceRequired && <Pill>attendance not required</Pill>}
+        {block.kind === 'commitment' && block.item.kind === 'exam' && <Pill tone="warn">{t('cal.exam')}</Pill>}
+        {block.kind === 'commitment' && !block.item.attendanceRequired && <Pill>{t('cal.attendance_not_required')}</Pill>}
         <div className="spacer" />
         {event !== null && (
           <button className="btn sm" onClick={() => onEdit(event)}>
-            Edit
+            {t('cal.edit')}
           </button>
         )}
         <button className="btn sm ghost" onClick={onClose}>
-          Close
+          {t('cal.close')}
         </button>
       </div>
       <div className="small muted" style={{ marginTop: 4 }}>
@@ -555,14 +556,14 @@ function EventForm({
           }}
         />
         <select className="input" value={draft.kind} onChange={(e) => set('kind', e.target.value as Draft['kind'])}>
-          <option value="personal">Event</option>
-          <option value="holiday">Day off</option>
+          <option value="personal">{t('cal.event_2')}</option>
+          <option value="holiday">{t('cal.day_off')}</option>
         </select>
         <input className="input" type="date" value={draft.date} onChange={(e) => set('date', e.target.value)} />
         {draft.kind === 'personal' && (
           <label className="row small">
             <input type="checkbox" checked={draft.allDay} onChange={(e) => set('allDay', e.target.checked)} />
-            all day
+            {t('cal.all_day')}
           </label>
         )}
         {timed && (
@@ -574,7 +575,7 @@ function EventForm({
         )}
         {timed && (
           <select className="input" value={draft.locationId} onChange={(e) => set('locationId', e.target.value)}>
-            <option value="">No place</option>
+            <option value="">{t('cal.no_place')}</option>
             {locations.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}{l.room ? ` · ${l.room}` : ''}
@@ -594,11 +595,11 @@ function EventForm({
         <div className="spacer" />
         {onDelete && (
           <button className="btn sm ghost" onClick={onDelete}>
-            Delete
+            {t('cal.delete')}
           </button>
         )}
         <button className="btn sm ghost" onClick={onCancel}>
-          Cancel
+          {t('cal.cancel')}
         </button>
         <button className="btn sm primary" disabled={draft.title.trim().length === 0} onClick={onSave}>
           {draft.id === null ? 'Add' : 'Save'}

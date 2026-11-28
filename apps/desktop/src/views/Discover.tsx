@@ -29,6 +29,7 @@ import {
 import { Card, Empty, Pill } from '../ui.tsx';
 import { Lessons } from './Lessons.tsx';
 import { Puzzles } from './Puzzles.tsx';
+import { t } from '../i18n.ts';
 
 /** A programme row, with the faculty path that tells three identical names apart. */
 interface Programme {
@@ -74,7 +75,7 @@ export function Discover({
     <>
       <div className="page-head">
         <div>
-          <h1>Discover</h1>
+          <h1>{t('discover.discover')}</h1>
           <div className="page-sub">{TABS.find((t) => t.id === tab)?.hint}</div>
         </div>
       </div>
@@ -190,16 +191,15 @@ function Feed({
         <div className="banner warn">
           {feed.coarse.join(', ')} {feed.coarse.length === 1 ? 'has' : 'have'} no weekly topics, so
           ATLAS can only match on the course name — which is why some of these are only roughly
-          right. Add the topics from <strong>My courses</strong> and this gets much sharper.
+          right. Add the topics from <strong>{t('discover.my_courses')}</strong> and this gets much sharper.
         </div>
       )}
 
       {feed === null ? (
-        <Empty>Reading…</Empty>
+        <Empty>{t('discover.reading')}</Empty>
       ) : feed.finds.length === 0 ? (
         <Empty>
-          Nothing yet. ATLAS looks for material about the topics on your syllabus — if your courses
-          have no weekly topics, add them from My courses first.
+          {t('discover.nothing_yet_atlas_looks_for')}
         </Empty>
       ) : (
         <div className="list">
@@ -210,7 +210,7 @@ function Feed({
                   {find.title}
                 </a>
                 <div className="spacer" />
-                {find.state === 'saved' && <Pill tone="ok">kept</Pill>}
+                {find.state === 'saved' && <Pill tone="ok">{t('discover.kept')}</Pill>}
                 <Pill>{PROVIDER[find.provider] ?? find.provider}</Pill>
               </div>
 
@@ -228,9 +228,9 @@ function Feed({
                     {find.courseTitle !== null && ` · ${find.courseTitle}`}
                   </span>
                 ) : find.provider === 'deu_news' ? (
-                  <span>From your university’s own news feed.</span>
+                  <span>{t('discover.from_your_university_s_own')}</span>
                 ) : (
-                  <span>New from a source that covers your subjects.</span>
+                  <span>{t('discover.new_from_a_source_that')}</span>
                 )}
                 {find.author !== null && <span>· {find.author}</span>}
                 <div className="spacer" />
@@ -240,7 +240,7 @@ function Feed({
                   </button>
                 )}
                 <button className="btn sm ghost" onClick={() => void drop(find)}>
-                  Not this
+                  {t('discover.not_this')}
                 </button>
               </div>
             </div>
@@ -249,9 +249,7 @@ function Feed({
       )}
 
       <p className="small muted">
-        ATLAS asks six places and no others: MIT’s open course library, the Open Textbook Library,
-        a fixed list of channels, two magazines, and your university’s news feed. It never follows a
-        link out of what they return — those are only shown to you.
+        {t('discover.atlas_asks_six_places_and')}
       </p>
     </Card>
   );
@@ -379,7 +377,7 @@ function Catalogue({
       {busy && <div className="banner">{busy}</div>}
 
       <div className="grid cols-2">
-        <Card title="Your programme">
+        <Card title={t('discover.your_programme')}>
           <label className="field small" style={{ marginBottom: 10 }}>
             <span className="muted">
               Search {programmes.length} programmes — every faculty and every level
@@ -387,15 +385,15 @@ function Catalogue({
             <input
               className="input"
               value={search}
-              placeholder="Matematik, Bilgisayar, İktisat…"
+              placeholder={t('discover.matematik_bilgisayar_i_ktisat')}
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
 
           {search.trim().length < 2 ? (
-            <Empty>Type a couple of letters of your programme's name.</Empty>
+            <Empty>{t('discover.type_a_couple_of_letters')}</Empty>
           ) : matching.length === 0 ? (
-            <Empty>Nothing matches that.</Empty>
+            <Empty>{t('discover.nothing_matches_that')}</Empty>
           ) : (
             <div className="list">
               {matching.map((programme) => (
@@ -427,7 +425,7 @@ function Catalogue({
           }
         >
           {found === null ? (
-            <Empty>Pick a programme and its courses appear here.</Empty>
+            <Empty>{t('discover.pick_a_programme_and_its')}</Empty>
           ) : (
             <>
               <p className="small muted" style={{ marginTop: 0 }}>{found.note}</p>
@@ -454,8 +452,8 @@ function Catalogue({
                           <span>{course.name}</span>
                           <div className="spacer" />
                           {course.ects !== null && <span className="small muted">{course.ects} AKTS</span>}
-                          {!course.compulsory && <Pill>seçmeli</Pill>}
-                          {course.alreadyAdded && <Pill tone="ok">added</Pill>}
+                          {!course.compulsory && <Pill>{t('discover.sec_meli')}</Pill>}
+                          {course.alreadyAdded && <Pill tone="ok">{t('discover.added')}</Pill>}
                         </label>
                       ))}
                     </div>
