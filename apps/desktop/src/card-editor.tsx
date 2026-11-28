@@ -119,6 +119,7 @@ export function CardEditor({
             nodeId,
             sourceDocumentId: draft?.sourceDocumentId ?? null,
             sourcePage: draft?.sourcePage ?? null,
+            sourceRect: draft?.sourceRect ?? null,
             masks: picture && masks.length > 0 ? masks : null,
           });
       onSaved(saved);

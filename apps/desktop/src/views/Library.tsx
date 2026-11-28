@@ -5,7 +5,7 @@ import { titleCase } from '../ui.tsx';
 import { Intake } from './Intake.tsx';
 import { Reader } from '../reader.tsx';
 import { CardEditor } from '../card-editor.tsx';
-import type { CardDraft } from '../api.ts';
+import type { CardDraft, CardRow } from '../api.ts';
 import { Import } from './Import.tsx';
 
 /**
@@ -102,6 +102,9 @@ function Viewer({
 }) {
   const [reading, setReading] = useState<DocumentRow>(open);
   const [cardDraft, setCardDraft] = useState<CardDraft | null>(null);
+  // A card opened from its mark on the page, and a count that has the marks read again.
+  const [markedCard, setMarkedCard] = useState<CardRow | null>(null);
+  const [marksVersion, setMarksVersion] = useState(0);
   const pageKey = (id: string): string => `atlas.library.page.${id}`;
   const lastPage = (id: string): number => {
     try {
@@ -172,12 +175,40 @@ function Viewer({
               courseId: reading.courseId,
               sourceDocumentId: made.documentId,
               sourcePage: made.page,
+              sourceRect: made.kind === 'clip' ? made.rect : null,
+              ...(made.kind === 'clip' && made.text ? { backText: made.text } : {}),
             })
           }
+          marksVersion={marksVersion}
+          onEditCard={(cardId) => void api.card(cardId).then(setMarkedCard).catch((e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true))}
         />
       </div>
       {cardDraft && (
-        <CardEditor draft={cardDraft} onClose={() => setCardDraft(null)} onSaved={() => notify('Card added — it is in Cards.')} notify={notify} />
+        <CardEditor
+          draft={cardDraft}
+          onClose={() => setCardDraft(null)}
+          onSaved={() => {
+            setMarksVersion((n) => n + 1);
+            notify('Card added — it is in Cards.');
+          }}
+          notify={notify}
+        />
+      )}
+      {markedCard && (
+        <CardEditor
+          editing={markedCard}
+          onClose={() => setMarkedCard(null)}
+          onSaved={() => {
+            setMarksVersion((n) => n + 1);
+            notify('Card saved.');
+          }}
+          onDeleted={() => {
+            setMarkedCard(null);
+            setMarksVersion((n) => n + 1);
+            notify('Card deleted — it is in the trash.');
+          }}
+          notify={notify}
+        />
       )}
     </div>
   );

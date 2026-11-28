@@ -116,6 +116,146 @@ export async function renderPagePng(documentId: string, pageNo: number, width = 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
 
+/** A box on a page, as fractions of it. */
+export interface PageBox {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** A place on a page worth a card: a definition, a theorem and the like, with its words. */
+export interface CardSpot {
+  readonly page: number;
+  readonly rect: PageBox;
+  /** "Definition", "Theorem", "Tanım", … */
+  readonly kind: string;
+  /** Its first line, as the book prints it. */
+  readonly label: string;
+  /** What the book calls it: "Definition 2.2.3". */
+  readonly name: string;
+  /** All its words, for the question to be written from. */
+  readonly text: string;
+}
+
+/** What starts a block worth a card, in English and Turkish books and notes. */
+const SPOT_START =
+  /^\s*(Definition|Theorem|Lemma|Proposition|Corollary|Axiom|Tanım|Teorem|Önerme|Lemma|Sonuç|Aksiyom)\b\.?\s*(\d+(?:\.\d+)*)?/i;
+/** What ends one: a proof, an example, an exercise, a remark — or the next block. */
+const SPOT_END = /^\s*(Proof|Example|Examples|Exercise|Exercises|Remark|Note|İspat|Kanıt|Örnek|Örnekler|Alıştırma|Not|Uyarı)\b/i;
+
+/**
+ * The definitions, theorems and the like on these pages, each with the box it occupies.
+ *
+ * Read from the text layer pdf.js gives every page, with positions: lines are put back together by
+ * their height on the page, a block starts at a line such as "Definition 2.2.3" or "Teorem 4.1"
+ * and runs until a proof, an example, the next block, a wide gap or twenty lines. A page that is a
+ * scan has no text layer and yields nothing — its cards are clipped by hand.
+ */
+export async function findCardSpots(documentId: string, pages: readonly number[]): Promise<CardSpot[]> {
+  const doc = await openDocument(documentId);
+  const out: CardSpot[] = [];
+  for (const pageNo of pages) {
+    if (pageNo < 1 || pageNo > doc.numPages) continue;
+    const page = await doc.getPage(pageNo);
+    const viewport = page.getViewport({ scale: 1 });
+    const content = await page.getTextContent();
+    type Bit = { str: string; x0: number; x1: number; top: number; bottom: number };
+    const bits: Bit[] = [];
+    for (const item of content.items as Array<{ str?: string; transform?: number[]; width?: number; height?: number }>) {
+      if (!item.str || !item.transform || item.str.trim() === '') continue;
+      const [, , , , e = 0, f = 0] = item.transform;
+      const height = Math.max(1, item.height ?? Math.abs(item.transform[3] ?? 10));
+      // Into the page as it is shown (rotation included), top-left origin.
+      const [ax, ay] = viewport.convertToViewportPoint(e, f + height);
+      const [bx, by] = viewport.convertToViewportPoint(e + (item.width ?? 0), f - height * 0.25);
+      bits.push({ str: item.str, x0: Math.min(ax, bx), x1: Math.max(ax, bx), top: Math.min(ay, by), bottom: Math.max(ay, by) });
+    }
+    // A page of tens of thousands of pieces is a drawing set as text, not a page of definitions.
+    if (bits.length > 6000) continue;
+    // Lines: bits whose middles are within half a line of each other.
+    bits.sort((a, b) => a.top - b.top || a.x0 - b.x0);
+    const lines: { text: string; x0: number; x1: number; top: number; bottom: number }[] = [];
+    for (const bit of bits) {
+      const mid = (bit.top + bit.bottom) / 2;
+      const line = lines.find((l) => Math.abs((l.top + l.bottom) / 2 - mid) < (l.bottom - l.top) * 0.5);
+      if (line) {
+        line.text += (bit.x0 > line.x1 + 1 ? ' ' : '') + bit.str;
+        line.x0 = Math.min(line.x0, bit.x0);
+        line.x1 = Math.max(line.x1, bit.x1);
+        line.top = Math.min(line.top, bit.top);
+        line.bottom = Math.max(line.bottom, bit.bottom);
+      } else {
+        lines.push({ text: bit.str, x0: bit.x0, x1: bit.x1, top: bit.top, bottom: bit.bottom });
+      }
+    }
+    lines.sort((a, b) => a.top - b.top);
+    const gaps = lines.slice(1).map((l, i) => l.top - lines[i]!.top).filter((g) => g > 0).sort((a, b) => a - b);
+    const usual = gaps[Math.floor(gaps.length / 2)] ?? 14;
+
+    for (let i = 0; i < lines.length; i++) {
+      const start = SPOT_START.exec(lines[i]!.text);
+      if (!start) continue;
+      let end = i;
+      for (let j = i + 1; j < lines.length && j < i + 20; j++) {
+        const line = lines[j]!;
+        if (SPOT_START.test(line.text) || SPOT_END.test(line.text)) break;
+        if (line.top - lines[j - 1]!.top > usual * 2.2) break;
+        end = j;
+      }
+      const block = lines.slice(i, end + 1);
+      // A little room around the words, more on the right: a glyph's advance is not its ink.
+      const pad = 5;
+      const x0 = Math.max(0, Math.min(...block.map((l) => l.x0)) - pad);
+      const x1 = Math.min(viewport.width, Math.max(...block.map((l) => l.x1)) + pad * 2.5);
+      const y0 = Math.max(0, block[0]!.top - pad);
+      const y1 = Math.min(viewport.height, block[block.length - 1]!.bottom + pad);
+      out.push({
+        page: pageNo,
+        rect: { x: x0 / viewport.width, y: y0 / viewport.height, w: (x1 - x0) / viewport.width, h: (y1 - y0) / viewport.height },
+        kind: start[1]!.charAt(0).toUpperCase() + start[1]!.slice(1).toLowerCase(),
+        label: lines[i]!.text.trim().slice(0, 90),
+        name: start[0].trim().replace(/[.:]$/, ''),
+        text: block.map((l) => l.text.trim()).join('\n').slice(0, 4000),
+      });
+      i = end;
+    }
+  }
+  return out;
+}
+
+/** Whether two boxes on a page are the same place: most of the smaller lies inside the larger. */
+export function samePlace(a: PageBox, b: PageBox): boolean {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  if (w <= 0 || h <= 0) return false;
+  return (w * h) / Math.min(a.w * a.h, b.w * b.h) > 0.5;
+}
+
+/** A box cut out of a page, drawn off screen at a readable size, as a PNG. */
+export async function cropPagePng(documentId: string, pageNo: number, rect: PageBox, width = 1800): Promise<{ png: Blob; width: number; height: number } | null> {
+  const doc = await openDocument(documentId);
+  const page = await doc.getPage(Math.min(Math.max(1, pageNo), doc.numPages));
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: width / base.width });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.floor(viewport.width);
+  canvas.height = Math.floor(viewport.height);
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvas, canvasContext: context, viewport }).promise;
+  const cut = document.createElement('canvas');
+  cut.width = Math.max(1, Math.round(rect.w * canvas.width));
+  cut.height = Math.max(1, Math.round(rect.h * canvas.height));
+  const c2 = cut.getContext('2d');
+  if (!c2) return null;
+  c2.drawImage(canvas, rect.x * canvas.width, rect.y * canvas.height, cut.width, cut.height, 0, 0, cut.width, cut.height);
+  const png = await new Promise<Blob | null>((resolve) => cut.toBlob(resolve, 'image/png'));
+  return png ? { png, width: cut.width, height: cut.height } : null;
+}
+
 /** A page's height over its width, for laying out pages not drawn yet. */
 export async function pageAspect(documentId: string, pageNo = 1): Promise<number> {
   const doc = await openDocument(documentId);
@@ -223,6 +363,8 @@ export function PdfPage({
   highlight = '',
   onLink,
   onLayout,
+  marks,
+  onMark,
 }: {
   documentId: string;
   pageNo: number;
@@ -237,6 +379,10 @@ export function PdfPage({
   onLink?: ((target: LinkTarget) => void) | undefined;
   /** The page has just been given its size for this drawing (before the picture is in). */
   onLayout?: (() => void) | undefined;
+  /** Boxes on this page that are already cards. */
+  marks?: readonly { cardId: string; rect: { x: number; y: number; w: number; h: number }; front: string }[] | undefined;
+  /** A mark was clicked: the card, and where on the screen. */
+  onMark?: ((cardId: string, at: { x: number; y: number }) => void) | undefined;
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
@@ -248,6 +394,8 @@ export function PdfPage({
   onLayoutRef.current = onLayout;
   const linked = onLink !== undefined;
   const [rendering, setRendering] = useState(true);
+  // The drawn page's size, for the layer of marks laid over it.
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
 
   // The pane's width, so the page is drawn again when it changes — going full screen, opening or
   // closing the side panel — rather than staying the size it was first drawn at.
@@ -304,6 +452,7 @@ export function PdfPage({
         canvas.height = Math.floor(viewport.height * ratio);
         canvas.style.width = `${Math.floor(viewport.width)}px`;
         canvas.style.height = `${Math.floor(viewport.height)}px`;
+        setBox({ w: Math.floor(viewport.width), h: Math.floor(viewport.height) });
         onLayoutRef.current?.();
 
         const context = canvas.getContext('2d');
@@ -401,6 +550,26 @@ export function PdfPage({
       <canvas ref={canvasRef} />
       <div className="pdf-text-layer" ref={textRef} />
       <div className="pdf-link-layer" ref={linkRef} />
+      {box && marks && marks.length > 0 && (
+        <div className="pdf-mark-layer" style={{ width: box.w, height: box.h }}>
+          {marks.map((m) => (
+            <button
+              key={m.cardId}
+              type="button"
+              className="pdf-mark"
+              title={`Card: ${m.front}`}
+              aria-label={`Card: ${m.front}`}
+              style={{ left: `${m.rect.x * 100}%`, top: `${m.rect.y * 100}%`, width: `${m.rect.w * 100}%`, height: `${m.rect.h * 100}%` }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onMark?.(m.cardId, { x: e.clientX, y: e.clientY });
+              }}
+            >
+              <span className="pdf-mark-tag">▣</span>
+            </button>
+          ))}
+        </div>
+      )}
       {rendering && <div className="pdf-rendering">rendering…</div>}
     </div>
   );

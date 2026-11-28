@@ -3,7 +3,9 @@ import { isErr, instant, calendarDate, type Clock } from '@atlas/contracts';
 import { ProviderRegistry } from '@atlas/ai';
 import { AtlasApp } from './app.ts';
 import { ensureProfile, createInstitution, createTerm, createCourse } from './setup.ts';
-import { createCard, reviewQueue, reviewCard, cardDecks, phoneCardPack, updateCard, listCards, tidyFront, undoReview, cardStats } from './cards.ts';
+import { createCard, reviewQueue, reviewCard, cardDecks, phoneCardPack, updateCard, listCards, tidyFront, undoReview, cardStats, cardMarks } from './cards.ts';
+import { importDocument } from './documents.ts';
+import { makePdf } from '@atlas/ingestion';
 
 let app: AtlasApp;
 let courseId: string;
@@ -112,5 +114,23 @@ describe('flashcards', () => {
   it('takes a model\'s front as a front', () => {
     expect(tidyFront('Front: "What is the Wronskian of $y_1, y_2$?"\nIt is a determinant.')).toBe('What is the Wronskian of $y_1, y_2$?');
     expect(tidyFront('**Define an exact equation.**')).toBe('Define an exact equation.');
+  });
+});
+
+describe('where a card came from on its page', () => {
+  it('keeps the box, marks it on the document, and moves it when the picture is taken again', async () => {
+    const imported = await importDocument(app, { data: makePdf(['Definition 2.2.3. A set is open if...', 'Theorem 2.3.1.']), filename: 'notes.pdf', extract: false });
+    if (isErr(imported)) throw new Error(imported.error.message);
+    const documentId = imported.value.ingest.documentId;
+    const made = createCard(app, { front: 'When is a set open?', back: 'Definition 2.2.3 …', origin: 'clip', sourceDocumentId: documentId, sourcePage: 1, sourceRect: { x: 0.1, y: 0.2, w: 0.8, h: 0.15 } });
+    if (isErr(made)) throw new Error(made.error.message);
+    expect(made.value.sourceRect).toEqual({ x: 0.1, y: 0.2, w: 0.8, h: 0.15 });
+    expect(cardMarks(app, documentId)).toEqual([expect.objectContaining({ cardId: made.value.id, page: 1, rect: { x: 0.1, y: 0.2, w: 0.8, h: 0.15 } })]);
+
+    const moved = updateCard(app, made.value.id, { sourcePage: 2, sourceRect: { x: 0.05, y: 0.5, w: 0.9, h: 0.2 } });
+    if (isErr(moved)) throw new Error(moved.error.message);
+    expect(cardMarks(app, documentId)[0]).toMatchObject({ page: 2, rect: { x: 0.05, y: 0.5, w: 0.9, h: 0.2 } });
+    // A box outside the page is not a box.
+    expect(isErr(createCard(app, { front: 'x', back: 'y', sourceDocumentId: documentId, sourcePage: 1, sourceRect: { x: 2, y: 0, w: 1, h: 1 } }))).toBe(true);
   });
 });

@@ -744,7 +744,18 @@ export interface CardRow {
   intervalDays: number;
   createdAt: string;
   masks: CardMask[];
+  /** Where on its source page it came from, as fractions of the page. */
+  sourceRect: CardMask | null;
   preview: Record<CardRating, string>;
+}
+
+/** A box on a page that is already a card. */
+export interface CardMark {
+  cardId: string;
+  page: number;
+  rect: CardMask;
+  front: string;
+  origin: CardOrigin;
 }
 
 export interface CardDeck {
@@ -905,6 +916,8 @@ export interface CardDraft {
   nodeId?: string | null;
   sourceDocumentId?: string | null;
   sourcePage?: number | null;
+  /** The box on that page, as fractions of it. */
+  sourceRect?: CardMask | null;
 }
 
 export interface Topic {
@@ -2236,7 +2249,9 @@ export const api = {
   harvest: () => get<HarvestView>('/api/cards/harvest'),
   runHarvest: (scope: 'week' | 'all') => post<{ line: string }>('/api/cards/harvest', { scope }),
   harvestTopic: (nodeId: string) => post<{ made: number; outcome: string }>(`/api/cards/harvest/${nodeId}`),
-  updateCard: (id: string, patch: { front?: string; back?: string; courseId?: string | null; nodeId?: string | null; suspended?: boolean; masks?: CardMask[] | null }) =>
+  card: (id: string) => get<CardRow>(`/api/cards/${encodeURIComponent(id)}`),
+  cardMarks: (documentId: string) => get<{ marks: CardMark[] }>(`/api/documents/${encodeURIComponent(documentId)}/card-marks`).then((r) => r.marks),
+  updateCard: (id: string, patch: { front?: string; back?: string; courseId?: string | null; nodeId?: string | null; suspended?: boolean; masks?: CardMask[] | null; sourceRect?: CardMask | null; sourcePage?: number }) =>
     post<CardRow>(`/api/cards/${encodeURIComponent(id)}`, patch),
   deleteCard: (id: string) => del<{ id: string }>(`/api/cards/${encodeURIComponent(id)}`),
   reviewCard: (cardId: string, rating: CardRating, answerMs: number) => post<CardRow | null>('/api/cards/review', { cardId, rating, answerMs }),

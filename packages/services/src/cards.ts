@@ -53,6 +53,8 @@ export interface CardView {
   readonly createdAt: string;
   /** Regions of the back's first picture covered on the front, as fractions of its size. */
   readonly masks: readonly CardMask[];
+  /** Where on its source page it came from, as fractions of the page; null when not from a box. */
+  readonly sourceRect: CardMask | null;
   /** What each rating would do now: "1 min", "10 min", "3 d", "8 d". */
   readonly preview: Record<SraRating, string>;
 }
@@ -91,7 +93,19 @@ export const cardInput = z.object({
   sourceDocumentId: id.nullish(),
   sourcePage: z.number().int().min(1).max(100_000).nullish(),
   masks: masksInput.nullish(),
+  sourceRect: z.object({ x: unit, y: unit, w: unit, h: unit }).nullish(),
 });
+
+/** A stored box, read back defensively. */
+function rectOf(raw: unknown): CardMask | null {
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  try {
+    const parsed = z.object({ x: unit, y: unit, w: unit, h: unit }).safeParse(JSON.parse(raw));
+    return parsed.success && parsed.data.w > 0.005 && parsed.data.h > 0.005 ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
 export function createCard(app: AtlasApp, raw: unknown): Result<CardView, AtlasError> {
   const parsed = cardInput.safeParse(raw);
@@ -118,6 +132,7 @@ export function createCard(app: AtlasApp, raw: unknown): Result<CardView, AtlasE
     origin: input.origin,
     source_document_id: documentId,
     source_page: documentId ? (input.sourcePage ?? null) : null,
+    source_rect_json: documentId && input.sourcePage && input.sourceRect ? JSON.stringify(input.sourceRect) : null,
     masks_json: input.masks && input.masks.length > 0 ? JSON.stringify(input.masks) : null,
     state: 'new',
   } as never);
@@ -133,6 +148,9 @@ export const cardPatch = z.object({
   nodeId: id.nullable().optional(),
   suspended: z.boolean().optional(),
   masks: masksInput.nullable().optional(),
+  /** A new box on the page (the picture was taken again), with its page. */
+  sourceRect: z.object({ x: unit, y: unit, w: unit, h: unit }).nullable().optional(),
+  sourcePage: z.number().int().min(1).max(100_000).optional(),
 });
 
 export function updateCard(app: AtlasApp, cardId: string, raw: unknown): Result<CardView, AtlasError> {
@@ -150,6 +168,8 @@ export function updateCard(app: AtlasApp, cardId: string, raw: unknown): Result<
   if (p.courseId !== undefined) patch.course_id = p.courseId && app.store.repo('course').findById(p.courseId) ? p.courseId : null;
   if (p.nodeId !== undefined) patch.node_id = p.nodeId && app.store.repo('kg_node').findById(p.nodeId) ? p.nodeId : null;
   if (p.masks !== undefined) patch.masks_json = p.masks && p.masks.length > 0 ? JSON.stringify(p.masks) : null;
+  if (p.sourceRect !== undefined) patch.source_rect_json = p.sourceRect ? JSON.stringify(p.sourceRect) : null;
+  if (p.sourcePage !== undefined && row.source_document_id) patch.source_page = p.sourcePage;
   if (p.suspended === true) patch.state = 'suspended';
   if (p.suspended === false && String(row.state) === 'suspended') patch.state = num(row.reps) > 0 ? 'review' : 'new';
   const updated = app.store.repo('card').update(studentContext(app.now), cardId, patch as never);
@@ -196,6 +216,7 @@ function toView(app: AtlasApp, row: CardRow): CardView {
     intervalDays: Number(row.interval_days) || 0,
     createdAt: String(row.created_at),
     masks: masksOf(row.masks_json),
+    sourceRect: rectOf(row.source_rect_json),
     preview: previewCard(state, app.now, examContext(app, row.course_id ? String(row.course_id) : null)),
   };
 }
@@ -203,6 +224,30 @@ function toView(app: AtlasApp, row: CardRow): CardView {
 export function cardView(app: AtlasApp, cardId: string): CardView | null {
   const row = app.store.db.get<CardRow>(`${VIEW_SQL} AND c.id = ?`, [cardId]);
   return row ? toView(app, row) : null;
+}
+
+export interface CardMark {
+  readonly cardId: string;
+  readonly page: number;
+  readonly rect: CardMask;
+  readonly front: string;
+  readonly origin: CardOrigin;
+}
+
+/** The boxes on a document's pages that are already cards: the reader marks them. */
+export function cardMarks(app: AtlasApp, documentId: string): CardMark[] {
+  const rows = app.store.db.all<{ id: string; source_page: number; source_rect_json: string; front: string; origin: string }>(
+    `SELECT id, source_page, source_rect_json, front, origin FROM card
+      WHERE deleted_at IS NULL AND source_document_id = ? AND source_page IS NOT NULL AND source_rect_json IS NOT NULL
+      LIMIT 5000`,
+    [documentId],
+  );
+  const out: CardMark[] = [];
+  for (const r of rows) {
+    const rect = rectOf(r.source_rect_json);
+    if (rect) out.push({ cardId: String(r.id), page: num(r.source_page), rect, front: String(r.front).slice(0, 300), origin: String(r.origin) as CardOrigin });
+  }
+  return out;
 }
 
 export const listCardsQuery = z.object({

@@ -14,6 +14,8 @@ import type { AtlasError } from '@atlas/contracts';
 import {
   AtlasApp,
   cardDecks,
+  cardMarks,
+  cardView,
   cardStats,
   undoReview,
   harvestView,
@@ -113,6 +115,18 @@ export function registerCardRoutes(server: FastifyInstance, app: AtlasApp, send:
 
   // --- the desk's own: the list, a change, a removal -------------------------------------------
   server.get('/api/cards', async (request) => ({ cards: listCards(app, request.query) }));
+  server.get('/api/cards/:id', async (request, reply) => {
+    const params = idParam.safeParse(request.params);
+    if (!params.success) return invalid(reply, 'invalid id');
+    const card = cardView(app, params.data.id);
+    return card ? card : reply.code(404).send({ error: 'not_found', message: 'no such card' });
+  });
+  /** Where a document's pages already became cards. */
+  server.get('/api/documents/:id/card-marks', async (request, reply) => {
+    const params = idParam.safeParse(request.params);
+    if (!params.success) return invalid(reply, 'invalid id');
+    return { marks: cardMarks(app, params.data.id) };
+  });
   server.post('/api/cards/:id', async (request, reply) => {
     const params = idParam.safeParse(request.params);
     if (!params.success) return invalid(reply, 'invalid id');

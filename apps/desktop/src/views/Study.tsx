@@ -20,7 +20,7 @@ import { Card, Bar, Pill, Empty, pct } from '../ui.tsx';
 import { Reader, type Rect } from '../reader.tsx';
 import { RichEditor } from '../rich-editor.tsx';
 import { CardEditor } from '../card-editor.tsx';
-import type { CardDraft } from '../api.ts';
+import type { CardDraft, CardRow } from '../api.ts';
 import { PdfPage, renderPagePng } from '../pdf.tsx';
 import { StudyMaterials } from './StudyMaterials.tsx';
 import { FocusMusicCard } from './FocusMusic.tsx';
@@ -464,6 +464,8 @@ function ReadingRoom({
   const [clipRequest, setClipRequest] = useState(0);
   /** A flashcard being made from the page or the note: its back, and where it came from. */
   const [cardDraft, setCardDraft] = useState<CardDraft | null>(null);
+  const [markedCard, setMarkedCard] = useState<CardRow | null>(null);
+  const [marksVersion, setMarksVersion] = useState(0);
   const sentPages = useRef(new Set<string>());
   // Full screen: the page alone, the side panel opening over half the screen from the right.
   const [full, setFull] = useState(false);
@@ -649,7 +651,22 @@ function ReadingRoom({
         <CardEditor
           draft={cardDraft}
           onClose={() => setCardDraft(null)}
-          onSaved={() => notify('Card added — it is in Cards, under this topic.')}
+          onSaved={() => {
+            setMarksVersion((n) => n + 1);
+            notify('Card added — it is in Cards, under this topic.');
+          }}
+          notify={notify}
+        />
+      )}
+      {markedCard && (
+        <CardEditor
+          editing={markedCard}
+          onClose={() => setMarkedCard(null)}
+          onSaved={() => setMarksVersion((n) => n + 1)}
+          onDeleted={() => {
+            setMarkedCard(null);
+            setMarksVersion((n) => n + 1);
+          }}
           notify={notify}
         />
       )}
@@ -791,6 +808,8 @@ function ReadingRoom({
             }}
             onQuote={(quote) => void appendToNote(`> ${quote}\n>\n> — p. ${page}`, { pageNo: page, kind: 'quote', quote })}
             clipRequest={clipRequest}
+            marksVersion={marksVersion}
+            onEditCard={(cardId) => void api.card(cardId).then(setMarkedCard).catch(() => notify('That card could not be opened.', true))}
             onCard={(made) =>
               setCardDraft({
                 back: made.kind === 'clip' ? `![clip](${api.clipUrl(made.mediaAssetId)})` : made.text,
@@ -799,6 +818,8 @@ function ReadingRoom({
                 nodeId: session.nodeId,
                 sourceDocumentId: made.documentId,
                 sourcePage: made.page,
+                sourceRect: made.kind === 'clip' ? made.rect : null,
+                ...(made.kind === 'clip' && made.text ? { backText: made.text } : {}),
               })
             }
             onPageSeen={(pageNo) => {

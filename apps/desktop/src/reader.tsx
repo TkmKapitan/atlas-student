@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type DocumentRow, type NoteRow } from './api.ts';
+import { api, type CardMark, type CardMask, type DocumentRow, type NoteRow } from './api.ts';
 import { Card, Pill, Empty } from './ui.tsx';
-import { PdfPage, findInDocument, pageAspect, scrollParent, type LinkTarget } from './pdf.tsx';
+import { PdfPage, cropPagePng, findCardSpots, findInDocument, pageAspect, samePlace, scrollParent, type CardSpot, type LinkTarget } from './pdf.tsx';
 
 /**
  * The page reader.
@@ -141,6 +141,8 @@ function ScrollPage({
   slotRef,
   onLink,
   onLayout,
+  marks,
+  onMark,
 }: {
   reading: DocumentRow;
   pageNo: number;
@@ -155,6 +157,8 @@ function ScrollPage({
   slotRef: (el: HTMLDivElement | null) => void;
   onLink: (target: LinkTarget) => void;
   onLayout: () => void;
+  marks: readonly CardMark[];
+  onMark: (cardId: string, at: { x: number; y: number }) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
@@ -176,7 +180,7 @@ function ScrollPage({
       {near && (
         <Surface clipping={clipping} source={() => canvasRef.current ?? imageRef.current} onFinish={onFinish} className="page-surface">
           {isPdf ? (
-            <PdfPage documentId={reading.id} pageNo={pageNo} canvasRef={canvasRef} onError={onPdfError} zoom={zoom} highlight={highlight} onLink={onLink} onLayout={layout} />
+            <PdfPage documentId={reading.id} pageNo={pageNo} canvasRef={canvasRef} onError={onPdfError} zoom={zoom} highlight={highlight} onLink={onLink} onLayout={layout} marks={marks} onMark={onMark} />
           ) : (
             <img ref={imageRef} src={api.pageImageUrl(reading.id, pageNo)} alt={`Page ${pageNo}`} draggable={false} style={{ width: `${zoom * 100}%`, maxWidth: 'none' }} />
           )}
@@ -184,6 +188,25 @@ function ScrollPage({
       )}
       <span className="page-slot-no">{pageNo}</span>
     </div>
+  );
+}
+
+/** What a mark offers: its card's question, opening the card, taking its picture again. */
+function MarkMenu({ menu, onEdit, onReclip, onClose }: { menu: { mark: CardMark; x: number; y: number }; onEdit: (() => void) | null; onReclip: () => void; onClose: () => void }) {
+  return createPortal(
+    <>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 109 }} onClick={onClose} />
+      <div className="mark-menu" style={{ left: Math.max(8, menu.x), top: Math.max(8, menu.y) }} role="dialog" aria-label="Card on this page">
+        <div className="small muted">A card was made here</div>
+        <div className="front">{menu.mark.front}</div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {onEdit && <button className="btn small primary" onClick={onEdit}>Open the card</button>}
+          <button className="btn small" title="Drag a new box on the page: it becomes the card's picture" onClick={onReclip}>New picture</button>
+          <button className="btn small ghost" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </>,
+    document.body,
   );
 }
 
@@ -254,6 +277,8 @@ export function Reader({
   onPageSeen,
   continuation,
   onCard,
+  marksVersion = 0,
+  onEditCard,
 }: {
   documents: DocumentRow[];
   reading: DocumentRow | null;
@@ -289,7 +314,11 @@ export function Reader({
    * A flashcard from the page: the selected words, or — with nothing selected — the next box
    * dragged on the page, as a picture. Absent: no card button.
    */
-  onCard?: ((made: { kind: 'quote'; text: string; page: number; documentId: string } | { kind: 'clip'; mediaAssetId: string; page: number; documentId: string }) => void) | undefined;
+  onCard?: ((made: { kind: 'quote'; text: string; page: number; documentId: string } | { kind: 'clip'; mediaAssetId: string; page: number; documentId: string; rect: CardMask; text?: string }) => void) | undefined;
+  /** Changed when a card was saved or removed elsewhere, so the marks on the pages are read again. */
+  marksVersion?: number;
+  /** A mark was asked to open its card. Absent: the marks offer only a new picture. */
+  onEditCard?: ((cardId: string) => void) | undefined;
 }) {
   const [zoom, setZoomState] = useState(() => remembered<number>('atlas.reader.zoom', 1, (v) => Number(v) >= 0.25 && Number(v) <= 5));
   const setZoom = (next: number) => {
@@ -307,6 +336,115 @@ export function Reader({
   const [armed, setArmed] = useState(false);
   /** The box being dragged is for a card, not for the note. */
   const [forCard, setForCard] = useState(false);
+  /**
+   * The places on this document's pages that are already cards, drawn as marks: seen as done, not
+   * turned into a second card, and opened with a click. Only where cards are made from the reader.
+   */
+  const [marks, setMarks] = useState<CardMark[]>([]);
+  const [marksRead, setMarksRead] = useState(0);
+  const [markMenu, setMarkMenu] = useState<{ mark: CardMark; x: number; y: number } | null>(null);
+  /** The card whose picture the next box replaces. */
+  const [reclipFor, setReclipFor] = useState<string | null>(null);
+  /**
+   * Card spots: the definitions, theorems and the like on the pages being read that have no card
+   * yet — found from the page's own text and where it sits, so the card is a picture of the book
+   * exactly as it prints it. Also the answer to "which cards am I missing here?".
+   */
+  const [spots, setSpots] = useState<{ pages: string; list: CardSpot[] } | null>(null);
+  const [spotBusy, setSpotBusy] = useState<string | null>(null);
+  const readingId = reading?.id ?? null;
+  useEffect(() => {
+    if (!readingId || !onCard) {
+      setMarks([]);
+      return;
+    }
+    let live = true;
+    void api.cardMarks(readingId).then((m) => live && setMarks(m)).catch(() => live && setMarks([]));
+    return () => {
+      live = false;
+    };
+    // onCard's identity changes every render; whether it is given is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readingId, marksVersion, marksRead, onCard !== undefined]);
+  const spotPages = (): number[] => {
+    const total = reading?.pageCount ?? 0;
+    const from = range ? range.first : Math.max(1, page - 2);
+    const to = range ? Math.min(range.last, range.first + 59) : Math.min(total, page + 8);
+    return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+  };
+  const scanSpots = async () => {
+    if (!reading) return;
+    const pageList = spotPages();
+    setSpotBusy('Looking through the pages…');
+    try {
+      const found = await findCardSpots(reading.id, pageList);
+      const fresh = found.filter((s) => !marks.some((m) => m.page === s.page && samePlace(m.rect, s.rect)));
+      setSpots({ pages: pageList.length > 0 ? `pp. ${pageList[0]}–${pageList[pageList.length - 1]}` : '', list: fresh });
+    } catch (e) {
+      fail(e);
+    } finally {
+      setSpotBusy(null);
+    }
+  };
+  /** One spot as a picture, uploaded: what a card's back is made of. */
+  const spotPicture = async (spot: CardSpot) => {
+    if (!reading) return null;
+    const cut = await cropPagePng(reading.id, spot.page, spot.rect);
+    if (!cut) return null;
+    return api.uploadClip(cut.png, { width: cut.width, height: cut.height });
+  };
+  /** One spot into the card editor, its question suggested from its words. */
+  const spotToEditor = async (spot: CardSpot) => {
+    if (!reading || !onCard) return;
+    try {
+      const stored = await spotPicture(spot);
+      if (!stored) throw new Error('the page could not be drawn');
+      onCard({ kind: 'clip', mediaAssetId: stored.mediaAssetId, page: spot.page, documentId: reading.id, rect: spot.rect, text: spot.text });
+      setSpots((s) => (s ? { ...s, list: s.list.filter((x) => x !== spot) } : s));
+    } catch (e) {
+      fail(e);
+    }
+  };
+  /** Every spot made into a card without stopping: picture, a suggested question, saved. */
+  const spotsToCards = async () => {
+    if (!reading || !spots) return;
+    let made = 0;
+    const left: CardSpot[] = [];
+    for (const [i, spot] of spots.list.entries()) {
+      setSpotBusy(`Making card ${i + 1} of ${spots.list.length}…`);
+      try {
+        const stored = await spotPicture(spot);
+        if (!stored) throw new Error('the page could not be drawn');
+        const back = `![clip](${api.clipUrl(stored.mediaAssetId)})`;
+        const draft = { back, backText: spot.text, origin: 'clip' as const, courseId: reading.courseId, sourceDocumentId: reading.id, sourcePage: spot.page };
+        const front = await api
+          .suggestFront(draft)
+          .then((s) => s.front.trim())
+          .catch(() => '');
+        await api.createCard({ ...draft, front: front || `State ${spot.name}.`, sourceRect: spot.rect });
+        made += 1;
+      } catch {
+        left.push(spot);
+      }
+    }
+    setSpotBusy(null);
+    setSpots((s) => (s ? { ...s, list: left } : s));
+    setMarksRead((n) => n + 1);
+    notify(left.length === 0 ? `${made} card${made === 1 ? '' : 's'} made — they are in Cards as new cards.` : `${made} made; ${left.length} could not be (they stay in the list).`, left.length > 0);
+  };
+  const openMark = useCallback(
+    (cardId: string, at: { x: number; y: number }) => {
+      const mark = marks.find((m) => m.cardId === cardId);
+      if (mark) setMarkMenu({ mark, x: Math.min(at.x, window.innerWidth - 340), y: Math.min(at.y + 8, window.innerHeight - 160) });
+    },
+    [marks],
+  );
+  useEffect(() => {
+    if (!markMenu) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setMarkMenu(null);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [markMenu]);
   const clipping = held || armed;
   const [pageInput, setPageInput] = useState(String(page));
   const [query, setQuery] = useState('');
@@ -327,6 +465,7 @@ export function Reader({
       if (e.key === 'Escape') {
         setArmed(false);
         setForCard(false);
+        setReclipFor(null);
       }
     };
     window.addEventListener('keydown', cancel);
@@ -778,9 +917,27 @@ export function Reader({
         if (!blob) throw new Error('the clip could not be encoded');
 
         const stored = await api.uploadClip(blob, { width: canvas.width, height: canvas.height });
-        if (forCard && onCard && reading) {
+        // Where the box is on the page, as fractions of it: what the card's mark is drawn from.
+        const frac = (v: number) => Math.min(1, Math.max(0, v));
+        const box: CardMask = {
+          x: frac(rect.x / source.clientWidth),
+          y: frac(rect.y / source.clientHeight),
+          w: frac(rect.width / source.clientWidth),
+          h: frac(rect.height / source.clientHeight),
+        };
+        if (reclipFor) {
+          const target = reclipFor;
+          setReclipFor(null);
+          const card = await api.card(target);
+          const picture = `![clip](${api.clipUrl(stored.mediaAssetId)})`;
+          const first = /!\[[^\]\n]*\]\([^)\s]+\)/;
+          const back = first.test(card.back) ? card.back.replace(first, picture) : `${picture}\n\n${card.back}`;
+          await api.updateCard(target, { back, sourceRect: box, sourcePage: page, masks: null });
+          setMarksRead((n) => n + 1);
+          notify('The card has its new picture. Its covered parts were cleared: cover them again in Cards if you want them.');
+        } else if (forCard && onCard && reading) {
           setForCard(false);
-          onCard({ kind: 'clip', mediaAssetId: stored.mediaAssetId, page, documentId: reading.id });
+          onCard({ kind: 'clip', mediaAssetId: stored.mediaAssetId, page, documentId: reading.id, rect: box });
         } else {
           onClip(stored.mediaAssetId, rect);
         }
@@ -788,7 +945,7 @@ export function Reader({
         fail(e);
       }
     },
-    [fail, forCard, onCard, onClip, page, reading],
+    [fail, forCard, onCard, onClip, page, reading, reclipFor, notify],
   );
 
   const sendSelection = useCallback(() => {
@@ -829,6 +986,59 @@ export function Reader({
     <div className="reader" ref={readerRef}>
       {trail.length > 0 && (
         <BackChip anchor={viewAnchor} page={trail[trail.length - 1]!.page} onBack={back} onClose={() => setTrail([])} />
+      )}
+      {(spots || spotBusy) && (
+        <div className="card spot-panel" style={{ marginBottom: 8 }}>
+          {spotBusy ? (
+            <div className="small muted">{spotBusy}</div>
+          ) : spots && spots.list.length === 0 ? (
+            <div className="row small" style={{ gap: 8 }}>
+              <span>Nothing on {spots.pages} looks like a definition or theorem without a card. (A scanned page has no text to look in: clip those by hand.)</span>
+              <div className="spacer" />
+              <button className="btn small ghost" onClick={() => setSpots(null)}>Close</button>
+            </div>
+          ) : spots ? (
+            <>
+              <div className="row small" style={{ gap: 8, marginBottom: 6 }}>
+                <strong>{spots.list.length} place{spots.list.length === 1 ? '' : 's'} on {spots.pages} with no card yet</strong>
+                <div className="spacer" />
+                <button className="btn small primary" title="A picture of each, a question written for it, saved as new cards" onClick={() => void spotsToCards()}>Make all {spots.list.length}</button>
+                <button className="btn small ghost" onClick={() => setSpots(null)}>Close</button>
+              </div>
+              <div className="list">
+                {spots.list.map((spot) => (
+                  <div key={`${spot.page}-${spot.rect.y}`} className="list-row small">
+                    <span className="muted mono">p. {spot.page}</span>
+                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{spot.label}</span>
+                    <div className="spacer" />
+                    <button className="btn small ghost" onClick={() => go(spot.page)}>Show</button>
+                    <button className="btn small" onClick={() => void spotToEditor(spot)}>Make card…</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
+      {markMenu && (
+        <MarkMenu
+          menu={markMenu}
+          onEdit={
+            onEditCard
+              ? () => {
+                  setMarkMenu(null);
+                  onEditCard(markMenu.mark.cardId);
+                }
+              : null
+          }
+          onReclip={() => {
+            setReclipFor(markMenu.mark.cardId);
+            setForCard(false);
+            setArmed(true);
+            setMarkMenu(null);
+          }}
+          onClose={() => setMarkMenu(null)}
+        />
       )}
       <div className="row" style={{ marginBottom: 8 }}>
         <button className="btn small" onClick={() => setReading(null)}>Library</button>
@@ -887,8 +1097,18 @@ export function Reader({
             ＋ Card
           </button>
         )}
+        {onCard && isPdf && (
+          <button
+            className={`btn small${spots ? ' primary' : ''}`}
+            title="Definitions, theorems and the like on these pages that have no card yet"
+            disabled={spotBusy !== null}
+            onClick={() => (spots ? setSpots(null) : void scanSpots())}
+          >
+            ▣ Card spots
+          </button>
+        )}
         <span style={{ marginLeft: 6 }}>
-          {armed ? (forCard ? 'drag a box around what the card should show (Esc to cancel)' : 'drag a box on the page (Esc to cancel)') : <>or hold <kbd>C</kbd> and drag</>}
+          {armed ? (reclipFor ? 'drag the new box for the card (Esc to cancel)' : forCard ? 'drag a box around what the card should show (Esc to cancel)' : 'drag a box on the page (Esc to cancel)') : <>or hold <kbd>C</kbd> and drag</>}
         </span>
         {clipping && <Pill tone="ok">clipping</Pill>}
         <div className="spacer" />
@@ -930,7 +1150,7 @@ export function Reader({
         <div ref={viewRef}>
           <Surface clipping={clipping} source={() => canvasRef.current ?? imageRef.current} onFinish={(s, r) => void finishClip(s, r)} className="page-canvas">
             {isPdf ? (
-              <PdfPage documentId={reading.id} pageNo={page} canvasRef={canvasRef} onError={onPdfError} zoom={zoom} highlight={found} onLink={followLink} onLayout={onPageLayout} />
+              <PdfPage documentId={reading.id} pageNo={page} canvasRef={canvasRef} onError={onPdfError} zoom={zoom} highlight={found} onLink={followLink} onLayout={onPageLayout} marks={marks.filter((m) => m.page === page)} onMark={openMark} />
             ) : (
               <img
                 ref={imageRef}
@@ -965,6 +1185,8 @@ export function Reader({
               onPdfError={onPdfError}
               onLink={followLink}
               onLayout={onPageLayout}
+              marks={marks.filter((m) => m.page === n)}
+              onMark={openMark}
               slotRef={(el) => {
                 if (el) slots.current.set(n, el);
                 else slots.current.delete(n);

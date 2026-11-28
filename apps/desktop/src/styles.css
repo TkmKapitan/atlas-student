@@ -528,6 +528,14 @@ button.list-row { width: 100%; font: inherit; color: inherit; }
 .pdf-link { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 2px; }
 .pdf-link:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .page-canvas.clipping .pdf-link-layer, .page-surface.clipping .pdf-link-layer { display: none; }
+/* Places on the page that are already cards: a faint frame, a tag in the corner. */
+.pdf-mark-layer { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; line-height: 1; }
+.pdf-mark { position: absolute; pointer-events: auto; cursor: pointer; padding: 0; background: color-mix(in srgb, var(--accent) 6%, transparent); border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 4px; }
+.pdf-mark:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); border-style: solid; }
+.pdf-mark-tag { position: absolute; right: -1px; top: -1px; font-size: 11px; padding: 1px 4px; border-radius: 0 3px 0 4px; background: var(--accent); color: #fff; }
+.page-canvas.clipping .pdf-mark-layer, .page-surface.clipping .pdf-mark-layer { display: none; }
+.mark-menu { position: fixed; z-index: 110; min-width: 220px; max-width: 320px; padding: 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line-strong); box-shadow: var(--shadow); display: grid; gap: 6px; }
+.mark-menu .front { font-size: 13px; color: var(--text); line-height: 1.4; }
 
 /* The way back after a link: floats over the page's bottom right corner; × dismisses it. */
 .back-chip {
