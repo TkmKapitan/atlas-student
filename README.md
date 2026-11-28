@@ -42,7 +42,8 @@ universities and cities can be added.
 **Students:** installers will be on the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
 page — a Windows setup program (recommended) and a portable zip, neither of which needs Node or a
 terminal — together with the Android app. Neither is code-signed yet, so Windows SmartScreen will
-ask once whether to run it. Setup takes four screens: language, department, courses, AI.
+ask once whether to run it. Unzip the portable copy inside your own user folder (Documents, for
+example), not straight onto C:\ or a second drive, where other accounts on the computer could change it. Setup takes four screens: language, department, courses, AI.
 
 **Developers:**
 

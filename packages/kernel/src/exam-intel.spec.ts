@@ -93,3 +93,17 @@ describe('homework lines that are only references', () => {
     expect(isStatement('every bounded monotone sequence of real numbers converges')).toBe(true);
   });
 });
+
+describe('pass 7: lines built to make the cleaner backtrack', () => {
+  it('reads a page of dot leaders and bracket runs at once', () => {
+    const lines = [
+      `hw a${'-'.repeat(4790)}b`,
+      `hw a${')'.repeat(4796)}`,
+      `Midterm ${'.'.repeat(4000)} 30%`,
+    ];
+    const text = Array.from({ length: 30 }, (_, i) => lines[i % 3]).join('\n');
+    const t = performance.now();
+    findExamIntel(text);
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
+});

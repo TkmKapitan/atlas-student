@@ -136,6 +136,10 @@ await esbuild.build({
   logLevel: 'warning',
 });
 
+// The core's own package.json: Node looks for one when a package refers to itself, and without
+// one here the search would go on into the folders above the install.
+writeFileSync(join(RES, 'core', 'package.json'), JSON.stringify({ name: 'atlas-core', private: true, type: 'module' }, null, 2));
+
 // --- 3. what cannot be bundled ----------------------------------------------------
 
 step('Copying the database engine and pdf.js');

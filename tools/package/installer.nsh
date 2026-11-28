@@ -10,6 +10,16 @@
   Pop $0
 !macroend
 
+; Installed anywhere but the user's own folder (a folder straight on C:\, a second drive), it would inherit
+; "every signed-in account may change this" from the drive — and another account could change the
+; core the student runs. So the folder is the student's, SYSTEM's and the administrators', only.
+!macro customInstall
+  ReadEnvStr $1 USERDOMAIN
+  ReadEnvStr $2 USERNAME
+  nsExec::Exec '"$SYSDIR\icacls.exe" "$INSTDIR" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F "$1\$2":(OI)(CI)F'
+  Pop $0
+!macroend
+
 !macro customUnInit
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM atlas-core.exe'
   Pop $0

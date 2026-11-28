@@ -197,7 +197,9 @@ function startFailure() {
   try {
     const text = readFileSync(coreLog(), 'utf8');
     const at = text.lastIndexOf('could not start');
-    const tail = (at >= 0 ? text.slice(at + 'could not start'.length) : text.slice(-600)).trim();
+    // No such line: the core did not refuse to start (it hung, or lost its port) — nothing to say.
+    if (at < 0) return '';
+    const tail = text.slice(at + 'could not start'.length).trim();
     // The core's message is written for a terminal: the sentences that say what happened stay,
     // the ones that name commands to run (there is no terminal here) and long folder lists go.
     return tail
@@ -249,7 +251,7 @@ async function offerRestore() {
   if (!newest || typeof newest.path !== 'string') return false;
   // Only when what the core said is about its data: a core that hung or lost its port is not a
   // broken database, and offering to replace one would be the wrong advice.
-  if (!/data|database|missing|corrupt|backup|schema|migration/i.test(reason)) return false;
+  if (!reason || !/data|database|missing|corrupt|backup|schema|migration/i.test(reason)) return false;
 
   const when = String(newest.createdAt ?? '').replace('T', ' ').slice(0, 16);
   const choice = await dialog.showMessageBox({
@@ -273,6 +275,35 @@ async function offerRestore() {
     return false;
   }
   return true;
+}
+
+// --- a copy in a folder others can change -------------------------------------------
+
+/**
+ * Whether anyone besides this account, SYSTEM and the administrators may change the installed
+ * files. The installer locks its folder; an unzipped copy straight on C:\ or on a second drive inherits
+ * "every signed-in account may change this" — and then another account could change the core this
+ * student runs. Read by SID, so it holds on a Windows in any language.
+ *
+ * @param {string} dir
+ */
+function othersCanChange(dir) {
+  if (process.platform !== 'win32') return false;
+  const script =
+    "$a = Get-Acl -LiteralPath $env:ATLAS_ACL_DIR; $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; " +
+    "$a.Access | Where-Object { $_.AccessControlType -eq 'Allow' -and ($_.FileSystemRights -band 0x116) } | " +
+    "ForEach-Object { try { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { 'unknown' } } | " +
+    "Where-Object { $_ -ne $me -and $_ -ne 'S-1-5-18' -and $_ -ne 'S-1-5-32-544' -and $_ -ne 'S-1-3-0' }";
+  try {
+    const out = execFileSync(
+      join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      { encoding: 'utf8', windowsHide: true, timeout: 15_000, env: { ...process.env, ATLAS_ACL_DIR: dir } },
+    );
+    return out.trim().length > 0;
+  } catch {
+    return false;
+  }
 }
 
 // --- where the window was last time ----------------------------------------------
@@ -476,6 +507,26 @@ if (!app.requestSingleInstanceLock()) {
     // notifications (a break's end); camera, microphone, location and the rest are refused.
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(permission === 'notifications'));
     session.defaultSession.setPermissionCheckHandler((_contents, permission) => permission === 'notifications');
+
+    if (INSTALLED && othersCanChange(process.resourcesPath)) {
+      const choice = await dialog.showMessageBox({
+        type: 'warning',
+        title: 'ATLAS',
+        message: 'Other accounts on this computer can change this copy of ATLAS.',
+        detail:
+          `It is in ${dirname(process.resourcesPath)}, a folder every signed-in account may change — so another ` +
+          'account could change the program that opens your data. Install ATLAS with Setup, or move this folder ' +
+          'into your own user folder (for example Documents), and open it from there.',
+        buttons: ['Quit', 'Open it anyway'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      if (choice.response === 0) {
+        app.quit();
+        return;
+      }
+    }
 
     while ((await coreState()) === 'foreign') {
       const choice = await dialog.showMessageBox({

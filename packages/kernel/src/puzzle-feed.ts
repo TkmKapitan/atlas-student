@@ -261,7 +261,9 @@ export function parseAtcoderTask(html: string): ContestTask | null {
   const english = html.slice(start);
   const sections = new Map<string, string>();
   let seen = 0;
-  for (const m of english.matchAll(/<h3>([^<]{1,60})<\/h3>([\s\S]*?)<\/section>/g)) {
+  // Only as far as the last </section>: an <h3> after it can never close, and would be retried.
+  const lastSection = english.lastIndexOf('</section>');
+  for (const m of (lastSection === -1 ? '' : english.slice(0, lastSection + 10)).matchAll(/<h3>([^<]{1,60})<\/h3>([\s\S]*?)<\/section>/g)) {
     // A task page has a dozen sections; a page with thousands of them is not one.
     if (++seen > 40) break;
     const name = m[1]!.trim();

@@ -278,3 +278,24 @@ describe('lines built to make the block parser backtrack', () => {
     expect(parseMarkdown('```ts\ncode\n```')[0]).toMatchObject({ kind: 'code' });
   });
 });
+
+describe('pass 7: separators and unclosed inline markup', () => {
+  it('reads a line ended by U+2028 and thousands of unclosed openings at once', () => {
+    const cases = [
+      `# ${' '.repeat(16_000)}${'a'.repeat(16_000)} `,
+      `- ${' '.repeat(16_000)}${'a'.repeat(16_000)} x`,
+      '![' .repeat(40_000),
+      'a['.repeat(40_000),
+      '{red}'.repeat(40_000),
+      '`'.repeat(30_000),
+      '**a'.repeat(30_000),
+    ];
+    for (const text of cases) {
+      const t = performance.now();
+      parseMarkdown(text);
+      expect(performance.now() - t, text.slice(0, 8)).toBeLessThan(1500);
+    }
+    expect(parseMarkdown('one two').length).toBeGreaterThan(0);
+    expect(parseInline('**bold** and *em*').map((n) => n.kind)).toEqual(['strong', 'text', 'em']);
+  });
+});

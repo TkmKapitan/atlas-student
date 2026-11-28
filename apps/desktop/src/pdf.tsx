@@ -177,9 +177,13 @@ export async function findCardSpots(documentId: string, pages: readonly number[]
     // Lines: bits whose middles are within half a line of each other.
     bits.sort((a, b) => a.top - b.top || a.x0 - b.x0);
     const lines: { text: string; x0: number; x1: number; top: number; bottom: number }[] = [];
+    // Lines kept by the height of their middle, two units to a bucket: a piece looks in its own
+    // bucket and the two beside it, not through every line of the page.
+    const buckets = new Map<number, (typeof lines)[number][]>();
+    const near = (mid: number) => [-1, 0, 1].flatMap((d) => buckets.get(Math.round(mid / 2) + d) ?? []);
     for (const bit of bits) {
       const mid = (bit.top + bit.bottom) / 2;
-      const line = lines.find((l) => Math.abs((l.top + l.bottom) / 2 - mid) < (l.bottom - l.top) * 0.5);
+      const line = near(mid).find((l) => Math.abs((l.top + l.bottom) / 2 - mid) < (l.bottom - l.top) * 0.5);
       if (line) {
         line.text += (bit.x0 > line.x1 + 1 ? ' ' : '') + bit.str;
         line.x0 = Math.min(line.x0, bit.x0);
@@ -187,14 +191,18 @@ export async function findCardSpots(documentId: string, pages: readonly number[]
         line.top = Math.min(line.top, bit.top);
         line.bottom = Math.max(line.bottom, bit.bottom);
       } else {
-        lines.push({ text: bit.str, x0: bit.x0, x1: bit.x1, top: bit.top, bottom: bit.bottom });
+        const made = { text: bit.str, x0: bit.x0, x1: bit.x1, top: bit.top, bottom: bit.bottom };
+        lines.push(made);
+        const key = Math.round(mid / 2);
+        buckets.set(key, [...(buckets.get(key) ?? []), made]);
       }
     }
     lines.sort((a, b) => a.top - b.top);
     const gaps = lines.slice(1).map((l, i) => l.top - lines[i]!.top).filter((g) => g > 0).sort((a, b) => a - b);
     const usual = gaps[Math.floor(gaps.length / 2)] ?? 14;
 
-    for (let i = 0; i < lines.length; i++) {
+    let onThisPage = 0;
+    for (let i = 0; i < lines.length && onThisPage < 30; i++) {
       const start = SPOT_START.exec(lines[i]!.text);
       if (!start) continue;
       let end = i;
@@ -219,6 +227,7 @@ export async function findCardSpots(documentId: string, pages: readonly number[]
         name: start[0].trim().replace(/[.:]$/, ''),
         text: block.map((l) => l.text.trim()).join('\n').slice(0, 4000),
       });
+      onThisPage += 1;
       i = end;
     }
   }

@@ -705,7 +705,7 @@ async function fileAgainst(
   // What a handout or an announcement says about the exams, beyond its dates. Not a book: a book's
   // "important" is the author's, not the lecturer's.
   if (num(document.page_count, 0) <= MAX_INTEL_PAGES) {
-    const text = documentChunks(app.store, documentId).map((chunk) => chunk.text).join('\n');
+    const text = documentChunks(app.store, documentId).map((chunk) => chunk.text).join('\n').slice(0, ROUTING_CHARS);
     const found = gatherIntel(app, { courseId, text, documentId });
     const said = describeFound(found).trim();
     if (said.length > 0) followUp.push(said);

@@ -182,6 +182,11 @@ const STYLE_ATTR = '(?:(?:color|bg)=#[0-9a-fA-F]{6}|size=\\d{1,2}|note="[^"{}\\n
 interface Rule {
   readonly pattern: RegExp;
   readonly make: (match: RegExpExecArray, previous: string) => Inline | null;
+  /**
+   * What must appear somewhere after the opening for the rule to have any chance: without it, a
+   * text of ten thousand unclosed openings is read with ten thousand scans to its end.
+   */
+  readonly closer?: string;
 }
 
 /** True at a position where `_` or `#` may begin a token: start of text, space, or punctuation. */
@@ -197,7 +202,7 @@ const RULES: readonly Rule[] = [
 
   // Code spans before everything else: what is inside one is not markup. This is what stops a
   // note *about* Markdown from being mangled by the renderer displaying it.
-  { pattern: /(`+)([\s\S]*?)\1/y, make: (m) => ({ kind: 'code', text: (m[2] ?? '').trim() }) },
+  { pattern: /(`+)([\s\S]*?)\1/y, make: (m) => ({ kind: 'code', text: (m[2] ?? '').trim() }), closer: '`' },
 
   {
     pattern: /!\[([^\]\n]*)\]\(\s*([^)\s]+)(?:\s+"[^"\n]*")?\s*\)/y,
@@ -205,6 +210,7 @@ const RULES: readonly Rule[] = [
       const src = safeUrl(m[2] ?? '');
       return src === null ? null : { kind: 'image', src, alt: (m[1] ?? '').trim() };
     },
+    closer: '](',
   },
 
   {
@@ -214,6 +220,7 @@ const RULES: readonly Rule[] = [
       if (target.length === 0) return null;
       return { kind: 'wikiLink', target, label: (m[2] ?? target).trim() };
     },
+    closer: ']]',
   },
 
   {
@@ -224,24 +231,29 @@ const RULES: readonly Rule[] = [
       const label = (m[1] ?? '').trim();
       return { kind: 'link', href, label: label.length > 0 ? label : href };
     },
+    closer: '](',
   },
 
   {
     pattern: /\*\*\*([\s\S]+?)\*\*\*/y,
     make: (m) => ({ kind: 'strong', children: [{ kind: 'em', children: parseInline(m[1] ?? '') }] }),
+    closer: '***',
   },
   {
     pattern: /\*\*([\s\S]+?)\*\*/y,
     make: (m) => ({ kind: 'strong', children: parseInline(m[1] ?? '') }),
+    closer: '**',
   },
   {
     pattern: /__([\s\S]+?)__/y,
     make: (m, previous) =>
       atBoundary(previous) ? { kind: 'strong', children: parseInline(m[1] ?? '') } : null,
+    closer: '__',
   },
   {
     pattern: /\*([^\s*][\s\S]*?)\*/y,
     make: (m) => ({ kind: 'em', children: parseInline(m[1] ?? '') }),
+    closer: '*',
   },
   {
     // Underscores only at a word boundary. `snake_case_names` are not emphasis, and a student
@@ -249,22 +261,27 @@ const RULES: readonly Rule[] = [
     pattern: /_([^\s_][\s\S]*?)_(?![\p{L}\p{N}])/uy,
     make: (m, previous) =>
       atBoundary(previous) ? { kind: 'em', children: parseInline(m[1] ?? '') } : null,
+    closer: '_',
   },
   {
     pattern: /~~([\s\S]+?)~~/y,
     make: (m) => ({ kind: 'strike', children: parseInline(m[1] ?? '') }),
+    closer: '~~',
   },
   {
     pattern: /==([\s\S]+?)==/y,
     make: (m) => ({ kind: 'mark', children: parseInline(m[1] ?? '') }),
+    closer: '==',
   },
   {
     pattern: /\+\+([\s\S]+?)\+\+/y,
     make: (m) => ({ kind: 'underline', children: parseInline(m[1] ?? '') }),
+    closer: '++',
   },
   {
     pattern: /\{(red|orange|yellow|green|blue|purple|gray)\}([\s\S]+?)\{\/\}/y,
     make: (m) => ({ kind: 'color', color: m[1] as NoteColor, children: parseInline(m[2] ?? '') }),
+    closer: '{/}',
   },
   {
     pattern: new RegExp(`\\{(${STYLE_ATTR}(?: ${STYLE_ATTR})*)\\}([\\s\\S]+?)\\{\\/\\}`, 'y'),
@@ -278,6 +295,7 @@ const RULES: readonly Rule[] = [
       }
       return { kind: 'style', ...style, children: parseInline(m[2] ?? '') };
     },
+    closer: '{/}',
   },
 
   {
@@ -304,10 +322,28 @@ const RULES: readonly Rule[] = [
 /** Characters that can begin something other than plain text. Everything else is copied over. */
 const SPECIAL = /[\\`![*_~=#h+{]/;
 
+/**
+ * Past this, a paragraph is shown as it is written. A real paragraph of a student's note is a few
+ * hundred characters; one of twelve thousand is a paste, and reading markup out of it with rules
+ * that can backtrack is how a single note froze the application.
+ */
+const MAX_INLINE = 12_000;
+
 export function parseInline(source: string): Inline[] {
+  if (source.length > MAX_INLINE) return [{ kind: 'text', text: source }];
   const out: Inline[] = [];
   let text = '';
   let i = 0;
+  // Where each closer last appears: a rule whose closer is not ahead is not tried at all.
+  const lastClose = new Map<string, number>();
+  const closerAhead = (closer: string, at: number): boolean => {
+    let last = lastClose.get(closer);
+    if (last === undefined) {
+      last = source.lastIndexOf(closer);
+      lastClose.set(closer, last);
+    }
+    return last > at;
+  };
 
   const flush = (): void => {
     if (text.length > 0) {
@@ -328,6 +364,7 @@ export function parseInline(source: string): Inline[] {
     let next = i;
 
     for (const rule of RULES) {
+      if (rule.closer !== undefined && !closerAhead(rule.closer, i)) continue;
       rule.pattern.lastIndex = i;
       const m = rule.pattern.exec(source);
       if (!m) continue;
@@ -444,7 +481,8 @@ interface Counters {
 }
 
 export function parseMarkdown(source: string): Block[] {
-  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  // U+2028/U+2029 end a line too: left inside one, `.` stops at them and the line rules backtrack.
+  const lines = source.replace(/\r\n?|[\u2028\u2029]/g, '\n').split('\n');
   return parseLines(lines, { tasks: 0 });
 }
 
@@ -718,7 +756,8 @@ export function wordCount(source: string): number {
  * quiet loss that teaches a student not to trust the tool.
  */
 export function toggleTask(source: string, taskIndex: number, checked: boolean): string {
-  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  // U+2028/U+2029 end a line too: left inside one, `.` stops at them and the line rules backtrack.
+  const lines = source.replace(/\r\n?|[\u2028\u2029]/g, '\n').split('\n');
   let seen = 0;
 
   for (let i = 0; i < lines.length; i++) {

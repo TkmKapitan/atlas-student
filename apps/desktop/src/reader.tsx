@@ -353,7 +353,10 @@ export function Reader({
    */
   const [spots, setSpots] = useState<{ pages: string; list: CardSpot[] } | null>(null);
   const [spotBusy, setSpotBusy] = useState<string | null>(null);
+  /** "Make all" for more than a handful asks once more: each one is a page drawn and a model asked. */
+  const [confirmAll, setConfirmAll] = useState(false);
   const readingId = reading?.id ?? null;
+  useEffect(() => setReclipFor(null), [readingId]);
   useEffect(() => {
     if (!readingId || !onCard) {
       setMarks([]);
@@ -379,7 +382,8 @@ export function Reader({
     setSpotBusy('Looking through the pages…');
     try {
       const found = await findCardSpots(reading.id, pageList);
-      const fresh = found.filter((s) => !marks.some((m) => m.page === s.page && samePlace(m.rect, s.rect)));
+      const fresh = found.filter((s) => !marks.some((m) => m.page === s.page && samePlace(m.rect, s.rect))).slice(0, 300);
+      setConfirmAll(false);
       setSpots({ pages: pageList.length > 0 ? `pp. ${pageList[0]}–${pageList[pageList.length - 1]}` : '', list: fresh });
     } catch (e) {
       fail(e);
@@ -901,8 +905,10 @@ export function Reader({
    * pane and a rectangle in screen coordinates would clip the wrong part of a large scan.
    */
   const finishClip = useCallback(
-    async (source: Source, rect: Rect) => {
+    // `drawnOn`: the page the box was drawn on (in the long scroll, not necessarily `page`).
+    async (source: Source, rect: Rect, drawnOn?: number) => {
       setArmed(false);
+      const onPage = drawnOn ?? page;
       try {
         const natural = source instanceof HTMLCanvasElement ? source.width : source.naturalWidth;
         const scale = natural / source.clientWidth;
@@ -933,12 +939,12 @@ export function Reader({
           const picture = `![clip](${api.clipUrl(stored.mediaAssetId)})`;
           const first = /!\[[^\]\n]*\]\([^)\s]+\)/;
           const back = first.test(card.back) ? card.back.replace(first, picture) : `${picture}\n\n${card.back}`;
-          await api.updateCard(target, { back, sourceRect: box, sourcePage: page, masks: null });
+          await api.updateCard(target, { back, sourceRect: box, sourcePage: onPage, masks: null });
           setMarksRead((n) => n + 1);
           notify('The card has its new picture. Its covered parts were cleared: cover them again in Cards if you want them.');
         } else if (forCard && onCard && reading) {
           setForCard(false);
-          onCard({ kind: 'clip', mediaAssetId: stored.mediaAssetId, page, documentId: reading.id, rect: box });
+          onCard({ kind: 'clip', mediaAssetId: stored.mediaAssetId, page: onPage, documentId: reading.id, rect: box });
         } else {
           onClip(stored.mediaAssetId, rect);
         }
@@ -1003,7 +1009,19 @@ export function Reader({
               <div className="row small" style={{ gap: 8, marginBottom: 6 }}>
                 <strong>{spots.list.length} place{spots.list.length === 1 ? '' : 's'} on {spots.pages} with no card yet</strong>
                 <div className="spacer" />
-                <button className="btn small primary" title={t('reader.a_picture_of_each_a')} onClick={() => void spotsToCards()}>Make all {spots.list.length}</button>
+                <button
+                  className="btn small primary"
+                  title={t('reader.a_picture_of_each_a')}
+                  onClick={() => {
+                    if (spots.list.length > 25 && !confirmAll) {
+                      setConfirmAll(true);
+                      return;
+                    }
+                    void spotsToCards();
+                  }}
+                >
+                  {confirmAll ? `Sure? ${spots.list.length} cards, one model question each` : `Make all ${spots.list.length}`}
+                </button>
                 <button className="btn small ghost" onClick={() => setSpots(null)}>{t('reader.close')}</button>
               </div>
               <div className="list">
@@ -1182,7 +1200,7 @@ export function Reader({
               zoom={zoom}
               clipping={clipping}
               highlight={found}
-              onFinish={(s, r) => void finishClip(s, r)}
+              onFinish={(s, r) => void finishClip(s, r, n)}
               onPdfError={onPdfError}
               onLink={followLink}
               onLayout={onPageLayout}

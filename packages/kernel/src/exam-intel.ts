@@ -66,10 +66,23 @@ function clean(raw: string): string {
   let s = raw
     .replace(/\$+/g, '')
     .replace(/\s+/g, ' ')
-    .replace(/^[\s:;,.\-–—=>⟹⇒→!*()]+|[\s:;,.\-–—=>⟹⇒→*(]+$/g, '')
+    // The trailing run found from where it starts (lookbehind), not tried from every position in it.
+    .replace(/^[\s:;,.\-–—=>⟹⇒→!*()]+|(?<![\s:;,.\-–—=>⟹⇒→*(])[\s:;,.\-–—=>⟹⇒→*(]+$/g, '')
     .trim();
-  // A bracket opened before the marker was cut off: "(Q is a field …)." loses its "(".
-  while (s.endsWith(')') && (s.match(/\(/g) ?? []).length < (s.match(/\)/g) ?? []).length) s = s.slice(0, -1).replace(/[\s.]+$/, '');
+  // A bracket opened before the marker was cut off: "(Q is a field …)." loses its "(". Counted once.
+  let open = 0;
+  let close = 0;
+  for (const ch of s) {
+    if (ch === '(') open += 1;
+    else if (ch === ')') close += 1;
+  }
+  while (s.endsWith(')') && open < close) {
+    s = s.slice(0, -1);
+    close -= 1;
+    let end = s.length;
+    while (end > 0 && (s[end - 1] === '.' || /\s/.test(s[end - 1]!))) end -= 1;
+    s = s.slice(0, end);
+  }
   return s;
 }
 
@@ -221,7 +234,7 @@ export function findExamIntel(text: string): IntelFinding[] {
     const line = raw.trim();
     if (line.length === 0) return;
     const folded = normalise(fold(line).replace(/\s+/g, ' '));
-    const context = `${i > 0 ? normalise(fold(lines[i - 1]!)) : ''} ${folded}`;
+    const context = `${i > 0 ? normalise(fold(lines[i - 1]!).replace(/\s+/g, ' ')) : ''} ${folded}`;
     const hasDate = HAS_DATE.test(folded);
     const exam = examOn(folded, context);
 
