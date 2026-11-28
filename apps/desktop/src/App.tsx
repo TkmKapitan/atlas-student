@@ -220,7 +220,7 @@ export function App() {
   }
 
   if (!session || !dashboard) {
-    return <div className="center-screen"><p className="muted">Connecting to the ATLAS core…</p></div>;
+    return <div className="center-screen"><p className="muted">{t('app.connecting_to_the_atlas_core')}</p></div>;
   }
 
   if (STANDALONE_CALENDAR) {
@@ -344,9 +344,9 @@ export function App() {
       </button>
       <nav className="sidebar" hidden={menuHidden}>
         <div className="brand">ATL<span>AS</span></div>
-        <button className="nav-search" onClick={() => setPalette(true)} title="Go to a screen, or search everything (Ctrl+K)">
-          <span>Search…</span>
-          <kbd>Ctrl K</kbd>
+        <button className="nav-search" onClick={() => setPalette(true)} title={t('app.go_to_a_screen_or')}>
+          <span>{t('app.search')}</span>
+          <kbd>{t('app.ctrl_k')}</kbd>
         </button>
 
         {groups.map((group) => (

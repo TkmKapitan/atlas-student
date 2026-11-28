@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { numberRight, orderRight, shuffled, starsFor, type LessonStep } from '@atlas/kernel/lesson-steps';
 import { MathText } from './math.tsx';
 import { compileExpr } from '@atlas/kernel/expr';
+import { t } from './i18n.ts';
 
 /**
  * A lesson played one screen at a time — shared by the desk and the phone (which imports this file).
@@ -67,7 +68,7 @@ export function LessonPlayer({
   if (index === -1) {
     return (
       <div className="lp">
-        <div className="lp-top"><button className="lp-x" onClick={onClose} aria-label="Close">✕</button></div>
+        <div className="lp-top"><button className="lp-x" onClick={onClose} aria-label={t('lp.close')}>✕</button></div>
         <div className="lp-card lp-intro">
           <div className="lp-kicker">{lesson.course ? `${lesson.course} · ` : ''}{lesson.topic}</div>
           <h2 className="lp-title"><MathText text={lesson.title} /></h2>
@@ -89,7 +90,7 @@ export function LessonPlayer({
           <p className="lp-hook">{firstTry} of {asked} right at the first try{done && done.xp > 0 ? ` · +${done.xp} XP` : ''}</p>
           {saved && <p className="lp-meta">{saved}</p>}
           <div className="lp-row">
-            <button className="btn" onClick={() => { setIndex(-1); setFirstTry(0); setStreak(0); setDone(null); setFinished(false); }}>Play again</button>
+            <button className="btn" onClick={() => { setIndex(-1); setFirstTry(0); setStreak(0); setDone(null); setFinished(false); }}>{t('lp.play_again')}</button>
             <Go label="Back to the path" onGo={onClose} />
           </div>
         </div>
@@ -100,7 +101,7 @@ export function LessonPlayer({
   return (
     <div className="lp">
       <div className="lp-top">
-        <button className="lp-x" onClick={onClose} aria-label="Close">✕</button>
+        <button className="lp-x" onClick={onClose} aria-label={t('lp.close')}>✕</button>
         <div className="lp-bar"><i style={{ width: `${(index / steps.length) * 100}%` }} /></div>
         <span className={`lp-streak${streak >= 2 ? ' on' : ''}`}>🔥 {streak}</span>
       </div>
@@ -348,7 +349,7 @@ function NumberStep({ solved, tries, onTry, onGiveUp }: { solved: boolean; tries
         autoFocus
         value={v}
         disabled={solved}
-        placeholder="Your answer"
+        placeholder={t('lp.your_answer')}
         onChange={(e) => setV(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && v.trim()) {
@@ -358,8 +359,8 @@ function NumberStep({ solved, tries, onTry, onGiveUp }: { solved: boolean; tries
           }
         }}
       />
-      {!solved && <button className="btn primary" disabled={!v.trim()} onClick={() => onTry(v)}>Check</button>}
-      {!solved && tries >= 2 && <button className="btn ghost" onClick={onGiveUp}>Show me</button>}
+      {!solved && <button className="btn primary" disabled={!v.trim()} onClick={() => onTry(v)}>{t('lp.check')}</button>}
+      {!solved && tries >= 2 && <button className="btn ghost" onClick={onGiveUp}>{t('lp.show_me')}</button>}
     </div>
   );
 }
@@ -379,7 +380,7 @@ function OrderStep({ step, seed, solved, onTry }: { step: Extract<LessonStep, { 
             </button>
           </li>
         ))}
-        {chosen.length === 0 && <li className="lp-hint">Tap the steps below in order.</li>}
+        {chosen.length === 0 && <li className="lp-hint">{t('lp.tap_the_steps_below_in')}</li>}
       </ol>
       {pool.length > 0 && (
         <div className="lp-pool">
@@ -389,7 +390,7 @@ function OrderStep({ step, seed, solved, onTry }: { step: Extract<LessonStep, { 
         </div>
       )}
       {!solved && pool.length === 0 && (
-        <button className="btn primary" onClick={() => { setChecked(true); onTry(chosen); }}>Check the order</button>
+        <button className="btn primary" onClick={() => { setChecked(true); onTry(chosen); }}>{t('lp.check_the_order')}</button>
       )}
     </div>
   );

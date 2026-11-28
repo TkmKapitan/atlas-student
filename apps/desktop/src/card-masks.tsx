@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { CardMask } from './api.ts';
+import { t } from './i18n.ts';
 
 /**
  * Covering parts of a card's picture.
@@ -76,7 +77,7 @@ export function MaskEditor({ src, masks, onChange }: { src: string; masks: reado
         <span
           key={i}
           className="mask"
-          title="Click to uncover"
+          title={t('masks.click_to_uncover')}
           style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: `${m.w * 100}%`, height: `${m.h * 100}%` }}
           onClick={() => onChange(masks.filter((_, j) => j !== i))}
         />

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { api, type CardMark, type CardMask, type DocumentRow, type NoteRow } from './api.ts';
 import { Card, Pill, Empty } from './ui.tsx';
 import { PdfPage, cropPagePng, findCardSpots, findInDocument, pageAspect, samePlace, scrollParent, type CardSpot, type LinkTarget } from './pdf.tsx';
+import { t } from './i18n.ts';
 
 /**
  * The page reader.
@@ -196,13 +197,13 @@ function MarkMenu({ menu, onEdit, onReclip, onClose }: { menu: { mark: CardMark;
   return createPortal(
     <>
       <div style={{ position: 'fixed', inset: 0, zIndex: 109 }} onClick={onClose} />
-      <div className="mark-menu" style={{ left: Math.max(8, menu.x), top: Math.max(8, menu.y) }} role="dialog" aria-label="Card on this page">
-        <div className="small muted">A card was made here</div>
+      <div className="mark-menu" style={{ left: Math.max(8, menu.x), top: Math.max(8, menu.y) }} role="dialog" aria-label={t('reader.card_on_this_page')}>
+        <div className="small muted">{t('reader.a_card_was_made_here')}</div>
         <div className="front">{menu.mark.front}</div>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          {onEdit && <button className="btn small primary" onClick={onEdit}>Open the card</button>}
-          <button className="btn small" title="Drag a new box on the page: it becomes the card's picture" onClick={onReclip}>New picture</button>
-          <button className="btn small ghost" onClick={onClose}>Close</button>
+          {onEdit && <button className="btn small primary" onClick={onEdit}>{t('reader.open_the_card')}</button>}
+          <button className="btn small" title={t('reader.drag_a_new_box_on')} onClick={onReclip}>{t('reader.new_picture')}</button>
+          <button className="btn small ghost" onClick={onClose}>{t('reader.close')}</button>
         </div>
       </div>
     </>,
@@ -250,10 +251,10 @@ function BackChip({ anchor, page, onBack, onClose }: { anchor: () => HTMLElement
   if (!pos) return null;
   return createPortal(
     <div className="back-chip" style={{ right: pos.right, bottom: pos.bottom }}>
-      <button className="back-chip-go" title="Back to where the link was clicked (Alt+←)" onClick={onBack}>
+      <button className="back-chip-go" title={t('reader.back_to_where_the_link')} onClick={onBack}>
         ↩ Back to p. {page}
       </button>
-      <button className="back-chip-close" aria-label="Close" title="Close (stay here)" onClick={onClose}>
+      <button className="back-chip-close" aria-label={t('reader.close')} title={t('reader.close_stay_here')} onClick={onClose}>
         ×
       </button>
     </div>,
@@ -960,9 +961,9 @@ export function Reader({
   if (!reading) {
     return (
       <div className="reader">
-        <Card title="Read">
+        <Card title={t('reader.read')}>
           {documents.length === 0 ? (
-            <Empty>Import a PDF first, then read it here.</Empty>
+            <Empty>{t('reader.import_a_pdf_first_then')}</Empty>
           ) : (
             <div className="list">
               {documents.map((d) => (
@@ -995,15 +996,15 @@ export function Reader({
             <div className="row small" style={{ gap: 8 }}>
               <span>Nothing on {spots.pages} looks like a definition or theorem without a card. (A scanned page has no text to look in: clip those by hand.)</span>
               <div className="spacer" />
-              <button className="btn small ghost" onClick={() => setSpots(null)}>Close</button>
+              <button className="btn small ghost" onClick={() => setSpots(null)}>{t('reader.close')}</button>
             </div>
           ) : spots ? (
             <>
               <div className="row small" style={{ gap: 8, marginBottom: 6 }}>
                 <strong>{spots.list.length} place{spots.list.length === 1 ? '' : 's'} on {spots.pages} with no card yet</strong>
                 <div className="spacer" />
-                <button className="btn small primary" title="A picture of each, a question written for it, saved as new cards" onClick={() => void spotsToCards()}>Make all {spots.list.length}</button>
-                <button className="btn small ghost" onClick={() => setSpots(null)}>Close</button>
+                <button className="btn small primary" title={t('reader.a_picture_of_each_a')} onClick={() => void spotsToCards()}>Make all {spots.list.length}</button>
+                <button className="btn small ghost" onClick={() => setSpots(null)}>{t('reader.close')}</button>
               </div>
               <div className="list">
                 {spots.list.map((spot) => (
@@ -1011,8 +1012,8 @@ export function Reader({
                     <span className="muted mono">p. {spot.page}</span>
                     <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{spot.label}</span>
                     <div className="spacer" />
-                    <button className="btn small ghost" onClick={() => go(spot.page)}>Show</button>
-                    <button className="btn small" onClick={() => void spotToEditor(spot)}>Make card…</button>
+                    <button className="btn small ghost" onClick={() => go(spot.page)}>{t('reader.show')}</button>
+                    <button className="btn small" onClick={() => void spotToEditor(spot)}>{t('reader.make_card')}</button>
                   </div>
                 ))}
               </div>
@@ -1041,7 +1042,7 @@ export function Reader({
         />
       )}
       <div className="row" style={{ marginBottom: 8 }}>
-        <button className="btn small" onClick={() => setReading(null)}>Library</button>
+        <button className="btn small" onClick={() => setReading(null)}>{t('reader.library')}</button>
         <strong className="reader-title" style={{ marginLeft: 8 }}>{reading.filename}</strong>
         <div className="spacer" />
         {range && (
@@ -1055,7 +1056,7 @@ export function Reader({
             className="page-input"
             value={pageInput}
             inputMode="numeric"
-            title="Type a page number and press Enter"
+            title={t('reader.type_a_page_number_and')}
             onChange={(e) => setPageInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -1072,17 +1073,17 @@ export function Reader({
       </div>
 
       <div className="row small reader-tools" style={{ marginBottom: 8, color: 'var(--dim)' }}>
-        <button className="btn small" onClick={sendSelection}>Send selection</button>
-        <button className={`btn small${armed && !forCard ? ' primary' : ''}`} title="Drag a box on the page; the picture goes into your note where the cursor is" onClick={() => {
+        <button className="btn small" onClick={sendSelection}>{t('reader.send_selection')}</button>
+        <button className={`btn small${armed && !forCard ? ' primary' : ''}`} title={t('reader.drag_a_box_on_the')} onClick={() => {
           setForCard(false);
           setArmed(!(armed && !forCard));
         }}>
-          ✂ Clip
+          {t('reader.clip')}
         </button>
         {onCard && (
           <button
             className={`btn small${armed && forCard ? ' primary' : ''}`}
-            title="A flashcard: the selected words become its back — or, with nothing selected, drag a box on the page"
+            title={t('reader.a_flashcard_the_selected_words')}
             onMouseDown={(e) => e.preventDefault() /* keep the selection */}
             onClick={() => {
               const text = window.getSelection()?.toString().trim() ?? '';
@@ -1094,23 +1095,23 @@ export function Reader({
               setArmed(!(armed && forCard));
             }}
           >
-            ＋ Card
+            {t('reader.card')}
           </button>
         )}
         {onCard && isPdf && (
           <button
             className={`btn small${spots ? ' primary' : ''}`}
-            title="Definitions, theorems and the like on these pages that have no card yet"
+            title={t('reader.definitions_theorems_and_the_like')}
             disabled={spotBusy !== null}
             onClick={() => (spots ? setSpots(null) : void scanSpots())}
           >
-            ▣ Card spots
+            {t('reader.card_spots')}
           </button>
         )}
         <span style={{ marginLeft: 6 }}>
           {armed ? (reclipFor ? 'drag the new box for the card (Esc to cancel)' : forCard ? 'drag a box around what the card should show (Esc to cancel)' : 'drag a box on the page (Esc to cancel)') : <>or hold <kbd>C</kbd> and drag</>}
         </span>
-        {clipping && <Pill tone="ok">clipping</Pill>}
+        {clipping && <Pill tone="ok">{t('reader.clipping')}</Pill>}
         <div className="spacer" />
         {isPdf && (
           <span className="find-box">
@@ -1118,7 +1119,7 @@ export function Reader({
               ref={findRef}
               className="input"
               value={query}
-              placeholder="Find (Ctrl+F)"
+              placeholder={t('reader.find_ctrl_f')}
               maxLength={200}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -1131,18 +1132,18 @@ export function Reader({
                 }
               }}
             />
-            <button className="btn small" title="Previous match (Shift+Enter)" disabled={!query.trim()} onClick={() => void find(-1)}>↑</button>
-            <button className="btn small" title="Next match (Enter)" disabled={!query.trim()} onClick={() => void find(1)}>↓</button>
+            <button className="btn small" title={t('reader.previous_match_shift_enter')} disabled={!query.trim()} onClick={() => void find(-1)}>↑</button>
+            <button className="btn small" title={t('reader.next_match_enter')} disabled={!query.trim()} onClick={() => void find(1)}>↓</button>
             {finding && <span className="mono">{finding}</span>}
           </span>
         )}
         <span className="zoom-controls">
-          <button className={`btn small${mode === 'page' ? ' primary' : ''}`} title="One page at a time (← → turn pages)" onClick={() => setMode('page')}>▯</button>
-          <button className={`btn small${mode === 'scroll' ? ' primary' : ''}`} title="All pages, scrolled with the mouse wheel" onClick={() => setMode('scroll')}>☰</button>
-          <button className="btn small" title="Zoom out (Ctrl+wheel)" onClick={() => setZoom(zoom / 1.1)}>−</button>
-          <button className="btn small mono" title="Fit the width" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
-          <button className="btn small" title="Zoom in (Ctrl+wheel)" onClick={() => setZoom(zoom * 1.1)}>+</button>
-          <button className="btn small" title="Fit the whole page" onClick={fitPage}>⤢</button>
+          <button className={`btn small${mode === 'page' ? ' primary' : ''}`} title={t('reader.one_page_at_a_time')} onClick={() => setMode('page')}>▯</button>
+          <button className={`btn small${mode === 'scroll' ? ' primary' : ''}`} title={t('reader.all_pages_scrolled_with_the')} onClick={() => setMode('scroll')}>☰</button>
+          <button className="btn small" title={t('reader.zoom_out_ctrl_wheel')} onClick={() => setZoom(zoom / 1.1)}>−</button>
+          <button className="btn small mono" title={t('reader.fit_the_width')} onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+          <button className="btn small" title={t('reader.zoom_in_ctrl_wheel')} onClick={() => setZoom(zoom * 1.1)}>+</button>
+          <button className="btn small" title={t('reader.fit_the_whole_page')} onClick={fitPage}>⤢</button>
         </span>
       </div>
 
@@ -1198,7 +1199,7 @@ export function Reader({
 
       {continuation?.next && (page >= pages || mode === 'scroll') && (
         <div className="row reading-continues">
-          <span className="small muted">The reading goes on in the next file.</span>
+          <span className="small muted">{t('reader.the_reading_goes_on_in')}</span>
           <div className="spacer" />
           <button className="btn small primary" onClick={() => continuation.next?.go()}>Continues in {continuation.next.label} →</button>
         </div>

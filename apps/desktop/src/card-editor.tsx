@@ -5,6 +5,7 @@ import { api, ApiError, type CardDraft, type CardRow, type Course, type Topic } 
 import { RichEditor } from './rich-editor.tsx';
 import { MathText } from './math.tsx';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
+import { t } from './i18n.ts';
 
 /**
  * Making a card, or changing one.
@@ -175,10 +176,10 @@ export function CardEditor({
         <div className="row" style={{ marginBottom: 8 }}>
           <strong>{editing ? 'Edit card' : 'New card'}</strong>
           <div className="spacer" />
-          <button className="btn small ghost" title="Close (Esc)" onClick={onClose}>✕</button>
+          <button className="btn small ghost" title={t('cardeditor.close_esc')} onClick={onClose}>✕</button>
         </div>
 
-        <label className="small muted">Front — the question</label>
+        <label className="small muted">{t('cardeditor.front_the_question')}</label>
         <div className="card-front-wrap">
           {ghost && <div className="card-front-ghost">{ghost}</div>}
           <textarea
@@ -199,10 +200,10 @@ export function CardEditor({
         <div className="row small muted" style={{ gap: 8, marginTop: 4 }}>
           <span>{suggestion && front.length === 0 ? 'Tab takes the suggestion · or write your own' : front ? 'Your front' : ' '}</span>
           <div className="spacer" />
-          <button className="btn small" title="Fill in the blank: write the whole sentence, select the part to recall, press this. The card shows the sentence with that part hidden." onMouseDown={(e) => e.preventDefault()} onClick={hideSelection}>
-            […] Hide selection
+          <button className="btn small" title={t('cardeditor.fill_in_the_blank_write')} onMouseDown={(e) => e.preventDefault()} onClick={hideSelection}>
+            {t('cardeditor.hide_selection')}
           </button>
-          <button className="btn small" disabled={suggesting} title="Another suggestion" onClick={() => void suggest()}>
+          <button className="btn small" disabled={suggesting} title={t('cardeditor.another_suggestion')} onClick={() => void suggest()}>
             {suggesting ? '…' : '↻ Suggest'}
           </button>
         </div>
@@ -210,9 +211,9 @@ export function CardEditor({
           <div className="card-front-preview small"><MathText text={clozeFront(front)} /></div>
         )}
 
-        <label className="small muted" style={{ marginTop: 10, display: 'block' }}>Back — what you captured</label>
+        <label className="small muted" style={{ marginTop: 10, display: 'block' }}>{t('cardeditor.back_what_you_captured')}</label>
         <div className="card-back-edit">
-          <RichEditor value={back} onChange={setBack} placeholder="The answer: a clip, a quote, a picture (🖼), your own words." fail={(e) => notify(e instanceof Error ? e.message : String(e), true)} />
+          <RichEditor value={back} onChange={setBack} placeholder={t('cardeditor.the_answer_a_clip_a')} fail={(e) => notify(e instanceof Error ? e.message : String(e), true)} />
         </div>
 
         {picture && (
@@ -223,7 +224,7 @@ export function CardEditor({
                   setMasking(e.target.checked);
                   if (!e.target.checked) setMasks([]);
                 }} />
-                Cover part of the picture on the front
+                {t('cardeditor.cover_part_of_the_picture')}
               </label>
               {masking && <span className="muted">drag a box over what you must recall · click a box to uncover it{masks.length > 0 ? ` · ${masks.length} covered` : ''}</span>}
             </div>
@@ -236,13 +237,13 @@ export function CardEditor({
             setCourseId(e.target.value || null);
             setNodeId(null);
           }}>
-            <option value="">No course</option>
+            <option value="">{t('cardeditor.no_course')}</option>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>{c.code ?? c.title}</option>
             ))}
           </select>
           <select className="input" style={{ width: 'auto', maxWidth: 320 }} value={nodeId ?? ''} disabled={!courseId} onChange={(e) => setNodeId(e.target.value || null)}>
-            <option value="">No topic</option>
+            <option value="">{t('cardeditor.no_topic')}</option>
             {topics.map((t) => (
               <option key={t.id} value={t.nodeId ?? ''}>{t.weekNo ? `W${t.weekNo} · ` : ''}{t.title.slice(0, 70)}</option>
             ))}
@@ -252,7 +253,7 @@ export function CardEditor({
             <button
               className={`btn small ${confirmDelete ? 'danger' : 'ghost'}`}
               disabled={saving}
-              title="Delete this card (asks once more)"
+              title={t('cardeditor.delete_this_card_asks_once')}
               onClick={() => {
                 if (!confirmDelete) {
                   setConfirmDelete(true);
@@ -274,9 +275,9 @@ export function CardEditor({
             </button>
           )}
           {!editing && (
-            <button className="btn small" disabled={saving} onClick={() => void save(true)}>Save &amp; another</button>
+            <button className="btn small" disabled={saving} onClick={() => void save(true)}>{t('cardeditor.save_amp_another')}</button>
           )}
-          <button className="btn small primary" disabled={saving} title="Ctrl+Enter" onClick={() => void save()}>
+          <button className="btn small primary" disabled={saving} title={t('cardeditor.ctrl_enter')} onClick={() => void save()}>
             {saving ? 'Saving…' : editing ? 'Save' : 'Add card'}
           </button>
         </div>

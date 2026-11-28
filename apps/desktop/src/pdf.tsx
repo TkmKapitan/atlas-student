@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from './pdf-worker.ts?worker&url';
+import { t } from './i18n.ts';
 
 /**
  * Rendering a page of a PDF, in the client, off the original file.
@@ -570,7 +571,7 @@ export function PdfPage({
           ))}
         </div>
       )}
-      {rendering && <div className="pdf-rendering">rendering…</div>}
+      {rendering && <div className="pdf-rendering">{t('pdfv.rendering')}</div>}
     </div>
   );
 }

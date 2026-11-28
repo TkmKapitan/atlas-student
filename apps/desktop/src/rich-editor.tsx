@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { parseMarkdown, safeUrl, type Block, type BlockStyle, type Inline, type NoteColor } from '@atlas/kernel/markdown';
 import { api } from './api.ts';
+import { t } from './i18n.ts';
 
 /**
  * A note editor that works like a word processor: what is on the screen is the note, formatted —
@@ -1050,8 +1051,8 @@ export function RichEditor({
       {/* Chosen first, applied with the button: the picker reports every move of the mouse, and
           applying the first one closed the menu and the picker with it. */}
       <div className="row" style={{ gap: 6, alignItems: 'center' }}>
-        <span className="small" style={{ color: 'var(--dim)' }}>Custom</span>
-        <input type="color" className="rich-color-input" value={custom} title="Pick any colour" onChange={(e) => setCustom(e.target.value)} />
+        <span className="small" style={{ color: 'var(--dim)' }}>{t('richeditor.custom')}</span>
+        <input type="color" className="rich-color-input" value={custom} title={t('richeditor.pick_any_colour')} onChange={(e) => setCustom(e.target.value)} />
         <button
           className="btn small"
           onClick={() => {
@@ -1059,7 +1060,7 @@ export function RichEditor({
             if (hex) applyColor(kind, hex);
           }}
         >
-          Apply
+          {t('richeditor.apply')}
         </button>
       </div>
     </div>
@@ -1077,7 +1078,7 @@ export function RichEditor({
         <span className="rich-group">
           <select
             className="rich-block"
-            title="Paragraph style"
+            title={t('richeditor.paragraph_style')}
             value=""
             onChange={(e) => {
               const tag = e.target.value;
@@ -1086,33 +1087,33 @@ export function RichEditor({
               emitNow();
             }}
           >
-            <option value="" disabled>Style</option>
-            <option value="div">Normal</option>
-            <option value="h1">Heading 1</option>
-            <option value="h2">Heading 2</option>
-            <option value="h3">Heading 3</option>
-            <option value="blockquote">Quote</option>
-            <option value="pre">Code</option>
+            <option value="" disabled>{t('richeditor.style')}</option>
+            <option value="div">{t('richeditor.normal')}</option>
+            <option value="h1">{t('richeditor.heading_1')}</option>
+            <option value="h2">{t('richeditor.heading_2')}</option>
+            <option value="h3">{t('richeditor.heading_3')}</option>
+            <option value="blockquote">{t('richeditor.quote')}</option>
+            <option value="pre">{t('richeditor.code')}</option>
           </select>
         </span>
         <span className="rich-group">
-          <button title="Smaller" onClick={() => stepSize(-1)}>−</button>
-          <span className="rich-size mono" title="Font size">{size}</span>
-          <button title="Larger" onClick={() => stepSize(1)}>+</button>
+          <button title={t('richeditor.smaller')} onClick={() => stepSize(-1)}>−</button>
+          <span className="rich-size mono" title={t('richeditor.font_size')}>{size}</span>
+          <button title={t('richeditor.larger')} onClick={() => stepSize(1)}>+</button>
         </span>
         <span className="rich-group">
-          <button className={on('bold')} title="Bold (Ctrl+B)" onClick={run(() => exec('bold'))}><b>B</b></button>
-          <button className={on('italic')} title="Italic (Ctrl+I)" onClick={run(() => exec('italic'))}><i>I</i></button>
-          <button className={on('underline')} title="Underline (Ctrl+U)" onClick={run(() => exec('underline'))}><u>U</u></button>
-          <button className={on('strikeThrough')} title="Strike through" onClick={run(() => exec('strikeThrough'))}><s>S</s></button>
+          <button className={on('bold')} title={t('richeditor.bold_ctrl_b')} onClick={run(() => exec('bold'))}><b>B</b></button>
+          <button className={on('italic')} title={t('richeditor.italic_ctrl_i')} onClick={run(() => exec('italic'))}><i>I</i></button>
+          <button className={on('underline')} title={t('richeditor.underline_ctrl_u')} onClick={run(() => exec('underline'))}><u>U</u></button>
+          <button className={on('strikeThrough')} title={t('richeditor.strike_through')} onClick={run(() => exec('strikeThrough'))}><s>S</s></button>
           <span className="rich-anchor">
-            <button title="Text colour" onClick={() => setPopup(popup === 'color' ? null : 'color')}>
+            <button title={t('richeditor.text_colour')} onClick={() => setPopup(popup === 'color' ? null : 'color')}>
               <span className="rich-a">A</span>
             </button>
             {popup === 'color' && swatches(TEXT_COLORS, 'color')}
           </span>
           <span className="rich-anchor">
-            <button title="Highlight colour" onClick={() => setPopup(popup === 'highlight' ? null : 'highlight')}>
+            <button title={t('richeditor.highlight_colour')} onClick={() => setPopup(popup === 'highlight' ? null : 'highlight')}>
               <span className="rich-hl">🖍</span>
             </button>
             {popup === 'highlight' && swatches(HIGHLIGHTS, 'highlight')}
@@ -1120,7 +1121,7 @@ export function RichEditor({
         </span>
         <span className="rich-group">
           <span className="rich-anchor">
-            <button title="Link" onClick={() => openField('link')}>🔗</button>
+            <button title={t('richeditor.link')} onClick={() => openField('link')}>🔗</button>
             {popup === 'link' && (
               <div className="rich-pop">
                 <input
@@ -1135,14 +1136,14 @@ export function RichEditor({
                   }}
                 />
                 <div className="row" style={{ gap: 6 }}>
-                  <button className="btn small primary" onClick={() => applyLink()}>Link</button>
-                  <button className="btn small" onClick={() => applyLink('')}>Remove</button>
+                  <button className="btn small primary" onClick={() => applyLink()}>{t('richeditor.link')}</button>
+                  <button className="btn small" onClick={() => applyLink('')}>{t('richeditor.remove')}</button>
                 </div>
               </div>
             )}
           </span>
           <span className="rich-anchor">
-            <button title="Comment on the selected words" onClick={() => openField('comment')}>💬</button>
+            <button title={t('richeditor.comment_on_the_selected_words')} onClick={() => openField('comment')}>💬</button>
             {popup === 'comment' && (
               <div className="rich-pop">
                 <textarea
@@ -1151,7 +1152,7 @@ export function RichEditor({
                   rows={3}
                   value={field}
                   maxLength={500}
-                  placeholder="A comment on the selected words"
+                  placeholder={t('richeditor.a_comment_on_the_selected')}
                   onChange={(e) => setField(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
@@ -1162,16 +1163,16 @@ export function RichEditor({
                   }}
                 />
                 <div className="row" style={{ gap: 6 }}>
-                  <button className="btn small primary" onClick={() => applyComment()}>Save</button>
-                  <button className="btn small" onClick={() => applyComment('')}>Remove</button>
+                  <button className="btn small primary" onClick={() => applyComment()}>{t('richeditor.save')}</button>
+                  <button className="btn small" onClick={() => applyComment('')}>{t('richeditor.remove')}</button>
                 </div>
               </div>
             )}
           </span>
-          <button title="Insert a picture" onClick={() => fileRef.current?.click()}>🖼</button>
+          <button title={t('richeditor.insert_a_picture')} onClick={() => fileRef.current?.click()}>🖼</button>
           {onMakeCard && (
             <button
-              title="Make a flashcard of the selected part of the note"
+              title={t('richeditor.make_a_flashcard_of_the')}
               onClick={() => {
                 const range = saved.current;
                 const holder = document.createElement('div');
@@ -1200,12 +1201,12 @@ export function RichEditor({
           />
         </span>
         <span className="rich-group">
-          <button className={on('justifyLeft')} title="Align left" onClick={run(() => exec('justifyLeft'))}>⯇</button>
-          <button className={on('justifyCenter')} title="Centre" onClick={run(() => exec('justifyCenter'))}>≡</button>
-          <button className={on('justifyRight')} title="Align right" onClick={run(() => exec('justifyRight'))}>⯈</button>
-          <button className={on('justifyFull')} title="Justify" onClick={run(() => exec('justifyFull'))}>☰</button>
+          <button className={on('justifyLeft')} title={t('richeditor.align_left')} onClick={run(() => exec('justifyLeft'))}>⯇</button>
+          <button className={on('justifyCenter')} title={t('richeditor.centre')} onClick={run(() => exec('justifyCenter'))}>≡</button>
+          <button className={on('justifyRight')} title={t('richeditor.align_right')} onClick={run(() => exec('justifyRight'))}>⯈</button>
+          <button className={on('justifyFull')} title={t('richeditor.justify')} onClick={run(() => exec('justifyFull'))}>☰</button>
           <span className="rich-anchor">
-            <button title="Line spacing" onClick={() => setPopup(popup === 'line' ? null : 'line')}>↕</button>
+            <button title={t('richeditor.line_spacing')} onClick={() => setPopup(popup === 'line' ? null : 'line')}>↕</button>
             {popup === 'line' && (
               <div className="rich-pop rich-menu">
                 {LINES.map((l) => (
@@ -1216,11 +1217,11 @@ export function RichEditor({
           </span>
         </span>
         <span className="rich-group">
-          <button title="Checklist" onClick={checklist}>☑</button>
-          <button className={on('insertUnorderedList')} title="Bullets" onClick={run(() => exec('insertUnorderedList'))}>•≡</button>
-          <button className={on('insertOrderedList')} title="Numbered list" onClick={run(() => exec('insertOrderedList'))}>1≡</button>
-          <button title="Decrease indent (Shift+Tab)" onClick={() => indent(-1)}>⇤</button>
-          <button title="Increase indent (Tab)" onClick={() => indent(1)}>⇥</button>
+          <button title={t('richeditor.checklist')} onClick={checklist}>☑</button>
+          <button className={on('insertUnorderedList')} title={t('richeditor.bullets')} onClick={run(() => exec('insertUnorderedList'))}>•≡</button>
+          <button className={on('insertOrderedList')} title={t('richeditor.numbered_list')} onClick={run(() => exec('insertOrderedList'))}>1≡</button>
+          <button title={t('richeditor.decrease_indent_shift_tab')} onClick={() => indent(-1)}>⇤</button>
+          <button title={t('richeditor.increase_indent_tab')} onClick={() => indent(1)}>⇥</button>
         </span>
         {children && <span className="rich-group">{children}</span>}
       </div>
