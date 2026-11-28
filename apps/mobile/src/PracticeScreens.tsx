@@ -6,6 +6,7 @@ import {
 import { deskGet, unreachable } from './link.ts';
 import { Card, ago } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
+import { t } from '../../desktop/src/i18n.ts';
 
 /**
  * Practice in the pocket: the open mistakes, a mixed set to work on paper, and the blank page.
@@ -58,18 +59,18 @@ export function PracticeScreen() {
     <>
       <div className="row" style={{ gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
         <button className={`btn small${tab === 'mistakes' ? ' primary' : ''}`} onClick={() => setTab('mistakes')}>Mistakes{open > 0 ? ` · ${open}` : ''}</button>
-        <button className={`btn small${tab === 'paper' ? ' primary' : ''}`} onClick={() => setTab('paper')}>On paper</button>
-        <button className={`btn small${tab === 'recall' ? ' primary' : ''}`} onClick={() => setTab('recall')}>Blank page</button>
+        <button className={`btn small${tab === 'paper' ? ' primary' : ''}`} onClick={() => setTab('paper')}>{t('m_practice.on_paper')}</button>
+        <button className={`btn small${tab === 'recall' ? ' primary' : ''}`} onClick={() => setTab('recall')}>{t('m_practice.blank_page')}</button>
         <span className="spacer" />
         <button className="btn small" disabled={sync.busy} onClick={() => void sync.run()}>{sync.busy ? '…' : '↻'}</button>
       </div>
       <p className="small muted" style={{ marginTop: 0 }}>
-        {store.fetchedAt ? `From the desk ${ago(store.fetchedAt)}` : 'Not fetched yet'}
+        {store.fetchedAt ? `From the desk ${ago(store.fetchedAt)}` : t('m_practice.not_fetched_yet')}
         {store.queue.length > 0 ? ` · ${store.queue.length} waiting for the desk` : ''}
         {sync.message ? ` · ${sync.message}` : ''}
       </p>
       {!store.pack ? (
-        <Card><p>Open this once at home, and the mistakes and a set to work on come with you.</p></Card>
+        <Card><p>{t('m_practice.open_this_once_at_home')}</p></Card>
       ) : tab === 'mistakes' ? (
         <Mistakes mistakes={store.pack.mistakes} marked={store.marked} />
       ) : tab === 'paper' ? (
@@ -89,7 +90,7 @@ function Mistakes({ mistakes, marked }: { mistakes: PhoneMistake[]; marked: Reco
   const open = mistakes.filter((m) => marked[m.questionId] !== 'right');
 
   if (open.length === 0) {
-    return <Card><p><strong>No open mistakes.</strong> Every answer that lost marks has been put right, or nothing has been marked yet.</p></Card>;
+    return <Card><p><strong>{t('m_practice.no_open_mistakes')}</strong> Every answer that lost marks has been put right, or nothing has been marked yet.</p></Card>;
   }
   return (
     <>
@@ -99,7 +100,7 @@ function Mistakes({ mistakes, marked }: { mistakes: PhoneMistake[]; marked: Reco
         return (
           <section key={m.attemptId} className="card mistake">
             <div className="small muted" onClick={() => { setOpenId(isOpen ? null : m.attemptId); setRetrying(null); }}>
-              {m.course ?? ''} · {m.topic.slice(0, 44)} · {m.response === null ? 'left blank' : `${m.scorePct}%`}{m.past ? ` · ${m.past}` : ''}
+              {m.course ?? ''} · {m.topic.slice(0, 44)} · {m.response === null ? t('m_practice.left_blank') : `${m.scorePct}%`}{m.past ? ` · ${m.past}` : ''}
             </div>
             <div className="mistake-prompt" onClick={() => { setOpenId(isOpen ? null : m.attemptId); setRetrying(null); }}>
               <MathText question text={isOpen ? m.prompt : m.prompt.length > 150 ? `${m.prompt.slice(0, 150)}…` : m.prompt} />
@@ -119,10 +120,10 @@ function Mistakes({ mistakes, marked }: { mistakes: PhoneMistake[]; marked: Reco
             {isOpen && !again && (
               <>
                 {m.response !== null && (
-                  <div className="mistake-part"><div className="small muted">You wrote</div><MathText text={m.response} /></div>
+                  <div className="mistake-part"><div className="small muted">{t('m_practice.you_wrote')}</div><MathText text={m.response} /></div>
                 )}
-                {m.note && <div className="mistake-part"><div className="small muted">The marker said</div><MathText text={m.note} /></div>}
-                <div className="small muted" style={{ marginTop: 10 }}>Why did it go wrong?</div>
+                {m.note && <div className="mistake-part"><div className="small muted">{t('m_practice.the_marker_said')}</div><MathText text={m.note} /></div>}
+                <div className="small muted" style={{ marginTop: 10 }}>{t('m_practice.why_did_it_go_wrong')}</div>
                 <div className="chips">
                   {CAUSES.map((c) => (
                     <button key={c.id} className={`chip${m.cause === c.id ? ' on' : ''}`} onClick={() => tagCause(m.attemptId, m.cause === c.id ? null : c.id)}>{c.label}</button>
@@ -130,15 +131,15 @@ function Mistakes({ mistakes, marked }: { mistakes: PhoneMistake[]; marked: Reco
                 </div>
                 {m.answerKey && (
                   <details className="mistake-part">
-                    <summary className="small muted">The answer</summary>
+                    <summary className="small muted">{t('m_practice.the_answer')}</summary>
                     <MathText text={m.answerKey} />
                   </details>
                 )}
                 <div className="row" style={{ marginTop: 10, gap: 8 }}>
                   {m.retry ? (
-                    <button className="btn small primary" onClick={() => setRetrying(m.attemptId)}>Try it again on paper</button>
+                    <button className="btn small primary" onClick={() => setRetrying(m.attemptId)}>{t('m_practice.try_it_again_on_paper')}</button>
                   ) : (
-                    <span className="small muted">{m.answerKey ? 'Missed today — it can be tried again tomorrow, when it is a test and not a re-read.' : 'No answer is kept for this one; try it again at the desk.'}</span>
+                    <span className="small muted">{m.answerKey ? t('m_practice.missed_today_it_can_be') : t('m_practice.no_answer_is_kept_for')}</span>
                   )}
                   {marked[m.questionId] && <span className="small muted">marked {marked[m.questionId]} just now</span>}
                 </div>
@@ -158,14 +159,14 @@ function Retry({ answer, onMark }: { answer: string; onMark: (verdict: Verdict) 
     <div className="mistake-part">
       {!shown ? (
         <>
-          <p className="small muted">Work it on paper, start to finish, without looking anything up. Then:</p>
-          <button className="btn primary wide" onClick={() => setShown(true)}>I have worked it — show the answer</button>
+          <p className="small muted">{t('m_practice.work_it_on_paper_start')}</p>
+          <button className="btn primary wide" onClick={() => setShown(true)}>{t('m_practice.i_have_worked_it_show')}</button>
         </>
       ) : (
         <>
-          <div className="small muted">The answer</div>
+          <div className="small muted">{t('m_practice.the_answer')}</div>
           <MathText text={answer} />
-          <div className="small muted" style={{ marginTop: 10 }}>Mark your own working against it, as a marker would:</div>
+          <div className="small muted" style={{ marginTop: 10 }}>{t('m_practice.mark_your_own_working_against')}</div>
           <div className="verdicts">
             {VERDICTS.map((v) => <button key={v.id} className={`verdict ${v.id}`} onClick={() => onMark(v.id)}>{v.label}</button>)}
           </div>
@@ -187,21 +188,20 @@ function OnPaper({ sets, marked }: { sets: { courseId: string; label: string; qu
   const [tally, setTally] = useState<Verdict[]>([]);
 
   if (sets.length === 0) {
-    return <Card><p>Nothing to mix yet. A set needs questions with answers from the topics you have studied — pass a check or two at the desk.</p></Card>;
+    return <Card><p>{t('m_practice.nothing_to_mix_yet_a')}</p></Card>;
   }
   if (!set) {
     return (
-      <Card title="A mixed set, on paper">
+      <Card title={t('m_practice.a_mixed_set_on_paper')}>
         <p className="small muted">
-          Questions from different weeks, shuffled, with no topic shown: the first thing to work out is which method each
-          one wants. Work each on paper, then mark it yourself against the answer.
+          {t('m_practice.questions_from_different_weeks_shuffled')}
         </p>
         {sets.map((s) => {
           const left = s.questions.filter((q) => !marked[q.id]).length;
           return (
             <button key={s.courseId} className="btn wide" style={{ marginTop: 8 }} disabled={left === 0}
               onClick={() => { setCourseId(s.courseId); setAt(0); setShown(false); setTally([]); }}>
-              {s.label} — {left === 0 ? 'done for now' : `${left} question${left === 1 ? '' : 's'}`}
+              {s.label} — {left === 0 ? t('m_practice.done_for_now') : `${left} question${left === 1 ? '' : 's'}`}
             </button>
           );
         })}
@@ -213,10 +213,10 @@ function OnPaper({ sets, marked }: { sets: { courseId: string; label: string; qu
   if (!question) {
     const right = tally.filter((v) => v === 'right').length;
     return (
-      <Card title="Set finished">
+      <Card title={t('m_practice.set_finished')}>
         <p><strong>{right} of {tally.length}</strong> right{tally.includes('partly') ? `, ${tally.filter((v) => v === 'partly').length} partly` : ''}.</p>
-        <p className="small muted">The ones you missed are in Mistakes from the next sync, and come back first in the next set.</p>
-        <button className="btn wide" onClick={() => setCourseId(null)}>Back</button>
+        <p className="small muted">{t('m_practice.the_ones_you_missed_are')}</p>
+        <button className="btn wide" onClick={() => setCourseId(null)}>{t('m_practice.back')}</button>
       </Card>
     );
   }
@@ -225,11 +225,11 @@ function OnPaper({ sets, marked }: { sets: { courseId: string; label: string; qu
       <div className="row small muted">
         <span>{set.label} · {at + 1} of {questions.length}</span>
         <span className="spacer" />
-        <button className="btn small ghost" onClick={() => setCourseId(null)}>Leave</button>
+        <button className="btn small ghost" onClick={() => setCourseId(null)}>{t('m_practice.leave')}</button>
       </div>
       <div className="paper-prompt"><MathText question text={question.prompt} /></div>
       {!shown ? (
-        <button className="btn primary wide" onClick={() => setShown(true)}>I have worked it — show the answer</button>
+        <button className="btn primary wide" onClick={() => setShown(true)}>{t('m_practice.i_have_worked_it_show')}</button>
       ) : (
         <>
           <div className="mistake-part">
@@ -266,24 +266,23 @@ function BlankPage() {
     return (
       <Card title={writing.title}>
         <p className="small muted">{writing.course} · notes closed. Everything you remember: the definitions, the theorems with their conditions, how the method goes.</p>
-        <textarea className="input" rows={12} value={text} maxLength={12000} autoFocus placeholder="In your own words — Turkish or English." onChange={(e) => setText(e.target.value)} />
+        <textarea className="input" rows={12} value={text} maxLength={12000} autoFocus placeholder={t('m_practice.in_your_own_words_turkish')} onChange={(e) => setText(e.target.value)} />
         <div className="row" style={{ marginTop: 10, gap: 8 }}>
-          <button className="btn" onClick={() => { setWriting(null); setText(''); }}>Cancel</button>
+          <button className="btn" onClick={() => { setWriting(null); setText(''); }}>{t('m_practice.cancel')}</button>
           <span className="spacer" />
-          <button className="btn primary" disabled={text.trim().length < 20} onClick={() => { keepRecall(writing, text.trim()); setWriting(null); setText(''); }}>Keep the page</button>
+          <button className="btn primary" disabled={text.trim().length < 20} onClick={() => { keepRecall(writing, text.trim()); setWriting(null); setText(''); }}>{t('m_practice.keep_the_page')}</button>
         </div>
       </Card>
     );
   }
   return (
     <>
-      <Card title="Write it from memory">
+      <Card title={t('m_practice.write_it_from_memory')}>
         <p className="small muted">
-          A topic you read a day or more ago, written out with the notes closed. At home it is compared with the pages you
-          read: what is there, what is missing, what was stated wrongly.
+          {t('m_practice.a_topic_you_read_a')}
         </p>
         {topics.length === 0 ? (
-          <p className="small">Nothing has rested long enough yet. A topic appears here the day after you read it.</p>
+          <p className="small">{t('m_practice.nothing_has_rested_long_enough')}</p>
         ) : (
           topics.slice(0, 8).map((t) => (
             <button key={t.nodeId} className="btn wide recall-topic" onClick={() => setWriting(t)}>
@@ -294,7 +293,7 @@ function BlankPage() {
         )}
       </Card>
       {waiting.length > 0 && (
-        <Card title="Waiting for the desk">
+        <Card title={t('m_practice.waiting_for_the_desk')}>
           {waiting.map((q) => q.kind === 'recall' && <p key={q.clientRef} className="small">{q.topic} — written {ago(q.writtenAt)}</p>)}
         </Card>
       )}
@@ -313,7 +312,7 @@ function RecallCard({ entry }: { entry: RecallEntry }) {
         <strong>{entry.topic}</strong>
         <span className="spacer" />
         <span className={`pill${entry.coveredPct === null ? '' : entry.coveredPct >= 70 ? ' ok' : entry.coveredPct >= 40 ? ' warn' : ' danger'}`}>
-          {entry.coveredPct === null ? 'not read yet' : `${entry.coveredPct}%`}
+          {entry.coveredPct === null ? t('m_practice.not_read_yet') : `${entry.coveredPct}%`}
         </span>
       </div>
       <div className="small muted">{entry.course ?? ''} · {ago(entry.writtenAt)}</div>
@@ -326,7 +325,7 @@ function RecallCard({ entry }: { entry: RecallEntry }) {
           </ul>
           {entry.wrong.length > 0 && (
             <div className="mistake-part">
-              <div className="small muted">Stated wrongly</div>
+              <div className="small muted">{t('m_practice.stated_wrongly')}</div>
               {entry.wrong.map((w, i) => <p key={i} className="small"><MathText text={w} /></p>)}
             </div>
           )}
@@ -345,10 +344,10 @@ export function ResultsScreen() {
   const courses = store.grades;
 
   if (!courses) {
-    return <Card><p>{sync.busy ? 'Asking the desk…' : 'Open this once at home, and the courses and their papers come with you.'}</p></Card>;
+    return <Card><p>{sync.busy ? t('m_practice.asking_the_desk') : t('m_practice.open_this_once_at_home_2')}</p></Card>;
   }
   if (courses.length === 0) {
-    return <Card><p>No papers are recorded yet. Add each quiz, midterm and final at the desk (Exams), with its weight.</p></Card>;
+    return <Card><p>{t('m_practice.no_papers_are_recorded_yet')}</p></Card>;
   }
   return (
     <>
@@ -356,7 +355,7 @@ export function ResultsScreen() {
       {courses.map((c) => (
         <Card key={c.courseId} title={c.code ?? c.title}>
           <p className="small muted" style={{ marginTop: 0 }}>
-            {c.averagePct === null ? 'No marks yet.' : `${c.earned} of ${c.weightGraded} points earned · average ${c.averagePct}%`}
+            {c.averagePct === null ? t('m_practice.no_marks_yet') : `${c.earned} of ${c.weightGraded} points earned · average ${c.averagePct}%`}
           </p>
           {c.lines.map((line) => <ResultLine key={line.assessmentId} line={line} />)}
           {c.note ? (
@@ -376,7 +375,7 @@ export function ResultsScreen() {
           ) : null}
         </Card>
       ))}
-      <p className="small muted">A mark entered away from the desk is told to it when the phone is home; the figures for what the rest must be are the desk's, and follow then.</p>
+      <p className="small muted">{t('m_practice.a_mark_entered_away_from')}</p>
     </>
   );
 }
@@ -395,13 +394,13 @@ function ResultLine({ line }: { line: GradeLine }) {
   return (
     <div className="result-line">
       <span className="result-title">{line.title}<span className="small muted">{line.weightPct !== null ? ` · ${line.weightPct}%` : ''}</span></span>
-      <input className="input result-num" inputMode="decimal" placeholder="mark" value={points} onChange={(e) => setPoints(e.target.value)} />
+      <input className="input result-num" inputMode="decimal" placeholder={t('m_practice.mark')} value={points} onChange={(e) => setPoints(e.target.value)} />
       <span className="muted">/</span>
       <input className="input result-num" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
       {dirty ? (
-        <button className="btn small primary" onClick={() => enterGrade(line.assessmentId, p, m)}>Save</button>
+        <button className="btn small primary" onClick={() => enterGrade(line.assessmentId, p, m)}>{t('m_practice.save')}</button>
       ) : line.pct !== null ? (
-        <button className="btn small ghost" title="Take this mark away" onClick={() => enterGrade(line.assessmentId, null, 100)}>{line.pct}% ×</button>
+        <button className="btn small ghost" title={t('m_practice.take_this_mark_away')} onClick={() => enterGrade(line.assessmentId, null, 100)}>{line.pct}% ×</button>
       ) : (
         <span className="result-gap" />
       )}
@@ -453,7 +452,7 @@ export function SearchScreen() {
 
   return (
     <>
-      <input className="input" autoFocus placeholder="A word from your notes, a topic, a file…" value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)} />
+      <input className="input" autoFocus placeholder={t('m_practice.a_word_from_your_notes')} value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)} />
       {message && <p className="small warn-text">{message}</p>}
       {hits && hits.length === 0 && <p className="small muted" style={{ marginTop: 10 }}>Nothing found for “{query.trim()}”.</p>}
       {(hits ?? []).map((hit) => (
@@ -463,7 +462,7 @@ export function SearchScreen() {
           {hit.detail && <div className="small muted"><MathText text={hit.detail} /></div>}
         </section>
       ))}
-      {!hits && !message && <p className="small muted" style={{ marginTop: 10 }}>Two letters or more. It looks through topics, notes, file names, the pages of your PDFs and your cards.</p>}
+      {!hits && !message && <p className="small muted" style={{ marginTop: 10 }}>{t('m_practice.two_letters_or_more_it')}</p>}
     </>
   );
 }

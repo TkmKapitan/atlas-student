@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Bundle, QueuedTrip } from './store.ts';
 import { phone, newRef } from './store.ts';
 import { sync } from './link.ts';
+import { t } from '../../desktop/src/i18n.ts';
 
 /**
  * A trip, logged as it happens: one tap at each moment.
@@ -100,7 +101,7 @@ function StopPick({ stops, step, dir, value, onChange }: { stops: readonly Stop[
   const { likely, rest } = rank(stops, step, dir);
   return (
     <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Which stop?</option>
+      <option value="">{t('m_trip.which_stop')}</option>
       {likely.length > 0 && (
         <optgroup label="Most likely">
           {likely.map((s) => <option key={s.externalId} value={s.externalId}>{s.name}</option>)}
@@ -120,7 +121,7 @@ function LinePick({ stop, value, onChange }: { stop: Stop | undefined; value: st
       {lines.slice(0, 8).map((l) => (
         <button key={l} className={`chip${value === l ? ' on' : ''}`} onClick={() => onChange(value === l ? '' : l)}>{l}</button>
       ))}
-      <input className="input trip-line-input" inputMode="numeric" placeholder="line" value={value} maxLength={10} onChange={(e) => onChange(e.target.value)} />
+      <input className="input trip-line-input" inputMode="numeric" placeholder={t('m_trip.line')} value={value} maxLength={10} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
@@ -141,10 +142,9 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
   if (!live) {
     return (
       <section className="card">
-        <h2 className="sheet-title">Trip</h2>
+        <h2 className="sheet-title">{t('m_trip.trip')}</h2>
         <p className="small muted">
-          Start when you leave, then tap once at each moment on the way. ATLAS learns how long your trip really takes —
-          and where the time goes — and tells you when to leave.
+          {t('m_trip.start_when_you_leave_then')}
         </p>
         <div className="row" style={{ gap: 8, margin: '10px 0' }}>
           {([['to_campus', 'To campus'], ['to_home', 'Home']] as const).map(([id, label]) => (
@@ -155,14 +155,14 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
           className="btn primary wide trip-big"
           onClick={() => setLive({ direction, date: new Date().toLocaleDateString('en-CA'), times: { left: nowMinutes() }, stop1: '', line1: '', offStop1: '', stop2: '', line2: '', offStop2: '', single: false, step: 'reached', note: '' })}
         >
-          I am leaving now
+          {t('m_trip.i_am_leaving_now')}
         </button>
         <button
           className="btn wide"
           style={{ marginTop: 8 }}
           onClick={() => setLive({ direction, date: new Date().toLocaleDateString('en-CA'), times: {}, stop1: '', line1: '', offStop1: '', stop2: '', line2: '', offStop2: '', single: false, step: 'left', note: '' })}
         >
-          Log a trip that already happened
+          {t('m_trip.log_a_trip_that_already')}
         </button>
       </section>
     );
@@ -222,8 +222,8 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
     <>
       <section className="card">
         <div className="row small muted" style={{ justifyContent: 'space-between' }}>
-          <span>{live.direction === 'to_campus' ? 'To campus' : 'Home'} · {live.date}</span>
-          <button className="btn small" onClick={() => setLive(null)}>Discard</button>
+          <span>{live.direction === 'to_campus' ? t('m_trip.to_campus') : t('m_trip.home')} · {live.date}</span>
+          <button className="btn small" onClick={() => setLive(null)}>{t('m_trip.discard')}</button>
         </div>
 
         {/* The steps so far, each time correctable. */}
@@ -276,14 +276,14 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
               {current === 'off1' ? (
                 <>
                   <button className="btn" onClick={() => setLive({ ...live, single: false, step: time('off1') !== null ? 'reached2' : 'off1' })}>
-                    {live.single ? 'I changed buses after all' : 'I change to a 2nd bus'}
+                    {live.single ? t('m_trip.i_changed_buses_after_all') : t('m_trip.i_change_to_a_2nd')}
                   </button>
                   <button className="btn" onClick={() => setLive({ ...live, single: true, times: stamp('off1', time('off1') ?? nowMinutes()), step: 'arrived' })}>
-                    Only one bus today
+                    {t('m_trip.only_one_bus_today')}
                   </button>
                 </>
               ) : (
-                <button className="btn" onClick={() => setLive({ ...live, step: nextOf(current) })}>Skip this step</button>
+                <button className="btn" onClick={() => setLive({ ...live, step: nextOf(current) })}>{t('m_trip.skip_this_step')}</button>
               )}
             </div>
           </>
@@ -293,11 +293,11 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
               <button className="btn primary wide trip-big" onClick={() => setLive({ ...live, times: stamp('arrived', nowMinutes()) })}>{info.now}</button>
             )}
             <label className="field">
-              <span>Anything odd?</span>
-              <input className="input" placeholder="waited ages, road closed, missed the connection…" value={live.note} maxLength={200} onChange={(e) => setLive({ ...live, note: e.target.value })} />
+              <span>{t('m_trip.anything_odd')}</span>
+              <input className="input" placeholder={t('m_trip.waited_ages_road_closed_missed')} value={live.note} maxLength={200} onChange={(e) => setLive({ ...live, note: e.target.value })} />
             </label>
             {problem && <p className="warn small">{problem}</p>}
-            <button className="btn primary wide" onClick={save}>Save the trip</button>
+            <button className="btn primary wide" onClick={save}>{t('m_trip.save_the_trip')}</button>
           </>
         )}
       </section>

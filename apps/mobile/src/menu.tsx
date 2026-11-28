@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from '../../desktop/src/i18n.ts';
 
 /**
  * The menu's two conveniences.
@@ -79,7 +80,7 @@ export function MenuFab({ open, onToggle, children, onSide }: { open: boolean; o
     <button
       className={`menu-fab${drag.current?.moved ? ' dragging' : ''}`}
       style={{ right: spot.right, bottom: spot.bottom, touchAction: 'none' }}
-      aria-label={open ? 'Close the menu' : 'Open the menu'}
+      aria-label={open ? t('m_menu.close_the_menu') : t('m_menu.open_the_menu')}
       aria-expanded={open}
       onPointerDown={(e) => {
         drag.current = { x: e.clientX, y: e.clientY, start: spot, moved: false };

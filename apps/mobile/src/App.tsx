@@ -16,6 +16,7 @@ import { MapScreen, StudyScreen, NoteEditor, PrepareScreen, ExamsScreen, Possibl
 import type { PhoneNote } from './Read.tsx';
 import { cardStore, dueNow } from './cards.ts';
 import { keepHomeSyncSupplied, homeSyncAvailable, goHomeNow, catchUp } from './home.ts';
+import { t } from '../../desktop/src/i18n.ts';
 
 /**
  * The phone.
@@ -33,8 +34,8 @@ type Screen = 'now' | 'cards' | 'practice' | 'results' | 'search' | 'study' | 'p
 function PairFirst() {
   return (
     <section className="card">
-      <h2>Not paired</h2>
-      <p className="muted">Pair with the desk first (Desk, in the menu).</p>
+      <h2>{t('m_app.not_paired')}</h2>
+      <p className="muted">{t('m_app.pair_with_the_desk_first')}</p>
     </section>
   );
 }
@@ -101,12 +102,12 @@ export function App() {
   return (
     <div className="phone">
       <header className="bar">
-        <strong>ATLAS</strong>
+        <strong>{t('m_app.atlas')}</strong>
         <span className="spacer" />
         <Freshness fetchedAt={state.fetchedAt} date={state.bundle?.date ?? null} />
         {state.desk && <LinkLight link={state.link} />}
         <button className="btn small" disabled={busy || !state.desk} onClick={() => void doSync()}>
-          {busy ? '…' : 'Sync'}
+          {busy ? '…' : t('m_app.sync')}
         </button>
       </header>
 
@@ -158,7 +159,7 @@ export function App() {
 
       {menuOpen && <div className="menu-overlay" onClick={() => setMenuOpen(false)} />}
       {menuOpen && (
-        <nav className={`menu-panel${fabLeft ? ' left' : ''}`} aria-label="Menu">
+        <nav className={`menu-panel${fabLeft ? ' left' : ''}`} aria-label={t('m_app.menu')}>
           {state.desk && <p className={`menu-link ${state.link.state}`}>{linkLine(state.link)}</p>}
           {SCREENS.map(([id, label, group], i) => (
             <Fragment key={id}>
@@ -253,14 +254,14 @@ function Snap({ paired }: { paired: boolean }) {
 
   if (!paired) {
     return (
-      <Card title="Snap">
-        <p className="muted">Pair with the desk first (Desk tab).</p>
+      <Card title={t('m_app.snap')}>
+        <p className="muted">{t('m_app.pair_with_the_desk_first_2')}</p>
       </Card>
     );
   }
 
   return (
-    <Card title="Snap the board">
+    <Card title={t('m_app.snap_the_board')}>
       {cameraAvailable() ? (
         // The camera app itself; the picture is kept in the gallery (Pictures/ATLAS) and sent here.
         <button
@@ -272,16 +273,16 @@ function Snap({ paired }: { paired: boolean }) {
               .catch((e: unknown) => setMessage({ text: e instanceof Error ? e.message : String(e), ok: false }));
           }}
         >
-          {busy ? 'Sending…' : 'Take a photo'}
+          {busy ? t('m_app.sending') : t('m_app.take_a_photo')}
         </button>
       ) : (
         <label className={`btn primary wide snap-button${busy ? ' disabled' : ''}`}>
-          {busy ? 'Sending…' : 'Take a photo'}
+          {busy ? t('m_app.sending') : t('m_app.take_a_photo')}
           <input type="file" accept="image/jpeg,image/png" capture="environment" hidden disabled={busy} onChange={(e) => pick(e.target.files)} />
         </label>
       )}
       <label className={`btn wide${busy ? ' disabled' : ''}`} style={{ marginTop: 10 }}>
-        Choose from the gallery
+        {t('m_app.choose_from_the_gallery')}
         <input type="file" accept="image/jpeg,image/png" multiple hidden disabled={busy} onChange={(e) => pick(e.target.files)} />
       </label>
       {message && (
@@ -295,8 +296,7 @@ function Snap({ paired }: { paired: boolean }) {
         </button>
       )}
       <p className="small muted" style={{ marginTop: 12 }}>
-        Up to 10 at a time. Taken just after the lecture, the time on the photo is enough for the
-        desk to know which course it is.
+        {t('m_app.up_to_10_at_a')}
       </p>
     </Card>
   );
@@ -326,8 +326,8 @@ function Now({
 
   if (!bundle) {
     return (
-      <Card title="Nothing yet">
-        <p>Pair this phone with the desk, and the day will arrive here.</p>
+      <Card title={t('m_app.nothing_yet')}>
+        <p>{t('m_app.pair_this_phone_with_the')}</p>
       </Card>
     );
   }
@@ -349,7 +349,7 @@ function Now({
               {notice.severity}
             </Pill>
             <button className="btn small" onClick={() => phone.dismissNotice(notice.id)}>
-              Got it
+              {t('m_app.got_it')}
             </button>
           </div>
         </Card>
@@ -373,13 +373,13 @@ function Now({
           <Pill tone={alarm.freshness === 'observed' ? 'ok' : 'warn'}>{alarm.freshness}</Pill>
         </Card>
       ) : (
-        <Card title="Today">
-          <p>{bundle.journeyNote ?? 'Nothing to be anywhere for.'}</p>
+        <Card title={t('m_app.today')}>
+          <p>{bundle.journeyNote ?? t('m_app.nothing_to_be_anywhere_for')}</p>
         </Card>
       )}
 
       {journey && (
-        <Card title="The way there">
+        <Card title={t('m_app.the_way_there')}>
           {journey.transfer && (
             <p className="change">
               Change at <strong>{journey.transfer.label}</strong>
@@ -396,13 +396,13 @@ function Now({
       )}
 
       {bundle.commute && (
-        <Card title="Usually">
+        <Card title={t('m_app.usually')}>
           <p className="small">{bundle.commute.summary}</p>
         </Card>
       )}
 
       {bundle.mission && (
-        <Card title="Today’s study">
+        <Card title={t('m_app.today_s_study')}>
           <p className="small">{bundle.mission.headline}</p>
           <ul className="tasks">
             {bundle.mission.tasks.map((task) => (
@@ -416,7 +416,7 @@ function Now({
       )}
 
       {queued > 0 && (
-        <Card title="Waiting to be sent">
+        <Card title={t('m_app.waiting_to_be_sent')}>
           <p className="small">
             {queued} trip{queued === 1 ? '' : 's'} logged and not yet told to the desk. They go the
             next time this phone can reach it.
@@ -461,69 +461,66 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
   return (
     <>
       {state.desk ? (
-        <Card title="Paired">
+        <Card title={t('m_app.paired')}>
           <p className="small">
             {state.desk.deviceName} — {state.desk.url}
           </p>
           <p className="small muted">
             {state.lastSync
               ? `Last talked to the desk ${ago(state.lastSync.at)}: ${state.lastSync.message}`
-              : 'Not yet synced.'}
+              : t('m_app.not_yet_synced')}
           </p>
           <div className="row">
             <button className="btn" disabled={busy} onClick={() => void check()}>
-              Is it there?
+              {t('m_app.is_it_there')}
             </button>
             <button className="btn" disabled={busy} onClick={() => void sync()}>
-              Fetch the day
+              {t('m_app.fetch_the_day')}
             </button>
           </div>
           <button className="btn danger wide" onClick={() => phone.forget()}>
-            Forget this desk
+            {t('m_app.forget_this_desk')}
           </button>
         </Card>
       ) : (
-        <Card title="Pair with the desk">
+        <Card title={t('m_app.pair_with_the_desk')}>
           <p className="small muted">
-            On the computer, open Phone → Show a pairing code. Type the address and the code it
-            shows. The code is good for ten minutes; the phone must be on the same Wi-Fi. This is
-            done once: after that the phone finds the desk by itself whenever it is home, and
-            everything between them is encrypted.
+            {t('m_app.on_the_computer_open_phone')}
           </p>
           <label className="field">
-            <span>Desk address</span>
+            <span>{t('m_app.desk_address')}</span>
             <input
               className="input"
               inputMode="url"
-              placeholder="http://192.168.1.50:4317"
+              placeholder={t('m_app.http_192_168_1_50')}
               value={url}
               onChange={(e) => setUrl(e.target.value)}
             />
           </label>
           <label className="field">
-            <span>Code</span>
+            <span>{t('m_app.code')}</span>
             <input
               className="input code"
               autoCapitalize="characters"
-              placeholder="ABCD-EFGH-JKLM-NPQR"
+              placeholder={t('m_app.abcd_efgh_jklm_npqr')}
               value={code}
               maxLength={24}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
             />
           </label>
           <label className="field">
-            <span>Call this phone</span>
+            <span>{t('m_app.call_this_phone')}</span>
             <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
           </label>
           <button className="btn primary wide" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length < 16} onClick={() => void connect()}>
-            Pair
+            {t('m_app.pair')}
           </button>
         </Card>
       )}
 
-      {message && <Card title="What happened">{message}</Card>}
+      {message && <Card title={t('m_app.what_happened')}>{message}</Card>}
 
-      <Card title="Alarms">
+      <Card title={t('m_app.alarms')}>
         <p className="small">{alarmNote}</p>
         <div className="row">
           <button
@@ -534,7 +531,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
               )
             }
           >
-            Allow notifications
+            {t('m_app.allow_notifications')}
           </button>
           <button
             className="btn"
@@ -549,7 +546,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
               ])
             }
           >
-            Test in 5s
+            {t('m_app.test_in_5s')}
           </button>
         </div>
         <p className="small muted">Channel: {channel()}</p>
@@ -557,15 +554,14 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
 
       {homeSyncAvailable() && state.desk && <BackgroundSync />}
 
-      <Card title="Study reminder">
+      <Card title={t('m_app.study_reminder')}>
         <p className="small">
-          One notification in the evening with what is due — the cards, the next step, the nearest exam. It stays quiet on
-          a day you have already studied.
+          {t('m_app.one_notification_in_the_evening')}
         </p>
         <label className="field">
-          <span>When</span>
+          <span>{t('m_app.when')}</span>
           <select className="input" value={reminder === null ? 'off' : String(reminder)} onChange={(e) => onReminder(e.target.value === 'off' ? null : Number(e.target.value))}>
-            <option value="off">Off</option>
+            <option value="off">{t('m_app.off')}</option>
             {[17, 18, 19, 20, 21, 22].map((h) => <option key={h} value={h}>{h}:00</option>)}
           </select>
         </label>
@@ -596,31 +592,31 @@ function Runway({ runway, go, children }: { runway: Bundle['runway']; go: (scree
     <>
       <section className="card hero">
         <div className="row small muted">
-          <span className="hero-label">Do this now</span>
+          <span className="hero-label">{t('m_app.do_this_now')}</span>
           <span className="spacer" />
           <span>{streak}</span>
         </div>
         {due > 0 ? (
           <button className="btn primary wide" onClick={() => go('cards')}>Review {due} card{due === 1 ? '' : 's'}</button>
         ) : steps.length === 0 ? (
-          <p>You are caught up. Nothing is open.</p>
+          <p>{t('m_app.you_are_caught_up_nothing')}</p>
         ) : null}
         {steps.slice(0, 3).map((step, i) => (
           <div key={i} className="hero-step">
             <strong>{step.title}</strong>
-            <div className="small muted">{step.course && !step.detail.includes(step.course) ? `${step.course} · ` : ''}{step.detail}{step.kind === 'start' || step.kind === 'continue' || step.kind === 'reread' ? ' · at the desk' : ''}</div>
+            <div className="small muted">{step.course && !step.detail.includes(step.course) ? `${step.course} · ` : ''}{step.detail}{step.kind === 'start' || step.kind === 'continue' || step.kind === 'reread' ? t('m_app.at_the_desk') : ''}</div>
           </div>
         ))}
         <div className="row" style={{ gap: 8, marginTop: 10 }}>
-          <button className="btn small" onClick={() => go('practice')}>Mistakes &amp; a set on paper</button>
-          <button className="btn small" onClick={() => go('results')}>Results</button>
+          <button className="btn small" onClick={() => go('practice')}>{t('m_app.mistakes_amp_a_set_on')}</button>
+          <button className="btn small" onClick={() => go('results')}>{t('m_app.results')}</button>
         </div>
       </section>
 
       {children}
 
       {runway.courses.length > 0 && (
-        <Card title="Your courses">
+        <Card title={t('m_app.your_courses')}>
           {runway.courses.map((c) => (
             <div key={c.code} className="runway-row">
               <div className="row">
@@ -632,13 +628,13 @@ function Runway({ runway, go, children }: { runway: Bundle['runway']; go: (scree
                 {c.weeks.map((w) => <i key={w.weekNo} className={`wk ${w.state}`} title={`Week ${w.weekNo}`} />)}
               </div>
               <div className="small muted">
-                {c.minutesNeeded > 0 ? `${Math.round(c.minutesNeeded / 6) / 10} h open` : 'nothing open'}
+                {c.minutesNeeded > 0 ? `${Math.round(c.minutesNeeded / 6) / 10} h open` : t('m_app.nothing_open')}
                 {c.nextExam ? ` · ${c.nextExam.title} in ${c.nextExam.daysAway} d${c.minutesPerDay ? ` — ${c.minutesPerDay} min a day` : ''}` : ''}
               </div>
             </div>
           ))}
           {runway.undated > 0 && (
-            <p className="small warn-text">{runway.undated} exam{runway.undated === 1 ? ' has' : 's have'} no date. Enter {runway.undated === 1 ? 'it' : 'each one'} at the desk (Exams) as soon as it is announced.</p>
+            <p className="small warn-text">{runway.undated} exam{runway.undated === 1 ? ' has' : 's have'} no date. Enter {runway.undated === 1 ? 'it' : t('m_app.each_one')} at the desk (Exams) as soon as it is announced.</p>
           )}
         </Card>
       )}
@@ -657,7 +653,7 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
   return (
     <section className="card quests">
       <div className="row">
-        <h2>Today’s quests</h2>
+        <h2>{t('m_app.today_s_quests')}</h2>
         <span className="spacer" />
         <span className="small muted">{quests.done}/{quests.total} · +{quests.xpToday} XP</span>
       </div>
@@ -668,7 +664,7 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
             <span className="quest-check">{q.done ? '✓' : ''}</span>
             <span className="quest-body">
               <strong>{q.title}</strong>
-              <span className="small muted">{q.target > 1 ? `${q.progress}/${q.target} · ` : ''}{q.kind === 'step' && !q.done ? 'at the desk · ' : ''}+{q.xp} XP</span>
+              <span className="small muted">{q.target > 1 ? `${q.progress}/${q.target} · ` : ''}{q.kind === 'step' && !q.done ? t('m_app.at_the_desk_2') : ''}+{q.xp} XP</span>
             </span>
           </button>
         );
@@ -685,7 +681,7 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
           </div>
           <div className="hp"><i style={{ width: `${boss.maxHp === 0 ? 0 : (boss.hp / boss.maxHp) * 100}%` }} /></div>
           <div className="small muted">
-            {boss.hp === 0 ? 'Down: every week taught is learned.' : `${boss.hp} of ${boss.maxHp} weeks still standing — each week you learn takes one off.`}
+            {boss.hp === 0 ? t('m_app.down_every_week_taught_is') : `${boss.hp} of ${boss.maxHp} weeks still standing — each week you learn takes one off.`}
           </div>
         </div>
       )}
@@ -752,13 +748,11 @@ function BackgroundSync() {
     void catchUp().then(setLine);
   }, []);
   return (
-    <Card title="At home, by itself">
+    <Card title={t('m_app.at_home_by_itself')}>
       <p className="small">
-        With the app closed, the phone looks for the desk whenever it joins Wi-Fi and every 15 minutes while it is on
-        it. When the desk is on, it hands over what you did away — card answers, answers on paper, pages from memory,
-        marks, trips — and brings back the day. Nothing to open, nothing to press.
+        {t('m_app.with_the_app_closed_the')}
       </p>
-      <p className="small muted">Last time: {line ?? 'not yet'}</p>
+      <p className="small muted">Last time: {line ?? t('m_app.not_yet')}</p>
       <button
         className="btn"
         disabled={busy}
@@ -770,7 +764,7 @@ function BackgroundSync() {
           });
         }}
       >
-        {busy ? '…' : 'Do it now'}
+        {busy ? '…' : t('m_app.do_it_now')}
       </button>
     </Card>
   );
@@ -816,7 +810,7 @@ function Pill({ tone, children }: { tone?: 'ok' | 'warn' | 'danger'; children: R
  * a plan from four minutes ago must not look the same.
  */
 function Freshness({ fetchedAt, date }: { fetchedAt: string | null; date: string | null }) {
-  if (!fetchedAt) return <span className="stale small">no plan yet</span>;
+  if (!fetchedAt) return <span className="stale small">{t('m_app.no_plan_yet')}</span>;
 
   // The phone's own day, not UTC's: after midnight here it is still yesterday in UTC.
   const today = new Date().toLocaleDateString('en-CA');

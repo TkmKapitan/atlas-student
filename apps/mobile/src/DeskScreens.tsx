@@ -4,6 +4,7 @@ import { deskGet, deskPost, unreachable } from './link.ts';
 import { connect } from './connection.ts';
 import { lookAlone } from './discover.ts';
 import { MathText } from './math.tsx';
+import { t } from '../../desktop/src/i18n.ts';
 
 /**
  * The desk's screens on the phone: the week, the courses, and Discover.
@@ -88,7 +89,7 @@ export function Stale({ at, message }: { at: string | null; message: string | nu
   if (!message) return null;
   return (
     <p className="small warn-text">
-      {unreachable(message) ? 'Away from the desk.' : `The desk said: ${message}.`}
+      {unreachable(message) ? t('m_desk.away_from_the_desk') : `The desk said: ${message}.`}
       {at ? ` Showing what it said ${ago(at)}.` : ''}
     </p>
   );
@@ -193,7 +194,7 @@ export function CalendarScreen() {
             if (mode === 'day' && shownDay > 0) setDayIndex(shownDay - 1);
             else { setFrom(addDays(data.from, -7)); setDayIndex(mode === 'day' ? 6 : null); }
           }}>‹</button>
-          <button className="btn small" onClick={() => { setFrom(null); setDayIndex(null); }}>Today</button>
+          <button className="btn small" onClick={() => { setFrom(null); setDayIndex(null); }}>{t('m_desk.today')}</button>
           <button className="btn small" disabled={!data} onClick={() => {
             if (!data) return;
             if (mode === 'day' && shownDay < data.days.length - 1) setDayIndex(shownDay + 1);
@@ -201,10 +202,10 @@ export function CalendarScreen() {
           }}>›</button>
           <span className="spacer" />
           <div className="seg">
-            <button className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>Week</button>
-            <button className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>Day</button>
+            <button className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>{t('m_desk.week')}</button>
+            <button className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>{t('m_desk.day')}</button>
           </div>
-          <button className="btn small primary" onClick={() => setAdding(adding ? null : { date: data?.days[shownDay]?.date ?? today })}>{adding ? 'Close' : '+ Event'}</button>
+          <button className="btn small primary" onClick={() => setAdding(adding ? null : { date: data?.days[shownDay]?.date ?? today })}>{adding ? t('m_desk.close') : t('m_desk.event')}</button>
         </div>
         <div className="cal-legend small">
           <span><i className="class" /> class</span><span><i className="exam" /> exam</span><span><i className="event" /> your event</span>
@@ -225,7 +226,7 @@ export function CalendarScreen() {
       </section>
 
       {!data ? (
-        <Card><p className="muted">{busy ? 'Loading the week…' : 'Nothing heard from the desk yet.'}</p></Card>
+        <Card><p className="muted">{busy ? t('m_desk.loading_the_week') : t('m_desk.nothing_heard_from_the_desk')}</p></Card>
       ) : (
         <section className={`card cal-grid-card ${mode}`}>
           <div className="cal-days" style={{ gridTemplateColumns: `34px repeat(${days.length}, minmax(0, 1fr))` }}>
@@ -243,12 +244,12 @@ export function CalendarScreen() {
           </div>
           {days.some((d) => d.allDay.length > 0) && (
             <div className="cal-days cal-alldays" style={{ gridTemplateColumns: `34px repeat(${days.length}, minmax(0, 1fr))` }}>
-              <span className="cal-hour-label">all day</span>
+              <span className="cal-hour-label">{t('m_desk.all_day')}</span>
               {days.map((d) => (
                 <div key={d.date} className="cal-allday-cell">
                   {d.allDay.map((a) => (
                     <button key={`${a.title}-${a.eventId}`} className={`cal-allday-chip ${a.kind}`} onClick={() => a.eventId && void remove(a.eventId)}>
-                      {confirming === a.eventId ? 'Remove?' : a.title}
+                      {confirming === a.eventId ? t('m_desk.remove') : a.title}
                     </button>
                   ))}
                 </div>
@@ -293,27 +294,27 @@ export function CalendarScreen() {
               </div>
             ))}
           </div>
-          {mode === 'day' && <p className="small muted" style={{ margin: '8px 0 0' }}>Tap an empty hour to add an event there.</p>}
+          {mode === 'day' && <p className="small muted" style={{ margin: '8px 0 0' }}>{t('m_desk.tap_an_empty_hour_to')}</p>}
         </section>
       )}
 
       {open && (
         <div className="sheet-backdrop" onClick={() => { setOpen(null); setConfirming(null); }}>
           <section className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="small muted">{open.kind === 'exam' ? 'Exam' : open.kind === 'event' ? 'Your event' : 'Class'}</div>
+            <div className="small muted">{open.kind === 'exam' ? t('m_desk.exam') : open.kind === 'event' ? t('m_desk.your_event') : t('m_desk.class')}</div>
             <h2 className="sheet-title">{open.title}</h2>
             <p>{dayName(open.startsAt.slice(0, 10))} · {time(open.startsAt)}–{time(open.endsAt)}</p>
-            {open.location && <p className="small">{open.location}{open.online ? ' · online' : ''}</p>}
-            {open.optional && <p className="small muted">Attendance not required.</p>}
+            {open.location && <p className="small">{open.location}{open.online ? t('m_desk.online') : ''}</p>}
+            {open.optional && <p className="small muted">{t('m_desk.attendance_not_required')}</p>}
             {open.yieldsTo && <p className="small warn-text">Clashes with {open.yieldsTo} — that one gets the slot.</p>}
             <div className="row" style={{ marginTop: 12 }}>
               {open.eventId && (
                 <button className={`btn ${confirming === open.eventId ? 'danger' : ''}`} onClick={() => void remove(open.eventId!)}>
-                  {confirming === open.eventId ? 'Tap again to remove' : 'Remove'}
+                  {confirming === open.eventId ? t('m_desk.tap_again_to_remove') : t('m_desk.remove_2')}
                 </button>
               )}
               <span className="spacer" />
-              <button className="btn" onClick={() => setOpen(null)}>Close</button>
+              <button className="btn" onClick={() => setOpen(null)}>{t('m_desk.close')}</button>
             </div>
           </section>
         </div>
@@ -362,31 +363,31 @@ function AddEvent({ defaultDate, defaultStart, onDone }: { defaultDate: string; 
   return (
     <div className="add-event">
       <label className="field">
-        <span>What</span>
-        <input className="input" value={title} maxLength={200} placeholder="e.g. Dentist" onChange={(e) => setTitle(e.target.value)} />
+        <span>{t('m_desk.what')}</span>
+        <input className="input" value={title} maxLength={200} placeholder={t('m_desk.e_g_dentist')} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="field">
-        <span>Day</span>
+        <span>{t('m_desk.day')}</span>
         <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </label>
       <label className="row small">
-        <input type="checkbox" checked={dayOff} onChange={(e) => setDayOff(e.target.checked)} /> Day off (the whole day — no classes planned)
+        <input type="checkbox" checked={dayOff} onChange={(e) => setDayOff(e.target.checked)} />{' '}{t('m_desk.day_off_the_whole_day')}
       </label>
       {!dayOff && (
         <div className="row">
           <label className="field grow">
-            <span>From</span>
+            <span>{t('m_desk.from')}</span>
             <input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
           </label>
           <label className="field grow">
-            <span>To</span>
+            <span>{t('m_desk.to')}</span>
             <input className="input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
           </label>
         </div>
       )}
       {error && <p className="small warn-text">{error}</p>}
       <button className="btn primary wide" disabled={busy} onClick={() => void save()}>
-        {busy ? 'Adding…' : 'Add to the calendar'}
+        {busy ? t('m_desk.adding') : t('m_desk.add_to_the_calendar')}
       </button>
     </div>
   );
@@ -427,14 +428,14 @@ export function CoursesScreen() {
   return (
     <>
       <Card
-        title="Courses"
+        title={t('m_desk.courses')}
         action={
           <button className="btn small" disabled={busy} onClick={() => void load()}>
-            {busy ? '…' : 'Refresh'}
+            {busy ? '…' : t('m_desk.refresh')}
           </button>
         }
       >
-        <p className="small muted">How you stand on what each class has taught so far.</p>
+        <p className="small muted">{t('m_desk.how_you_stand_on_what')}</p>
         <Stale at={at} message={message} />
       </Card>
       {(data ?? []).map((c) => (
@@ -445,8 +446,8 @@ export function CoursesScreen() {
           <div className="row wrap">
             <span className={`pill ${STATUS[c.status].tone}`}>{STATUS[c.status].label}</span>
             {c.classWeek !== null && <span className="pill">class at week {c.classWeek}</span>}
-            {c.followsCatalogue && <span className="pill">follows the catalogue</span>}
-            {!c.attendanceRequired && <span className="pill">attendance not required</span>}
+            {c.followsCatalogue && <span className="pill">{t('m_desk.follows_the_catalogue')}</span>}
+            {!c.attendanceRequired && <span className="pill">{t('m_desk.attendance_not_required_2')}</span>}
           </div>
           <p className="small">{c.statusLine}</p>
           {c.mastery !== null && (
@@ -469,7 +470,7 @@ export function CoursesScreen() {
             <p className="small">
               <strong>{c.nextExam.title}</strong>
               {c.nextExam.at ? ` ${shortDate(c.nextExam.at)}` : ''}
-              {c.nextExam.confirmed ? '' : ' (date unconfirmed)'}
+              {c.nextExam.confirmed ? '' : t('m_desk.date_unconfirmed')}
               {c.nextExam.weightPct !== null ? ` · ${c.nextExam.weightPct}% of the grade` : ''}
               {c.nextExam.readiness !== null ? ` · ready ${Math.round(c.nextExam.readiness * 100)}%` : ''}
             </p>
@@ -626,7 +627,7 @@ export function DiscoverScreen() {
   if (kind === 'lessons' || kind === 'puzzles') {
     return (
       <>
-        <Card title="Discover">
+        <Card title={t('m_desk.discover')}>
           {tabs}
           <p className="small muted">{FEEDS.find((f) => f.id === kind)?.hint}</p>
         </Card>
@@ -638,10 +639,10 @@ export function DiscoverScreen() {
   return (
     <>
       <Card
-        title="Discover"
+        title={t('m_desk.discover')}
         action={
           <button className="btn small" disabled={looking} onClick={() => void look()}>
-            {looking ? 'Looking…' : 'Look now'}
+            {looking ? t('m_desk.looking') : t('m_desk.look_now')}
           </button>
         }
       >
@@ -651,8 +652,7 @@ export function DiscoverScreen() {
         {state.discover.lastLook && <p className="small muted">This phone last looked {ago(state.discover.lastLook.at)}.</p>}
         {!home && (
           <p className="small muted">
-            Away from the desk: Look now searches from the phone, on its own connection. What it finds, and
-            what you keep or hide, goes to the desk when you are home.
+            {t('m_desk.away_from_the_desk_look')}
           </p>
         )}
         {data && data.coarse.length > 0 && (
@@ -663,13 +663,13 @@ export function DiscoverScreen() {
       </Card>
 
       {shown.length === 0 && (
-        <Card><p className="muted">{busy ? 'Loading…' : data?.note || 'Nothing here yet — try Look now.'}</p></Card>
+        <Card><p className="muted">{busy ? t('m_desk.loading') : data?.note || t('m_desk.nothing_here_yet_try_look')}</p></Card>
       )}
       {shown.map((f) => (
         <section key={f.id} className="card find">
           <a className="find-title" href={f.url} target="_blank" rel="noreferrer noopener">{f.title}</a>
           <div className="small muted">
-            {f.fromPhone && <span className="pill new">new</span>} {PROVIDER_NAME[f.provider] ?? f.provider}
+            {f.fromPhone && <span className="pill new">{t('m_desk.new')}</span>} {PROVIDER_NAME[f.provider] ?? f.provider}
             {f.author ? ` · ${f.author}` : ''}
             {f.courseTitle ? ` · ${f.courseTitle}` : ''}
           </div>
@@ -681,14 +681,14 @@ export function DiscoverScreen() {
           {f.summary && <p className="small muted find-summary">{f.summary}</p>}
           <div className="row">
             {f.state === 'saved' ? (
-              <span className="pill ok">kept</span>
+              <span className="pill ok">{t('m_desk.kept')}</span>
             ) : (
               <button className="btn small primary" onClick={() => void decide(f, 'saved')}>
-                Keep
+                {t('m_desk.keep')}
               </button>
             )}
             <button className="btn small ghost" onClick={() => void decide(f, 'hidden')}>
-              Not this
+              {t('m_desk.not_this')}
             </button>
           </div>
         </section>
@@ -771,7 +771,7 @@ function LessonsPanel() {
       }
     }
     phone.queueLessonVerdict(entry);
-    setNote('Noted — the desk hears about it when you are home.');
+    setNote(t('m_desk.noted_the_desk_hears_about'));
   };
 
   const teacher = async (body: Record<string, string>, done: string) => {
@@ -790,22 +790,22 @@ function LessonsPanel() {
   };
 
   if (!data) {
-    return <Card><p className="muted">{busy ? 'Loading…' : 'Open this at home once, and the lessons stay on the phone.'}</p><Stale at={at} message={message} /></Card>;
+    return <Card><p className="muted">{busy ? t('m_desk.loading') : t('m_desk.open_this_at_home_once')}</p><Stale at={at} message={message} /></Card>;
   }
 
   return (
     <>
-      <Card title="Your teachers">
+      <Card title={t('m_desk.your_teachers')}>
         <p className="small">
-          {data.favourites.length === 0 ? 'No favourite yet.' : data.favourites.map((f) => `★ ${f.name}`).join(' · ')}
+          {data.favourites.length === 0 ? t('m_desk.no_favourite_yet') : data.favourites.map((f) => `★ ${f.name}`).join(' · ')}
         </p>
         {home && (
           <div className="row">
-            <input className="input" placeholder="YouTube link or @handle" value={ref} onChange={(e) => setRef(e.target.value)} />
-            <button className="btn small" disabled={ref.trim().length < 2} onClick={() => void add()}>Add</button>
+            <input className="input" placeholder={t('m_desk.youtube_link_or_handle')} value={ref} onChange={(e) => setRef(e.target.value)} />
+            <button className="btn small" disabled={ref.trim().length < 2} onClick={() => void add()}>{t('m_desk.add')}</button>
           </div>
         )}
-        {!data.keyReady && <p className="small muted">Without the YouTube key only each channel's latest uploads are read.</p>}
+        {!data.keyReady && <p className="small muted">{t('m_desk.without_the_youtube_key_only')}</p>}
         <Stale at={at} message={message} />
         {note && <p className="small">{note}</p>}
       </Card>
@@ -817,7 +817,7 @@ function LessonsPanel() {
               {course.coverage.map((c) => `${c.favourite ? '★ ' : ''}${c.name} ${c.covered}/${c.total}`).join(' · ')}
             </p>
           )}
-          {course.now.length === 0 && <p className="small muted">Nothing to watch for right now.</p>}
+          {course.now.length === 0 && <p className="small muted">{t('m_desk.nothing_to_watch_for_right')}</p>}
           {course.now.map((topic) => {
             const first = topic.teachers[0];
             const missed = first?.videos.some((v) => {
@@ -830,13 +830,13 @@ function LessonsPanel() {
                 <div className="small">
                   {topic.why && <span className={`pill${topic.why === 'weak' ? ' warn' : ''}`}>{WHY_LABEL[topic.why]}</span>} <strong>{topic.title}</strong>
                 </div>
-                {shown.length === 0 && <p className="small muted">No lesson video for this yet.</p>}
+                {shown.length === 0 && <p className="small muted">{t('m_desk.no_lesson_video_for_this')}</p>}
                 {shown.map((group, g) => (
                   <div key={group.channelId} className="lesson-video">
                     <div className="small muted">
                       {group.favourite ? '★ ' : ''}{group.channel}
                       {group.videos.length > 1 ? ` · ${group.videos.length} videos` : ''}
-                      {g > 0 ? ' · another teacher' : ''}
+                      {g > 0 ? t('m_desk.another_teacher') : ''}
                     </div>
                     {group.videos.map((v) => {
                       const mine = verdictOf(v, topic.topicId);
@@ -847,7 +847,7 @@ function LessonsPanel() {
                           <div className="row">
                             {(['got_it', 'partly', 'not'] as const).map((value) => (
                               <button key={value} className={`btn small${mine === value ? ' primary' : ' ghost'}`} onClick={() => void verdict(course, topic, v, value)}>
-                                {value === 'got_it' ? 'Got it' : value === 'partly' ? 'Partly' : 'Not'}
+                                {value === 'got_it' ? t('m_desk.got_it') : value === 'partly' ? t('m_desk.partly') : t('m_desk.not')}
                               </button>
                             ))}
                           </div>
@@ -862,7 +862,7 @@ function LessonsPanel() {
                           `${group.channel} is set aside for this topic only.`,
                         )}
                       >
-                        Not for this topic
+                        {t('m_desk.not_for_this_topic')}
                       </button>
                     )}
                   </div>
@@ -875,9 +875,9 @@ function LessonsPanel() {
               Try also: <strong>{s.name}</strong> covers {s.covered}/{s.total}
               {s.fills.length > 0 ? `, including ${s.fills.slice(0, 2).join(', ')}` : ''}.
               <div className="row">
-                <button className="btn small" onClick={() => void teacher({ channelId: s.channelId, state: 'favourite' }, 'A favourite now.')}>Make favourite</button>
+                <button className="btn small" onClick={() => void teacher({ channelId: s.channelId, state: 'favourite' }, 'A favourite now.')}>{t('m_desk.make_favourite')}</button>
                 <button className="btn small ghost" onClick={() => void teacher({ channelId: s.channelId, state: 'rejected', scope: 'course', courseId: course.courseId, reason: 'not_my_style' }, 'Not suggested for this course again.')}>
-                  Not for this course
+                  {t('m_desk.not_for_this_course')}
                 </button>
               </div>
             </div>
@@ -955,7 +955,7 @@ function PuzzlesPanel() {
   const [dropping, setDropping] = useState(false);
   const [classics, setClassics] = useState(false);
 
-  if (!data) return <Card><p className="muted">{busy ? 'Loading…' : 'Open this at home once.'}</p><Stale at={at} message={message} /></Card>;
+  if (!data) return <Card><p className="muted">{busy ? t('m_desk.loading') : t('m_desk.open_this_at_home_once_2')}</p><Stale at={at} message={message} /></Card>;
   const fresh = data.fresh ?? [];
   const yours = data.yours ?? [];
   const classicList = data.classics ?? data.puzzles;
@@ -1002,12 +1002,12 @@ function PuzzlesPanel() {
         <Card title={`${p.id === data.today?.id ? 'Today · ' : ''}${p.title}`}>
           <p className="small muted">
             {p.sourceLabel ? `${p.sourceLabel} · ` : ''}{p.category} · {levelOf(p)}
-            {p.state === 'solved' ? ' · solved' : p.state === 'revealed' ? ' · shown' : ''}
+            {p.state === 'solved' ? t('m_desk.solved') : p.state === 'revealed' ? t('m_desk.shown') : ''}
           </p>
           <p style={{ whiteSpace: 'pre-wrap' }}><MathText text={p.text} /></p>
           {found && p.original && (
             <button className="btn small ghost" onClick={() => setOriginal((o) => !o)}>
-              {original ? 'Hide the original' : 'As published'}
+              {original ? t('m_desk.hide_the_original') : t('m_desk.as_published')}
             </button>
           )}
           {original && p.original && <p className="small" style={{ whiteSpace: 'pre-wrap' }}>{p.original}</p>}
@@ -1026,7 +1026,7 @@ function PuzzlesPanel() {
                       setCaseMark({ ...caseMark, [i]: (v as { right: boolean }).right });
                     })}
                   >
-                    Check
+                    {t('m_desk.check')}
                   </button>
                   {caseMark[i] === true && <span>✓</span>}
                   {caseMark[i] === false && <span>✗</span>}
@@ -1037,7 +1037,7 @@ function PuzzlesPanel() {
           {p.hints.map((h, i) => <p key={i} className="small"><strong>Hint {i + 1}.</strong> {h}</p>)}
           {p.state === 'open' ? (
             <>
-              <textarea className="input" rows={3} placeholder="Your answer — and why" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+              <textarea className="input" rows={3} placeholder={t('m_desk.your_answer_and_why')} value={answer} onChange={(e) => setAnswer(e.target.value)} />
               <div className="row wrap">
                 <button
                   className="btn small primary"
@@ -1047,16 +1047,16 @@ function PuzzlesPanel() {
                     setNote(`${r.verdict === 'close' ? 'Close. ' : r.verdict === 'wrong' ? 'Not yet. ' : ''}${r.feedback}`);
                   })}
                 >
-                  {working ? '…' : 'Check'}
+                  {working ? '…' : t('m_desk.check')}
                 </button>
                 <button className="btn small" disabled={working || p.hintsLeft === 0} onClick={() => void act('/api/mobile/puzzles/hint', { id: p.id })}>
-                  Hint
+                  {t('m_desk.hint')}
                 </button>
                 <button className="btn small ghost" disabled={working} onClick={() => void act('/api/mobile/puzzles/reveal', { id: p.id })}>
-                  Tell me
+                  {t('m_desk.tell_me')}
                 </button>
                 {found && p.attempts === 0 && !dropping && (
-                  <button className="btn small ghost" disabled={working} onClick={() => setDropping(true)}>Not for me…</button>
+                  <button className="btn small ghost" disabled={working} onClick={() => setDropping(true)}>{t('m_desk.not_for_me')}</button>
                 )}
               </div>
               {dropping && (
@@ -1068,29 +1068,29 @@ function PuzzlesPanel() {
                   ))}
                 </div>
               )}
-              {!home && <p className="small muted">Checking happens at the desk; away from home it waits.</p>}
+              {!home && <p className="small muted">{t('m_desk.checking_happens_at_the_desk')}</p>}
             </>
           ) : (
             <>
-              <p><strong>Answer:</strong> <MathText text={p.answer} /></p>
+              <p><strong>{t('m_desk.answer')}</strong> <MathText text={p.answer} /></p>
               <p className="small" style={{ whiteSpace: 'pre-wrap' }}><MathText text={p.solution} /></p>
             </>
           )}
-          {p.credit && <p className="small muted">{p.credit}{p.url ? <> · <a href={p.url} target="_blank" rel="noreferrer noopener">source</a></> : null}</p>}
+          {p.credit && <p className="small muted">{p.credit}{p.url ? <> · <a href={p.url} target="_blank" rel="noreferrer noopener">{t('m_desk.source')}</a></> : null}</p>}
           {note && <p className="small">{note}</p>}
         </Card>
       ) : (
-        <Card><p className="muted">Nothing open — new puzzles arrive every few hours.</p></Card>
+        <Card><p className="muted">{t('m_desk.nothing_open_new_puzzles_arrive')}</p></Card>
       )}
       {data.fresh && (
         <Card title={`New · ${fresh.length}`}>
-          {fresh.length === 0 ? <p className="small muted">None waiting.</p> : chips(fresh)}
+          {fresh.length === 0 ? <p className="small muted">{t('m_desk.none_waiting')}</p> : chips(fresh)}
           {data.feed && <p className="small muted">{data.feed.line}</p>}
         </Card>
       )}
       {yours.length > 0 && <Card title={`Yours · ${data.solved} solved`}>{chips(yours)}</Card>}
       <Card title={`Classics · ${classicList.length}`}>
-        {classics || !data.fresh ? chips(classicList) : <button className="btn small ghost" onClick={() => setClassics(true)}>Show the classics</button>}
+        {classics || !data.fresh ? chips(classicList) : <button className="btn small ghost" onClick={() => setClassics(true)}>{t('m_desk.show_the_classics')}</button>}
       </Card>
     </>
   );

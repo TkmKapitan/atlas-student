@@ -634,6 +634,9 @@ function initial(): Lang {
 }
 
 let current: Lang = initial();
+// Said on the page from the start, not only on a change: the browser upper-cases by it, and
+// "Bu bilgisayar" in capitals is "BU BİLGİSAYAR" only when the page says it is Turkish.
+if (typeof document !== 'undefined') document.documentElement.lang = current;
 const listeners = new Set<() => void>();
 
 export function getLang(): Lang {

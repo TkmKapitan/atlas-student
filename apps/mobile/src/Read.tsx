@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { parseMarkdown, inlineText, type Block, type BlockStyle, type Inline } from '@atlas/kernel/markdown';
+import { t } from '../../desktop/src/i18n.ts';
 
 /** Layout and span styles; every value came through the kernel parser's patterns. */
 function blockCss(style: BlockStyle | undefined): React.CSSProperties | undefined {
@@ -64,12 +65,12 @@ export function Read({
     return (
       <section className="card">
         <button className="btn small" onClick={() => setOpenId(null)}>
-          ← Notes
+          {t('m_read.notes')}
         </button>
         <div className="row" style={{ marginTop: 8 }}>
           <h2 style={{ margin: 0 }}>{open.title}</h2>
           <span className="spacer" />
-          {onEdit && <button className="btn small" onClick={() => onEdit(open)}>✎ Edit</button>}
+          {onEdit && <button className="btn small" onClick={() => onEdit(open)}>{t('m_read.edit')}</button>}
         </div>
         <Rendered
           source={open.body}
@@ -85,17 +86,17 @@ export function Read({
   return (
     <section className="card">
       <div className="row">
-        <h2 style={{ margin: 0 }}>Notes</h2>
+        <h2 style={{ margin: 0 }}>{t('m_read.notes_2')}</h2>
         <span className="spacer" />
-        {onNew && <button className="btn small primary" onClick={onNew}>＋ New note</button>}
+        {onNew && <button className="btn small primary" onClick={onNew}>{t('m_read.new_note')}</button>}
       </div>
       {notes.length === 0 ? (
-        <p className="small muted">Nothing here yet. Notes arrive with the day’s plan.</p>
+        <p className="small muted">{t('m_read.nothing_here_yet_notes_arrive')}</p>
       ) : (
         <>
           <input
             className="input"
-            placeholder="Search"
+            placeholder={t('m_read.search')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

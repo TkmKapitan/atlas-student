@@ -8,6 +8,7 @@ import { biteStore, keepBite } from './bites.ts';
 import { Card, Stale, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
 import { Back, Masked, firstPicture } from './CardScreens.tsx';
+import { t } from '../../desktop/src/i18n.ts';
 
 /**
  * Bites, in the hand: twelve quick ones, swiped. Right for true (or "knew it"), left for false.
@@ -131,7 +132,7 @@ export function BitesScreen() {
     });
   };
 
-  if (!run) return <Card><p className="muted">Dealing…</p><Stale at={at} message={message} /></Card>;
+  if (!run) return <Card><p className="muted">{t('m_bites.dealing')}</p><Stale at={at} message={message} /></Card>;
 
   const slot = run.slots[pos];
   const recapOf = slot?.kind === 'recap' ? slot.of : null;
@@ -154,21 +155,21 @@ export function BitesScreen() {
 
       {run.slots.length === 0 ? (
         <Card>
-          <p>Nothing to bite on yet.</p>
-          <p className="small muted">No cards are due, and the desk has not handed over statements or reflexes yet. Open this at home once.</p>
+          <p>{t('m_bites.nothing_to_bite_on_yet')}</p>
+          <p className="small muted">{t('m_bites.no_cards_are_due_and')}</p>
           <Stale at={at} message={message} />
         </Card>
       ) : done ? (
         <Card title={`${right} of ${log.length} right`}>
           {log.some((a) => !a.correct) ? (
             <>
-              <p className="small muted">Worth another look:</p>
+              <p className="small muted">{t('m_bites.worth_another_look')}</p>
               <ul className="small">{log.filter((a) => !a.correct).map((a, i) => <li key={i}><MathText text={a.label} /></li>)}</ul>
             </>
           ) : (
-            <p className="muted">A clean run.</p>
+            <p className="muted">{t('m_bites.a_clean_run')}</p>
           )}
-          <button className="btn primary wide" onClick={again}>Another run</button>
+          <button className="btn primary wide" onClick={again}>{t('m_bites.another_run')}</button>
         </Card>
       ) : current ? (
         <MobileBite key={`${seed}-${pos}`} dealt={current} recap={recapOf !== null} onAnswered={(c, ms) => record(current, c, ms, recapOf !== null)} onNext={next} />
@@ -180,7 +181,7 @@ export function BitesScreen() {
         <ol className="bites-log-m">
           {log.map((a, i) => (
             <li key={i} className={a.correct ? 'ok' : 'miss'}>
-              <span>{a.correct ? '✓' : '✗'}</span> {a.recap && <em>again: </em>}<MathText text={a.label} />
+              <span>{a.correct ? '✓' : '✗'}</span> {a.recap && <em>{t('m_bites.again')}{' '}</em>}<MathText text={a.label} />
             </li>
           ))}
         </ol>
@@ -251,7 +252,7 @@ function MobileBite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt; recap:
       }}
     >
       <div className="bite-m-tag">
-        {recap && <span className="accent">Again · </span>}
+        {recap && <span className="accent">{t('m_bites.again_2')}{' '}</span>}
         {tag}{where ? ` · ${where}` : ''}
       </div>
 
@@ -260,13 +261,13 @@ function MobileBite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt; recap:
           <div className="bite-m-body"><MathText text={dealt.statement.statement} /></div>
           {result ? (
             <div className="bite-m-verdict">
-              <strong>{result.correct ? 'Right' : 'Not quite'} — {dealt.statement.truth ? 'true' : 'false'}.</strong>
+              <strong>{result.correct ? t('m_bites.right') : t('m_bites.not_quite')} — {dealt.statement.truth ? 'true' : 'false'}.</strong>
               {dealt.statement.why && <div><MathText text={dealt.statement.why} /></div>}
             </div>
           ) : (
             <div className="bite-m-choices">
-              <button className="btn" onClick={() => answer(!dealt.statement.truth)}>← False</button>
-              <button className="btn" onClick={() => answer(dealt.statement.truth)}>True →</button>
+              <button className="btn" onClick={() => answer(!dealt.statement.truth)}>{t('m_bites.false')}</button>
+              <button className="btn" onClick={() => answer(dealt.statement.truth)}>{t('m_bites.true')}</button>
             </div>
           )}
         </>
@@ -280,11 +281,11 @@ function MobileBite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt; recap:
           )}
           {revealed && <div className="bite-m-back"><Back source={dealt.card.back} /></div>}
           {!revealed ? (
-            <button className="btn primary wide" onClick={() => setRevealed(true)}>Show answer</button>
+            <button className="btn primary wide" onClick={() => setRevealed(true)}>{t('m_bites.show_answer')}</button>
           ) : !result ? (
             <div className="bite-m-choices">
-              <button className="btn" onClick={() => answer(false)}>← Didn’t know</button>
-              <button className="btn" onClick={() => answer(true)}>Knew it →</button>
+              <button className="btn" onClick={() => answer(false)}>{t('m_bites.didn_t_know')}</button>
+              <button className="btn" onClick={() => answer(true)}>{t('m_bites.knew_it')}</button>
             </div>
           ) : null}
         </>
@@ -310,14 +311,14 @@ function MobileBite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt; recap:
           ) : (
             <div className="row" style={{ gap: 8 }}>
               <input inputMode="decimal" value={typed} disabled={result !== null} onChange={(e) => setTyped(e.target.value)} />
-              <button className="btn primary" disabled={result !== null || !typed.trim()} onClick={() => answer(reflexCorrect(dealt.item, typed.trim()), typed.trim())}>OK</button>
+              <button className="btn primary" disabled={result !== null || !typed.trim()} onClick={() => answer(reflexCorrect(dealt.item, typed.trim()), typed.trim())}>{t('m_bites.ok')}</button>
             </div>
           )}
-          {result && <div className="bite-m-verdict"><strong>{result.correct ? 'Right.' : `It is ${dealt.item.answer}.`}</strong> {dealt.item.why}</div>}
+          {result && <div className="bite-m-verdict"><strong>{result.correct ? t('m_bites.right_2') : `It is ${dealt.item.answer}.`}</strong> {dealt.item.why}</div>}
         </>
       )}
 
-      {result && !result.correct && <button className="btn primary wide" onClick={onNext}>Next</button>}
+      {result && !result.correct && <button className="btn primary wide" onClick={onNext}>{t('m_bites.next')}</button>}
     </div>
   );
 }

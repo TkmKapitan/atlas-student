@@ -5,6 +5,7 @@ import { LessonPlayer, LESSON_CSS } from '../../desktop/src/lesson-player.tsx';
 import { biteStore, keepLessonDone } from './bites.ts';
 import { Card, Stale, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
+import { t as say } from '../../desktop/src/i18n.ts';
 
 /**
  * Paths on the phone: every lesson the desk has written, carried here and played offline with the
@@ -58,10 +59,10 @@ export function PathsScreen() {
   return (
     <div className="bites-m">
       <p className="small muted" style={{ margin: '0 0 8px' }}>
-        Lessons are written by a model from your course material, to make each topic stick. They can be wrong or leave out a condition: check them against the book or the lecturer's notes.
+        {say('m_paths.lessons_are_written_by_a')}
       </p>
       {courses.length === 0 && lessons.size === 0 && (
-        <Card><p className="muted">Open this at home once and the lessons stay on the phone.</p><Stale at={all.at} message={all.message} /></Card>
+        <Card><p className="muted">{say('m_paths.open_this_at_home_once')}</p><Stale at={all.at} message={all.message} /></Card>
       )}
       {courses.map((c) => (
         <Card key={c.courseId} title={`${c.course} · week ${c.classWeek}`}>
@@ -76,7 +77,7 @@ export function PathsScreen() {
                     <span className="paths-m-text">
                       <span className="small muted">Week {t.weekNo ?? '?'}</span>
                       <MathText text={l?.title ?? t.title} />
-                      <span className="small">{stars > 0 ? '★'.repeat(stars) : l ? `${l.steps.length} steps` : 'written at the desk soon'}</span>
+                      <span className="small">{stars > 0 ? '★'.repeat(stars) : l ? `${l.steps.length} steps` : say('m_paths.written_at_the_desk_soon')}</span>
                     </span>
                   </button>
                 </li>

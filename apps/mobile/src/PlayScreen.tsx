@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PathsScreen } from './PathsScreen.tsx';
 import { BitesScreen } from './BitesScreen.tsx';
 import { GymScreen } from './GymScreens.tsx';
+import { t as say } from '../../desktop/src/i18n.ts';
 
 /**
  * Play on the phone: Paths (learn a topic), Bites (quick recall) and the Gym (reflexes), one screen
@@ -23,13 +24,13 @@ export function PlayScreen({ paired, initial }: { paired: boolean; initial?: Pla
       <div className="play-tabs-m">
         {(['paths', 'bites', 'gym'] as const).map((t) => (
           <button key={t} className={tab === t ? 'on' : ''} onClick={() => pick(t)}>
-            {t === 'paths' ? 'Paths' : t === 'bites' ? 'Bites' : 'Gym'}
+            {t === 'paths' ? say('m_play.paths') : t === 'bites' ? say('m_play.bites') : say('m_play.gym')}
           </button>
         ))}
       </div>
       {tab === 'paths' && <PathsScreen />}
       {tab === 'bites' && <BitesScreen />}
-      {tab === 'gym' && (paired ? <GymScreen /> : <p className="muted">Pair with the desk first (Desk, in the menu).</p>)}
+      {tab === 'gym' && (paired ? <GymScreen /> : <p className="muted">{say('m_play.pair_with_the_desk_first')}</p>)}
     </>
   );
 }

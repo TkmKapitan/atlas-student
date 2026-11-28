@@ -4,6 +4,7 @@ import { phone } from './store.ts';
 import { deskBytes, deskPost, unreachable } from './link.ts';
 import { Card, Stale, ago, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
+import { t } from '../../desktop/src/i18n.ts';
 
 /**
  * The coach and the gym, on the phone.
@@ -54,14 +55,14 @@ export function CoachScreen() {
     } else setNote(result.message);
   };
 
-  if (!data) return <Card><p className="muted">{busy ? 'Loading…' : 'Open this at home once, and the coach stays on the phone.'}</p><Stale at={at} message={message} /></Card>;
+  if (!data) return <Card><p className="muted">{busy ? t('m_gym.loading') : t('m_gym.open_this_at_home_once_2')}</p><Stale at={at} message={message} /></Card>;
   const r = data.review?.review ?? null;
 
   return (
     <>
-      <Card title="This week">
+      <Card title={t('m_gym.this_week')}>
         {r === null ? (
-          <p className="muted">No review yet — one is written every Sunday evening.</p>
+          <p className="muted">{t('m_gym.no_review_yet_one_is')}</p>
         ) : (
           <>
             <p><strong>{r.headline}</strong></p>
@@ -69,16 +70,16 @@ export function CoachScreen() {
             <ol className="small">
               {r.priorities.map((p, i) => <li key={i}><strong>{p.what}</strong> — {p.why}</li>)}
             </ol>
-            <p className="small"><strong>Today:</strong> {r.today}</p>
+            <p className="small"><strong>{t('m_gym.today')}</strong> {r.today}</p>
             {r.encouragement && <p className="small">{r.encouragement}</p>}
-            <p className="small muted">{data.review ? ago(data.review.at) : ''}{r.byRule ? ' · written by rule' : ''}</p>
+            <p className="small muted">{data.review ? ago(data.review.at) : ''}{r.byRule ? t('m_gym.written_by_rule') : ''}</p>
           </>
         )}
         <Stale at={at} message={message} />
       </Card>
 
-      <Card title="Gaps">
-        {data.gaps.top.length === 0 && <p className="muted">No gaps among what has been taught.</p>}
+      <Card title={t('m_gym.gaps')}>
+        {data.gaps.top.length === 0 && <p className="muted">{t('m_gym.no_gaps_among_what_has')}</p>}
         {data.gaps.top.map((g) => (
           <div key={g.topicId} className="lesson">
             <div className="small"><span className={`pill${g.kind === 'weak' ? ' danger' : g.kind === 'untested' ? '' : ' warn'}`}>{KIND[g.kind]}</span> <strong>{g.title}</strong></div>
@@ -88,14 +89,14 @@ export function CoachScreen() {
         ))}
       </Card>
 
-      <Card title="Ask your coach">
+      <Card title={t('m_gym.ask_your_coach')}>
         {home ? (
           <>
-            <textarea className="input" rows={2} placeholder="What should I do tonight?" value={question} onChange={(e) => setQuestion(e.target.value)} />
-            <button className="btn small primary" disabled={asking || question.trim().length < 3} onClick={() => void ask()}>{asking ? 'Thinking…' : 'Ask'}</button>
+            <textarea className="input" rows={2} placeholder={t('m_gym.what_should_i_do_tonight')} value={question} onChange={(e) => setQuestion(e.target.value)} />
+            <button className="btn small primary" disabled={asking || question.trim().length < 3} onClick={() => void ask()}>{asking ? t('m_gym.thinking') : t('m_gym.ask')}</button>
           </>
         ) : (
-          <p className="small muted">The coach thinks on the computer at home — ask when you are there.</p>
+          <p className="small muted">{t('m_gym.the_coach_thinks_on_the')}</p>
         )}
         {note && <p className="small">{note}</p>}
         {data.answers.slice(0, 3).map((a) => (
@@ -126,7 +127,7 @@ export function GymScreen() {
   const [tab, setTab] = useState<GymTab>('reflex');
   return (
     <>
-      <Card title="Gym">
+      <Card title={t('m_gym.gym')}>
         <div className="segmented">
           {([['reflex', 'Reflexes'], ['comprehension', 'Comprehension'], ['problem', 'Stuck?']] as const).map(([id, label]) => (
             <button key={id} className={`seg${tab === id ? ' active' : ''}`} onClick={() => setTab(id)}>{label}</button>
@@ -147,9 +148,9 @@ function Reflexes() {
 
   if (drill) return <Drill {...drill} onDone={() => setDrill(null)} />;
   return (
-    <Card title="Reflexes">
-      {!data && <p className="muted">Open this at home once — after that, drills work anywhere, with no network.</p>}
-      {data?.skills.length === 0 && <p className="muted">Nothing to drill yet — drills open as your classes reach the topics.</p>}
+    <Card title={t('m_gym.reflexes')}>
+      {!data && <p className="muted">{t('m_gym.open_this_at_home_once')}</p>}
+      {data?.skills.length === 0 && <p className="muted">{t('m_gym.nothing_to_drill_yet_drills')}</p>}
       {data?.skills.map((s) => (
         <div key={s.skill} className="lesson">
           <div className="small"><strong>{s.label}</strong></div>
@@ -161,7 +162,7 @@ function Reflexes() {
               setDrill({ skill: s, seed, items: reflexDrill(s.skill, s.level, seed, 10, s.reach) });
             }}
           >
-            Start 10
+            {t('m_gym.start_10')}
           </button>
         </div>
       ))}
@@ -218,20 +219,20 @@ function Drill({ skill, seed, items, onDone }: { skill: Skill; seed: number; ite
       ) : (
         <div className="row">
           <input className="input" inputMode="numeric" value={typed} disabled={feedback !== null} onChange={(e) => setTyped(e.target.value)} />
-          <button className="btn small primary" disabled={feedback !== null || !typed.trim()} onClick={() => answer(typed.trim())}>OK</button>
+          <button className="btn small primary" disabled={feedback !== null || !typed.trim()} onClick={() => answer(typed.trim())}>{t('m_gym.ok')}</button>
         </div>
       )}
       {feedback && (
         <div className="small" style={{ marginTop: 8 }}>
-          <strong>{feedback.correct ? 'Right.' : `It is: ${item.answer}.`}</strong> {item.why}
+          <strong>{feedback.correct ? t('m_gym.right') : `It is: ${item.answer}.`}</strong> {item.why}
           <div style={{ marginTop: 8 }}>
             {done ? (
               <>
                 <p><strong>{right}/{items.length}</strong> right.</p>
-                <button className="btn small primary" onClick={onDone}>Done</button>
+                <button className="btn small primary" onClick={onDone}>{t('m_gym.done')}</button>
               </>
             ) : (
-              <button className="btn small primary" onClick={() => { setFeedback(null); setTyped(''); setIndex(index + 1); }}>Next</button>
+              <button className="btn small primary" onClick={() => { setFeedback(null); setTyped(''); setIndex(index + 1); }}>{t('m_gym.next')}</button>
             )}
           </div>
         </div>
@@ -286,16 +287,16 @@ function Comprehension() {
   };
 
   return (
-    <Card title="Fast comprehension">
-      {state.link.state !== 'home' && !item && <p className="small muted">The statements and the marking come from the desk — this works at home.</p>}
-      <button className="btn small primary" disabled={busy} onClick={() => void start()}>{busy ? '…' : item ? 'Another' : 'Give me a statement'}</button>
+    <Card title={t('m_gym.fast_comprehension')}>
+      {state.link.state !== 'home' && !item && <p className="small muted">{t('m_gym.the_statements_and_the_marking')}</p>}
+      <button className="btn small primary" disabled={busy} onClick={() => void start()}>{busy ? '…' : item ? t('m_gym.another') : t('m_gym.give_me_a_statement')}</button>
       {note && <p className="small">{note}</p>}
       {item && (
         <>
           <p className="small muted">{item.course}</p>
           <p><strong>{item.title}</strong></p>
           {phase !== 'answer' && <blockquote className="statement"><MathText text={item.statement} /></blockquote>}
-          {phase === 'read' && <button className="btn primary wide" onClick={() => { setReadMs(Date.now() - shownAt.current); setPhase('answer'); }}>I’ve got it</button>}
+          {phase === 'read' && <button className="btn primary wide" onClick={() => { setReadMs(Date.now() - shownAt.current); setPhase('answer'); }}>{t('m_gym.i_ve_got_it')}</button>}
           {phase !== 'read' && (
             <>
               <p className="small muted">Read in {(readMs / 1000).toFixed(1)} s.</p>
@@ -312,7 +313,7 @@ function Comprehension() {
                   )}
                 </div>
               ))}
-              {phase === 'answer' && <button className="btn small primary" disabled={busy} onClick={() => void submit()}>{busy ? 'Marking…' : 'Mark'}</button>}
+              {phase === 'answer' && <button className="btn small primary" disabled={busy} onClick={() => void submit()}>{busy ? t('m_gym.marking') : t('m_gym.mark')}</button>}
             </>
           )}
         </>
@@ -355,17 +356,17 @@ function Problem() {
 
   return (
     <>
-      <Card title="Stuck on a problem">
+      <Card title={t('m_gym.stuck_on_a_problem')}>
         <label className={`btn primary wide${busy ? ' disabled' : ''}`}>
-          {busy ?? 'Photograph it'}
+          {busy ?? t('m_gym.photograph_it')}
           <input type="file" accept="image/jpeg,image/png" capture="environment" hidden disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void photo(f); }} />
         </label>
-        <textarea className="input" rows={3} placeholder="…or type it" value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="btn small" disabled={busy !== null || text.trim().length < 5} onClick={() => { setBusy('…'); void deskPost<ProblemView>('/api/mobile/problems', { text: text.trim() }).then((r) => { done(r); setBusy(null); }); }}>Help me</button>
+        <textarea className="input" rows={3} placeholder={t('m_gym.or_type_it')} value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="btn small" disabled={busy !== null || text.trim().length < 5} onClick={() => { setBusy('…'); void deskPost<ProblemView>('/api/mobile/problems', { text: text.trim() }).then((r) => { done(r); setBusy(null); }); }}>{t('m_gym.help_me')}</button>
         {note && <p className="small">{note}</p>}
       </Card>
       {current && (
-        <Card title={current.course ? `${current.course.title}${current.topic ? ` · ${current.topic.title}` : ''}` : 'Your problem'}>
+        <Card title={current.course ? `${current.course.title}${current.topic ? ` · ${current.topic.title}` : ''}` : t('m_gym.your_problem')}>
           {current.note && <p className="small warn-text">{current.note}</p>}
           <p className="small" style={{ whiteSpace: 'pre-wrap' }}><MathText text={current.text} /></p>
           {current.lesson && <a className="find-title" href={current.lesson.url} target="_blank" rel="noreferrer noopener">Lesson: {current.lesson.channel}</a>}
@@ -373,9 +374,9 @@ function Problem() {
           {current.hints.map((h, i) => <p key={i} className="small"><strong>Hint {i + 1}.</strong> <MathText text={h} /></p>)}
           <div className="row">
             <button className="btn small primary" disabled={current.hintsLeft === 0} onClick={() => void deskPost<ProblemView>('/api/mobile/problems/hint', { id: current.id }).then(done)}>
-              {current.hints.length === 0 ? 'First hint' : 'Next hint'}
+              {current.hints.length === 0 ? t('m_gym.first_hint') : t('m_gym.next_hint')}
             </button>
-            {current.solution === null && <button className="btn small ghost" onClick={() => void deskPost<ProblemView>('/api/mobile/problems/solution', { id: current.id }).then(done)}>Solution</button>}
+            {current.solution === null && <button className="btn small ghost" onClick={() => void deskPost<ProblemView>('/api/mobile/problems/solution', { id: current.id }).then(done)}>{t('m_gym.solution')}</button>}
           </div>
           {current.solution && <p className="small" style={{ whiteSpace: 'pre-wrap' }}><MathText text={current.solution} /></p>}
         </Card>

@@ -4,6 +4,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from '../../desktop/src/pdf-worker.ts?worker&url';
 import { deskGetLarge, deskPost } from './link.ts';
+import { t } from '../../desktop/src/i18n.ts';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -108,7 +109,7 @@ export function PdfReader({ sessionId, parts }: { sessionId: string; parts: read
     if (!part) return;
     let live = true;
     setDoc(null);
-    setStatus('Opening the file…');
+    setStatus(t('m_pdf.opening_the_file'));
     void loadFile(part.documentId).then(async ({ bytes, message }) => {
       if (!live) return;
       if (!bytes) {
@@ -165,7 +166,7 @@ export function PdfReader({ sessionId, parts }: { sessionId: string; parts: read
     };
   }, [page, sessionId, partIx]);
 
-  if (!part) return <p className="small muted">This topic has no reading to show.</p>;
+  if (!part) return <p className="small muted">{t('m_pdf.this_topic_has_no_reading')}</p>;
 
   const atStart = page <= part.firstPage && partIx === 0;
   const atEnd = page >= part.lastPage && partIx === parts.length - 1;
@@ -191,7 +192,7 @@ export function PdfReader({ sessionId, parts }: { sessionId: string; parts: read
       <div className="pdf-m-bar">
         <span className="small muted pdf-m-name">{part.filename} · p. {page}</span>
         <span className="small">{done}/{total}</span>
-        <button className="btn small" onClick={() => setZoom((z) => (z >= 2 ? 1 : z + 0.5))}>{zoom === 1 ? 'Zoom' : `${zoom}×`}</button>
+        <button className="btn small" onClick={() => setZoom((z) => (z >= 2 ? 1 : z + 0.5))}>{zoom === 1 ? t('m_pdf.zoom') : `${zoom}×`}</button>
       </div>
       <div className="pdf-m-progress"><i style={{ width: `${(done / total) * 100}%` }} /></div>
       {status && <p className="small muted">{status}</p>}
@@ -213,10 +214,10 @@ export function PdfReader({ sessionId, parts }: { sessionId: string; parts: read
         <canvas ref={canvas} />
       </div>
       <div className="pdf-m-nav">
-        <button className="btn" disabled={atStart} onClick={() => go(-1)}>← Back</button>
-        <button className="btn primary" disabled={atEnd} onClick={() => go(1)}>Next page →</button>
+        <button className="btn" disabled={atStart} onClick={() => go(-1)}>{t('m_pdf.back')}</button>
+        <button className="btn primary" disabled={atEnd} onClick={() => go(1)}>{t('m_pdf.next_page')}</button>
       </div>
-      {atEnd && <p className="small ok">That is the whole reading. When you are ready, the check is below.</p>}
+      {atEnd && <p className="small ok">{t('m_pdf.that_is_the_whole_reading')}</p>}
     </div>
   );
 }

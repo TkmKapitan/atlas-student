@@ -5,6 +5,7 @@ import { sync } from './link.ts';
 import { Card, Stale, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
 import { mountGraph, courseColours, type GraphHandle } from '../../desktop/src/graph-view.ts';
+import { t } from '../../desktop/src/i18n.ts';
 
 /**
  * The desk's other screens, on the phone: Study (ask, be checked), Notes, Prepare, Exams, the
@@ -53,25 +54,25 @@ export function MapScreen({ onStudy }: { onStudy: (nodeId: string, title: string
     <>
       <div className="row" style={{ gap: 6, marginBottom: 8 }}>
         <select className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-          <option value="">Every course</option>
+          <option value="">{t('m_more.every_course')}</option>
           {(data?.courses ?? []).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
-        <button className="btn small" onClick={() => handle.current?.fit()}>Fit</button>
+        <button className="btn small" onClick={() => handle.current?.fit()}>{t('m_more.fit')}</button>
       </div>
       <Stale at={at} message={message} />
       <div className="map-stage">
         <canvas ref={canvas} className="map-canvas" />
-        {!data && <p className="muted map-empty">Opening the map…</p>}
+        {!data && <p className="muted map-empty">{t('m_more.opening_the_map')}</p>}
       </div>
-      <p className="small muted">Drag to move, pinch to zoom, tap a dot. Filled dots are learned, half-filled started, rings not yet.</p>
+      <p className="small muted">{t('m_more.drag_to_move_pinch_to')}</p>
       {node && (
         <section className="card">
-          <div className="small muted">{node.kind === 'course' ? 'Course' : node.kind === 'note' ? 'Note' : `${node.course ?? ''}${node.weekNo ? ` · week ${node.weekNo}` : ''}`}</div>
+          <div className="small muted">{node.kind === 'course' ? t('m_more.course') : node.kind === 'note' ? t('m_more.note') : `${node.course ?? ''}${node.weekNo ? ` · week ${node.weekNo}` : ''}`}</div>
           <h2 className="sheet-title">{node.label}</h2>
           {node.kind === 'topic' && (
             <>
-              <p className="small">{node.state === 'learned' ? 'Learned' : node.state === 'started' ? 'Started' : 'Not started'}{node.cards > 0 ? ` · ${node.cards} cards` : ''}</p>
-              <button className="btn primary wide" onClick={() => onStudy(node.id, node.label)}>Study this topic</button>
+              <p className="small">{node.state === 'learned' ? t('m_more.learned') : node.state === 'started' ? t('m_more.started') : t('m_more.not_started')}{node.cards > 0 ? ` · ${node.cards} cards` : ''}</p>
+              <button className="btn primary wide" onClick={() => onStudy(node.id, node.label)}>{t('m_more.study_this_topic')}</button>
             </>
           )}
         </section>
@@ -152,9 +153,9 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
   if (!picked) {
     const topics = (web?.nodes ?? []).filter((n) => n.kind === 'topic' && (!filter || `${n.course} ${n.label}`.toLocaleLowerCase('tr').includes(filter.toLocaleLowerCase('tr'))));
     return (
-      <Card title="Study">
-        <p className="small muted">Pick a topic: ask the tutor about it, and be checked on it — written answers, marked at the desk.</p>
-        <input className="input" placeholder="Find a topic…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <Card title={t('m_more.study')}>
+        <p className="small muted">{t('m_more.pick_a_topic_ask_the')}</p>
+        <input className="input" placeholder={t('m_more.find_a_topic')} value={filter} onChange={(e) => setFilter(e.target.value)} />
         <div className="topic-list">
           {topics.slice(0, 60).map((t) => (
             <button key={t.id} className="topic-pick" onClick={() => setPicked({ nodeId: t.id, title: t.label })}>
@@ -162,7 +163,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
               <span><strong>{t.label}</strong><span className="small muted">{t.course}{t.weekNo ? ` · week ${t.weekNo}` : ''}</span></span>
             </button>
           ))}
-          {!web && <p className="small muted">Open this once at home to have the topics with you.</p>}
+          {!web && <p className="small muted">{t('m_more.open_this_once_at_home')}</p>}
         </div>
       </Card>
     );
@@ -210,7 +211,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
   return (
     <>
       <section className="card">
-        <button className="btn small" onClick={() => { setPicked(null); onPick(); }}>← Topics</button>
+        <button className="btn small" onClick={() => { setPicked(null); onPick(); }}>{t('m_more.topics')}</button>
         <h2 className="sheet-title" style={{ marginTop: 10 }}>{picked.title}</h2>
         {session?.courseTitle && <p className="small muted">{session.courseTitle}</p>}
         {session?.reading && (
@@ -231,25 +232,25 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
       )}
 
       {session && session.state !== 'checking' && !result && (
-        <Card title="Ask the tutor">
+        <Card title={t('m_more.ask_the_tutor')}>
           {turns.map((t, i) => (
             <div key={i} className="tutor-turn">
               <p className="small muted">{t.q}</p>
               <div className="tutor-a"><MathText text={t.a.replace(/\n?\s*-{2,}\s*full solution\s*-{2,}\s*\n?/i, '\n\n— Full solution —\n\n')} /></div>
             </div>
           ))}
-          <textarea className="input" rows={3} placeholder="A definition, why a step holds, how to start an exercise…" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <textarea className="input" rows={3} placeholder={t('m_more.a_definition_why_a_step')} value={question} onChange={(e) => setQuestion(e.target.value)} />
           <div className="row" style={{ marginTop: 8 }}>
             <span className="spacer" />
-            <button className="btn primary" disabled={!!busy || question.trim().length < 2} onClick={() => void ask()}>Ask</button>
+            <button className="btn primary" disabled={!!busy || question.trim().length < 2} onClick={() => void ask()}>{t('m_more.ask')}</button>
           </div>
         </Card>
       )}
 
       {session && session.state === 'reading' && !result && (
-        <Card title="Check me on this">
-          <p className="small muted">Written questions on what the reading covers, marked at the desk. 70% or more counts the topic as learned.</p>
-          <button className="btn primary wide" disabled={!!busy} onClick={() => void check()}>Start the check</button>
+        <Card title={t('m_more.check_me_on_this')}>
+          <p className="small muted">{t('m_more.written_questions_on_what_the')}</p>
+          <button className="btn primary wide" disabled={!!busy} onClick={() => void check()}>{t('m_more.start_the_check')}</button>
         </Card>
       )}
 
@@ -257,17 +258,17 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
         <>
           {session.checkNote && <p className="small warn">{session.checkNote}</p>}
           {session.checks.map((row) => <CheckQuestion key={row.ord} row={row} onAnswer={(body) => void answer(row, body)} />)}
-          <button className="btn primary wide" disabled={!!busy} onClick={() => void submit()}>Hand it in</button>
+          <button className="btn primary wide" disabled={!!busy} onClick={() => void submit()}>{t('m_more.hand_it_in')}</button>
         </>
       )}
 
       {result && (
-        <Card title={result.gate?.passed ? 'Passed' : 'Not yet'}>
+        <Card title={result.gate?.passed ? t('m_more.passed') : t('m_more.not_yet')}>
           <p><strong>{result.gate ? `${result.gate.scorePct}%` : session?.score !== null && session?.outOf ? `${session.score}/${session.outOf}` : ''}</strong>{result.xpAwarded > 0 ? ` · +${result.xpAwarded} XP` : ''}</p>
           {result.gate?.reason && <p className="small">{result.gate.reason}</p>}
           {result.session.checks.map((row) => (
             <div key={row.ord} className="mistake-part">
-              <div className="small muted">Question {row.ord} · {row.score === null ? 'not marked' : `${Math.round(row.score * 100)}%`}</div>
+              <div className="small muted">Question {row.ord} · {row.score === null ? t('m_more.not_marked') : `${Math.round(row.score * 100)}%`}</div>
               <MathText question text={row.prompt} />
               {row.graderNote && <p className="small"><MathText text={row.graderNote} /></p>}
             </div>
@@ -282,7 +283,7 @@ function CheckQuestion({ row, onAnswer }: { row: CheckRow; onAnswer: (body: Reco
   const [text, setText] = useState(row.responseText ?? '');
   return (
     <section className="card">
-      <div className="small muted">Question {row.ord}{row.answered ? ' · answered' : ''}</div>
+      <div className="small muted">Question {row.ord}{row.answered ? t('m_more.answered') : ''}</div>
       <div className="paper-prompt"><MathText question text={row.prompt} /></div>
       {row.kind === 'mcq' ? (
         row.options.map((o) => (
@@ -296,15 +297,15 @@ function CheckQuestion({ row, onAnswer }: { row: CheckRow; onAnswer: (body: Reco
             <MathText text={o.text} />
             <div className="row" style={{ gap: 6 }}>
               {[true, false].map((v) => (
-                <button key={String(v)} className={`btn small${row.verdicts[o.id] === v ? ' primary' : ''}`} onClick={() => onAnswer({ verdicts: { ...row.verdicts, [o.id]: v } })}>{v ? 'True' : 'False'}</button>
+                <button key={String(v)} className={`btn small${row.verdicts[o.id] === v ? ' primary' : ''}`} onClick={() => onAnswer({ verdicts: { ...row.verdicts, [o.id]: v } })}>{v ? t('m_more.true') : t('m_more.false')}</button>
               ))}
             </div>
           </div>
         ))
       ) : (
         <>
-          <textarea className="input" rows={5} placeholder="Your answer, with your working" value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== (row.responseText ?? '') && onAnswer({ responseText: text })} />
-          <p className="small muted">Saved when you leave the box.</p>
+          <textarea className="input" rows={5} placeholder={t('m_more.your_answer_with_your_working')} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== (row.responseText ?? '') && onAnswer({ responseText: text })} />
+          <p className="small muted">{t('m_more.saved_when_you_leave_the')}</p>
         </>
       )}
     </section>
@@ -320,7 +321,7 @@ export function NoteEditor({ note, onDone }: { note: { id: string; title: string
   const [message, setMessage] = useState<string | null>(null);
   const save = async () => {
     if (!title.trim()) {
-      setMessage('A note needs a title.');
+      setMessage(t('m_more.a_note_needs_a_title'));
       return;
     }
     setBusy(true);
@@ -336,14 +337,14 @@ export function NoteEditor({ note, onDone }: { note: { id: string; title: string
     onDone(true);
   };
   return (
-    <Card title={note ? 'Edit the note' : 'A new note'}>
-      <input className="input" placeholder="Title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
-      <textarea className="input" rows={14} style={{ marginTop: 8 }} placeholder="Write — **bold**, $x^2$, [[another note]]" value={body} onChange={(e) => setBody(e.target.value)} />
+    <Card title={note ? t('m_more.edit_the_note') : t('m_more.a_new_note')}>
+      <input className="input" placeholder={t('m_more.title')} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+      <textarea className="input" rows={14} style={{ marginTop: 8 }} placeholder={t('m_more.write_bold_x_2_another')} value={body} onChange={(e) => setBody(e.target.value)} />
       {message && <p className="small warn-text">{message}</p>}
       <div className="row" style={{ marginTop: 10 }}>
-        <button className="btn" onClick={() => onDone(false)}>Cancel</button>
+        <button className="btn" onClick={() => onDone(false)}>{t('m_more.cancel')}</button>
         <span className="spacer" />
-        <button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+        <button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? t('m_more.saving') : t('m_more.save')}</button>
       </div>
     </Card>
   );
@@ -364,7 +365,7 @@ export function PrepareScreen() {
   return (
     <>
       <div className="row" style={{ marginBottom: 8 }}>
-        <span className="small muted">The next class in each course, and what to look at before it.</span>
+        <span className="small muted">{t('m_more.the_next_class_in_each')}</span>
         <span className="spacer" />
         <button className="btn small" disabled={busy} onClick={() => void load()}>{busy ? '…' : '↻'}</button>
       </div>
@@ -382,7 +383,7 @@ export function PrepareScreen() {
           ))}
         </Card>
       ))}
-      {data && data.length === 0 && <Card><p>Nothing to prepare.</p></Card>}
+      {data && data.length === 0 && <Card><p>{t('m_more.nothing_to_prepare')}</p></Card>}
     </>
   );
 }
@@ -433,22 +434,22 @@ export function ExamsScreen() {
           <div className="row">
             <span className="small muted">{name(a.courseId)}{a.weightPct !== null ? ` · ${a.weightPct}%` : ''}</span>
             <span className="spacer" />
-            {a.scheduledAt && !a.isDateConfirmed && <span className="pill warn">not confirmed</span>}
+            {a.scheduledAt && !a.isDateConfirmed && <span className="pill warn">{t('m_more.not_confirmed')}</span>}
           </div>
           <strong>{a.title}</strong>
           {editing === a.id ? (
             <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               <input className="input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-              <button className="btn small primary" disabled={!when} onClick={() => void save(a.id, when)}>Save</button>
-              {a.scheduledAt && <button className="btn small" onClick={() => void save(a.id, null)}>No date</button>}
-              <button className="btn small ghost" onClick={() => setEditing(null)}>Cancel</button>
+              <button className="btn small primary" disabled={!when} onClick={() => void save(a.id, when)}>{t('m_more.save')}</button>
+              {a.scheduledAt && <button className="btn small" onClick={() => void save(a.id, null)}>{t('m_more.no_date')}</button>}
+              <button className="btn small ghost" onClick={() => setEditing(null)}>{t('m_more.cancel')}</button>
             </div>
           ) : (
             <div className="row" style={{ gap: 8, marginTop: 6 }}>
               <button className="btn small" onClick={() => { setEditing(a.id); setWhen(a.scheduledAt ? a.scheduledAt.slice(0, 16) : ''); }}>
-                {a.scheduledAt ? `${dateLine(a.scheduledAt)} ${new Date(a.scheduledAt).toLocaleTimeString(UI, { hour: '2-digit', minute: '2-digit' })}` : 'Enter the date'}
+                {a.scheduledAt ? `${dateLine(a.scheduledAt)} ${new Date(a.scheduledAt).toLocaleTimeString(UI, { hour: '2-digit', minute: '2-digit' })}` : t('m_more.enter_the_date')}
               </button>
-              <button className="btn small ghost" onClick={() => void look(a.id)}>How ready am I?</button>
+              <button className="btn small ghost" onClick={() => void look(a.id)}>{t('m_more.how_ready_am_i')}</button>
             </div>
           )}
           {readiness[a.id] && (
@@ -483,7 +484,7 @@ export function PossibleScreen() {
   if (open) {
     return (
       <>
-        <button className="btn small" onClick={() => setOpen(null)}>← Papers</button>
+        <button className="btn small" onClick={() => setOpen(null)}>{t('m_more.papers')}</button>
         <Card title={`${open.courseTitle}${open.assessment ? ` · ${open.assessment.title}` : ''}`}>
           {open.summary && <p className="small">{open.summary}</p>}
           <p className="small muted">{open.questions.length} questions · {open.durationMin} min. Work them on paper; open each answer after.</p>
@@ -495,7 +496,7 @@ export function PossibleScreen() {
             {q.answerKey && (shown.has(q.id) ? (
               <div className="mistake-part"><MathText text={q.answerKey} /></div>
             ) : (
-              <button className="btn small" onClick={() => setShown((s) => new Set([...s, q.id]))}>Show the answer</button>
+              <button className="btn small" onClick={() => setShown((s) => new Set([...s, q.id]))}>{t('m_more.show_the_answer')}</button>
             ))}
           </section>
         ))}
@@ -504,14 +505,14 @@ export function PossibleScreen() {
   }
   return (
     <>
-      <p className="small muted">The next paper as the lecturer is likely to set it. Predict a new one, or sit it timed, at the desk.</p>
+      <p className="small muted">{t('m_more.the_next_paper_as_the')}</p>
       <Stale at={list.at} message={list.message} />
       {(list.data ?? []).map((p) => (
         <button key={p.id} className="card topic-pick" style={{ width: '100%' }} onClick={() => setOpen(p)}>
           <span><strong>{p.courseTitle}{p.assessment ? ` · ${p.assessment.title}` : ''}</strong><span className="small muted">{p.questions.length} questions · predicted {dateLine(p.createdAt)}</span></span>
         </button>
       ))}
-      {list.data && list.data.length === 0 && <Card><p>No predicted paper yet. Make one at the desk (Possible exam).</p></Card>}
+      {list.data && list.data.length === 0 && <Card><p>{t('m_more.no_predicted_paper_yet_make')}</p></Card>}
     </>
   );
 }
@@ -540,12 +541,12 @@ export function ProgressScreen() {
       )}
       <Stale at={ach.at} message={ach.message} />
       {(ach.data?.earned ?? []).length > 0 && (
-        <Card title="Earned">
+        <Card title={t('m_more.earned')}>
           {ach.data!.earned.map((a) => <p key={a.key} className="small">⭐ <strong>{a.name}</strong> — {a.description}</p>)}
         </Card>
       )}
       {(ach.data?.inProgress ?? []).length > 0 && (
-        <Card title="In reach">
+        <Card title={t('m_more.in_reach')}>
           {ach.data!.inProgress.slice(0, 12).map((a) => (
             <div key={a.key} style={{ marginBottom: 10 }}>
               <div className="row small"><strong>{a.name}</strong><span className="spacer" /><span className="muted">+{a.xp} XP</span></div>
@@ -577,7 +578,7 @@ export function InboxScreen() {
       <div className="row" style={{ marginBottom: 8 }}>
         <span className="small muted">{data ? `${data.unread} unread` : ''}</span>
         <span className="spacer" />
-        {unread.length > 0 && <button className="btn small" onClick={() => void read(unread.map((n) => n.id).slice(0, 100))}>Mark all read</button>}
+        {unread.length > 0 && <button className="btn small" onClick={() => void read(unread.map((n) => n.id).slice(0, 100))}>{t('m_more.mark_all_read')}</button>}
       </div>
       <Stale at={at} message={message} />
       {note && <p className="small warn-text">{note}</p>}
@@ -587,7 +588,7 @@ export function InboxScreen() {
             <span className={`pill ${n.severity === 'urgent' ? 'danger' : n.severity === 'warning' ? 'warn' : ''}`}>{n.severity}</span>
             <span className="muted">{dateLine(n.createdAt)}</span>
             <span className="spacer" />
-            {!n.readAt && <button className="btn small ghost" onClick={() => void read([n.id])}>Read</button>}
+            {!n.readAt && <button className="btn small ghost" onClick={() => void read([n.id])}>{t('m_more.read')}</button>}
           </div>
           <strong>{n.title}</strong>
           {n.body && <p className="small">{n.body}</p>}
