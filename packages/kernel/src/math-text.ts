@@ -652,10 +652,10 @@ function parseEnvironment(c: Cursor, out: MathNode[], depth: number): void {
 function trim(nodes: MathNode[]): MathNode[] {
   const out = [...nodes];
   const first = out[0];
-  if (first?.kind === 'text') out[0] = { kind: 'text', text: first.text.replace(/^\s+/, '') };
+  if (first?.kind === 'text') out[0] = { kind: 'text', text: first.text.trimStart() };
   const lastIndex = out.length - 1;
   const last = out[lastIndex];
-  if (last?.kind === 'text') out[lastIndex] = { kind: 'text', text: last.text.replace(/\s+$/, '') };
+  if (last?.kind === 'text') out[lastIndex] = { kind: 'text', text: last.text.trimEnd() };
   return out.filter((n) => n.kind !== 'text' || n.text.length > 0);
 }
 

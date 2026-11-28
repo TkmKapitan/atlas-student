@@ -82,6 +82,28 @@ for (const [from, to] of [['apps/desktop/dist', 'ui/desktop'], ['apps/mobile/dis
 
 // --- 2. the core, one file ------------------------------------------------------
 
+/*
+ * At the top of each bundled file. An ES module has no `require`, and a few dependencies still call
+ * it for Node's own modules. And a hook on every load: whatever asks for a package, the file it
+ * resolves to must be inside this install. Node would otherwise look in node_modules folders all
+ * the way up to the drive's root, and run whatever somebody left there, as the student, in the
+ * process that holds the database key.
+ */
+const BANNER = [
+  "import { createRequire as __atlasRequire, registerHooks as __atlasHooks } from 'node:module';",
+  "import { fileURLToPath as __atlasPath } from 'node:url';",
+  "import { dirname as __atlasDir, resolve as __atlasResolve, sep as __atlasSep } from 'node:path';",
+  'const require = __atlasRequire(import.meta.url);',
+  "const __atlasRoot = __atlasResolve(__atlasDir(__atlasPath(import.meta.url)), '..').toLowerCase() + __atlasSep;",
+  '__atlasHooks({ resolve(specifier, context, next) {',
+  '  const found = next(specifier, context);',
+  "  if (found.url.startsWith('file:') && !__atlasResolve(__atlasPath(found.url)).toLowerCase().startsWith(__atlasRoot)) {",
+  "    throw new Error('ATLAS will not load ' + specifier + ' from outside its own folder');",
+  '  }',
+  '  return found;',
+  '} });',
+].join('\n');
+
 step('Bundling the core');
 const esbuild = require('esbuild');
 await esbuild.build({
@@ -94,7 +116,7 @@ await esbuild.build({
   // Loaded at run time from their own folders (below).
   external: ['better-sqlite3-multiple-ciphers', 'pdfjs-dist', 'pdfjs-dist/*'],
   // An ES module has no `require`; a few dependencies still call it for Node's own modules.
-  banner: { js: "import { createRequire as __atlasRequire } from 'node:module'; const require = __atlasRequire(import.meta.url);" },
+  banner: { js: BANNER },
   legalComments: 'linked',
   logLevel: 'warning',
 });
@@ -109,7 +131,7 @@ await esbuild.build({
   format: 'esm',
   target: 'node24',
   external: ['better-sqlite3-multiple-ciphers'],
-  banner: { js: "import { createRequire as __atlasRequire } from 'node:module'; const require = __atlasRequire(import.meta.url);" },
+  banner: { js: BANNER },
   legalComments: 'linked',
   logLevel: 'warning',
 });
@@ -129,6 +151,59 @@ const pdfjsTo = join(mods, 'pdfjs-dist');
 // The legacy build is the one Node runs; the browser build, viewer and types stay behind.
 for (const part of ['package.json', 'LICENSE', 'legacy', 'cmaps', 'standard_fonts', 'wasm', 'iccs']) {
   if (existsSync(join(pdfjs, part))) cpSync(join(pdfjs, part), join(pdfjsTo, part), { recursive: true, filter: (p) => !p.endsWith('.map') });
+}
+
+/*
+ * Node looks for a package in node_modules beside the file, then in every parent folder up to the
+ * drive's root — C:\node_modules, a Downloads folder, the root of a USB stick. A package the
+ * shipped code asks for and the install does not hold would be loaded from wherever somebody put
+ * one, as the student, in the process that holds the database key. pdf.js asks for one optional
+ * package; a stub that refuses ends the search here, and pdf.js carries on without it.
+ */
+const stub = join(mods, '@napi-rs', 'canvas');
+mkdirSync(stub, { recursive: true });
+writeFileSync(join(stub, 'package.json'), JSON.stringify({ name: '@napi-rs/canvas', version: '0.0.0-atlas-stub', main: 'index.js' }, null, 2));
+writeFileSync(join(stub, 'index.js'), "throw new Error('not shipped with ATLAS: pages are drawn by the window, not by the core');\n");
+
+// Every bare name the shipped JavaScript can load must resolve inside the install.
+{
+  const { builtinModules } = await import('node:module');
+  const builtins = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
+  const PACKAGE_NAME = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(?:\/[\w./-]+)?$/i;
+  // Text inside code that ajv and fast-json-stringify generate for "standalone" output, which ATLAS
+  // never writes: never loaded. (The load hook above would refuse them anyway.)
+  const CODEGEN_TEXT = /^(?:ajv\/dist\/runtime\/|ajv-formats\/dist\/formats$|fast-json-stringify\/lib\/)/;
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (/\.(m?js|cjs)$/.test(entry.name)) files.push(p);
+    }
+  };
+  walk(join(RES, 'core'));
+  const found = new Map();
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    // require("x"), import("x"), and a static import or export … from "x" at the start of a line;
+    // only what looks like a package name (template text and prose are not imports).
+    for (const m of text.matchAll(/\b(?:require|import)\s*\(\s*["']([^"'\n]+)["']\s*\)|^\s*(?:import|export)\s[^'"\n;]*?\bfrom\s*["']([^"'\n]+)["']/gm)) {
+      const name = m[1] ?? m[2];
+      if (!name || !PACKAGE_NAME.test(name) || CODEGEN_TEXT.test(name) || builtins.has(name) || builtins.has(name.split('/')[0])) continue;
+      if (!found.has(name)) found.set(name, file);
+    }
+  }
+  const outside = [];
+  for (const [name, file] of found) {
+    let at = null;
+    try {
+      at = createRequire(file).resolve(name);
+    } catch {
+      at = null;
+    }
+    if (at === null || !resolve(at).startsWith(resolve(RES))) outside.push(`${name} (asked for by ${file.slice(RES.length + 1)})`);
+  }
+  if (outside.length > 0) throw new Error(`the installed core would look outside the install for:\n  ${outside.join('\n  ')}`);
 }
 
 // --- 4. a Node runtime of its own --------------------------------------------------

@@ -266,3 +266,15 @@ describe('what the note editor writes', () => {
     expect(parseMarkdown('{:align=evil} x')[0]).toEqual({ kind: 'paragraph', children: [{ kind: 'text', text: '{:align=evil} x' }] });
   });
 });
+
+describe('lines built to make the block parser backtrack', () => {
+  it('reads a heading or a fence with thousands of spaces in it at once, and the same as before', () => {
+    const t = performance.now();
+    parseMarkdown(`# a${' '.repeat(20_000)}b`);
+    parseMarkdown(`> # a${' '.repeat(20_000)}b`);
+    parseMarkdown(`\`\`\`${' '.repeat(20_000)}x\``);
+    expect(performance.now() - t).toBeLessThan(1000);
+    expect(parseMarkdown('## Limits ##')[0]).toMatchObject({ kind: 'heading', level: 2 });
+    expect(parseMarkdown('```ts\ncode\n```')[0]).toMatchObject({ kind: 'code' });
+  });
+});

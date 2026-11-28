@@ -102,7 +102,7 @@ switch (command) {
           lastSeen: known ? { at: known.lastSeenAt, eventHead: known.eventHead } : null,
           backups: listBackupInfo(dataDir)
             .slice(0, 10)
-            .map((b) => ({ file: b.file, kind: b.kind, createdAt: b.createdAt, byteSize: b.byteSize, eventHead: b.eventHead })),
+            .map((b) => ({ file: b.file, path: b.path, kind: b.kind, createdAt: b.createdAt, byteSize: b.byteSize, eventHead: b.eventHead })),
         }),
       );
       break;

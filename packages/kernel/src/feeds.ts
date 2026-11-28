@@ -26,6 +26,20 @@
 
 import { elements, findTag, stripTags, unwrapCdata } from '@atlas/contracts';
 
+/** The DOCTYPE, internal subset included, found with literal searches (one pass). */
+function withoutDoctype(xml: string): string {
+  const start = /<!DOCTYPE/i.exec(xml);
+  if (!start) return xml;
+  const gt = xml.indexOf('>', start.index);
+  const bracket = xml.indexOf('[', start.index);
+  let end = gt;
+  if (bracket !== -1 && (gt === -1 || bracket < gt)) {
+    const close = xml.indexOf(']', bracket);
+    end = close === -1 ? -1 : xml.indexOf('>', close);
+  }
+  return end === -1 ? xml.slice(0, start.index) : xml.slice(0, start.index) + xml.slice(end + 1);
+}
+
 /** Items past this are ignored. Every real feed is far under it; nothing legitimate is lost. */
 const MAX_ITEMS = 200;
 
@@ -52,7 +66,7 @@ export interface FeedItem {
 export function parseFeed(xml: string): FeedItem[] {
   // A DOCTYPE cannot do anything here, since nothing expands entities — but removing it first
   // means no later regex can be confused by an internal subset that happens to contain `<item>`.
-  const body = xml.replace(/<!DOCTYPE[\s\S]*?(?:\[[\s\S]*?\])?\s*>/gi, '');
+  const body = withoutDoctype(xml);
 
   const items: FeedItem[] = [];
   for (const block of blocks(body, 'item').concat(blocks(body, 'entry'))) {

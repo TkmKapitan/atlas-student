@@ -355,7 +355,8 @@ function prepPrompt(c: Candidate): string {
  * ("the triangle may not exist") the question should not carry.
  */
 export function withoutNotes(question: string): string {
-  const cut = question.replace(/\s*\(?\b(?:Note|Hint|Remark)\s*:[\s\S]*$/i, '').trim();
+  const note = /\b(?:Note|Hint|Remark)\s*:/i.exec(question);
+  const cut = (note ? question.slice(0, note.index) : question).trimEnd().replace(/\($/, '').trim();
   return cut.length >= 40 ? cut : question.trim();
 }
 

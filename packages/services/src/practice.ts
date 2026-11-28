@@ -398,6 +398,21 @@ const normalise = (text: string): string => text.toLowerCase().replace(/\s+/g, '
  * numbers or another function. It goes into the bank marked as that question's variant and is asked
  * first in the next mixed set of its course.
  */
+/** "QUESTION: … ANSWER: …", the answer's label at the start of a line. */
+function splitVariant(text: string): { prompt: string; answerKey: string } {
+  const q = /QUESTION:/i.exec(text);
+  if (!q) return { prompt: '', answerKey: '' };
+  const label = /ANSWER:/gi;
+  label.lastIndex = q.index + q[0].length;
+  for (let a = label.exec(text); a !== null; a = label.exec(text)) {
+    const lineStart = text.lastIndexOf('\n', a.index - 1);
+    if (lineStart >= q.index && text.slice(lineStart + 1, a.index).trim() === '') {
+      return { prompt: text.slice(q.index + q[0].length, lineStart).trim(), answerKey: text.slice(a.index + a[0].length).trim() };
+    }
+  }
+  return { prompt: '', answerKey: '' };
+}
+
 export async function writeVariant(app: AtlasApp, attemptId: string): Promise<Result<{ questionId: string; prompt: string }, AtlasError>> {
   const attempt = app.store.repo('attempt').findById(attemptId);
   if (!attempt) return err(atlasError('not_found', 'no such answer'));
@@ -438,10 +453,10 @@ export async function writeVariant(app: AtlasApp, attemptId: string): Promise<Re
   );
   if (isErr(answered)) return answered;
 
-  const text = answered.value.text.replace(/\r\n/g, '\n');
-  const match = /QUESTION:\s*([\s\S]+?)\n\s*ANSWER:\s*([\s\S]+)$/i.exec(text);
-  const prompt = match?.[1]?.trim() ?? '';
-  const answerKey = match?.[2]?.trim() ?? '';
+  // A model's text is input like any other: capped, and read with literal searches — the lazy
+  // expression this replaces was cubic on a question of blank lines.
+  const text = answered.value.text.replace(/\r\n/g, '\n').slice(0, 32_768);
+  const { prompt, answerKey } = splitVariant(text);
   if (prompt.length < 15 || answerKey.length < 10) {
     return err(atlasError('provider_error', 'the model did not write a usable variant — try again'));
   }

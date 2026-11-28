@@ -20,8 +20,9 @@
  *     can speak as the phone. That is why the database is encrypted at rest, why `paired_device`
  *     never leaves in an export, and why a lost phone is revoked rather than waited out.
  *   - **A pairing code cannot be reused, waited out or worked out.** One offer at a time, hashed
- *     as well, valid for ten minutes, consumed by the first device to present it, and thrown away
- *     after fifty wrong proofs from anywhere. Eighty bits, so a proof recorded off the Wi-Fi cannot
+ *     as well, valid for ten minutes, and consumed by the first device to present it. A wrong proof
+ *     does not throw it away — that let anyone on the Wi-Fi keep the student from pairing — and
+ *     needs none to: eighty bits, so a proof recorded off the Wi-Fi cannot
  *     be brute-forced back to the code in the ten minutes it is good for (or in a lifetime).
  *   - **A new device is announced.** Pairing raises a notice on the desk, so a pairing the
  *     student did not make is seen the next time they look.
@@ -58,13 +59,6 @@ export const PAIRING_CODE_MINUTES = 10;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 16;
 
-/**
- * Wrong proofs, from anywhere, before the code shown is thrown away and a new one must be asked
- * for. Not five: anybody on the Wi-Fi could send five junk proofs while a code is on screen and
- * keep the student from ever pairing. With eighty bits the cap is not what stops a guesser — the
- * code's size and the per-address limiter are — so it only has to be a bound.
- */
-const MAX_FAILED_PROOFS = 50;
 
 const SETTING_KEY = 'pairing_offer';
 
@@ -204,11 +198,7 @@ export function completePairing(
 
   const { pub } = parsed.data;
   const expected = createHmac('sha256', offer.codeHash).update(`atlas-pair|${pub}`, 'utf8').digest('hex');
-  if (!sameDigest(parsed.data.proof, expected)) {
-    const failures = (offer.failures ?? 0) + 1;
-    writeOffer(app, failures >= MAX_FAILED_PROOFS ? null : { ...offer, failures });
-    return refuse();
-  }
+  if (!sameDigest(parsed.data.proof, expected)) return refuse();
 
   // Single use: consumed whether or not what follows succeeds, because a proof of the code has now
   // been on a network.

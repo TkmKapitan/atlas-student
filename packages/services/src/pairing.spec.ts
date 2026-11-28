@@ -108,17 +108,10 @@ describe('offering a code', () => {
 });
 
 describe('redeeming a code', () => {
-  it('keeps the code through a few junk proofs, so nobody on the Wi-Fi can jam pairing', () => {
+  it('keeps the code through any number of junk proofs, so nobody on the Wi-Fi can jam pairing', () => {
     const offer = offerPairing(app);
-    for (let i = 0; i < 5; i += 1) expect(isErr(pair(offer.code, 'Guess', { proofCode: 'AAAA-AAAA-AAAA-AAAA' }))).toBe(true);
+    for (let i = 0; i < 80; i += 1) expect(isErr(pair(offer.code, 'Guess', { proofCode: 'AAAA-AAAA-AAAA-AAAA' }))).toBe(true);
     expect(isErr(pair(offer.code))).toBe(false);
-  });
-
-  it('throws the code away after fifty wrong proofs, from anywhere', () => {
-    const offer = offerPairing(app);
-    for (let i = 0; i < 50; i += 1) expect(isErr(pair(offer.code, 'Guess', { proofCode: 'AAAA-AAAA-AAAA-AAAA' }))).toBe(true);
-    // The right code is no good now: a new one has to be asked for on the desk.
-    expect(isErr(pair(offer.code))).toBe(true);
   });
 
   it('says on the desk that a device was paired', () => {

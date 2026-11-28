@@ -246,7 +246,10 @@ async function offerRestore() {
     info = null;
   }
   const newest = info?.backups?.[0];
-  if (!newest) return false;
+  if (!newest || typeof newest.path !== 'string') return false;
+  // Only when what the core said is about its data: a core that hung or lost its port is not a
+  // broken database, and offering to replace one would be the wrong advice.
+  if (!/data|database|missing|corrupt|backup|schema|migration/i.test(reason)) return false;
 
   const when = String(newest.createdAt ?? '').replace('T', ' ').slice(0, 16);
   const choice = await dialog.showMessageBox({
@@ -264,7 +267,7 @@ async function offerRestore() {
   });
   if (choice.response !== 0) return false;
 
-  const restored = dataTool(['restore', String(newest.file)]);
+  const restored = dataTool(['restore', newest.path]);
   if (restored === null) {
     await dialog.showMessageBox({ type: 'error', title: 'ATLAS', message: 'The backup could not be restored.', buttons: ['OK'] });
     return false;

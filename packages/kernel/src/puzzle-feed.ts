@@ -184,11 +184,23 @@ export function texToText(tex: string): string {
 
 /** Every `$…$`, `$$…$$`, `\(…\)` and `\[…\]` in a text, made readable; the rest left alone. */
 export function mathInText(text: string): string {
-  return text
-    .replace(/\$\$([\s\S]+?)\$\$/g, (_, m: string) => texToText(m))
-    .replace(/\\\[([\s\S]+?)\\\]/g, (_, m: string) => texToText(m))
-    .replace(/\\\(([\s\S]+?)\\\)/g, (_, m: string) => texToText(m))
-    .replace(/\$([^$\n]{1,400}?)\$/g, (_, m: string) => texToText(m));
+  // Literal searches (one pass each): a lazy `([\s\S]+?)` retries the rest of the page from
+  // every opening that never closes.
+  const between = (s: string, open: string, close: string): string => {
+    const out: string[] = [];
+    let at = 0;
+    for (;;) {
+      const start = s.indexOf(open, at);
+      if (start === -1) break;
+      const end = s.indexOf(close, start + open.length);
+      if (end === -1) break;
+      out.push(s.slice(at, start), end > start + open.length ? texToText(s.slice(start + open.length, end)) : s.slice(start, end + close.length));
+      at = end + close.length;
+    }
+    out.push(s.slice(at));
+    return out.join('');
+  };
+  return between(between(between(text, '$$', '$$'), '\\[', '\\]'), '\\(', '\\)').replace(/\$([^$\n]{1,400}?)\$/g, (_, m: string) => texToText(m));
 }
 
 /**
@@ -248,7 +260,10 @@ export function parseAtcoderTask(html: string): ContestTask | null {
   if (!title || start < 0) return null;
   const english = html.slice(start);
   const sections = new Map<string, string>();
+  let seen = 0;
   for (const m of english.matchAll(/<h3>([^<]{1,60})<\/h3>([\s\S]*?)<\/section>/g)) {
+    // A task page has a dozen sections; a page with thousands of them is not one.
+    if (++seen > 40) break;
     const name = m[1]!.trim();
     if (!sections.has(name)) sections.set(name, m[2]!);
   }

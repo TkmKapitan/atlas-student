@@ -388,8 +388,34 @@ export function inlineText(nodes: readonly Inline[]): string {
 
 // --- blocks ------------------------------------------------------------------
 
-const FENCE = /^(\s{0,3})(```|~~~)\s*([^\s`]*)\s*$/;
-const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+/*
+ * A fence and a heading, read in two steps rather than one expression: `\s*([^\s`]*)\s*$` and
+ * `(.*?)\s*#*\s*$` try every split of a long run of spaces, and a line of a few thousand of them
+ * (one pasted out of a PDF is enough) held the core for minutes on every save and search.
+ */
+const FENCE_START = /^(\s{0,3})(```|~~~)(.*)$/;
+const HEADING_START = /^(#{1,6})\s+(.*)$/;
+
+function fenceOf(line: string): [string, string, string, string] | null {
+  const m = FENCE_START.exec(line);
+  if (!m) return null;
+  const info = (m[3] ?? '').trim();
+  if (/[\s`]/.test(info)) return null;
+  return [line, m[1] ?? '', m[2] ?? '```', info];
+}
+
+function headingOf(line: string): [string, string, string] | null {
+  const m = HEADING_START.exec(line);
+  if (!m) return null;
+  let text = (m[2] ?? '').trimEnd();
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '#') end -= 1;
+  text = text.slice(0, end).trimEnd();
+  return [line, m[1] ?? '#', text];
+}
+
+const FENCE = { exec: fenceOf, test: (line: string): boolean => fenceOf(line) !== null };
+const HEADING = { exec: headingOf, test: (line: string): boolean => headingOf(line) !== null };
 const RULE_LINE = /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/;
 const BULLET = /^(\s*)([-*+])\s+(.*)$/;
 const NUMBERED = /^(\s*)(\d{1,9})[.)]\s+(.*)$/;

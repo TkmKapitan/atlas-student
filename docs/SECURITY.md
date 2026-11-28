@@ -125,7 +125,8 @@ served from this machine, wrong for a device that has to work tomorrow morning f
 
 **Pairing.** The desktop shows a sixteen-character code (eighty bits, from an alphabet with no
 ambiguous characters, in four groups of four), hashed before it is stored, valid for ten minutes,
-consumed by the first device to present it and thrown away after fifty wrong proofs. The code
+and consumed by the first device to present it; a wrong proof does not throw it away, so nobody on
+the Wi-Fi can keep the student from pairing. The code
 itself is never sent: the phone sends its P-256 public key with an HMAC of that key under the
 code's hash, and the desk answers with its own public key and a confirmation the phone checks,
 so each side knows the other knew the code. Both then derive the same long token by ECDH — it
@@ -150,7 +151,8 @@ desk. The token sent in the clear is refused.
 
 **What the link opens.** `/api/mobile/*` and nothing else — but that is a lot of the student's
 term, and it is described here as it is: the day's bundle and the trips the phone reports; the
-notes, predictions and study sessions the phone mirrors (read and write); search across the
+notes, predictions and study sessions the phone mirrors (read and write); the flashcards (the
+whole pack with its pictures; the phone reviews, adds, edits and deletes cards); search across the
 library; and the library's PDFs, which the phone reads. Not the export, the question bank's
 answers, the backup, the provider settings or the AI keys. So a lost phone, until it is revoked
 on the desk, carries the student's material, not one day's plan — which is why revoking is one
