@@ -50,6 +50,7 @@ export {
 export {
   exportBundle,
   importBundle,
+  studentEventCount,
   BUNDLE_FORMAT,
   type BundleManifest,
   type ExportResult,

@@ -70,6 +70,22 @@ export interface ExportOptions {
  * this device's sync identity, the choice about AI. They never leave in a bundle and are never
  * taken from one — a bundle carrying them would act on the desk that imports it.
  */
+const derivedTables = (): string[] => Object.entries(DATA_CLASS).filter(([, c]) => c === 'derived').map(([t]) => t);
+
+/**
+ * Events that are the student's work: everything but what the system records about its own
+ * rebuildable tables (the jobs a core sets up on its first start). A folder with none is fresh.
+ */
+export function studentEventCount(store: Store): number {
+  const derived = derivedTables();
+  return Number(
+    store.db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM event_log WHERE NOT (actor = 'system' AND entity_kind IN (${derived.map(() => '?').join(', ')}))`,
+      derived,
+    )?.n ?? 0,
+  );
+}
+
 /** History rows (versions, events) about a table that never leaves: they carry its contents too. */
 const isAboutNeverExported = (table: string, row: Record<string, unknown>): boolean =>
   (table === 'entity_version' || table === 'event_log') && NEVER_EXPORTED.has(String(row.entity_kind));
@@ -257,7 +273,7 @@ export function importBundle(
     );
   }
 
-  const existingEvents = store.events.count();
+  const existingEvents = studentEventCount(store);
   if (existingEvents > 0) {
     return err(
       atlasError(
@@ -275,6 +291,10 @@ export function importBundle(
   try {
     store.db.exec('PRAGMA foreign_keys = OFF');
     store.transaction(() => {
+      // What the core wrote for itself on first start (its jobs) is only history of setting up:
+      // it makes way, so the bundle's events keep their own numbers.
+      const derived = derivedTables();
+      store.db.run(`DELETE FROM event_log WHERE actor = 'system' AND entity_kind IN (${derived.map(() => '?').join(', ')})`, derived);
       const text = Buffer.from(data).toString('utf8');
       for (const line of text.split('\n')) {
         if (!line.trim()) continue;

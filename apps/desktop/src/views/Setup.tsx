@@ -379,6 +379,7 @@ export function Setup({
                   </label>
                 </div>
               </details>
+              <MoveIn />
               <div className="row" style={{ marginTop: 20 }}>
                 <div className="spacer" />
                 <button className="btn primary" onClick={() => setStep(1)}>{t('common.continue')}</button>
@@ -793,5 +794,44 @@ function NoAi({ onBack, onConfirmed }: { onBack: () => void; onConfirmed: () => 
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Moving from another computer: the bundle exported there (Data → Export), with its passphrase.
+ * Offered only here, on a fresh start — the core refuses it once anything has been recorded.
+ */
+function MoveIn() {
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [passphrase, setPassphrase] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const bring = async () => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.importBundle(file, passphrase);
+      // Everything the wizard would ask is in the bundle now: start again from it.
+      window.location.reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <details className="advanced" style={{ marginTop: 10 }} open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>{t('setup.move.title')}</summary>
+      <p className="small dim" style={{ margin: '6px 0' }}>{t('setup.move.note')}</p>
+      <div className="grid" style={{ gap: 8 }}>
+        <input type="file" accept=".atlasbundle" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input type="password" autoComplete="off" value={passphrase} maxLength={512} placeholder={t('setup.move.passphrase')} onChange={(e) => setPassphrase(e.target.value)} />
+        <button className="btn" disabled={!file || passphrase.length < 10 || busy} onClick={() => void bring()}>
+          {busy ? t('setup.move.busy') : t('setup.move.go')}
+        </button>
+        {error && <p className="small" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>}
+      </div>
+    </details>
   );
 }

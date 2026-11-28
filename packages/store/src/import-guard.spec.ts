@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { Store } from './store.ts';
-import { exportBundle, importBundle } from './export.ts';
+import { exportBundle, importBundle, studentEventCount } from './export.ts';
 import { createTar, readTar } from './tar.ts';
 import { studentContext } from './events.ts';
 import { instant } from '@atlas/contracts';
@@ -96,6 +96,31 @@ describe('importing a bundle', () => {
     const target = open(fresh());
     const refused = importBundle(target, bundlePath);
     expect(!refused.ok && refused.error.message).toMatch(/not encrypted/);
+    target.close();
+  });
+});
+
+describe('a fresh folder', () => {
+  it('takes a bundle when its only events are the core setting itself up, and not once there is work in it', () => {
+    const source = open(fresh());
+    const ctx = studentContext(instant('2030-01-01T00:00:00.000Z'));
+    const note = source.repo('note').insert(ctx, { title: 'Limits', body: 'A limit is…', slug: 'limits' } as never);
+    expect(note.ok).toBe(true);
+    const bundlePath = join(fresh(), 'move.atlasbundle');
+    expect(exportBundle(source, bundlePath, { passphrase: 'a long enough passphrase' }).ok).toBe(true);
+    source.close();
+
+    const target = open(fresh());
+    // What a core writes for itself on its first start: its jobs, as system events.
+    for (let i = 1; i <= 3; i++) {
+      target.db.run(`INSERT INTO event_log (id, actor, event_kind, entity_kind, entity_id, payload_json, occurred_at) VALUES (?, 'system', 'scheduled_task.created', 'scheduled_task', ?, '{}', ?)`, [`ev-${i}`, `job-${i}`, '2030-01-01T00:00:00.000Z']);
+    }
+    expect(studentEventCount(target)).toBe(0);
+    const first = importBundle(target, bundlePath, { passphrase: 'a long enough passphrase' });
+    expect(first.ok).toBe(true);
+    expect(target.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM note WHERE slug = 'limits'`)?.n).toBe(1);
+    expect(studentEventCount(target)).toBeGreaterThan(0);
+    expect(importBundle(target, bundlePath, { passphrase: 'a long enough passphrase' }).ok).toBe(false);
     target.close();
   });
 });

@@ -64,6 +64,8 @@ import {
   createBackup,
   listBackupInfo,
   exportBundle,
+  importBundle,
+  studentEventCount,
   defaultExportDir,
   inspectDataDir,
   MIN_PASSPHRASE_LENGTH,
@@ -71,6 +73,9 @@ import {
   setRecoveryPassword,
 } from '@atlas/store';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { createWriteStream, rmSync } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import { sessionToken } from './security.ts';
 import { registerDocumentRoutes } from './documents-routes.ts';
 import { registerExamRoutes } from './exam-routes.ts';
@@ -606,6 +611,36 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
     const done = setRecoveryPassword(app.store.dataDir, app.store.key, parsed.value.password);
     if (isErr(done)) return send(reply, done);
     return { recovery: true };
+  });
+
+  /**
+   * Your work from another computer: an exported bundle, brought in on a fresh start.
+   *
+   * Only into an empty folder (a bundle is a whole history, not something to merge into another
+   * one), only an encrypted bundle (a plain one could have been written by anyone), streamed to a
+   * file in the data folder rather than held in memory, and that file removed whatever happens.
+   * What the bundle may contain is the import guard's to decide: never a paired phone, a provider
+   * setting or a device's own settings.
+   */
+  server.post('/api/data/import', async (request, reply) => {
+    if (studentEventCount(app.store) > 0) {
+      return send(reply, err(atlasError('conflict', 'this folder already has work in it — a bundle is brought in only on a fresh start')));
+    }
+    const part = await request.file({ limits: { fileSize: 2 * 1024 * 1024 * 1024, files: 1, fields: 2, fieldSize: 1024 } });
+    if (!part) return send(reply, err(atlasError('validation_failed', 'choose the bundle file')));
+    const field = part.fields.passphrase as { value?: unknown } | undefined;
+    const passphrase = typeof field?.value === 'string' ? field.value : '';
+    const tmp = join(app.store.dataDir, `import-${randomUUID()}.atlasbundle`);
+    try {
+      await pipeline(part.file, createWriteStream(tmp, { flags: 'wx', mode: 0o600 }));
+      if (part.file.truncated) return send(reply, err(atlasError('validation_failed', 'that file is too large to be an ATLAS bundle')));
+      if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
+        return send(reply, err(atlasError('validation_failed', 'give the passphrase the bundle was exported with')));
+      }
+      return send(reply, importBundle(app.store, tmp, { passphrase }));
+    } finally {
+      rmSync(tmp, { force: true });
+    }
   });
 
   server.post('/api/export', async (request, reply) => {
