@@ -16,7 +16,7 @@ import { MapScreen, StudyScreen, NoteEditor, PrepareScreen, ExamsScreen, Possibl
 import type { PhoneNote } from './Read.tsx';
 import { cardStore, dueNow } from './cards.ts';
 import { keepHomeSyncSupplied, homeSyncAvailable, goHomeNow, catchUp } from './home.ts';
-import { t } from '../../desktop/src/i18n.ts';
+import { setLang, t, useLang, type Key } from '../../desktop/src/i18n.ts';
 
 /**
  * The phone.
@@ -41,6 +41,8 @@ function PairFirst() {
 }
 
 export function App() {
+  // Drawn again when the language changes.
+  const lang = useLang();
   const state = useSyncExternalStore(phone.subscribe, phone.get);
   const [screen, setScreen] = useState<Screen>('now');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -165,7 +167,7 @@ export function App() {
             <Fragment key={id}>
             {(i === 0 || SCREENS[i - 1]![2] !== group) && (
               <button className="menu-group" aria-expanded={!closedGroups.has(group)} onClick={() => toggleGroup(group)}>
-                <span>{group}</span>
+                <span>{t(`m_nav.group.${GROUP_KEY[group] ?? 'phone'}` as Key)}</span>
                 <span className="menu-caret">{closedGroups.has(group) ? '▸' : '▾'}</span>
               </button>
             )}
@@ -177,11 +179,16 @@ export function App() {
                 setMenuOpen(false);
               }}
             >
-              {label}
+              {t(`m_nav.${id}` as Key) || label}
               {id === 'trip' && state.queue.length > 0 && <span className="badge">{state.queue.length}</span>}
             </button>}
             </Fragment>
           ))}
+          <div className="menu-lang" role="group" aria-label={t('m_nav.language')}>
+            {(['tr', 'en'] as const).map((l) => (
+              <button key={l} className={`menu-item${lang === l ? ' active' : ''}`} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+            ))}
+          </div>
         </nav>
       )}
       <MenuFab open={menuOpen} onToggle={() => setMenuOpen((v) => !v)} onSide={setFabLeft}>
@@ -193,6 +200,9 @@ export function App() {
 }
 
 /** The menu, top to bottom: the morning first, then the desk's screens, then the setup. */
+/** The menu's groups, by the English name the list below uses. */
+const GROUP_KEY: Readonly<Record<string, string>> = { 'My day': 'myday', 'Learn': 'learn', 'Courses & exams': 'courses', 'Find': 'find', 'This phone': 'phone' };
+
 const SCREENS: readonly (readonly [Screen, string, string])[] = [
   ['now', 'Now', 'My day'],
   ['calendar', 'Calendar', 'My day'],
@@ -779,13 +789,13 @@ function LinkLight({ link }: { link: LinkState }) {
 function linkLine(link: LinkState): string {
   switch (link.state) {
     case 'home':
-      return 'Connected to the desk';
+      return t('m_nav.link.home');
     case 'away':
-      return link.message === 'on mobile data' ? 'Away from the desk — on mobile data' : 'Away from the desk';
+      return link.message === 'on mobile data' ? t('m_nav.link.awayData') : t('m_nav.link.away');
     case 'trouble':
-      return `The desk refused: ${link.message ?? 'unknown reason'}`;
+      return t('m_nav.link.trouble', { reason: link.message ?? t('m_nav.link.unknownReason') });
     default:
-      return 'Looking for the desk…';
+      return t('m_nav.link.looking');
   }
 }
 
