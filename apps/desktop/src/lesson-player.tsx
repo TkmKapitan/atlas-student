@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { numberRight, orderRight, shuffled, starsFor, type LessonStep } from '@atlas/kernel/lesson-steps';
 import { MathText } from './math.tsx';
+import { compileExpr } from '@atlas/kernel/expr';
 
 /**
  * A lesson played one screen at a time — shared by the desk and the phone (which imports this file).
@@ -171,6 +172,14 @@ function StepView({ step, seed, onAnswered, onNext }: { step: LessonStep; seed: 
     );
   }
   if (step.type === 'number') body = <NumberStep solved={solved} tries={tries} onTry={(v) => attempt(numberRight(step.answer, v), numberRight(step.answer, v) ? step.explain || 'Right.' : step.hint || 'Not quite — try again.')} onGiveUp={() => giveUp(`It is ${step.answer}. ${step.explain}`)} />;
+  if (step.type === 'explore') {
+    body = (
+      <>
+        <ExploreGraph step={step} />
+        <NumberStep solved={solved} tries={tries} onTry={(v) => attempt(numberRight(step.answer, v), numberRight(step.answer, v) ? step.explain || 'Right.' : step.hint || 'Not quite — move the sliders and look again.')} onGiveUp={() => giveUp(`It is ${step.answer}. ${step.explain}`)} />
+      </>
+    );
+  }
   if (step.type === 'order') body = <OrderStep step={step} seed={seed} solved={solved} onTry={(chosen) => attempt(orderRight(step.items, chosen), orderRight(step.items, chosen) ? step.explain || 'Right.' : 'Not in that order — the ones in green are in place.')} />;
 
   return (
@@ -244,6 +253,91 @@ function TrueFalse({ step, solved, onPick }: { step: Extract<LessonStep, { type:
   );
 }
 
+type Explore = Extract<LessonStep, { type: 'explore' }>;
+
+/**
+ * A curve the student changes: one slider per parameter, the curve redrawn as it moves, a fixed
+ * curve beside it when the lesson compares two. The formula is read by expr.ts — never run as
+ * code — and a formula it cannot read draws nothing rather than something wrong.
+ */
+function ExploreGraph({ step }: { step: Explore }) {
+  const names = step.params.map((p) => p.name);
+  const fn = useMemo(() => compileExpr(step.fn, ['x', ...names]), [step.fn, names.join(',')]);
+  const ref = useMemo(() => (step.ref ? compileExpr(step.ref, ['x']) : null), [step.ref]);
+  const [vals, setVals] = useState<Record<string, number>>(() => Object.fromEntries(step.params.map((p) => [p.name, p.start])));
+  const W = 400;
+  const H = 250;
+  const [x0, x1] = step.x;
+  const [y0, y1] = step.y;
+  const sx = (x: number) => ((x - x0) / (x1 - x0)) * W;
+  const sy = (y: number) => H - ((y - y0) / (y1 - y0)) * H;
+  const curve = (f: ((v: Readonly<Record<string, number>>) => number) | null, vars: Record<string, number>): string => {
+    if (!f) return '';
+    let d = '';
+    let pen = false;
+    const span = y1 - y0;
+    for (let i = 0; i <= 320; i++) {
+      const x = x0 + ((x1 - x0) * i) / 320;
+      const y = f({ ...vars, x });
+      if (!Number.isFinite(y) || y < y0 - span * 2 || y > y1 + span * 2) {
+        pen = false;
+        continue;
+      }
+      d += `${pen ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`;
+      pen = true;
+    }
+    return d;
+  };
+  const ticks = (a: number, b: number): number[] => {
+    const span = b - a;
+    const unit = span <= 12 ? 1 : span <= 30 ? 5 : span <= 120 ? 10 : 0;
+    if (unit === 0) return [];
+    const out: number[] = [];
+    for (let t = Math.ceil(a / unit) * unit; t <= b; t += unit) if (t !== 0 && t > a && t < b) out.push(t);
+    return out;
+  };
+  const shown = (p: Explore['params'][number], v: number) => {
+    const digits = Math.min(4, Math.max(0, -Math.floor(Math.log10(p.step))));
+    return v.toFixed(digits);
+  };
+  if (!fn) return null;
+  return (
+    <div className="lp-explore">
+      {step.text && <div className="lp-text"><MathText question text={step.text} /></div>}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Graph of ${step.fn}`}>
+        {ticks(x0, x1).map((t) => <line key={`x${t}`} className="lp-grid" x1={sx(t)} x2={sx(t)} y1={0} y2={H} />)}
+        {ticks(y0, y1).map((t) => <line key={`y${t}`} className="lp-grid" x1={0} x2={W} y1={sy(t)} y2={sy(t)} />)}
+        {x0 < 0 && x1 > 0 && <line className="lp-axis" x1={sx(0)} x2={sx(0)} y1={0} y2={H} />}
+        {y0 < 0 && y1 > 0 && <line className="lp-axis" x1={0} x2={W} y1={sy(0)} y2={sy(0)} />}
+        {/* Numbers on the axes, so what the question asks can be read off the picture. */}
+        {ticks(x0, x1).map((t) => (
+          <text key={`xl${t}`} className="lp-tick" x={sx(t)} y={Math.min(H - 4, Math.max(12, (y0 < 0 && y1 > 0 ? sy(0) : H) + 13))} textAnchor="middle">{t}</text>
+        ))}
+        {ticks(y0, y1).map((t) => (
+          <text key={`yl${t}`} className="lp-tick" x={Math.min(W - 4, Math.max(4, (x0 < 0 && x1 > 0 ? sx(0) : 0) + 5))} y={sy(t) + 4}>{t}</text>
+        ))}
+        {ref && <path className="lp-ref" d={curve(ref, {})} />}
+        <path className="lp-curve" d={curve(fn, vals)} />
+      </svg>
+      <div className="lp-sliders">
+        {step.params.map((p) => (
+          <label key={p.name} className="lp-slider">
+            <span className="mono">{p.name} = {shown(p, vals[p.name] ?? p.start)}</span>
+            <input
+              type="range"
+              min={p.min}
+              max={p.max}
+              step={p.step}
+              value={vals[p.name] ?? p.start}
+              onChange={(e) => setVals((v) => ({ ...v, [p.name]: Number(e.target.value) }))}
+            />
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function NumberStep({ solved, tries, onTry, onGiveUp }: { solved: boolean; tries: number; onTry: (v: string) => void; onGiveUp: () => void }) {
   const [v, setV] = useState('');
   return (
@@ -303,6 +397,17 @@ function OrderStep({ step, seed, solved, onTry }: { step: Extract<LessonStep, { 
 
 /** The styles, in one place so the phone (which has its own stylesheet) uses the same. */
 export const LESSON_CSS = `
+.lp-explore { display: grid; gap: 8px; }
+.lp-explore svg { width: 100%; height: auto; max-width: 100%; background: var(--panel-2, #151a26); border: 1px solid var(--line, rgba(140,150,180,.18)); border-radius: 10px; }
+.lp-grid { stroke: var(--line, rgba(140,150,180,.14)); stroke-width: 1; }
+.lp-axis { stroke: var(--line-strong, rgba(140,150,180,.45)); stroke-width: 1.2; }
+.lp-curve { fill: none; stroke: var(--accent, #7c6cff); stroke-width: 2.6; stroke-linejoin: round; }
+.lp-tick { font-size: 10px; fill: var(--dim, #8a93ad); font-family: var(--mono, ui-monospace, monospace); }
+.lp-ref { fill: none; stroke: var(--muted, #9aa3b8); stroke-width: 1.6; stroke-dasharray: 6 5; }
+.lp-sliders { display: grid; gap: 6px; }
+.lp-slider { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.lp-slider .mono { min-width: 92px; }
+.lp-slider input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent, #7c6cff); }
 .lp { display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin: 0 auto; width: 100%; }
 .lp-top { display: flex; align-items: center; gap: 12px; }
 .lp-x { background: none; border: 0; color: var(--dim, #8a93ad); font-size: 18px; cursor: pointer; padding: 4px 8px; }

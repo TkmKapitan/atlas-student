@@ -57,6 +57,9 @@ export function PathsScreen() {
   const courses = overview.data?.courses ?? [];
   return (
     <div className="bites-m">
+      <p className="small muted" style={{ margin: '0 0 8px' }}>
+        Lessons are written by a model from your course material, to make each topic stick. They can be wrong or leave out a condition: check them against the book or the lecturer's notes.
+      </p>
       {courses.length === 0 && lessons.size === 0 && (
         <Card><p className="muted">Open this at home once and the lessons stay on the phone.</p><Stale at={all.at} message={all.message} /></Card>
       )}

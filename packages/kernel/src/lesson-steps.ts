@@ -15,7 +15,25 @@ export type LessonStep =
   | { readonly type: 'choice'; readonly question: string; readonly options: readonly { readonly text: string; readonly right: boolean; readonly feedback: string }[]; readonly explain: string }
   | { readonly type: 'number'; readonly question: string; readonly answer: string; readonly hint: string; readonly explain: string }
   | { readonly type: 'order'; readonly question: string; readonly items: readonly string[]; readonly explain: string }
-  | { readonly type: 'truefalse'; readonly statement: string; readonly truth: boolean; readonly explain: string };
+  | { readonly type: 'truefalse'; readonly statement: string; readonly truth: boolean; readonly explain: string }
+  | {
+      /**
+       * A graph to change and watch, then a question read off it — the way a model you can pull
+       * teaches better than a picture of one. `fn` is a formula in x and the parameters (read by
+       * expr.ts, never run as code); `ref`, when given, a fixed curve to compare against.
+       */
+      readonly type: 'explore';
+      readonly text: string;
+      readonly fn: string;
+      readonly ref: string | null;
+      readonly params: readonly { readonly name: string; readonly min: number; readonly max: number; readonly step: number; readonly start: number }[];
+      readonly x: readonly [number, number];
+      readonly y: readonly [number, number];
+      readonly question: string;
+      readonly answer: string;
+      readonly hint: string;
+      readonly explain: string;
+    };
 
 export interface Lesson {
   readonly title: string;

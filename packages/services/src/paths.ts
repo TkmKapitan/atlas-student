@@ -15,7 +15,8 @@ import { z } from 'zod';
 import { ok, err, isErr, atlasError, type Result, type AtlasError, type AiTask } from '@atlas/contracts';
 import { studentContext, systemContext } from '@atlas/store';
 import { leaked, mendLatex } from '@atlas/kernel/model-text';
-import { starsFor, type Lesson, type LessonStep } from '@atlas/kernel/lesson-steps';
+import { readNumber, starsFor, type Lesson, type LessonStep } from '@atlas/kernel/lesson-steps';
+import { compileExpr } from '@atlas/kernel/expr';
 import type { AtlasApp } from './app.ts';
 import { reachedTopics, topicMaterial } from './card-harvest.ts';
 import { grantXp } from './learning.ts';
@@ -182,7 +183,14 @@ export function finishLesson(app: AtlasApp, raw: unknown, device: string | null 
 // --- writing a lesson -------------------------------------------------------------------------------
 
 const stepSchema = z.object({
-  type: z.enum(['explain', 'choice', 'number', 'order', 'truefalse']),
+  type: z.enum(['explain', 'choice', 'number', 'order', 'truefalse', 'explore']),
+  fn: z.string().max(200).nullish(),
+  ref: z.string().max(200).nullish(),
+  params: z.array(z.object({ name: z.string().max(3), min: z.number(), max: z.number(), step: z.number().nullish(), start: z.number().nullish() })).max(3).nullish(),
+  xmin: z.number().nullish(),
+  xmax: z.number().nullish(),
+  ymin: z.number().nullish(),
+  ymax: z.number().nullish(),
   text: z.string().max(700).nullish(),
   question: z.string().max(500).nullish(),
   options: z.array(z.object({ text: z.string().max(240), right: z.boolean(), feedback: z.string().max(400) })).max(5).nullish(),
@@ -227,6 +235,9 @@ export function tidySteps(raw: z.infer<typeof lessonSchema>['steps']): LessonSte
       const items = (s.items ?? []).map(clean);
       if (!question || items.length < 3 || items.some((i) => i === null) || new Set(items).size !== items.length) continue;
       out.push({ type: 'order', question, items: items as string[], explain: clean(s.explain) ?? '' });
+    } else if (s.type === 'explore') {
+      const step = exploreStep(s);
+      if (step) out.push(step);
     } else {
       const statement = clean(s.statement ?? s.question);
       if (!statement || typeof s.truth !== 'boolean') continue;
@@ -242,6 +253,54 @@ export function tidySteps(raw: z.infer<typeof lessonSchema>['steps']): LessonSte
   }
   while (trimmed.length > 0 && trimmed[trimmed.length - 1]!.type === 'explain') trimmed.pop();
   return trimmed;
+}
+
+/**
+ * An explore step only when everything in it can be drawn: formulas this can read, parameters with
+ * real ranges, a window where the curve shows, and a numeric answer. Anything less is dropped.
+ */
+function exploreStep(s: z.infer<typeof stepSchema>): LessonStep | null {
+  const question = clean(s.question);
+  const answer = (s.answer ?? '').trim();
+  if (!question || answer.length === 0 || answer.length > 30 || readNumber(answer) === null) return null;
+  const finite = (n: number | null | undefined): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e6;
+  const params = [];
+  for (const p of s.params ?? []) {
+    if (!/^[a-wyzA-Z]$/.test(p.name) || p.name === 'e' || !finite(p.min) || !finite(p.max) || p.max <= p.min) return null;
+    const step = finite(p.step) && p.step > 0 && p.step <= (p.max - p.min) / 2 ? p.step : (p.max - p.min) / 100;
+    const start = finite(p.start) && p.start >= p.min && p.start <= p.max ? p.start : p.min;
+    params.push({ name: p.name, min: p.min, max: p.max, step, start });
+  }
+  if (params.length === 0 || new Set(params.map((p) => p.name)).size !== params.length) return null;
+  const names = ['x', ...params.map((p) => p.name)];
+  const fnText = (s.fn ?? '').trim();
+  const fn = compileExpr(fnText, names);
+  const refText = (s.ref ?? '').trim();
+  const ref = refText ? compileExpr(refText, ['x']) : null;
+  if (!fn || (refText && !ref)) return null;
+  const x: [number, number] = finite(s.xmin) && finite(s.xmax) && s.xmax > s.xmin ? [s.xmin, s.xmax] : [-5, 5];
+  const y: [number, number] = finite(s.ymin) && finite(s.ymax) && s.ymax > s.ymin ? [s.ymin, s.ymax] : [-5, 5];
+  // The curve has to show somewhere in the window at the starting values.
+  const vars: Record<string, number> = Object.fromEntries(params.map((p) => [p.name, p.start]));
+  let shown = 0;
+  for (let i = 0; i <= 40; i++) {
+    const v = fn({ ...vars, x: x[0] + ((x[1] - x[0]) * i) / 40 });
+    if (Number.isFinite(v) && v >= y[0] && v <= y[1]) shown += 1;
+  }
+  if (shown < 3) return null;
+  return {
+    type: 'explore',
+    text: clean(s.text) ?? '',
+    fn: fnText,
+    ref: refText || null,
+    params,
+    x,
+    y,
+    question,
+    answer,
+    hint: clean(s.hint) ?? '',
+    explain: clean(s.explain) ?? '',
+  };
 }
 
 const checkSchema = z.object({
@@ -315,6 +374,14 @@ export async function writeLesson(app: AtlasApp, nodeId: string): Promise<Result
           '- order: "question" (e.g. "Put the steps of the proof in order"), "items" — 3 to 6 short steps IN THE RIGHT',
           '  ORDER (they are shuffled for the student); "explain".',
           '- truefalse: "statement", "truth", "explain" — why, in a line.',
+          '- explore: a graph the student changes with sliders, then a question read off it — use it once or twice',
+          '  when the topic has a curve whose shape depends on a number (a parameter, a point, a step size).',
+          '  "text" — what to try ("Move a and watch where the parabola meets the axis"). "fn" — the curve as a plain',
+          '  formula in x and the parameters, NOT LaTeX: a*x^2 + b, sin(k*x), (x^2 - a^2)/(x - a), p^2 + 2*p*(x - p).',
+          '  Functions allowed: sin cos tan exp ln log sqrt abs; constants pi and e. "ref" — optional fixed curve in x',
+          '  to compare with (e.g. x^2 when fn is a tangent line). "params" — 1 to 3 of {name: one letter, min, max,',
+          '  step, start}. "xmin","xmax","ymin","ymax" — the window. "question" with a numeric "answer" the student',
+          '  finds by moving the sliders; "hint"; "explain".',
           '',
           '"title": a short inviting name for the lesson. "hook": one sentence on why this matters.',
           'Every field holds only finished text for the student: no working, no second thoughts, no notes to yourself.',

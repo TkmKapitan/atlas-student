@@ -4,6 +4,7 @@ import { Empty } from '../ui.tsx';
 import { MathText } from '../math.tsx';
 import { biteRef } from '@atlas/kernel/bite-run';
 import { LessonPlayer, LESSON_CSS } from '../lesson-player.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Paths: a short interactive lesson for every topic the class has reached, laid out course by
@@ -85,6 +86,7 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
         </div>
         <div className="bites-today"><strong>{view.finished}</strong>/{view.ready} finished</div>
       </div>
+      <p className="small muted paths-note">{t('paths.warn')}</p>
 
       {view.next && (
         <button className="paths-next" onClick={() => void open(view.next!.nodeId)}>

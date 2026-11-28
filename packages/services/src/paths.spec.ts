@@ -16,6 +16,19 @@ describe('tidySteps', () => {
     expect(steps.map((s) => s.type)).toEqual(['choice', 'explain', 'number', 'order']);
   });
 
+  it('keeps an explore step only when its graph can be drawn', () => {
+    const steps = tidySteps([
+      { type: 'explore', text: 'Move $a$.', fn: 'a*x^2 - 4', params: [{ name: 'a', min: 0.5, max: 3, step: 0.5, start: 1 }], xmin: -4, xmax: 4, ymin: -5, ymax: 10, question: 'For $a=1$, where does the curve cross the positive x-axis?', answer: '2', hint: 'Set $a=1$.', explain: '$x^2-4=0$.' },
+      { type: 'explore', text: 'Bad formula.', fn: 'alert(1)', params: [{ name: 'a', min: 0, max: 1 }], question: 'What?', answer: '1' },
+      { type: 'explore', text: 'No parameter.', fn: 'x^2', params: [], question: 'What is it?', answer: '1' },
+      { type: 'explore', text: 'Off the window.', fn: 'x + a', params: [{ name: 'a', min: 100, max: 200, start: 150 }], xmin: -1, xmax: 1, ymin: -1, ymax: 1, question: 'What is it?', answer: '1' },
+      { type: 'explore', text: 'Word answer.', fn: 'a*x', params: [{ name: 'a', min: -2, max: 2 }], question: 'Which way?', answer: 'up' },
+      { type: 'truefalse', statement: 'A statement.', truth: false, explain: 'Why.' },
+    ]);
+    expect(steps.map((s) => s.type)).toEqual(['explore', 'truefalse']);
+    expect(steps[0]).toMatchObject({ fn: 'a*x^2 - 4', params: [{ name: 'a', min: 0.5, max: 3, step: 0.5, start: 1 }], x: [-4, 4], y: [-5, 10] });
+  });
+
   it('never runs three explanations in a row', () => {
     const steps = tidySteps([
       { type: 'explain', text: 'One.' },
