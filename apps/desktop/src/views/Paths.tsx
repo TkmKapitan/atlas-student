@@ -4,7 +4,7 @@ import { Empty } from '../ui.tsx';
 import { MathText } from '../math.tsx';
 import { biteRef } from '@atlas/kernel/bite-run';
 import { LessonPlayer, LESSON_CSS } from '../lesson-player.tsx';
-import { t } from '../i18n.ts';
+import { t as say } from '../i18n.ts';
 
 /**
  * Paths: a short interactive lesson for every topic the class has reached, laid out course by
@@ -75,28 +75,28 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
     );
   }
 
-  if (!view) return <Empty>{t('paths.loading')}</Empty>;
+  if (!view) return <Empty>{say('paths.loading')}</Empty>;
 
   return (
     <div className="paths">
       <div className="page-head">
         <div>
-          <h1>{t('paths.paths')}</h1>
-          <div className="page-sub">{t('paths.a_ten_minute_lesson_for')}</div>
+          <h1>{say('paths.paths')}</h1>
+          <div className="page-sub">{say('paths.a_ten_minute_lesson_for')}</div>
         </div>
         <div className="bites-today"><strong>{view.finished}</strong>/{view.ready} finished</div>
       </div>
-      <p className="small muted paths-note">{t('paths.warn')}</p>
+      <p className="small muted paths-note">{say('paths.warn')}</p>
 
       {view.next && (
         <button className="paths-next" onClick={() => void open(view.next!.nodeId)}>
           <span className="paths-next-k">Next up · {view.next.course}</span>
           <span className="paths-next-t"><MathText text={view.next.title} /></span>
-          <span className="paths-next-go">{t('paths.start')}</span>
+          <span className="paths-next-go">{say('paths.start')}</span>
         </button>
       )}
 
-      {view.courses.length === 0 && <Empty>{t('paths.no_topic_has_been_reached')}</Empty>}
+      {view.courses.length === 0 && <Empty>{say('paths.no_topic_has_been_reached')}</Empty>}
 
       <div className="paths-courses">
         {view.courses.map((c) => (
@@ -111,7 +111,7 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
                       className="paths-node"
                       disabled={writing !== null}
                       onClick={() => void (t.pathId ? open(t.nodeId) : write(t.nodeId))}
-                      title={t.pathId ? 'Play this lesson' : 'Write this lesson now'}
+                      title={t.pathId ? say('paths.play_this_lesson') : say('paths.write_this_lesson_now')}
                     >
                       {state === 'done' ? '★' : state === 'ready' ? '▶' : writing === t.nodeId ? '…' : '+'}
                     </button>
@@ -121,7 +121,7 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
                       <div className="small">
                         {state === 'done' && <span className="paths-stars">{'★'.repeat(t.stars)}<span className="muted">{'★'.repeat(3 - t.stars)}</span></span>}
                         {state === 'ready' && <span className="muted">{t.steps} steps</span>}
-                        {state === 'waiting' && <span className="muted">{writing === t.nodeId ? 'Writing the lesson — a few minutes with the local model…' : 'not written yet — click to write it now'}</span>}
+                        {state === 'waiting' && <span className="muted">{writing === t.nodeId ? say('paths.writing_the_lesson_a_few') : say('paths.not_written_yet_click_to')}</span>}
                       </div>
                     </div>
                   </li>

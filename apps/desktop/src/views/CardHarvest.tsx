@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type HarvestView } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t as say } from '../i18n.ts';
 
 /**
  * Cards ATLAS makes for you from each week's material: the lecturer's pages, the class photos and
@@ -42,20 +42,20 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
 
   return (
     <Card
-      title={t('harvest.made_for_you_from_your')}
+      title={say('harvest.made_for_you_from_your')}
       action={
         <div className="row" style={{ gap: 8 }}>
           <button className="btn sm primary" disabled={busy !== null || pendingThisWeek === 0} onClick={() => void run('week')}>
-            {busy === 'week' ? 'Reading this week…' : pendingThisWeek === 0 ? 'This week is done' : `Make this week’s (${pendingThisWeek} topic${pendingThisWeek === 1 ? '' : 's'})`}
+            {busy === 'week' ? say('harvest.reading_this_week') : pendingThisWeek === 0 ? say('harvest.this_week_is_done') : `Make this week’s (${pendingThisWeek} topic${pendingThisWeek === 1 ? '' : 's'})`}
           </button>
           <button className="btn sm" disabled={busy !== null || view.pending === 0} onClick={() => void run('all')}>
-            {busy === 'all' ? 'Reading…' : `Everything waiting (${view.pending})`}
+            {busy === 'all' ? say('harvest.reading') : `Everything waiting (${view.pending})`}
           </button>
         </div>
       }
     >
       <p className="small muted" style={{ marginTop: 0 }}>
-        {t('harvest.for_every_topic_your_classes')}
+        {say('harvest.for_every_topic_your_classes')}
       </p>
       <div className="row wrap" style={{ gap: 10 }}>
         <Pill tone="ok">{view.inDeck} card{view.inDeck === 1 ? '' : 's'} in your deck</Pill>
@@ -63,7 +63,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
         {view.pending > 0 && <Pill tone="warn">{view.pending} waiting</Pill>}
         {weekLine && <span className="small muted">This week: {weekLine}</span>}
         <div className="spacer" />
-        <button className="btn sm ghost" onClick={() => setOpen((v) => !v)}>{open ? 'Hide topics' : 'By topic'}</button>
+        <button className="btn sm ghost" onClick={() => setOpen((v) => !v)}>{open ? say('harvest.hide_topics') : say('harvest.by_topic')}</button>
       </div>
       {open && (
         <div className="list" style={{ marginTop: 12 }}>
@@ -72,7 +72,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div><span className="mono small muted">{t.course}</span> {t.title}</div>
                 <div className="small muted">
-                  Week {t.weekNo ?? '?'} · {t.pending ? (t.lastAt ? 'new material since the last read' : 'not read yet') : t.lastOutcome ?? 'no material yet'}
+                  Week {t.weekNo ?? '?'} · {t.pending ? (t.lastAt ? say('harvest.new_material_since_the_last') : say('harvest.not_read_yet')) : t.lastOutcome ?? say('harvest.no_material_yet')}
                   {t.cards > 0 ? ` · ${t.cards} made` : ''}
                 </div>
               </div>
@@ -93,7 +93,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
                       });
                   }}
                 >
-                  {busy === t.nodeId ? 'Reading…' : 'Make cards'}
+                  {busy === t.nodeId ? say('harvest.reading') : say('harvest.make_cards')}
                 </button>
               )}
             </div>

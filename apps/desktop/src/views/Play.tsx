@@ -71,7 +71,7 @@ export function Play({
               </span>
             ))}
             <span className="play-quest chest" title={t('play.every_quest_of_the_day')}>
-              {board.chest.opened ? '🎁 opened' : `🎁 ${board.done}/${board.total}`}
+              {board.chest.opened ? t('play.opened') : `🎁 ${board.done}/${board.total}`}
             </span>
             {board.streakDays > 1 && <span className="play-quest">🔥 {board.streakDays} days</span>}
           </div>

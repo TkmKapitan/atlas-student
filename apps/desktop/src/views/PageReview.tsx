@@ -87,7 +87,7 @@ export function PageReview({
     try {
       setProgress(await api.confirmDocument(documentId));
       await refresh();
-      notify('Marked as checked. This document is now treated as read.');
+      notify(t('pagereview.marked_as_checked_this_document'));
     } catch (e) {
       fail(e);
     } finally {
@@ -130,7 +130,7 @@ export function PageReview({
           {progress.more ? (
             <>
               <button className="btn primary" disabled={busy} onClick={() => void readPages(true)}>
-                {busy ? 'Reading…' : `Read all ${progress.pagesPending} page(s)`}
+                {busy ? t('pagereview.reading') : `Read all ${progress.pagesPending} page(s)`}
               </button>
               <button className="btn" disabled={busy} onClick={() => void readPages(false)}>
                 {t('pagereview.read_one_page')}
@@ -144,13 +144,13 @@ export function PageReview({
                     setStopping(true);
                   }}
                 >
-                  {stopping ? 'Stopping…' : 'Stop after this page'}
+                  {stopping ? t('pagereview.stopping') : t('pagereview.stop_after_this_page')}
                 </button>
               )}
             </>
           ) : (
             <button className="btn primary" disabled={busy || progress.documentState === 'complete'} onClick={() => void confirm()}>
-              {progress.documentState === 'complete' ? 'Checked' : 'I have checked these pages'}
+              {progress.documentState === 'complete' ? t('pagereview.checked') : t('pagereview.i_have_checked_these_pages')}
             </button>
           )}
         </div>
@@ -235,7 +235,7 @@ function PageCard({
           <Pill tone="danger">{t('pagereview.not_readable')}</Pill>
         ) : (
           <Pill tone={page.trusted ? 'ok' : 'warn'}>
-            {page.trusted ? 'reliable' : 'needs your eyes'}
+            {page.trusted ? 'reliable' : t('pagereview.needs_your_eyes')}
           </Pill>
         )}
         {page.confidence !== null && page.state === 'transcribed' && (
@@ -258,7 +258,7 @@ function PageCard({
           <button
             className={`page-image${zoomed ? ' zoomed' : ''}`}
             onClick={onZoom}
-            title={zoomed ? 'Click to shrink' : 'Click to enlarge'}
+            title={zoomed ? t('pagereview.click_to_shrink') : t('pagereview.click_to_enlarge')}
           >
             <img src={api.pageImageUrl(documentId, page.pageNo)} alt={`Page ${page.pageNo}`} />
           </button>
@@ -275,7 +275,7 @@ function PageCard({
                 {page.uncertainLines.slice(0, 25).map((line, i) => (
                   <div key={`${i}-${line.text}`} className="diff">
                     <div className="diff-a">{line.text || '(nothing)'}</div>
-                    <div className="diff-b">{line.alternative ?? '(the second reading had no such line)'}</div>
+                    <div className="diff-b">{line.alternative ?? t('pagereview.the_second_reading_had_no')}</div>
                   </div>
                 ))}
               </div>

@@ -79,11 +79,11 @@ export function StudyMaterials({
             </a>
             <div className="small muted">
               {n.weekNo !== null ? `Week ${n.weekNo}` : ''}
-              {n.match === 'week' ? ' · filed by week' : ''}
+              {n.match === 'week' ? t('materials.filed_by_week') : ''}
               {n.capturedAt ? ` · ${n.capturedAt.slice(0, 10)}` : ''}
             </div>
             <button className="btn sm ghost" onClick={() => setOpen(open === n.captureId ? null : n.captureId)}>
-              {open === n.captureId ? 'Hide the text' : 'Show the text'}
+              {open === n.captureId ? t('materials.hide_the_text') : t('materials.show_the_text')}
             </button>
             {open === n.captureId && <pre className="class-note-text">{n.text}</pre>}
           </div>
@@ -95,7 +95,7 @@ export function StudyMaterials({
   const add = async (body: Parameters<typeof api.addTopicMaterial>[0]) => {
     try {
       await api.addTopicMaterial(body);
-      notify('Kept for this topic.');
+      notify(t('materials.kept_for_this_topic'));
       await load();
     } catch (e) {
       fail(e);

@@ -61,7 +61,7 @@ export function Exams({
   }, [selected, assessments]);
 
   const add = async () => {
-    if (!courseId || !title.trim()) return notify('Pick a course and give the exam a name.', true);
+    if (!courseId || !title.trim()) return notify(t('exams.pick_a_course_and_give'), true);
     setBusy(true);
     try {
       await api.addAssessment(courseId, {
@@ -75,7 +75,7 @@ export function Exams({
       setTitle(''); setWeight(''); setDate('');
       await load();
       await refresh();
-      notify('Assessment added.');
+      notify(t('exams.assessment_added'));
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
@@ -88,7 +88,7 @@ export function Exams({
       await load();
       await refresh();
       // Every interval, tier and priority downstream was computed against the old date.
-      notify('Date updated — priorities and review intervals have been recalculated.');
+      notify(t('exams.date_updated_priorities_and_review'));
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
@@ -111,7 +111,7 @@ export function Exams({
   const courseName = (id: string) => courses.find((c) => c.id === id)?.title ?? 'Unknown course';
 
   const sit = async () => {
-    if (!courseId) return notify('Pick a course first.', true);
+    if (!courseId) return notify(t('exams.pick_a_course_first'), true);
     setBusy(true);
     try {
       const started = await api.startExam({
@@ -184,7 +184,7 @@ export function Exams({
                     )}
                     <button className="btn sm ghost" disabled={busy} title={t('exams.remove_this_assessment')}
                             onClick={() => void removeAssessment(a.id, a.title)}>
-                      {removing === a.id ? 'Sure?' : '×'}
+                      {removing === a.id ? t('exams.sure') : '×'}
                     </button>
                     <input type="datetime-local" style={{ width: 190 }}
                            value={a.scheduledAt ? localInput(a.scheduledAt) : ''}
@@ -264,7 +264,7 @@ export function Exams({
             </div>
             <div className="row" style={{ marginTop: 12 }}>
               <span className="small muted">
-                {selected ? 'Scoped to the selected assessment.' : 'Covers the whole course.'}
+                {selected ? t('exams.scoped_to_the_selected_assessment') : t('exams.covers_the_whole_course')}
               </span>
               <div className="spacer" />
               <button className="btn primary" disabled={busy} onClick={() => void sit()}>{t('exams.start')}</button>
@@ -290,7 +290,7 @@ export function Exams({
                       {paper.state.replace('_', ' ')}
                     </Pill>
                     <button className="btn sm" onClick={() => resume(paper.id)}>
-                      {paper.state === 'in_progress' ? 'Resume' : 'Review'}
+                      {paper.state === 'in_progress' ? t('exams.resume') : t('exams.review')}
                     </button>
                   </div>
                 ))}

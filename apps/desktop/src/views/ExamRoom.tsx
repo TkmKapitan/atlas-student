@@ -158,13 +158,13 @@ export function ExamRoom({
             <div>{session.courseTitle}</div>
             <div className="small" style={{ color: 'var(--dim)' }}>
               {session.questions.length} questions · {session.totalPoints} marks
-              {session.rules.timed ? ` · ${session.durationMin} minutes` : ' · untimed'}
+              {session.rules.timed ? ` · ${session.durationMin} minutes` : t('examroom.untimed')}
             </div>
           </div>
           <div className="spacer" />
           {live && seconds !== null && <Clock seconds={seconds} />}
           <button className="btn sm ghost" onClick={onClose}>
-            {live ? 'Leave' : 'Close'}
+            {live ? t('examroom.leave') : t('examroom.close')}
           </button>
         </div>
 
@@ -182,7 +182,7 @@ export function ExamRoom({
                   className={`qnav-item${q.ord === current ? ' on' : ''}${q.answered ? ' done' : ''}${q.flagged ? ' flag' : ''}`}
                   disabled={!session.rules.allowNavigation && q.ord !== current}
                   onClick={() => void move(q.ord)}
-                  title={q.flagged ? 'flagged' : q.answered ? 'answered' : 'not answered'}
+                  title={q.flagged ? 'flagged' : q.answered ? 'answered' : t('examroom.not_answered')}
                 >
                   {q.ord}
                 </button>
@@ -293,7 +293,7 @@ function LiveQuestion({
             disabled={busy}
             onClick={() => void onAnswer({ flagged: !question.flagged })}
           >
-            {question.flagged ? 'Flagged' : 'Flag for review'}
+            {question.flagged ? t('examroom.flagged') : t('examroom.flag_for_review')}
           </button>
         )}
       </div>
@@ -352,7 +352,7 @@ function Verdict({ session }: { session: ExamSession }) {
         <div>
           <div className="stat">{marked ? pct(session.pct!) : '—'}</div>
           <div className="stat-sub">
-            {marked ? `${session.scored} of ${session.outOf} marks` : 'nothing could be marked yet'}
+            {marked ? `${session.scored} of ${session.outOf} marks` : t('examroom.nothing_could_be_marked_yet')}
           </div>
         </div>
         {(session.unmarked ?? 0) > 0 && (
@@ -400,7 +400,7 @@ function Verdict({ session }: { session: ExamSession }) {
                 <span>{q.pct === null ? '' : `${Math.round(q.pct * 100)}%`}</span>
                 <div className="spacer" />
                 <span className={`pill${q.pace === 'stuck' || q.pace === 'blank' ? ' danger' : q.pace === 'slow' ? ' warn' : q.pace === 'quick' ? ' ok' : ''}`}>
-                  {q.pace === 'on_time' ? 'on time' : q.pace}
+                  {q.pace === 'on_time' ? t('examroom.on_time') : q.pace}
                 </span>
               </div>
             ))}

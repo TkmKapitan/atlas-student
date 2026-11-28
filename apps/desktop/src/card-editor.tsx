@@ -82,7 +82,7 @@ export function CardEditor({
       // No suggestion is fine: the student writes the front.
       setSuggestion(null);
       if (!(e instanceof ApiError) || e.status >= 500) notify(e instanceof Error ? e.message : String(e), true);
-      else if (/picture could not be read/.test(e.message)) notify('The picture could not be read just now, so no question is suggested. Write the front, or press Suggest again in a moment.');
+      else if (/picture could not be read/.test(e.message)) notify(t('cardeditor.the_picture_could_not_be'));
     } finally {
       setSuggesting(false);
     }
@@ -98,13 +98,13 @@ export function CardEditor({
   const save = async (another = false) => {
     const text = front.trim() || (suggestion ?? '').trim();
     if (!text) {
-      notify('Write the front of the card, or press Tab to take the suggestion.', true);
+      notify(t('cardeditor.write_the_front_of_the'), true);
       return;
     }
     // A sentence with a hidden part is its own answer: the back may stay empty.
     const filled = back.trim() ? back : hasCloze(text) ? clozeFull(text) : '';
     if (!filled.trim()) {
-      notify('The back of the card is empty. (Or hide part of the front: select it and press "Hide selection".)', true);
+      notify(t('cardeditor.the_back_of_the_card'), true);
       return;
     }
     setSaving(true);
@@ -161,7 +161,7 @@ export function CardEditor({
     const a = el.selectionStart;
     const b = el.selectionEnd;
     if (a === b) {
-      notify('Write the whole sentence on the front, select the part to recall, then press this.', true);
+      notify(t('cardeditor.write_the_whole_sentence_on'), true);
       return;
     }
     setFront(`${front.slice(0, a)}{{c::${front.slice(a, b)}}}${front.slice(b)}`);
@@ -172,9 +172,9 @@ export function CardEditor({
 
   return (
     <div className="card-editor-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="card-editor" role="dialog" aria-label={editing ? 'Edit card' : 'New card'}>
+      <div className="card-editor" role="dialog" aria-label={editing ? t('cardeditor.edit_card') : t('cardeditor.new_card')}>
         <div className="row" style={{ marginBottom: 8 }}>
-          <strong>{editing ? 'Edit card' : 'New card'}</strong>
+          <strong>{editing ? t('cardeditor.edit_card') : t('cardeditor.new_card')}</strong>
           <div className="spacer" />
           <button className="btn small ghost" title={t('cardeditor.close_esc')} onClick={onClose}>✕</button>
         </div>
@@ -198,13 +198,13 @@ export function CardEditor({
           />
         </div>
         <div className="row small muted" style={{ gap: 8, marginTop: 4 }}>
-          <span>{suggestion && front.length === 0 ? 'Tab takes the suggestion · or write your own' : front ? 'Your front' : ' '}</span>
+          <span>{suggestion && front.length === 0 ? t('cardeditor.tab_takes_the_suggestion_or') : front ? t('cardeditor.your_front') : ' '}</span>
           <div className="spacer" />
           <button className="btn small" title={t('cardeditor.fill_in_the_blank_write')} onMouseDown={(e) => e.preventDefault()} onClick={hideSelection}>
             {t('cardeditor.hide_selection')}
           </button>
           <button className="btn small" disabled={suggesting} title={t('cardeditor.another_suggestion')} onClick={() => void suggest()}>
-            {suggesting ? '…' : '↻ Suggest'}
+            {suggesting ? '…' : t('cardeditor.suggest')}
           </button>
         </div>
         {(front.includes('$') || hasCloze(front)) && (
@@ -263,7 +263,7 @@ export function CardEditor({
                 void api
                   .deleteCard(editing.id)
                   .then(() => {
-                    notify('Card deleted.');
+                    notify(t('cardeditor.card_deleted'));
                     onDeleted(editing.id);
                     onClose();
                   })
@@ -271,14 +271,14 @@ export function CardEditor({
                   .finally(() => setSaving(false));
               }}
             >
-              {confirmDelete ? 'Delete? Click again' : 'Delete card'}
+              {confirmDelete ? t('cardeditor.delete_click_again') : t('cardeditor.delete_card')}
             </button>
           )}
           {!editing && (
             <button className="btn small" disabled={saving} onClick={() => void save(true)}>{t('cardeditor.save_amp_another')}</button>
           )}
           <button className="btn small primary" disabled={saving} title={t('cardeditor.ctrl_enter')} onClick={() => void save()}>
-            {saving ? 'Saving…' : editing ? 'Save' : 'Add card'}
+            {saving ? t('cardeditor.saving') : editing ? t('cardeditor.save') : t('cardeditor.add_card')}
           </button>
         </div>
       </div>

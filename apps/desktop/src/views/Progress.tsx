@@ -144,7 +144,7 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
                     </span>
                   </span>
                   <Pill tone={row.measured ? 'ok' : undefined}>
-                    {row.measured ? 'measured' : 'still exploring'}
+                    {row.measured ? 'measured' : t('progress.still_exploring')}
                   </Pill>
                 </div>
               ))}

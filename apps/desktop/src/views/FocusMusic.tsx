@@ -26,7 +26,7 @@ export function FocusMusicCard({ notify }: { notify: (t: string, danger?: boolea
   if (!view) return null;
 
   const play = (embedUrl: string, title: string) => {
-    if (!music.start(embedUrl, title)) notify('That player cannot be opened here.', true);
+    if (!music.start(embedUrl, title)) notify(t('music.that_player_cannot_be_opened'), true);
   };
 
   const save = async (value: string | null) => {
@@ -56,12 +56,12 @@ export function FocusMusicCard({ notify }: { notify: (t: string, danger?: boolea
         {playingThis ? (
           <>
             <MusicControls />
-            <button className="btn sm ghost" onClick={() => music.show(!now.shown)}>{now.shown ? 'Hide video' : 'Show video'}</button>
+            <button className="btn sm ghost" onClick={() => music.show(!now.shown)}>{now.shown ? t('music.hide_video') : t('music.show_video')}</button>
           </>
         ) : (
           <button className="btn sm primary" onClick={() => play(view.embedUrl, view.title)}>{t('music.play')}</button>
         )}
-        <button className="btn sm ghost" onClick={() => setEditing(!editing)}>{view.mine ? 'Change playlist' : 'Use my own playlist'}</button>
+        <button className="btn sm ghost" onClick={() => setEditing(!editing)}>{view.mine ? t('music.change_playlist') : t('music.use_my_own_playlist')}</button>
       </div>
       {editing && (
         <div className="row wrap small" style={{ gap: 8, marginTop: 8 }}>

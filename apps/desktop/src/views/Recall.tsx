@@ -38,7 +38,7 @@ export function RecallCard({
       setResult(entry);
       setWriting(null);
       setText('');
-      if (!entry.marked) notify('Kept. No model could read it just now — it will be compared with the pages shortly.');
+      if (!entry.marked) notify(say('recall.kept_no_model_could_read'));
       await load();
     } catch (e) {
       notify(e instanceof ApiError ? e.message : String(e), true);
@@ -64,7 +64,7 @@ export function RecallCard({
       title={say('recall.blank_page')}
       action={
         data && data.recent.length > 0 ? (
-          <button className="btn sm ghost" onClick={() => setShowRecent((v) => !v)}>{showRecent ? 'Hide earlier pages' : `Earlier pages (${data.recent.length})`}</button>
+          <button className="btn sm ghost" onClick={() => setShowRecent((v) => !v)}>{showRecent ? say('recall.hide_earlier_pages') : `Earlier pages (${data.recent.length})`}</button>
         ) : undefined
       }
     >
@@ -88,11 +88,11 @@ export function RecallCard({
             onChange={(e) => setText(e.target.value)}
           />
           <div className="row" style={{ gap: 8, marginTop: 8 }}>
-            <span className="small muted">{text.trim().length < 20 ? 'A few sentences at least.' : `${text.trim().split(/\s+/).length} words`}</span>
+            <span className="small muted">{text.trim().length < 20 ? say('recall.a_few_sentences_at_least') : `${text.trim().split(/\s+/).length} words`}</span>
             <div className="spacer" />
             <button className="btn sm ghost" disabled={busy} onClick={() => { setWriting(null); setText(''); }}>{say('recall.cancel')}</button>
             <button className="btn sm primary" disabled={busy || text.trim().length < 20} onClick={() => void compare()}>
-              {busy ? 'Reading your page…' : 'Compare with the pages'}
+              {busy ? say('recall.reading_your_page') : say('recall.compare_with_the_pages')}
             </button>
           </div>
         </div>
@@ -161,7 +161,7 @@ function RecallResult({
           {!entry.marked && (
             <div className="row" style={{ gap: 8, marginTop: 6 }}>
               <span className="small muted">{say('recall.your_page_is_kept_it')}</span>
-              <button className="btn sm" disabled={busy} onClick={onMark}>{busy ? '…' : 'Compare now'}</button>
+              <button className="btn sm" disabled={busy} onClick={onMark}>{busy ? '…' : say('recall.compare_now')}</button>
             </div>
           )}
           {entry.ideas.length > 0 && (

@@ -194,7 +194,7 @@ function Drill({
   if (summary !== null || !item) {
     return (
       <Card title={skill.label}>
-        <p>{summary ?? 'Saving…'}</p>
+        <p>{summary ?? t('gym.saving')}</p>
         <button className="btn primary" onClick={() => void onDone()}>{t('gym.done')}</button>
       </Card>
     );
@@ -234,7 +234,7 @@ function Drill({
       )}
       {feedback && (
         <div className={`banner ${feedback.correct ? 'ok' : 'warn'}`} style={{ marginTop: 12 }}>
-          <strong>{feedback.correct ? 'Right.' : `It is: ${item.answer}.`}</strong> {item.why}
+          <strong>{feedback.correct ? t('gym.right') : `It is: ${item.answer}.`}</strong> {item.why}
           {index < items.length - 1 && (
             <div style={{ marginTop: 8 }}>
               <button className="btn sm primary" autoFocus onClick={next}>{t('gym.next_enter')}</button>
@@ -313,7 +313,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
         title={t('gym.fast_comprehension')}
         action={
           <button className="btn sm primary" disabled={busy} onClick={() => void start()}>
-            {busy && !item ? 'Finding one…' : item ? 'Another statement' : 'Give me a statement'}
+            {busy && !item ? t('gym.finding_one') : item ? t('gym.another_statement') : t('gym.give_me_a_statement')}
           </button>
         }
       >
@@ -323,7 +323,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
           <>
             <div className="row wrap small muted" style={{ gap: 8, marginBottom: 6 }}>
               <span>{item.course}{item.topic ? ` · ${item.topic}` : ''}</span>
-              <Pill>{item.source === 'book' ? 'from your book' : item.source === 'ai' ? 'written for this topic' : 'from your notes'}</Pill>
+              <Pill>{item.source === 'book' ? t('gym.from_your_book') : item.source === 'ai' ? t('gym.written_for_this_topic') : t('gym.from_your_notes')}</Pill>
             </div>
             <h3 style={{ margin: '4px 0 8px' }}>{item.title}</h3>
             {phase === 'read' ? (
@@ -357,7 +357,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
                 ))}
                 {phase === 'answer' && (
                   <button className="btn primary" disabled={busy || answers.every((a) => !a.trim())} onClick={() => void submit()}>
-                    {busy ? 'Marking…' : 'Mark my answers'}
+                    {busy ? t('gym.marking') : t('gym.mark_my_answers')}
                   </button>
                 )}
                 {phase === 'marked' && result && result.score !== null && <div className="banner ok">Score {Math.round(result.score * 100)}%, read in {(result.readMs / 1000).toFixed(1)} s.</div>}
@@ -426,7 +426,7 @@ function Problem({
         <textarea className="input" rows={4} style={{ width: '100%' }} placeholder={t('gym.type_or_paste_the_problem')} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
           <button className="btn primary" disabled={busy !== null || text.trim().length < 5} onClick={() => void run('Reading…', () => api.problemText(text.trim()))}>
-            {busy ?? 'Help me'}
+            {busy ?? t('gym.help_me')}
           </button>
           <label className={`btn${busy ? ' disabled' : ''}`}>
             {t('gym.or_a_photo_of_it')}
@@ -446,7 +446,7 @@ function Problem({
       </Card>
 
       {current && (
-        <Card title={current.course ? `${current.course.title}${current.topic ? ` · ${current.topic.weekNo ? `week ${current.topic.weekNo}: ` : ''}${current.topic.title}` : ''}` : 'Your problem'}>
+        <Card title={current.course ? `${current.course.title}${current.topic ? ` · ${current.topic.weekNo ? `week ${current.topic.weekNo}: ` : ''}${current.topic.title}` : ''}` : t('gym.your_problem')}>
           {current.note && <div className="banner warn">{current.note}</div>}
           <p style={{ whiteSpace: 'pre-wrap' }}><MathText text={current.text} /></p>
           <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
@@ -462,7 +462,7 @@ function Problem({
           {current.hints.length > 0 && current.method && <p className="small muted">Method: {current.method}</p>}
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn sm primary" disabled={busy !== null || current.hintsLeft === 0} onClick={() => void run('…', () => api.problemHint(current.id))}>
-              {current.hintsLeft === 0 ? 'No hints left' : current.hints.length === 0 ? 'First hint' : 'Next hint'}
+              {current.hintsLeft === 0 ? t('gym.no_hints_left') : current.hints.length === 0 ? t('gym.first_hint') : t('gym.next_hint')}
             </button>
             {current.solution === null &&
               (confirmSolution ? (

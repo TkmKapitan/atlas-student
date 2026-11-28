@@ -142,7 +142,7 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
       )}
       {state.kind !== 'fine' && <button className="btn sm" onClick={later}>{t('timeguard.10_more_minutes')}</button>}
       <button className="btn sm ghost" title={t('timeguard.how_long_a_block_of')} onClick={cycleBlock}>
-        {block === 0 ? 'No break reminders' : `Blocks: ${block} min`}
+        {block === 0 ? t('timeguard.no_break_reminders') : `Blocks: ${block} min`}
       </button>
     </div>
   );

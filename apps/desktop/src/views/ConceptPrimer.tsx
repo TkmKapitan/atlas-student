@@ -60,7 +60,7 @@ export function ConceptPrimer({
   return (
     <Card title={t('primer.before_the_question_the_ideas')}>
       <p className="small muted" style={{ marginTop: 0 }}>
-        {concepts.length === 1 ? 'This question rests on one idea' : `These questions rest on ${concepts.length} ideas`}.{' '}
+        {concepts.length === 1 ? t('primer.this_question_rests_on_one') : `These questions rest on ${concepts.length} ideas`}.{' '}
         {concepts.length - open.length > 0 && `${concepts.length - open.length} you have already shown you know. `}
         Say what each of the others means — or say you do not know it, and it is taught first.
       </p>
@@ -244,7 +244,7 @@ function Definitions({ concept }: { concept: ConceptView }) {
       {concept.definitions.map((d, i) => (
         <div key={i} className="concept-def">
           <div className="small muted">
-            {d.origin === 'notes' ? "Your lecturer's definition (from the board)" : `${d.label ?? 'Definition'} — ${d.filename ?? 'the book'}${d.page ? `, p. ${d.page}` : ''}`}
+            {d.origin === 'notes' ? t('primer.your_lecturer_s_definition_from') : `${d.label ?? 'Definition'} — ${d.filename ?? 'the book'}${d.page ? `, p. ${d.page}` : ''}`}
           </div>
           <div className="small" style={{ whiteSpace: 'pre-wrap' }}><MathText text={d.text} /></div>
         </div>

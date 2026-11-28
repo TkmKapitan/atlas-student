@@ -176,7 +176,7 @@ export function PossibleExam({
                   {upcoming.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.title}
-                      {a.scheduledAt ? ` — ${a.scheduledAt.slice(0, 10)}` : ' — date unknown'}
+                      {a.scheduledAt ? ` — ${a.scheduledAt.slice(0, 10)}` : t('possible.date_unknown')}
                     </option>
                   ))}
                 </select>
@@ -197,7 +197,7 @@ export function PossibleExam({
           <BookPracticeCard courseId={courseId} assessmentId={assessmentId || null} notify={notify} onPractice={setPractice} />
 
           {predictions.length === 0 ? (
-            <Card><Empty>No predicted paper for {course?.title ?? 'this course'} yet.</Empty></Card>
+            <Card><Empty>No predicted paper for {course?.title ?? t('possible.this_course')} yet.</Empty></Card>
           ) : (
             predictions.map((p, i) => (
               <PredictionCard
@@ -253,7 +253,7 @@ function PredictionCard({
       <details open={open}>
         <summary className="small" style={{ cursor: 'pointer' }}>
           {prediction.questions.length} questions · {prediction.durationMin} min
-          {prediction.basis === 'bank' ? ' · from your own questions (no AI)' : prediction.model ? ` · ${prediction.model}` : ''}
+          {prediction.basis === 'bank' ? t('possible.from_your_own_questions_no') : prediction.model ? ` · ${prediction.model}` : ''}
         </summary>
         {prediction.summary && <p className="small" style={{ whiteSpace: 'pre-wrap' }}>{prediction.summary}</p>}
         {prediction.scope.length > 0 && (
@@ -294,7 +294,7 @@ function PredictionCard({
         </select>
         <button className="btn primary" onClick={onSit}>Sit it now ({prediction.durationMin} min)</button>
         <button className="btn small ghost" onClick={() => setShowAnswers((v) => !v)}>
-          {showAnswers ? 'Hide answers' : 'Show answers'}
+          {showAnswers ? t('possible.hide_answers') : t('possible.show_answers')}
         </button>
         <div className="spacer" />
         <button
@@ -304,7 +304,7 @@ function PredictionCard({
             void onRemove();
           }}
         >
-          {confirming ? 'Remove — sure?' : 'Remove'}
+          {confirming ? t('possible.remove_sure') : t('possible.remove')}
         </button>
       </div>
     </Card>

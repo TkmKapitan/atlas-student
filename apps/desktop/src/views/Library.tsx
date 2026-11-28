@@ -139,7 +139,7 @@ function Viewer({
       await navigator.clipboard.writeText(text);
       notify(said);
     } catch {
-      notify('The clipboard would not take it.', true);
+      notify(t('library.the_clipboard_would_not_take'), true);
     }
   };
 
@@ -190,7 +190,7 @@ function Viewer({
           onClose={() => setCardDraft(null)}
           onSaved={() => {
             setMarksVersion((n) => n + 1);
-            notify('Card added — it is in Cards.');
+            notify(t('library.card_added_it_is_in'));
           }}
           notify={notify}
         />
@@ -201,12 +201,12 @@ function Viewer({
           onClose={() => setMarkedCard(null)}
           onSaved={() => {
             setMarksVersion((n) => n + 1);
-            notify('Card saved.');
+            notify(t('library.card_saved'));
           }}
           onDeleted={() => {
             setMarkedCard(null);
             setMarksVersion((n) => n + 1);
-            notify('Card deleted — it is in the trash.');
+            notify(t('library.card_deleted_it_is_in'));
           }}
           notify={notify}
         />
@@ -432,7 +432,7 @@ function Files({
               <div key={i} className="list-row small">
                 <span>{o.filename}</span>
                 <div className="spacer" />
-                <Pill tone={o.ok ? 'ok' : 'warn'}>{o.ok ? 'added' : 'not added'}</Pill>
+                <Pill tone={o.ok ? 'ok' : 'warn'}>{o.ok ? 'added' : t('library.not_added')}</Pill>
                 <span className="muted" style={{ maxWidth: '55%' }}>{o.text}</span>
               </div>
             ))}
@@ -472,9 +472,9 @@ function Files({
             const photos = docs.filter((d) => d.fromPhotos && !d.role).length;
             return (
               <button key={c?.id ?? 'none'} className={`library-chip${showCourse === (c?.id ?? 'none') ? ' on' : ''}`} onClick={() => setShowCourse(showCourse === (c?.id ?? 'none') ? 'all' : (c?.id ?? 'none'))}>
-                <strong>{c?.code ?? c?.title ?? 'No course'}</strong>
+                <strong>{c?.code ?? c?.title ?? t('library.no_course_2')}</strong>
                 {c?.code && <span className="library-chip-title">{titleCase(c.title)}</span>}
-                <span>{docs.length === 0 ? 'nothing yet' : `${docs.length} file${docs.length === 1 ? '' : 's'}`}</span>
+                <span>{docs.length === 0 ? t('library.nothing_yet') : `${docs.length} file${docs.length === 1 ? '' : 's'}`}</span>
                 {counts.length > 0 && <span className="muted">{counts.map(([l, n]) => `${n} ${l.toLowerCase()}`).join(' · ')}</span>}
                 {photos > 0 && <span className="muted">{photos} class photo{photos === 1 ? '' : 's'}</span>}
               </button>
@@ -482,7 +482,7 @@ function Files({
           })}
         </div>
 
-        {loading ? <Empty>{t('library.loading')}</Empty> : groups.length === 0 ? <Empty>{documents.length === 0 ? 'Nothing added yet.' : 'Nothing matches.'}</Empty> : (
+        {loading ? <Empty>{t('library.loading')}</Empty> : groups.length === 0 ? <Empty>{documents.length === 0 ? t('library.nothing_added_yet') : t('library.nothing_matches')}</Empty> : (
           groups.map((g) => {
             const key = g.id ?? 'none';
             const isFolded = folded.has(key);
@@ -509,8 +509,8 @@ function Files({
                             <button className="library-name library-open" title={t('library.open_it')} onClick={() => setViewing(d)}>{d.filename}</button>
                             <div className="small muted">
                               {d.pageCount !== null ? `${d.pageCount} pages · ` : ''}{kb(d.byteSize)} · added {new Date(d.createdAt).toLocaleDateString()}
-                              {d.fromPhotos ? ' · came in with the class photos' : ''}
-                              {d.state === 'needs_review' ? ' · scanned: its pages are read in the background' : ''}
+                              {d.fromPhotos ? t('library.came_in_with_the_class') : ''}
+                              {d.state === 'needs_review' ? t('library.scanned_its_pages_are_read') : ''}
                             </div>
                             {issues.length > 0 && (
                               <div className="row wrap" style={{ gap: 4, marginTop: 4 }}>
@@ -558,7 +558,7 @@ function Files({
                               void act(() => api.removeDocument(d.id), `${d.filename} removed.`);
                             }}
                           >
-                            {removing === d.id ? 'Remove it?' : 'Remove'}
+                            {removing === d.id ? t('library.remove_it') : t('library.remove')}
                           </button>
                         </div>
                       );

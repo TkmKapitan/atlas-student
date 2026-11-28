@@ -72,7 +72,7 @@ export function Practice({
           ? (await api.exams(courseId).catch(() => [])).find((x) => x.state === 'in_progress')
           : undefined;
       if (open) {
-        notify('A paper of this course was still open — here it is.');
+        notify(t('practice.a_paper_of_this_course'));
         setSitting(open.id);
       } else fail(e);
     } finally {
@@ -91,7 +91,7 @@ export function Practice({
     setBusy(m.attemptId);
     try {
       await api.mistakeVariant(m.attemptId);
-      notify('A variant is written. It is asked first in the next mixed set of this course.');
+      notify(t('practice.a_variant_is_written_it'));
       await load();
     } catch (e) { fail(e); } finally { setBusy(null); }
   };
@@ -163,8 +163,8 @@ export function Practice({
                   </div>
                 </div>
                 <div className="spacer" />
-                <button className="btn sm primary" disabled={busy !== null || c.ready < 2} title={c.ready < 2 ? 'Needs at least two questions' : ''} onClick={() => void start(c.courseId)}>
-                  {busy === c.courseId ? 'Building…' : `Start ${Math.min(count, c.ready)} question${Math.min(count, c.ready) === 1 ? '' : 's'}`}
+                <button className="btn sm primary" disabled={busy !== null || c.ready < 2} title={c.ready < 2 ? t('practice.needs_at_least_two_questions') : ''} onClick={() => void start(c.courseId)}>
+                  {busy === c.courseId ? t('practice.building') : `Start ${Math.min(count, c.ready)} question${Math.min(count, c.ready) === 1 ? '' : 's'}`}
                 </button>
               </div>
             ))}
@@ -209,7 +209,7 @@ export function Practice({
         {!data ? (
           <Empty>{t('practice.loading')}</Empty>
         ) : mistakes.length === 0 ? (
-          <Empty>{data.fixed > 0 ? 'Every mistake so far has been put right.' : 'No mistakes recorded yet. They appear here after a check, a paper or a mixed set is marked.'}</Empty>
+          <Empty>{data.fixed > 0 ? t('practice.every_mistake_so_far_has') : t('practice.no_mistakes_recorded_yet_they')}</Empty>
         ) : (
           <div className="mistakes">
             {mistakes.map((m) => {
@@ -221,7 +221,7 @@ export function Practice({
                     <span className="mistake-prompt"><MathText question text={open ? m.prompt : cut(m.prompt, 150)} /></span>
                     <span className="mistake-meta small muted">
                       {m.course ?? ''} · {shortDate(m.at)}
-                      {m.status === 'fixed' ? ' · put right' : m.variantWaiting ? ' · variant waiting' : ''}
+                      {m.status === 'fixed' ? t('practice.put_right') : m.variantWaiting ? t('practice.variant_waiting') : ''}
                     </span>
                   </button>
 
@@ -262,7 +262,7 @@ export function Practice({
 
                       <div className="row" style={{ gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
                         <button className="btn sm" disabled={busy !== null || m.variantWaiting} title={t('practice.a_new_question_on_the')} onClick={() => void variant(m)}>
-                          {busy === m.attemptId ? 'Writing…' : m.variantWaiting ? 'Variant waiting in the next set' : 'Write me a variant'}
+                          {busy === m.attemptId ? t('practice.writing') : m.variantWaiting ? t('practice.variant_waiting_in_the_next') : t('practice.write_me_a_variant')}
                         </button>
                         <button
                           className="btn sm"
@@ -294,7 +294,7 @@ export function Practice({
         <CardEditor
           draft={cardDraft}
           onClose={() => setCardDraft(null)}
-          onSaved={() => { setCardDraft(null); notify('Card added.'); }}
+          onSaved={() => { setCardDraft(null); notify(t('practice.card_added')); }}
           notify={notify}
         />
       )}

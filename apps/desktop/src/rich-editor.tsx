@@ -1046,7 +1046,7 @@ export function RichEditor({
         ))}
       </div>
       <div className="row" style={{ gap: 6 }}>
-        <button className="btn small" onClick={() => applyColor(kind, null)}>{kind === 'color' ? 'Automatic' : 'No colour'}</button>
+        <button className="btn small" onClick={() => applyColor(kind, null)}>{kind === 'color' ? t('richeditor.automatic') : t('richeditor.no_colour')}</button>
       </div>
       {/* Chosen first, applied with the button: the picker reports every move of the mouse, and
           applying the first one closed the menu and the picker with it. */}

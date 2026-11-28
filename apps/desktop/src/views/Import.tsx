@@ -91,7 +91,7 @@ export function Import({
       await api.resolveConflict(conflictId, factId);
       await load();
       await refresh();
-      notify('Resolved. Your choice was applied.');
+      notify(t('import.resolved_your_choice_was_applied'));
     } catch (e) {
       fail(e);
     } finally {
@@ -211,7 +211,7 @@ export function Import({
                         {d.filename} {newer && <Pill tone="warn">{t('import.older_copy_a_newer_one')}</Pill>}
                       </div>
                       <div className="small" style={{ color: 'var(--dim)' }}>
-                        {course ? `${course.code ?? course.title} · ` : 'no course · '}
+                        {course ? `${course.code ?? course.title} · ` : t('import.no_course')}
                         {new Date(d.createdAt).toLocaleDateString()} · {kb(d.byteSize)}
                         {d.pageCount !== null ? ` · ${d.pageCount} pages` : ''}
                         {d.error ? ` · ${d.error}` : ''}
@@ -238,7 +238,7 @@ export function Import({
                     </select>
                     {d.state !== 'failed' && (
                       <button className="btn sm" onClick={() => setReviewing(d.id)}>
-                        {d.state === 'complete' ? 'Pages' : 'Read pages'}
+                        {d.state === 'complete' ? t('import.pages') : t('import.read_pages_2')}
                       </button>
                     )}
                     <Pill
@@ -268,7 +268,7 @@ export function Import({
                           .catch((e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true));
                       }}
                     >
-                      {removing === d.id ? 'Remove it?' : 'Remove'}
+                      {removing === d.id ? t('import.remove_it') : t('import.remove')}
                     </button>
                   </div>
                   );
@@ -298,7 +298,7 @@ export function Import({
                           <div style={{ minWidth: 0 }}>
                             <div>{display(cand.value)}</div>
                             <div className="small" style={{ color: 'var(--dim)' }}>
-                              {cand.source ?? 'unknown source'}
+                              {cand.source ?? t('import.unknown_source')}
                               {cand.pageNo !== null ? ` · page ${cand.pageNo}` : ''}
                             </div>
                           </div>
@@ -408,7 +408,7 @@ function TransitFeedCard({
       <p className="small muted" style={{ marginTop: 0 }}>{feed.note}</p>
       {feed.stale && (
         <button className="btn" disabled={syncing} onClick={onSync}>
-          {syncing ? 'Importing…' : 'Import it now'}
+          {syncing ? t('import.importing') : t('import.import_it_now')}
         </button>
       )}
     </Card>

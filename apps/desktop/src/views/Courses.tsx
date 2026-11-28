@@ -166,7 +166,7 @@ function AddCourse({
               .finally(() => setBusy(null));
           }}
         >
-          {busy === 'refresh' ? 'Refreshing…' : 'Refresh from Bologna'}
+          {busy === 'refresh' ? say('courses.refreshing') : say('courses.refresh_from_bologna')}
         </button>
       </div>
 
@@ -325,7 +325,7 @@ export function Courses({
   useEffect(() => { if (selected) void loadTopics(selected); }, [selected, loadTopics]);
 
   const addCourse = async () => {
-    if (!title.trim()) return notify('A course needs a title.', true);
+    if (!title.trim()) return notify(say('courses.a_course_needs_a_title'), true);
     setBusy(true);
     try {
       await api.createCourse({
@@ -336,7 +336,7 @@ export function Courses({
       setTitle(''); setCode('');
       await loadCourses();
       await refresh();
-      notify('Course added.');
+      notify(say('courses.course_added'));
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
@@ -361,7 +361,7 @@ export function Courses({
     try {
       await api.addPrerequisite(prereqOf, prereqIs);
       setPrereqOf(''); setPrereqIs('');
-      notify('Prerequisite recorded. ATLAS can now repair backwards when this topic fails.');
+      notify(say('courses.prerequisite_recorded_atlas_can_now'));
       await refresh();
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
@@ -435,7 +435,7 @@ export function Courses({
                     <select
                       className="small"
                       value={modes[c.id]?.setting ?? 'auto'}
-                      title={modes[c.id]?.why ?? 'Whether your notes or the catalogue set this course’s pace'}
+                      title={modes[c.id]?.why ?? say('courses.whether_your_notes_or_the')}
                       onChange={(e) => void setNotesMode(c, e.target.value as 'auto' | 'notes' | 'catalogue')}
                     >
                       <option value="auto">
@@ -484,7 +484,7 @@ export function Courses({
         </div>
 
         <div className="grid">
-          <Card title={current ? `Topics — ${current.title}` : 'Topics'}>
+          <Card title={current ? `Topics — ${current.title}` : say('courses.topics')}>
             {!current ? <Empty>{say('courses.select_a_course')}</Empty> : (
               <>
                 {topics.length === 0 ? <Empty>{say('courses.no_topics_yet_atlas_cannot')}</Empty> : (
@@ -625,7 +625,7 @@ function FromNotes({
     <div style={{ marginBottom: 14 }}>
       {rows === null ? (
         <button className={`btn sm${empty ? ' primary' : ' ghost'}`} disabled={busy} onClick={() => void propose()}>
-          {busy ? 'Reading your notes…' : 'Name the weeks from my notes'}
+          {busy ? say('courses.reading_your_notes') : say('courses.name_the_weeks_from_my')}
         </button>
       ) : rows.length === 0 ? (
         <p className="small muted">{say('courses.nothing_to_propose')}</p>

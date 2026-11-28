@@ -47,7 +47,7 @@ function ProgrammeCourses({
   return (
     <>
       <div className="row wrap" style={{ margin: '10px 0' }}>
-        <strong>{programme.programmeName ?? 'That programme'}</strong>
+        <strong>{programme.programmeName ?? t('intake.that_programme')}</strong>
         <div className="spacer" />
         <button className="btn primary sm" disabled={busy || ticked.size === 0} onClick={() => onAdopt(ticked)}>
           Add {ticked.size > 0 ? ticked.size : ''} to my courses
@@ -60,7 +60,7 @@ function ProgrammeCourses({
         return (
           <div key={semester ?? 'other'} style={{ marginBottom: 12 }}>
             <h4 className="muted small" style={{ margin: '10px 0 6px' }}>
-              {semester === 'fall' ? 'Güz' : semester === 'spring' ? 'Bahar' : 'Seçmeli havuzu'}
+              {semester === 'fall' ? 'Güz' : semester === 'spring' ? t('intake.bahar') : t('intake.sec_meli_havuzu')}
               {' · '}
               {rows.length}
             </h4>
@@ -333,11 +333,11 @@ export function Intake({
                   {result.state === 'filed'
                     ? 'filed'
                     : result.state === 'catalogue'
-                      ? 'a programme'
+                      ? t('intake.a_programme')
                       : result.state === 'needs_course'
-                        ? 'which course?'
+                        ? t('intake.which_course')
                         : result.state === 'needs_ocr'
-                          ? 'needs reading'
+                          ? t('intake.needs_reading')
                           : 'stored'}
                 </Pill>
                 {result.url && <span className="small muted mono">{result.url}</span>}
@@ -428,7 +428,7 @@ export function Intake({
               {result.state !== 'filed' && result.state !== 'catalogue' && (
                 <>
                   <h4 className="muted small" style={{ margin: '12px 0 6px' }}>
-                    {result.candidates.length > 0 ? 'Did you mean one of these?' : 'Or file it under a course you have'}
+                    {result.candidates.length > 0 ? t('intake.did_you_mean_one_of') : t('intake.or_file_it_under_a')}
                   </h4>
                   <div className="list">
                     {result.candidates.map((candidate) => (

@@ -112,7 +112,7 @@ export function NoteGraph({
     <div className="graph-pane">
       <div className="row small graph-controls">
         <button className={`btn small${local ? ' primary' : ''}`} onClick={() => setLocal(!local)} disabled={!focusId}>
-          {local ? 'Local' : 'Whole notebook'}
+          {local ? t('notegraph.local') : t('notegraph.whole_notebook')}
         </button>
 
         {local && (

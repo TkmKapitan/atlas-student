@@ -92,7 +92,7 @@ export function CoachPage({
           title={t('coach.this_week')}
           action={
             <button className="btn sm" disabled={busy !== null} onClick={() => void review()}>
-              {busy === 'Writing…' ? busy : r ? 'Write a new review' : 'Write the review'}
+              {busy === 'Writing…' ? busy : r ? t('coach.write_a_new_review') : t('coach.write_the_review')}
             </button>
           }
         >
@@ -158,7 +158,7 @@ export function CoachPage({
             onChange={(e) => setQuestion(e.target.value)}
           />
           <button className="btn primary" disabled={busy !== null || question.trim().length < 3} onClick={() => void ask()}>
-            {busy === 'Thinking…' ? busy : 'Ask'}
+            {busy === 'Thinking…' ? busy : t('coach.ask')}
           </button>
         </div>
         {view.answers.map((a) => (

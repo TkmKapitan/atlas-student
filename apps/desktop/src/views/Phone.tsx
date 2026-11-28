@@ -78,7 +78,7 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
             {offer ? (
               <>
                 <div className="small muted">{t('phone.on_the_phone_desk_tab')}</div>
-                <div className="pair-code mono" style={{ fontSize: '1.2rem' }}>{address || 'no network address'}</div>
+                <div className="pair-code mono" style={{ fontSize: '1.2rem' }}>{address || t('phone.no_network_address')}</div>
                 <div className="small muted">{t('phone.code')}</div>
                 <div className="pair-code">{offer.code}</div>
                 <p className="small muted">
@@ -168,7 +168,7 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
                     <div className="small muted">
                       {device.lastSeenAt
                         ? `last heard from ${new Date(device.lastSeenAt).toLocaleString()}`
-                        : 'never used'}
+                        : t('phone.never_used')}
                     </div>
                   </div>
                   <div className="spacer" />
@@ -221,11 +221,11 @@ function PhoneSwitch({ fail }: { fail: (e: unknown) => void }) {
           disabled={state.source === 'environment'}
           onChange={(e) => void api.setPhoneAccess(e.target.checked).then(setState).catch(fail)}
         />
-        <span>{state.allowed ? 'On — a paired phone can reach this computer' : 'Off — nothing on the network can reach this computer'}</span>
+        <span>{state.allowed ? t('phone.on_a_paired_phone_can') : t('phone.off_nothing_on_the_network')}</span>
       </label>
       <p className="small muted" style={{ marginBottom: 0 }}>
         Turn it off on a network that is not your home (a café, the library, campus Wi-Fi); the phone keeps
-        what it has and catches up when you turn it on at home. {state.source === 'environment' ? 'Set by ATLAS_ALLOW_LAN.' : ''}
+        what it has and catches up when you turn it on at home. {state.source === 'environment' ? t('phone.set_by_atlas_allow_lan') : ''}
       </p>
     </Card>
   );

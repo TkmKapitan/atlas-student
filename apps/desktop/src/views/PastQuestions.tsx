@@ -72,7 +72,7 @@ export function PastQuestions({
 
   const add = async () => {
     if (!courseId || prompt.trim().length < 3 || !label.trim()) {
-      notify('A past question needs a course, where it was asked, and the question itself.', true);
+      notify(t('pastq.a_past_question_needs_a'), true);
       return;
     }
     setBusy(true);
@@ -156,7 +156,7 @@ export function PastQuestions({
                 {q.scope && <span className="small muted">{q.scope}</span>}
                 <div className="spacer" />
                 <span className="small muted">
-                  {q.attempts === 0 ? 'not tried yet' : `tried ${q.attempts}×`}
+                  {q.attempts === 0 ? t('pastq.not_tried_yet') : `tried ${q.attempts}×`}
                 </span>
               </div>
               <div className="past-q-prompt"><MathText question text={q.prompt} /></div>
@@ -178,12 +178,12 @@ export function PastQuestions({
                 </select>
                 {q.answerKey && (
                   <button className="btn sm ghost" onClick={() => setOpen(open === q.id ? null : q.id)}>
-                    {open === q.id ? 'Hide answer' : 'Show answer'}
+                    {open === q.id ? t('pastq.hide_answer') : t('pastq.show_answer')}
                   </button>
                 )}
                 <div className="spacer" />
                 <button className={`btn sm ${confirming === q.id ? 'danger' : 'ghost'}`} onClick={() => void remove(q.id)}>
-                  {confirming === q.id ? 'Remove — sure?' : 'Remove'}
+                  {confirming === q.id ? t('pastq.remove_sure') : t('pastq.remove')}
                 </button>
               </div>
               {open === q.id && q.answerKey && <div className="past-q-answer small"><MathText text={q.answerKey} /></div>}

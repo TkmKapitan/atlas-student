@@ -106,7 +106,7 @@ export function Inbox({
       </div>
 
       <div className="grid cols-2">
-        <Card title={view.unread > 0 ? `${view.unread} unread` : 'Nothing unread'}>
+        <Card title={view.unread > 0 ? `${view.unread} unread` : t('inbox.nothing_unread')}>
           {view.notices.length === 0 ? (
             <Empty>
               {t('inbox.nothing_yet_reviews_falling_due')}
@@ -195,7 +195,7 @@ export function Inbox({
                   <div key={rule.id} className="list-row">
                     <span>
                       {rule.offsetMinutes} min before{' '}
-                      {rule.entityKind === 'assessment' ? 'every exam' : 'every class'}
+                      {rule.entityKind === 'assessment' ? t('inbox.every_exam_2') : t('inbox.every_class_2')}
                       {rule.entityId !== '*' && <span className="small muted">{' '}{t('inbox.one_only')}</span>}
                     </span>
                     <div className="spacer" />

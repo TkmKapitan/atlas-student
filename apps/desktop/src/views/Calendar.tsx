@@ -250,7 +250,7 @@ export function Calendar({
   const remove = async (id: string) => {
     try {
       await api.deleteEvent(id);
-      notify('Removed from the calendar.');
+      notify(t('cal.removed_from_the_calendar'));
       setDraft(null);
       setSelected(null);
       await load();
@@ -468,7 +468,7 @@ function Detail({
   return (
     <div className="banner" style={{ marginBottom: 10 }}>
       <div className="row wrap">
-        <strong>{block.kind === 'study' ? 'Free for study' : block.item.title}</strong>
+        <strong>{block.kind === 'study' ? t('cal.free_for_study_2') : block.item.title}</strong>
         <span className="mono small">
           {clock(block.start)}–{clock(block.end)}
         </span>
@@ -546,7 +546,7 @@ function EventForm({
           className="input"
           style={{ flex: 2, minWidth: 180 }}
           autoFocus
-          placeholder={draft.kind === 'holiday' ? 'Why — ill, travelling, bayram…' : 'What — dentist, study group…'}
+          placeholder={draft.kind === 'holiday' ? t('cal.why_ill_travelling_bayram') : t('cal.what_dentist_study_group')}
           value={draft.title}
           maxLength={200}
           onChange={(e) => set('title', e.target.value)}
@@ -587,10 +587,10 @@ function EventForm({
       <div className="row" style={{ marginTop: 8 }}>
         <span className="small muted">
           {draft.kind === 'holiday'
-            ? "A day off takes that day's lectures out of the plan, the way a university holiday does."
+            ? t('cal.a_day_off_takes_that')
             : timed && draft.locationId
-              ? 'With a place, the journey to it is planned like any lecture.'
-              : 'It takes its time out of the day the planner can use for study.'}
+              ? t('cal.with_a_place_the_journey')
+              : t('cal.it_takes_its_time_out')}
         </span>
         <div className="spacer" />
         {onDelete && (
@@ -602,7 +602,7 @@ function EventForm({
           {t('cal.cancel')}
         </button>
         <button className="btn sm primary" disabled={draft.title.trim().length === 0} onClick={onSave}>
-          {draft.id === null ? 'Add' : 'Save'}
+          {draft.id === null ? t('cal.add') : t('cal.save')}
         </button>
       </div>
     </div>

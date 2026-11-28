@@ -173,10 +173,10 @@ function Feed({
 
   return (
     <Card
-      title={TABS.find((t) => t.id === kind)?.label ?? 'Found'}
+      title={TABS.find((t) => t.id === kind)?.label ?? t('discover.found')}
       action={
         <button className="btn sm" disabled={busy !== null} onClick={() => void sweep()}>
-          {busy ?? 'Look now'}
+          {busy ?? t('discover.look_now')}
         </button>
       }
     >
@@ -184,7 +184,7 @@ function Feed({
         {feed?.note}{' '}
         {swept
           ? `Last looked ${when(swept.at)} — ${swept.fetched} request${swept.fetched === 1 ? '' : 's'}.`
-          : 'It has not run yet; it runs every hour, or press Look now.'}
+          : t('discover.it_has_not_run_yet')}
       </p>
 
       {feed !== null && feed.coarse.length > 0 && kind !== 'event' && (
@@ -236,7 +236,7 @@ function Feed({
                 <div className="spacer" />
                 {find.state !== 'saved' && (
                   <button className="btn sm" onClick={() => void keep(find)}>
-                    {find.courseTitle === null ? 'Keep' : 'Add to my course'}
+                    {find.courseTitle === null ? t('discover.keep') : t('discover.add_to_my_course')}
                   </button>
                 )}
                 <button className="btn sm ghost" onClick={() => void drop(find)}>
@@ -415,7 +415,7 @@ function Catalogue({
         </Card>
 
         <Card
-          title={chosen ? chosen.name : 'Courses'}
+          title={chosen ? chosen.name : t('discover.courses')}
           action={
             found && (
               <button className="btn primary sm" disabled={busy !== null || ticked.size === 0} onClick={() => void adopt()}>
@@ -436,7 +436,7 @@ function Catalogue({
                 return (
                   <div key={semester ?? 'other'} style={{ marginBottom: 14 }}>
                     <h4 className="muted small" style={{ margin: '10px 0 6px' }}>
-                      {semester === 'fall' ? 'Güz' : semester === 'spring' ? 'Bahar' : 'Unplaced'}
+                      {semester === 'fall' ? 'Güz' : semester === 'spring' ? t('discover.bahar') : t('discover.unplaced')}
                       {' · '}{rows.length}
                     </h4>
                     <div className="list">

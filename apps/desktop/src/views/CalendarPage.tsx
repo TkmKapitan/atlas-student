@@ -26,7 +26,7 @@ export function CalendarPage({
 
   const popOut = () => {
     const opened = window.open(`${window.location.origin}/#calendar`, 'atlas-calendar', 'popup,width=1200,height=860');
-    if (!opened) notify('The calendar window could not be opened.', true);
+    if (!opened) notify(t('calpage.the_calendar_window_could_not'), true);
   };
 
   return (

@@ -80,7 +80,7 @@ export function SourcesCard({ courseId, notify, onChanged }: { courseId: string;
       title={t('sources.what_the_sources_say')}
       action={
         <button className="btn sm ghost" disabled={busy} onClick={() => void refresh()}>
-          {busy ? 'Reading…' : 'Read my uploads again'}
+          {busy ? t('sources.reading') : t('sources.read_my_uploads_again')}
         </button>
       }
     >
@@ -200,7 +200,7 @@ export function BookPracticeCard({
             {shown.map((x) => (
               <div key={x.id} className="past-q">
                 <div className="row wrap" style={{ gap: 6 }}>
-                  <strong className="small">{x.label ? `Exercise ${x.label}` : 'Exercise'}</strong>
+                  <strong className="small">{x.label ? `Exercise ${x.label}` : t('sources.exercise')}</strong>
                   <span className="small muted">
                     {x.filename.replace(/\.pdf$/i, '')}
                     {x.page ? `, p. ${x.page}` : ''}
@@ -227,7 +227,7 @@ export function BookPracticeCard({
           <div className="row" style={{ marginTop: 8, gap: 8 }}>
             {exercises.length > 6 && (
               <button className="btn sm ghost" onClick={() => setAll((v) => !v)}>
-                {all ? 'Show fewer' : `Show all ${exercises.length}`}
+                {all ? t('sources.show_fewer') : `Show all ${exercises.length}`}
               </button>
             )}
             <div className="spacer" />
@@ -244,7 +244,7 @@ export function BookPracticeCard({
           <ul className="small prepare-list">
             {shelf.recommended.map((r) => (
               <li key={r.title}>
-                <Pill tone={r.documentId ? 'ok' : undefined}>{r.documentId ? 'uploaded' : 'not uploaded'}</Pill> {r.title}
+                <Pill tone={r.documentId ? 'ok' : undefined}>{r.documentId ? 'uploaded' : t('sources.not_uploaded')}</Pill> {r.title}
               </li>
             ))}
             {shelf.uploaded.filter((u) => !u.inCatalogue).map((u) => (
@@ -351,14 +351,14 @@ export function PracticeRoom({
           {marked === null ? (
             <div className="row" style={{ gap: 8 }}>
               <button className="btn primary" disabled={busy} onClick={() => void mark()}>
-                {busy ? 'Marking…' : 'Mark it'}
+                {busy ? t('sources.marking') : t('sources.mark_it')}
               </button>
               <span className="small muted">{t('sources.the_book_prints_no_answer')}</span>
             </div>
           ) : (
             <div className="grid" style={{ gap: 6 }}>
               <div className="row" style={{ gap: 8 }}>
-                <strong>{marked.score === null ? 'Not marked' : pct(marked.score)}</strong>
+                <strong>{marked.score === null ? t('sources.not_marked') : pct(marked.score)}</strong>
                 <span className="small muted">{marked.gradedBy}</span>
               </div>
               {marked.note && <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{marked.note}</div>}
@@ -366,7 +366,7 @@ export function PracticeRoom({
               <div className="row">
                 <div className="spacer" />
                 <button className="btn primary" onClick={() => setIndex((i) => i + 1)}>
-                  {index + 1 < exercises.length ? 'Next question' : 'Finish'}
+                  {index + 1 < exercises.length ? t('sources.next_question') : t('sources.finish')}
                 </button>
               </div>
             </div>

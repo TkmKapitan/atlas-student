@@ -86,7 +86,7 @@ export function LessonPlayer({
       <div className="lp">
         <div className="lp-card lp-end">
           <div className="lp-stars">{[1, 2, 3].map((n) => <span key={n} className={n <= stars ? 'on' : ''} style={{ animationDelay: `${n * 0.18}s` }}>★</span>)}</div>
-          <h2 className="lp-title">{stars === 3 ? 'Nailed it' : stars === 2 ? 'Well done' : 'Done — worth another go'}</h2>
+          <h2 className="lp-title">{stars === 3 ? t('lp.nailed_it') : stars === 2 ? t('lp.well_done') : t('lp.done_worth_another_go')}</h2>
           <p className="lp-hook">{firstTry} of {asked} right at the first try{done && done.xp > 0 ? ` · +${done.xp} XP` : ''}</p>
           {saved && <p className="lp-meta">{saved}</p>}
           <div className="lp-row">
@@ -247,7 +247,7 @@ function TrueFalse({ step, solved, onPick }: { step: Extract<LessonStep, { type:
     <div className="lp-row">
       {[false, true].map((v) => (
         <button key={String(v)} className={`lp-opt half${picked === v ? (v === step.truth ? ' right' : ' wrong') : ''}${picked !== null && v === step.truth ? ' right' : ''}`} disabled={picked !== null} onClick={() => pick(v)}>
-          {v ? 'True →' : '← False'}
+          {v ? t('lp.true') : t('lp.false')}
         </button>
       ))}
     </div>

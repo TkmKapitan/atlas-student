@@ -34,8 +34,8 @@ export function KnowledgeMap({
           <h1>{t('map.knowledge_map')}</h1>
           <div className="page-sub">
             {tab === 'web'
-              ? 'Every course, topic and note, and what connects them. Drag, zoom, point at a dot to light its neighbours.'
-              : 'Left to right is order of dependency. Nothing sits to the left of something it needs.'}
+              ? t('map.every_course_topic_and_note')
+              : t('map.left_to_right_is_order')}
           </div>
         </div>
         <div className="row" style={{ gap: 6 }}>

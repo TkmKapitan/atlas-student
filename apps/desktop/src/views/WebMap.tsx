@@ -102,7 +102,7 @@ export function WebMap({
         {node && (
           <aside className="web-panel">
             <div className="row">
-              <span className="small muted">{node.kind === 'course' ? 'Course' : node.kind === 'topic' ? `${node.course ?? ''}${node.weekNo ? ` · week ${node.weekNo}` : ''}` : `Note${node.course ? ` · ${node.course}` : ''}`}</span>
+              <span className="small muted">{node.kind === 'course' ? t('webmap.course') : node.kind === 'topic' ? `${node.course ?? ''}${node.weekNo ? ` · week ${node.weekNo}` : ''}` : `Note${node.course ? ` · ${node.course}` : ''}`}</span>
               <div className="spacer" />
               <button className="btn sm ghost" onClick={() => { setSelected(null); handle.current?.select(null); }}>×</button>
             </div>
@@ -111,7 +111,7 @@ export function WebMap({
               <>
                 <div className="row wrap" style={{ gap: 6 }}>
                   <Pill tone={node.state === 'learned' ? 'ok' : node.state === 'started' ? 'warn' : undefined}>
-                    {node.state === 'learned' ? 'learned' : node.state === 'started' ? 'started' : 'not started'}
+                    {node.state === 'learned' ? 'learned' : node.state === 'started' ? 'started' : t('webmap.not_started')}
                   </Pill>
                   {node.cards > 0 && <Pill>{node.cards} card{node.cards === 1 ? '' : 's'}</Pill>}
                 </div>

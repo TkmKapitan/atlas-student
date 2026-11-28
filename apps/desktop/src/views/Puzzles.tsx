@@ -103,7 +103,7 @@ export function Puzzles({ notify }: { notify: (text: string, danger?: boolean) =
         </div>
         <div className="row" style={{ marginTop: 10 }}>
           <button className="btn sm" disabled={looking} onClick={() => void lookNow()}>
-            {looking ? 'Looking… (a minute or two)' : 'Find new puzzles now'}
+            {looking ? t('puzzles.looking_a_minute_or_two') : t('puzzles.find_new_puzzles_now')}
           </button>
         </div>
       </Card>
@@ -201,7 +201,7 @@ function PuzzleCard({
       {found && puzzle.original && (
         <p className="small">
           <button className="btn sm ghost" onClick={() => setShowOriginal((s) => !s)}>
-            {showOriginal ? 'Hide the problem as published' : 'The problem as published'}
+            {showOriginal ? t('puzzles.hide_the_problem_as_published') : t('puzzles.the_problem_as_published')}
           </button>
           {puzzle.url && (
             <>
@@ -254,16 +254,16 @@ function PuzzleCard({
             className="input"
             rows={3}
             style={{ width: '100%' }}
-            placeholder={found ? 'Your answer — the formula or the rule, and why' : 'Your answer — a number, or how you would do it'}
+            placeholder={found ? t('puzzles.your_answer_the_formula_or') : t('puzzles.your_answer_a_number_or')}
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
           />
           <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
             <button className="btn sm primary" disabled={busy || answer.trim().length === 0} onClick={() => void check()}>
-              {busy ? 'Checking…' : 'Check'}
+              {busy ? t('puzzles.checking') : t('puzzles.check_2')}
             </button>
             <button className="btn sm" disabled={busy || puzzle.hintsLeft === 0} onClick={() => void act(() => api.puzzleHint(puzzle.id))}>
-              {puzzle.hintsLeft === 0 ? 'No hints left' : `Hint (${puzzle.hintsLeft} left)`}
+              {puzzle.hintsLeft === 0 ? t('puzzles.no_hints_left') : `Hint (${puzzle.hintsLeft} left)`}
             </button>
             {confirmTell ? (
               <>
@@ -292,7 +292,7 @@ function PuzzleCard({
 
       {mark && !done && (
         <div className={`banner${mark.verdict === 'right' ? ' ok' : mark.verdict === 'close' ? ' warn' : ''}`} style={{ marginTop: 10 }}>
-          {mark.verdict === 'close' ? 'Close. ' : mark.verdict === 'wrong' ? 'Not yet. ' : ''}<MathText text={mark.feedback} />
+          {mark.verdict === 'close' ? t('puzzles.close') : mark.verdict === 'wrong' ? t('puzzles.not_yet_2') : ''}<MathText text={mark.feedback} />
         </div>
       )}
 

@@ -123,7 +123,7 @@ function PrepareCard({
                 <button
                   className="btn"
                   disabled={item.gate?.state === 'reread'}
-                  title={item.gate?.state === 'reread' ? 'The last check was not passed: read it again first' : 'Go straight to the check'}
+                  title={item.gate?.state === 'reread' ? t('prepare.the_last_check_was_not') : t('prepare.go_straight_to_the_check')}
                   onClick={() => onStudy(next.nodeId!, null, next.title, 'test')}
                 >
                   {t('prepare.i_studied_it_test_me')}
@@ -160,8 +160,8 @@ function PrepareCard({
               {item.notes.length === 0 ? (
                 <p className="small muted">
                   {pace.notesMode.mode === 'catalogue'
-                    ? 'You take no notes in this course — the catalogue and the book carry it.'
-                    : 'No photos filed under this topic yet.'}
+                    ? t('prepare.you_take_no_notes_in')
+                    : t('prepare.no_photos_filed_under_this')}
                 </p>
               ) : (
                 <div className="prepare-thumbs">

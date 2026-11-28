@@ -195,7 +195,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
         setOpenId(id);
         setDetail(await api.note(id));
         await loadNotes();
-        notify('Added to the note.');
+        notify(t('notes.added_to_the_note'));
       } catch (e) {
         fail(e);
       }
@@ -210,7 +210,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
           <h1>{t('notes.notes')}</h1>
           <div className="page-sub">
             {graph?.rationale.summary ??
-              'Write about what you read. A link in double brackets makes a connection, whether or not the other note exists yet.'}
+              t('notes.write_about_what_you_read')}
           </div>
         </div>
         <div className="spacer" />
@@ -259,7 +259,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
           )}
 
           {notes.length === 0 ? (
-            <Empty>{search || tag ? 'Nothing matches.' : 'No notes yet.'}</Empty>
+            <Empty>{search || tag ? t('notes.nothing_matches') : t('notes.no_notes_yet')}</Empty>
           ) : (
             <div className="list">
               {notes.map((note) => (
@@ -273,7 +273,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
                     {note.pinned && <Pill>{t('notes.pinned')}</Pill>}
                   </div>
                   <div className="small" style={{ color: 'var(--dim)' }}>
-                    {note.match ?? note.stub ?? 'Empty'}
+                    {note.match ?? note.stub ?? t('notes.empty')}
                   </div>
                 </button>
               ))}
@@ -485,7 +485,7 @@ function Editor({
             onDelete(detail.id, detail.title);
           }}
         >
-          {confirming ? 'Delete — sure?' : 'Delete'}
+          {confirming ? t('notes.delete_sure') : t('notes.delete')}
         </button>
       </div>
 
@@ -503,11 +503,11 @@ function Editor({
         onMakeCard={(markdown) => setCardDraft({ back: markdown, origin: 'note', courseId: detail.courseId, nodeId: detail.nodeId })}
       />
       {cardDraft && (
-        <CardEditor draft={cardDraft} onClose={() => setCardDraft(null)} onSaved={() => notify('Card added — it is in Cards.')} notify={notify} />
+        <CardEditor draft={cardDraft} onClose={() => setCardDraft(null)} onSaved={() => notify(t('notes.card_added_it_is_in'))} notify={notify} />
       )}
 
       <div className="row small" style={{ color: 'var(--dim)' }}>
-        <span>{dirty ? 'Saving…' : 'Saved'}</span>
+        <span>{dirty ? t('notes.saving') : t('notes.saved')}</span>
       </div>
 
       {headings.length > 1 && (
@@ -606,7 +606,7 @@ function Editor({
                   {anchor.kind === 'clip' && anchor.mediaAssetId ? (
                     <img className="clip-thumb" src={api.clipUrl(anchor.mediaAssetId)} alt={t('notes.clip')} />
                   ) : (
-                    <span className="small">{anchor.quote ?? 'the page'}</span>
+                    <span className="small">{anchor.quote ?? t('notes.the_page')}</span>
                   )}
                 </div>
               </div>

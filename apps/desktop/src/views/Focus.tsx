@@ -365,7 +365,7 @@ function Pace({ pace }: { pace: PaceCalibration }) {
         </div>
         <div>
           <Pill tone={pace.measured ? 'ok' : undefined}>
-            {pace.measured ? 'applied to your plans' : 'not enough evidence yet'}
+            {pace.measured ? say('focus.applied_to_your_plans') : say('focus.not_enough_evidence_yet')}
           </Pill>
         </div>
       </div>

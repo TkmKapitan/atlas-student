@@ -336,8 +336,8 @@ export function App() {
     <div className={`app${menuHidden ? ' menu-hidden' : ''}`}>
       <button
         className="menu-toggle"
-        title={menuHidden ? 'Show the menu' : 'Hide the menu'}
-        aria-label={menuHidden ? 'Show the menu' : 'Hide the menu'}
+        title={menuHidden ? t('app.show_the_menu') : t('app.hide_the_menu')}
+        aria-label={menuHidden ? t('app.show_the_menu') : t('app.hide_the_menu')}
         onClick={() => setMenuHidden(!menuHidden)}
       >
         {menuHidden ? '☰' : '«'}

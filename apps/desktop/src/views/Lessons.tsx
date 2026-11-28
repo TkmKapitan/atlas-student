@@ -101,7 +101,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
         title={say('lessons.your_teachers')}
         action={
           <button className="btn sm" disabled={busy !== null} onClick={() => void sync()}>
-            {busy ?? 'Read channels now'}
+            {busy ?? say('lessons.read_channels_now')}
           </button>
         }
       >
@@ -138,8 +138,8 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
         </div>
         <p className="small muted" style={{ marginBottom: 0 }}>
           {view.keyReady
-            ? 'YouTube key: on — each teacher’s course playlists are read in full, with video lengths.'
-            : 'No YouTube key yet, so only each channel’s latest 15 uploads are read. With the key (YOUTUBE_API_KEY in .env) ATLAS reads every course playlist.'}
+            ? say('lessons.youtube_key_on_each_teacher')
+            : say('lessons.no_youtube_key_yet_so')}
           {view.lastSync ? ` ${view.lastSync.line}` : ''}
         </p>
       </Card>
@@ -219,7 +219,7 @@ function CourseLessons({
   const verdict = async (topic: LessonTopicView, video: LessonVideoView, value: LessonVerdict) => {
     try {
       await api.lessonVerdict({ videoId: video.videoId, topicId: topic.topicId, courseId: course.courseId, verdict: value });
-      if (value !== 'got_it' && topic.teachers.length > 1) notify('Here is another teacher’s take on the same topic.');
+      if (value !== 'got_it' && topic.teachers.length > 1) notify(say('lessons.here_is_another_teacher_s'));
       await reload();
     } catch (e) {
       notify(e instanceof ApiError ? e.message : 'Could not record that.', true);
@@ -251,7 +251,7 @@ function CourseLessons({
     >
       <div className="small muted" style={{ marginBottom: 10 }}>
         {course.coverage.length === 0
-          ? 'No lesson videos placed on this course yet.'
+          ? say('lessons.no_lesson_videos_placed_on')
           : <>Covers: {course.coverage.map((c, i) => (
               <span key={c.channelId}>
                 {i > 0 ? ' · ' : ''}
@@ -312,7 +312,7 @@ function CourseLessons({
           <button
             className="btn sm ghost"
             disabled={busy !== null || !keyReady}
-            title={keyReady ? 'Ask YouTube for full-course playlists on this course' : 'Needs the YouTube key'}
+            title={keyReady ? say('lessons.ask_youtube_for_full_course') : say('lessons.needs_the_youtube_key')}
             onClick={() => void run('Looking…', () => api.findTeachers(course.courseId), 'Looked for more teachers.')}
           >
             {say('lessons.find_more_teachers')}
@@ -337,7 +337,7 @@ function CourseLessons({
                 )
               }
             >
-              {b.name} {b.topic ? `for ${b.topic}` : 'for this course'} — bring back
+              {b.name} {b.topic ? `for ${b.topic}` : say('lessons.for_this_course')} — bring back
             </button>
           ))}
         </p>
@@ -380,7 +380,7 @@ function TopicRow({
               <span>
                 {teacher.favourite ? '★ ' : ''}<strong>{teacher.channel}</strong>
                 {teacher.videos.length > 1 ? ` · ${teacher.videos.length} videos on this` : ''}
-                {t > 0 ? ' · another teacher' : ''}
+                {t > 0 ? say('lessons.another_teacher_2') : ''}
               </span>
               <div className="spacer" />
               {asking === teacher.channelId ? (
@@ -408,7 +408,7 @@ function TopicRow({
                       title={say('lessons.after_watching')}
                       onClick={() => onVerdict(v, value)}
                     >
-                      {value === 'got_it' ? 'Got it' : value === 'partly' ? 'Partly' : 'Not'}
+                      {value === 'got_it' ? say('lessons.got_it') : value === 'partly' ? say('lessons.partly') : say('lessons.not')}
                     </button>
                   ))}
                 </div>

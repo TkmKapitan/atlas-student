@@ -129,15 +129,15 @@ export function Captures({
         {c.proposal && c.proposal.meetings.length > 0 && c.state === 'needs_you' && (
           <div className="capture-proposal">
             <button className="btn sm ghost" onClick={() => setOpen(open === c.id ? null : c.id)}>
-              {open === c.id ? 'Hide' : 'Show'} the {c.proposal.meetings.length} classes
+              {open === c.id ? t('captures.hide') : t('captures.show')} the {c.proposal.meetings.length} classes
             </button>
             {open === c.id && (
               <ul className="small">
                 {c.proposal.meetings.map((m, i) => (
                   <li key={i}>
                     {WEEKDAYS[m.weekday]} {hhmm(m.startMinute)}–{hhmm(m.endMinute)} · {m.code}
-                    {m.courseTitle ? ` (${m.courseTitle})` : ' — not one of your courses'}
-                    {m.online ? ' · online' : m.room ? ` · ${m.room}` : ''} · {m.kind}
+                    {m.courseTitle ? ` (${m.courseTitle})` : t('captures.not_one_of_your_courses')}
+                    {m.online ? t('captures.online') : m.room ? ` · ${m.room}` : ''} · {m.kind}
                   </li>
                 ))}
               </ul>
@@ -165,7 +165,7 @@ export function Captures({
               }}
               title={t('captures.which_course_this_belongs_to')}
             >
-              <option value="">{c.courseId ? 'move to…' : 'which course?'}</option>
+              <option value="">{c.courseId ? t('captures.move_to') : t('captures.which_course')}</option>
               {courses.map((co) => (
                 <option key={co.id} value={co.id}>
                   {co.code ? `${co.code} · ` : ''}
@@ -206,7 +206,7 @@ export function Captures({
               void act(() => api.removeCapture(c.id), 'Removed.');
             }}
           >
-            {confirming === c.id ? 'Remove — sure?' : 'Remove'}
+            {confirming === c.id ? t('captures.remove_sure') : t('captures.remove')}
           </button>
         </div>
       </div>

@@ -941,7 +941,7 @@ export function Reader({
           const back = first.test(card.back) ? card.back.replace(first, picture) : `${picture}\n\n${card.back}`;
           await api.updateCard(target, { back, sourceRect: box, sourcePage: onPage, masks: null });
           setMarksRead((n) => n + 1);
-          notify('The card has its new picture. Its covered parts were cleared: cover them again in Cards if you want them.');
+          notify(t('reader.the_card_has_its_new'));
         } else if (forCard && onCard && reading) {
           setForCard(false);
           onCard({ kind: 'clip', mediaAssetId: stored.mediaAssetId, page: onPage, documentId: reading.id, rect: box });
@@ -958,7 +958,7 @@ export function Reader({
   const sendSelection = useCallback(() => {
     const text = window.getSelection()?.toString().trim() ?? '';
     if (text.length === 0) {
-      notify('Select some text on the page first.', true);
+      notify(t('reader.select_some_text_on_the'), true);
       return;
     }
     onQuote(text);
@@ -1068,7 +1068,7 @@ export function Reader({
             {outsideRange ? `section is ${range.first}–${range.last}` : `in section ${range.first}–${range.last}`}
           </Pill>
         )}
-        <button className="btn small" title={page <= 1 && continuation?.previous ? `Back to ${continuation.previous.label}` : 'Previous page (←)'} disabled={page <= 1 && !continuation?.previous} onClick={() => go(page - 1)}>‹</button>
+        <button className="btn small" title={page <= 1 && continuation?.previous ? `Back to ${continuation.previous.label}` : t('reader.previous_page')} disabled={page <= 1 && !continuation?.previous} onClick={() => go(page - 1)}>‹</button>
         <span className="mono small page-jump">
           <input
             className="page-input"
@@ -1087,7 +1087,7 @@ export function Reader({
           />
           / {pages}
         </span>
-        <button className="btn small" title={page >= pages && continuation?.next ? `On to ${continuation.next.label}` : 'Next page (→)'} disabled={page >= pages && !continuation?.next} onClick={() => go(page + 1)}>›</button>
+        <button className="btn small" title={page >= pages && continuation?.next ? `On to ${continuation.next.label}` : t('reader.next_page')} disabled={page >= pages && !continuation?.next} onClick={() => go(page + 1)}>›</button>
       </div>
 
       <div className="row small reader-tools" style={{ marginBottom: 8, color: 'var(--dim)' }}>
@@ -1127,7 +1127,7 @@ export function Reader({
           </button>
         )}
         <span style={{ marginLeft: 6 }}>
-          {armed ? (reclipFor ? 'drag the new box for the card (Esc to cancel)' : forCard ? 'drag a box around what the card should show (Esc to cancel)' : 'drag a box on the page (Esc to cancel)') : <>or hold <kbd>C</kbd> and drag</>}
+          {armed ? (reclipFor ? t('reader.drag_the_new_box_for') : forCard ? t('reader.drag_a_box_around_what') : t('reader.drag_a_box_on_the_2')) : <>or hold <kbd>C</kbd> and drag</>}
         </span>
         {clipping && <Pill tone="ok">{t('reader.clipping')}</Pill>}
         <div className="spacer" />

@@ -69,7 +69,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
           <div className="page-sub">{day.note}</div>
         </div>
         <button className="btn sm" onClick={() => setEditing((v) => !v)}>
-          {editing ? 'Done' : 'Timetable & places'}
+          {editing ? t('day.done') : t('day.timetable_places')}
         </button>
       </div>
 
@@ -274,7 +274,7 @@ function Settings({
         longitude: lon.trim() === '' ? null : Number(lon),
         mode,
       });
-      notify('Home saved.');
+      notify(t('day.home_saved'));
       await reload();
     } catch (e) {
       fail(e);
@@ -459,7 +459,7 @@ function Settings({
               <div key={m.id} className="list-row">
                 <div style={{ minWidth: 0 }}>
                   <div>
-                    {courses.find((c) => c.id === m.courseId)?.title ?? 'Course'}
+                    {courses.find((c) => c.id === m.courseId)?.title ?? t('day.course_2')}
                     {courses.find((c) => c.id === m.courseId)?.attendanceRequired === false && (
                       <span className="small muted">{' '}{t('day.attendance_not_required')}</span>
                     )}
@@ -467,10 +467,10 @@ function Settings({
                   <div className="small" style={{ color: 'var(--dim)' }}>
                     {WEEKDAYS[m.weekday]} {hhmm(m.startMinute)}–{hhmm(m.endMinute)} · {m.kind}
                     {m.online
-                      ? ' · online'
+                      ? t('day.online_2')
                       : m.locationId
                         ? ` · ${locations.find((l) => l.id === m.locationId)?.name ?? 'unknown place'}`
-                        : ' · no location'}
+                        : t('day.no_location')}
                   </div>
                 </div>
                 <div className="spacer" />

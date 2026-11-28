@@ -87,7 +87,7 @@ export function QuestPanel({
             <div className="boss-name">{boss.course} · {boss.title}</div>
             <div className="boss-hp"><i style={{ width: `${hpPct}%` }} /></div>
             <div className="boss-meta">
-              <span>{boss.hp === 0 ? 'Defeated' : `${boss.hp} / ${boss.maxHp} HP`}</span>
+              <span>{boss.hp === 0 ? t('quests.defeated') : `${boss.hp} / ${boss.maxHp} HP`}</span>
               {boss.minutesPerDay !== null && boss.hp > 0 && <span className="muted">{boss.minutesPerDay} min a day brings it down</span>}
             </div>
             <p className="small muted" style={{ margin: '10px 0 0' }}>
@@ -102,7 +102,7 @@ export function QuestPanel({
         )}
         <div className="streak-row">
           <Icon name="flame" size={18} />
-          <span>{board.streakDays > 0 ? `${board.streakDays} day${board.streakDays === 1 ? '' : 's'} in a row` : 'Start a run today'}</span>
+          <span>{board.streakDays > 0 ? `${board.streakDays} day${board.streakDays === 1 ? '' : 's'} in a row` : t('quests.start_a_run_today')}</span>
         </div>
       </section>
     </div>

@@ -151,7 +151,7 @@ export function Cards({
           draft={{ back: '', origin: 'manual' }}
           onClose={() => setMaking(false)}
           onSaved={() => {
-            notify('Card added.');
+            notify(t('cards.card_added'));
             void load();
           }}
           notify={notify}
@@ -339,7 +339,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
           </Card>
         ) : (
           <Card>
-            <p><strong>{t('cards.done')}</strong> {done > 0 ? `${done} card${done === 1 ? '' : 's'} reviewed.` : 'Nothing is due here right now.'}</p>
+            <p><strong>{t('cards.done')}</strong> {done > 0 ? `${done} card${done === 1 ? '' : 's'} reviewed.` : t('cards.nothing_is_due_here_right')}</p>
             <button className="btn small primary" onClick={onDone}>{t('cards.back_to_the_decks')}</button>
           </Card>
         )
@@ -439,7 +439,7 @@ function Browse({ notify, onChanged, initial }: { notify: (text: string, danger?
     <Card>
       <input className="input" style={{ width: 280, marginBottom: 10 }} placeholder={t('cards.search_the_cards')} value={query} onChange={(e) => setQuery(e.target.value)} />
       {cards.length === 0 ? (
-        <Empty>{query ? 'No card says that.' : 'No cards yet.'}</Empty>
+        <Empty>{query ? t('cards.no_card_says_that') : t('cards.no_cards_yet')}</Empty>
       ) : (
         cards.map((c) => (
           <div key={c.id} className="card-list-row">
@@ -448,7 +448,7 @@ function Browse({ notify, onChanged, initial }: { notify: (text: string, danger?
             <span className="small">{due(c)}</span>
             <span className="row" style={{ gap: 4 }}>
               <button className="btn sm ghost" onClick={() => void act(() => api.updateCard(c.id, { suspended: c.state !== 'suspended' }))}>
-                {c.state === 'suspended' ? 'Unsuspend' : 'Suspend'}
+                {c.state === 'suspended' ? t('cards.unsuspend') : t('cards.suspend')}
               </button>
               <button
                 className={`btn sm ${confirm === c.id ? 'danger' : 'ghost'}`}
@@ -461,7 +461,7 @@ function Browse({ notify, onChanged, initial }: { notify: (text: string, danger?
                   void act(() => api.deleteCard(c.id));
                 }}
               >
-                {confirm === c.id ? 'Delete?' : 'Delete'}
+                {confirm === c.id ? t('cards.delete') : t('cards.delete_2')}
               </button>
             </span>
           </div>

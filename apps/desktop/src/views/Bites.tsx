@@ -295,7 +295,7 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
             </div>
           ) : (
             <div className="bite-verdict">
-              <strong>{result.correct ? 'Right' : 'Not quite'} — it is {dealt.statement.truth ? 'true' : 'false'}.</strong>
+              <strong>{result.correct ? t('bites.right') : t('bites.not_quite')} — it is {dealt.statement.truth ? 'true' : 'false'}.</strong>
               {dealt.statement.why && <div><MathText text={dealt.statement.why} /></div>}
             </div>
           )}
@@ -355,7 +355,7 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
           )}
           {result && (
             <div className="bite-verdict">
-              <strong>{result.correct ? 'Right.' : `It is ${dealt.item.answer}.`}</strong> {dealt.item.why}
+              <strong>{result.correct ? t('bites.right_2') : `It is ${dealt.item.answer}.`}</strong> {dealt.item.why}
             </div>
           )}
         </>
@@ -383,7 +383,7 @@ function RunEnd({ log, best, onAgain, empty, pack }: { log: Answered[]; best: nu
         <div className="bite-body">{t('bites.nothing_to_bite_on_yet')}</div>
         <p className="muted">
           {pack.statements.length === 0
-            ? 'True-or-false statements are written from your cards in the background, a few at a time; they appear here as they are made. '
+            ? t('bites.true_or_false_statements_are')
             : ''}
           No cards are due and no reflex is reached yet. Make a few cards, or come back after the next class.
         </p>

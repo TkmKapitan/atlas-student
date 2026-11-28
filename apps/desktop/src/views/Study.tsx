@@ -119,7 +119,7 @@ export function Study({
         if (target.mode === 'test') {
           try {
             setSession(await api.startStudy(target.nodeId, target.taskId, 'test'));
-            notify('Straight to the check. Pass it and the topic counts as learned; miss it and it goes back to reading.');
+            notify(t('study.straight_to_the_check_pass'));
           } catch (e) {
             // The last check was failed: the reading comes first, and says so.
             notify(e instanceof ApiError ? e.message : String(e), true);
@@ -160,7 +160,7 @@ export function Study({
     setBusy(true);
     try {
       setSession(await api.beginCheck(session.id, count));
-      notify('Answer in your own words. Partial credit is real — write the reasoning, not just the answer.');
+      notify(t('study.answer_in_your_own_words'));
     } catch (e) {
       fail(e);
     } finally {
@@ -198,10 +198,10 @@ export function Study({
           <div className="page-sub">
             {session?.courseTitle ? `${session.courseTitle} · ` : ''}
             {session?.state === 'checking'
-              ? 'Answering. The tutor is closed until this is marked.'
+              ? t('study.answering_the_tutor_is_closed')
               : session?.state === 'done'
-                ? 'Marked. What it says about you is below.'
-                : 'Read it, write about it, then be checked on it.'}
+                ? t('study.marked_what_it_says_about')
+                : t('study.read_it_write_about_it')}
           </div>
         </div>
         <div className="spacer" />
@@ -214,7 +214,7 @@ export function Study({
                 try {
                   await api.abandonStudy(session.id);
                   setSession(await api.startStudy(target.nodeId, target.taskId));
-                  notify('Session closed. It stays on the record as unfinished.');
+                  notify(t('study.session_closed_it_stays_on'));
                 } catch (e) {
                   fail(e);
                 }
@@ -230,7 +230,7 @@ export function Study({
 
       {session?.gate?.state === 'reread' && session.state !== 'done' && (
         <div className="banner danger-banner">
-          <strong>{t('study.not_learned_yet')}</strong> {session.gate.reason ?? 'The last check was not passed.'} The check opens
+          <strong>{t('study.not_learned_yet')}</strong> {session.gate.reason ?? t('study.the_last_check_was_not')} The check opens
           again once you have read the pages.
         </div>
       )}
@@ -286,7 +286,7 @@ export function Study({
         <div className="banner warn row wrap">
           <span>
             {session.repeats === session.checks.length
-              ? 'You have had all of these questions before.'
+              ? t('study.you_have_had_all_of')
               : `${session.repeats} of these questions you have had before.`}{' '}
             New ones are written when the bank has none left.
           </span>
@@ -421,7 +421,7 @@ function SourcePicker({
           title={source.why}
           onClick={() => void choose(source)}
         >
-          <span className="source-role">{source.role ? ROLE_LABEL[source.role] : 'Document'}</span>
+          <span className="source-role">{source.role ? ROLE_LABEL[source.role] : t('study.document')}</span>
           <span>{shortName(source.filename)}</span>
           <span className="mono small">pp. {source.firstPage}–{source.lastPage}</span>
         </button>
@@ -655,7 +655,7 @@ function ReadingRoom({
           onClose={() => setCardDraft(null)}
           onSaved={() => {
             setMarksVersion((n) => n + 1);
-            notify('Card added — it is in Cards, under this topic.');
+            notify(t('study.card_added_it_is_in'));
           }}
           notify={notify}
         />
@@ -684,7 +684,7 @@ function ReadingRoom({
                 </Pill>
               )}
               <span className="small" style={{ color: 'var(--dim)' }}>
-                {session.reading.chosenBy === 'student' ? 'you chose these' : session.reading.why}
+                {session.reading.chosenBy === 'student' ? t('study.you_chose_these') : session.reading.why}
               </span>
               {parts.length > 1 && (
                 <div className="reading-parts" style={{ flexBasis: '100%' }}>
@@ -723,7 +723,7 @@ function ReadingRoom({
               })();
             }}
           >
-            {session.reading ? 'Wrong pages?' : 'Look again'}
+            {session.reading ? t('study.wrong_pages') : t('study.look_again')}
           </button>
         </div>
 
@@ -782,7 +782,7 @@ function ReadingRoom({
       >
         {full ? (
           <div className="full-controls">
-            <button className="btn small" title={sideOpen ? 'Hide the side panel' : 'Notes, Ask, Class notes, Pages & links'} onClick={() => setSideOpen(!sideOpen)}>
+            <button className="btn small" title={sideOpen ? t('study.hide_the_side_panel') : t('study.notes_ask_class_notes_pages')} onClick={() => setSideOpen(!sideOpen)}>
               {sideOpen ? '›' : '‹'}
             </button>
             <button className="btn small" title={t('study.leave_full_screen_esc')} onClick={() => goFull(false)}>✕</button>
@@ -811,7 +811,7 @@ function ReadingRoom({
             onQuote={(quote) => void appendToNote(`> ${quote}\n>\n> — p. ${page}`, { pageNo: page, kind: 'quote', quote })}
             clipRequest={clipRequest}
             marksVersion={marksVersion}
-            onEditCard={(cardId) => void api.card(cardId).then(setMarkedCard).catch(() => notify('That card could not be opened.', true))}
+            onEditCard={(cardId) => void api.card(cardId).then(setMarkedCard).catch(() => notify(t('study.that_card_could_not_be'), true))}
             onCard={(made) =>
               setCardDraft({
                 back: made.kind === 'clip' ? `![clip](${api.clipUrl(made.mediaAssetId)})` : made.text,
@@ -871,7 +871,7 @@ function ReadingRoom({
                           lastPage: Math.min(reading.pageCount ?? page, page + 5),
                         }),
                       );
-                      notify('Reading set to this book. ATLAS will remember that it had it wrong.');
+                      notify(t('study.reading_set_to_this_book'));
                     } catch (e) {
                       fail(e);
                     }
@@ -972,7 +972,7 @@ function ReadingRoom({
               })();
             }}
           >
-            {busy ? 'Preparing…' : 'Check me on this'}
+            {busy ? t('study.preparing') : t('study.check_me_on_this')}
           </button>
         </div>
       </Card>
@@ -1093,7 +1093,7 @@ function NotePane({
       </RichEditor>
       <div className="row small" style={{ color: 'var(--dim)' }}>
         <span>
-          {note ? `Saved to "${note.title}"` : 'A note is created the first time you type.'}
+          {note ? `Saved to "${note.title}"` : t('study.a_note_is_created_the')}
         </span>
         <div className="spacer" />
         {saved && <span className="mono">saved {saved}</span>}
@@ -1253,7 +1253,7 @@ function TutorPane({
       <div className="tutor-meta">
         {turn.a.pointsAt && <span className="tutor-from">↳ {turn.a.pointsAt}</span>}
         <div className="spacer" />
-        <span>{turn.a.ranLocally ? 'this machine' : 'cloud'}{turn.a.model ? ` · ${turn.a.model.split('/').pop()?.replace(/:free$/, '')}` : ''}</span>
+        <span>{turn.a.ranLocally ? t('study.this_machine') : 'cloud'}{turn.a.model ? ` · ${turn.a.model.split('/').pop()?.replace(/:free$/, '')}` : ''}</span>
         <span className="mono">p. {turn.page}</span>
       </div>
     </div>
@@ -1300,7 +1300,7 @@ function TutorPane({
           placeholder={t('study.ask_about_this_page_enter')}
         />
         <button className="btn primary" disabled={asking !== null || question.trim().length === 0} onClick={() => void ask()}>
-          {asking ? '…' : 'Ask'}
+          {asking ? '…' : t('study.ask_2')}
         </button>
       </div>
       {turns.length > 0 && (
@@ -1516,7 +1516,7 @@ function CheckRoom({
         <div className="row wrap">
           <span className="small" style={{ color: 'var(--dim)' }}>
             {unanswered === 0
-              ? 'All answered.'
+              ? t('study.all_answered')
               : `${unanswered} left blank — a blank is marked as nought, which is fair but not useful.`}
           </span>
           <div className="spacer" />
@@ -1529,11 +1529,11 @@ function CheckRoom({
                 // lose the answer the student is looking at.
                 for (const check of session.checks) await store(check);
                 await onSubmit();
-                notify('Marked.');
+                notify(t('study.marked_2'));
               })();
             }}
           >
-            {busy ? 'Marking…' : 'Hand it in'}
+            {busy ? t('study.marking') : t('study.hand_it_in')}
           </button>
         </div>
       </Card>
@@ -1576,7 +1576,7 @@ export function BookPage({
   return (
     <div style={{ marginBottom: 12 }}>
       <button className="btn small" onClick={() => setOpen(!open)}>
-        {open ? 'Hide the page' : `Show page ${from.page}`}
+        {open ? t('study.hide_the_page') : `Show page ${from.page}`}
       </button>
 
       {open && (
@@ -1609,7 +1609,7 @@ function MarkedPaper({
     <>
       {result?.gate && (
         <div className={`banner${result.gate.passed ? '' : ' danger-banner'}`}>
-          <strong>{result.gate.passed ? 'Learned.' : 'Not learned yet.'}</strong> {result.gate.reason}
+          <strong>{result.gate.passed ? t('study.learned') : t('study.not_learned_yet_2')}</strong> {result.gate.reason}
         </div>
       )}
       <Card title={t('study.how_that_went')}>
@@ -1673,7 +1673,7 @@ function MarkedPaper({
             {check.gradedBy && (
               <span className="small" style={{ color: 'var(--dim)' }}>
                 {check.gradedBy === 'ai_unkeyed'
-                  ? 'marked by working the problem — your book prints no answer here, so this counts for less'
+                  ? t('study.marked_by_working_the_problem')
                   : `marked by ${check.gradedBy}`}
               </span>
             )}
@@ -1690,7 +1690,7 @@ function MarkedPaper({
               {check.options.map((statement) => (
                 <li key={statement.id}>
                   <MathText text={statement.text} /> — <strong>
-                    {check.verdicts[statement.id] === undefined ? 'no answer' : check.verdicts[statement.id] ? 'true' : 'false'}
+                    {check.verdicts[statement.id] === undefined ? t('study.no_answer') : check.verdicts[statement.id] ? 'true' : 'false'}
                   </strong>
                 </li>
               ))}
@@ -1879,7 +1879,7 @@ function ByHand({
         <button className="btn small" onClick={() => setOpen(false)}>{t('study.close')}</button>
         <div className="spacer" />
         <button className="btn primary" onClick={() => void submit()} disabled={busy}>
-          {busy ? 'Recording…' : 'Record attempt'}
+          {busy ? t('study.recording') : t('study.record_attempt')}
         </button>
       </div>
 
@@ -1921,7 +1921,7 @@ function MethodCard({
             ? `measured on you · ${method.trials} trials`
             : method.basis === 'exploring'
               ? `still finding out · ${method.trials} trials`
-              : 'general evidence, not yours yet'}
+              : t('study.general_evidence_not_yours_yet')}
         </Pill>
         {method.expected !== null && method.interval && (
           <span className="mono small" style={{ color: 'var(--dim)' }}>
