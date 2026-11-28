@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { SCREENS_EN, SCREENS_TR } from './i18n-screens.ts';
+import { SERVER_TR } from './i18n-server.ts';
 
 /**
  * English and Turkish, chosen by the student.
@@ -659,6 +660,11 @@ export function setLang(lang: Lang): void {
 export function t(key: Key, vars?: Record<string, string | number>): string {
   const text = DICTS[current][key] ?? EN[key];
   return vars ? text.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m)) : text;
+}
+
+/** A sentence from the core, in the current language when it is one the window knows. */
+export function serverText(message: string): string {
+  return current === 'tr' ? (SERVER_TR.get(message) ?? message) : message;
 }
 
 /** A count with its noun: `base.one` for one, `base.many` otherwise; `{n}` is the count. */

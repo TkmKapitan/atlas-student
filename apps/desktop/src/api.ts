@@ -1,3 +1,4 @@
+import { serverText } from './i18n.ts';
 /**
  * API client.
  *
@@ -21,8 +22,11 @@ export interface Session {
 export class ApiError extends Error {
   readonly status: number;
   readonly kind: string;
+  /** What the core said, in its own words — for anything that has to read it, not show it. */
+  readonly raw: string;
   constructor(status: number, kind: string, message: string) {
-    super(message);
+    super(serverText(message));
+    this.raw = message;
     this.name = 'ApiError';
     this.status = status;
     this.kind = kind;
