@@ -3,6 +3,7 @@ import { api, type QuestBoard } from '../api.ts';
 import { Paths } from './Paths.tsx';
 import { Bites } from './Bites.tsx';
 import { GymPage } from './GymPage.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Play: the three quick, game-like ways to learn in one place, under one day's score.
@@ -69,7 +70,7 @@ export function Play({
                 {q.done ? '✓' : `${q.progress}/${q.target}`} {q.title}
               </span>
             ))}
-            <span className="play-quest chest" title="Every quest of the day done opens the chest">
+            <span className="play-quest chest" title={t('play.every_quest_of_the_day')}>
               {board.chest.opened ? '🎁 opened' : `🎁 ${board.done}/${board.total}`}
             </span>
             {board.streakDays > 1 && <span className="play-quest">🔥 {board.streakDays} days</span>}

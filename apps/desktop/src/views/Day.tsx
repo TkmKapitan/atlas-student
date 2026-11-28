@@ -11,6 +11,7 @@ import {
 } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
 import { Calendar } from './Calendar.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * The day: where you have to be, when to leave, and what is left.
@@ -56,7 +57,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
     void load();
   }, [load]);
 
-  if (!day) return <Empty>Working out today…</Empty>;
+  if (!day) return <Empty>{t('day.working_out_today')}</Empty>;
 
   const shape = day.shape;
 
@@ -64,7 +65,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
     <>
       <div className="page-head">
         <div>
-          <h1>Day</h1>
+          <h1>{t('day.day')}</h1>
           <div className="page-sub">{day.note}</div>
         </div>
         <button className="btn sm" onClick={() => setEditing((v) => !v)}>
@@ -88,7 +89,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
         <Figure value={shape.awayMinutes} label="min out of the house" />
       </div>
 
-      <Card title="Where the day went">
+      <Card title={t('day.where_the_day_went')}>
         <p className="small muted" style={{ marginTop: 0 }}>{shape.rationale.summary}</p>
         {shape.reviewableMinutes > 0 && (
           <p className="small muted">
@@ -101,10 +102,9 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
       <Calendar notify={notify} locations={locations} onChanged={() => void load()} />
 
       {shape.studyWindows.length > 0 && (
-        <Card title="Where the study fits">
+        <Card title={t('day.where_the_study_fits')}>
           <p className="small muted" style={{ marginTop: 0 }}>
-            Gaps shorter than 25 minutes are not listed. Eleven minutes between lectures is a
-            walk to the next room.
+            {t('day.gaps_shorter_than_25_minutes')}
           </p>
           <div className="list">
             {shape.studyWindows.map((w) => (
@@ -167,10 +167,10 @@ const STATUS_WORD: Record<string, string> = {
 function Leaving({ departure, onSet }: { departure: NonNullable<DayView['departure']>; onSet: () => void }) {
   return (
     <Card
-      title="Getting there"
+      title={t('day.getting_there')}
       action={
         <button className="btn sm" onClick={onSet}>
-          Set the alarm
+          {t('day.set_the_alarm')}
         </button>
       }
     >
@@ -180,7 +180,7 @@ function Leaving({ departure, onSet }: { departure: NonNullable<DayView['departu
         <Moment value={departure.arriveBy} label="be there" />
         <div>
           <div className="stat" style={{ fontSize: 22 }}>{Math.round(departure.totalMinutes)}</div>
-          <div className="stat-sub">min before it starts</div>
+          <div className="stat-sub">{t('day.min_before_it_starts')}</div>
         </div>
       </div>
       <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
@@ -318,57 +318,56 @@ function Settings({
 
   return (
     <>
-      <Card title="Home">
+      <Card title={t('day.home')}>
         <p className="small muted" style={{ marginTop: 0 }}>
-          Coordinates stay on this machine and are never sent anywhere. Without them no journey
-          can be timed, and the day will say so rather than assume the commute is free.
+          {t('day.coordinates_stay_on_this_machine')}
         </p>
         <div className="grid cols-4">
           <label className="field">
-            Name
+            {t('day.name')}
             <input value={label} onChange={(e) => setLabel(e.target.value)} />
           </label>
           <label className="field">
-            Latitude
+            {t('day.latitude')}
             <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="41.0082" />
           </label>
           <label className="field">
-            Longitude
+            {t('day.longitude')}
             <input value={lon} onChange={(e) => setLon(e.target.value)} placeholder="28.9784" />
           </label>
           <label className="field">
-            Usually by
+            {t('day.usually_by')}
             <select value={mode} onChange={(e) => setMode(e.target.value as Home['mode'])}>
-              <option value="walk">walking</option>
-              <option value="cycle">cycling</option>
-              <option value="transit">public transport</option>
-              <option value="drive">driving</option>
-              <option value="rideshare">taxi or lift</option>
+              <option value="walk">{t('day.walking')}</option>
+              <option value="cycle">{t('day.cycling')}</option>
+              <option value="transit">{t('day.public_transport')}</option>
+              <option value="drive">{t('day.driving')}</option>
+              <option value="rideshare">{t('day.taxi_or_lift')}</option>
             </select>
           </label>
         </div>
         <button className="btn primary sm" style={{ marginTop: 12 }} onClick={() => void saveHome()}>
-          Save home
+          {t('day.save_home')}
         </button>
       </Card>
 
-      <Card title="Places">
+      <Card title={t('day.places')}>
         <div className="grid cols-4">
           <label className="field">
-            Name
-            <input value={placeName} onChange={(e) => setPlaceName(e.target.value)} placeholder="Main campus" />
+            {t('day.name')}
+            <input value={placeName} onChange={(e) => setPlaceName(e.target.value)} placeholder={t('day.main_campus')} />
           </label>
           <label className="field">
-            Latitude
+            {t('day.latitude')}
             <input value={placeLat} onChange={(e) => setPlaceLat(e.target.value)} />
           </label>
           <label className="field">
-            Longitude
+            {t('day.longitude')}
             <input value={placeLon} onChange={(e) => setPlaceLon(e.target.value)} />
           </label>
           <div style={{ alignSelf: 'end' }}>
             <button className="btn sm" disabled={placeName.trim() === ''} onClick={() => void addPlace()}>
-              Add place
+              {t('day.add_place')}
             </button>
           </div>
         </div>
@@ -379,12 +378,12 @@ function Settings({
               <div key={l.id} className="list-row">
                 <div>{l.name}</div>
                 <div className="spacer" />
-                {l.latitude === null && <Pill tone="warn">no coordinates</Pill>}
+                {l.latitude === null && <Pill tone="warn">{t('day.no_coordinates')}</Pill>}
                 <button
                   className="btn ghost sm"
                   onClick={() => void api.deleteLocation(l.id).then(reload).catch(fail)}
                 >
-                  Remove
+                  {t('day.remove')}
                 </button>
               </div>
             ))}
@@ -392,10 +391,10 @@ function Settings({
         )}
       </Card>
 
-      <Card title="Timetable">
+      <Card title={t('day.timetable')}>
         <div className="grid cols-4">
           <label className="field">
-            Course
+            {t('day.course')}
             <select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>{c.title}</option>
@@ -403,7 +402,7 @@ function Settings({
             </select>
           </label>
           <label className="field">
-            Day
+            {t('day.day')}
             <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
               {WEEKDAYS.map((name, i) => (
                 <option key={name} value={i}>{name}</option>
@@ -411,31 +410,31 @@ function Settings({
             </select>
           </label>
           <label className="field">
-            From
+            {t('day.from')}
             <input type="time" value={from} onChange={(e) => setFrom(e.target.value)} />
           </label>
           <label className="field">
-            To
+            {t('day.to')}
             <input type="time" value={to} onChange={(e) => setTo(e.target.value)} />
           </label>
           <label className="field">
-            Kind
+            {t('day.kind')}
             <select value={meetingKind} onChange={(e) => setMeetingKind(e.target.value as typeof meetingKind)}>
-              <option value="lecture">lecture</option>
-              <option value="lab">practice / lab</option>
-              <option value="tutorial">tutorial</option>
+              <option value="lecture">{t('day.lecture')}</option>
+              <option value="lab">{t('day.practice_lab')}</option>
+              <option value="tutorial">{t('day.tutorial')}</option>
             </select>
           </label>
           <label className="field">
             <span>
-              <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} /> Online
+              <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} />{' '}{t('day.online')}
             </span>
-            <span className="small muted">no room, no journey</span>
+            <span className="small muted">{t('day.no_room_no_journey')}</span>
           </label>
           <label className="field">
-            Where
+            {t('day.where')}
             <select value={locationId} disabled={online} onChange={(e) => setLocationId(e.target.value)}>
-              <option value="">not set</option>
+              <option value="">{t('day.not_set')}</option>
               {locations.map((l) => (
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}
@@ -447,13 +446,13 @@ function Settings({
               disabled={courseId === '' || minuteOf(to) <= minuteOf(from)}
               onClick={() => void addMeeting()}
             >
-              Add class
+              {t('day.add_class')}
             </button>
           </div>
         </div>
 
         {meetings.length === 0 ? (
-          <Empty>No classes yet.</Empty>
+          <Empty>{t('day.no_classes_yet')}</Empty>
         ) : (
           <div className="list" style={{ marginTop: 12 }}>
             {meetings.map((m) => (
@@ -462,7 +461,7 @@ function Settings({
                   <div>
                     {courses.find((c) => c.id === m.courseId)?.title ?? 'Course'}
                     {courses.find((c) => c.id === m.courseId)?.attendanceRequired === false && (
-                      <span className="small muted"> · attendance not required</span>
+                      <span className="small muted">{' '}{t('day.attendance_not_required')}</span>
                     )}
                   </div>
                   <div className="small" style={{ color: 'var(--dim)' }}>
@@ -479,7 +478,7 @@ function Settings({
                   className="btn ghost sm"
                   onClick={() => void api.deleteMeeting(m.id).then(reload).catch(fail)}
                 >
-                  Remove
+                  {t('day.remove')}
                 </button>
               </div>
             ))}

@@ -7,6 +7,7 @@ import { Reader } from '../reader.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft, CardRow } from '../api.ts';
 import { Import } from './Import.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Everything the student has put into ATLAS, in one place, and the one place to add more.
@@ -71,11 +72,11 @@ export function Library({
   return (
     <div className="grid" style={{ gap: 14 }}>
       <div className="row wrap" style={{ gap: 6 }}>
-        <h2 style={{ margin: 0 }}>Library</h2>
+        <h2 style={{ margin: 0 }}>{t('library.library')}</h2>
         <div className="spacer" />
-        <button className={`btn small${tab === 'files' ? ' primary' : ''}`} onClick={() => setTab('files')}>Files &amp; adding</button>
-        <button className={`btn small${tab === 'smart' ? ' primary' : ''}`} title="A web address, a programme page, a course page — ATLAS works out what it is" onClick={() => setTab('smart')}>From a link or a programme</button>
-        <button className={`btn small${tab === 'reading' ? ' primary' : ''}`} title="What was read out of each file, page reading, and where sources disagree" onClick={() => setTab('reading')}>Reading &amp; disagreements</button>
+        <button className={`btn small${tab === 'files' ? ' primary' : ''}`} onClick={() => setTab('files')}>{t('library.files_amp_adding')}</button>
+        <button className={`btn small${tab === 'smart' ? ' primary' : ''}`} title={t('library.a_web_address_a_programme')} onClick={() => setTab('smart')}>{t('library.from_a_link_or_a')}</button>
+        <button className={`btn small${tab === 'reading' ? ' primary' : ''}`} title={t('library.what_was_read_out_of')} onClick={() => setTab('reading')}>{t('library.reading_amp_disagreements')}</button>
       </div>
       {tab === 'files' && <Files documents={documents} courses={courses} loading={loading} load={load} notify={notify} refresh={refresh} {...(open ? { open } : {})} />}
       {tab === 'smart' && <Intake notify={notify} refresh={() => void refresh().then(load)} />}
@@ -148,7 +149,7 @@ function Viewer({
         <strong className="library-name">{reading.filename}</strong>
         <span className="small muted">{roleLabel(reading.role)}</span>
         <div className="spacer" />
-        <button className="btn small" title="Close (Esc)" onClick={onClose}>✕ Close</button>
+        <button className="btn small" title={t('library.close_esc')} onClick={onClose}>{t('library.close')}</button>
       </div>
       <div className="library-viewer-body">
         <Reader
@@ -365,26 +366,26 @@ function Files({
   return (
     <>
       {viewing && <Viewer documents={documents} open={viewing} onClose={() => setViewing(null)} notify={notify} />}
-      <Card title="Add files">
+      <Card title={t('library.add_files')}>
         <div className="row wrap" style={{ gap: 10, marginBottom: 10 }}>
           <label className="small">
             Course{' '}
             <select className="input" style={{ width: 'auto' }} value={courseFor} onChange={(e) => setCourseFor(e.target.value)}>
-              <option value="auto">Let ATLAS work it out</option>
+              <option value="auto">{t('library.let_atlas_work_it_out')}</option>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>{courseName(c)}</option>
               ))}
-              <option value="none">No course</option>
+              <option value="none">{t('library.no_course')}</option>
             </select>
           </label>
           <label className="small">
             What it is{' '}
             <select className="input" style={{ width: 'auto' }} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
-              <option value="auto">Let ATLAS work it out</option>
+              <option value="auto">{t('library.let_atlas_work_it_out')}</option>
               {ROLES.map((r) => (
                 <option key={r.value} value={r.value}>{r.label}</option>
               ))}
-              <option value="photos">Photos of class notes / the board</option>
+              <option value="photos">{t('library.photos_of_class_notes_the')}</option>
             </select>
           </label>
         </div>
@@ -420,8 +421,8 @@ function Files({
           />
           {busy ? <span>{busy}</span> : (
             <>
-              <strong>Drop files here, or click to choose</strong>
-              <span className="small muted">A file already in the library is not added twice — you are told where it is.</span>
+              <strong>{t('library.drop_files_here_or_click')}</strong>
+              <span className="small muted">{t('library.a_file_already_in_the')}</span>
             </>
           )}
         </div>
@@ -441,20 +442,20 @@ function Files({
 
       <Card title={`Your files (${documents.length})`}>
         <div className="row wrap" style={{ gap: 8, marginBottom: 10 }}>
-          <input className="input" style={{ width: 220 }} placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="input" style={{ width: 220 }} placeholder={t('library.search_by_name')} value={query} onChange={(e) => setQuery(e.target.value)} />
           <select className="input" style={{ width: 'auto' }} value={showCourse} onChange={(e) => setShowCourse(e.target.value)}>
-            <option value="all">Every course</option>
+            <option value="all">{t('library.every_course')}</option>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>{courseName(c)}</option>
             ))}
-            <option value="none">No course</option>
+            <option value="none">{t('library.no_course')}</option>
           </select>
           <select className="input" style={{ width: 'auto' }} value={showRole} onChange={(e) => setShowRole(e.target.value)}>
-            <option value="all">Every kind</option>
+            <option value="all">{t('library.every_kind')}</option>
             {ROLES.map((r) => (
               <option key={r.value} value={r.value}>{r.label}</option>
             ))}
-            <option value="none">Not said</option>
+            <option value="none">{t('library.not_said')}</option>
           </select>
           <label className="small row" style={{ gap: 4 }}>
             <input type="checkbox" checked={problemsOnly} onChange={(e) => setProblemsOnly(e.target.checked)} />
@@ -481,7 +482,7 @@ function Files({
           })}
         </div>
 
-        {loading ? <Empty>Loading…</Empty> : groups.length === 0 ? <Empty>{documents.length === 0 ? 'Nothing added yet.' : 'Nothing matches.'}</Empty> : (
+        {loading ? <Empty>{t('library.loading')}</Empty> : groups.length === 0 ? <Empty>{documents.length === 0 ? 'Nothing added yet.' : 'Nothing matches.'}</Empty> : (
           groups.map((g) => {
             const key = g.id ?? 'none';
             const isFolded = folded.has(key);
@@ -505,7 +506,7 @@ function Files({
                       return (
                         <div key={d.id} className="list-row library-row">
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <button className="library-name library-open" title="Open it" onClick={() => setViewing(d)}>{d.filename}</button>
+                            <button className="library-name library-open" title={t('library.open_it')} onClick={() => setViewing(d)}>{d.filename}</button>
                             <div className="small muted">
                               {d.pageCount !== null ? `${d.pageCount} pages · ` : ''}{kb(d.byteSize)} · added {new Date(d.createdAt).toLocaleDateString()}
                               {d.fromPhotos ? ' · came in with the class photos' : ''}
@@ -520,11 +521,11 @@ function Files({
                           <select
                             className="input"
                             style={{ width: 'auto' }}
-                            title="What this is to its course"
+                            title={t('library.what_this_is_to_its')}
                             value={d.role ?? ''}
                             onChange={(e) => void act(() => api.setDocumentRole(d.id, (e.target.value || null) as DocumentRole | null))}
                           >
-                            <option value="">Not said</option>
+                            <option value="">{t('library.not_said')}</option>
                             {ROLES.map((r) => (
                               <option key={r.value} value={r.value}>{r.label}</option>
                             ))}
@@ -532,22 +533,22 @@ function Files({
                           <select
                             className="input"
                             style={{ width: 'auto', maxWidth: 170 }}
-                            title="Move it to another course"
+                            title={t('library.move_it_to_another_course')}
                             value={d.courseId ?? ''}
                             onChange={(e) => void act(() => api.moveDocument(d.id, e.target.value || null), `${d.filename} moved.`)}
                           >
                             {courses.map((c) => (
                               <option key={c.id} value={c.id}>{courseName(c)}</option>
                             ))}
-                            <option value="">No course</option>
+                            <option value="">{t('library.no_course')}</option>
                           </select>
-                          {d.state === 'failed' && <Pill tone="danger">failed</Pill>}
+                          {d.state === 'failed' && <Pill tone="danger">{t('library.failed')}</Pill>}
                           {d.state !== 'failed' && (
-                            <button className="btn sm" onClick={() => setViewing(d)}>Open</button>
+                            <button className="btn sm" onClick={() => setViewing(d)}>{t('library.open')}</button>
                           )}
                           <button
                             className={`btn sm ${removing === d.id ? 'danger' : 'ghost'}`}
-                            title="Removes the file from ATLAS everywhere: Study, the reader and the topics stop using it."
+                            title={t('library.removes_the_file_from_atlas')}
                             onClick={() => {
                               if (removing !== d.id) {
                                 setRemoving(d.id);

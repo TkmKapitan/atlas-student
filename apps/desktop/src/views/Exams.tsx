@@ -4,6 +4,7 @@ import { Card, Bar, Pill, Empty, pct, toneForRisk } from '../ui.tsx';
 import { ExamRoom } from './ExamRoom.tsx';
 import { PastQuestions } from './PastQuestions.tsx';
 import { GradesCard } from './Grades.tsx';
+import { t } from '../i18n.ts';
 
 /** An instant as the value a datetime-local input shows: the student's own clock, to the minute. */
 function localInput(iso: string): string {
@@ -131,10 +132,9 @@ export function Exams({
       <>
         <div className="page-head">
           <div>
-            <h1>Exam</h1>
+            <h1>{t('exams.exam')}</h1>
             <div className="page-sub">
-              Nothing on this screen helps you. That is the point — the room you are rehearsing
-              for does not either.
+              {t('exams.nothing_on_this_screen_helps')}
             </div>
           </div>
         </div>
@@ -154,8 +154,8 @@ export function Exams({
     <>
       <div className="page-head">
         <div>
-          <h1>Exams</h1>
-          <div className="page-sub">Dates are optional. Add them when you know them and everything recalculates.</div>
+          <h1>{t('exams.exams')}</h1>
+          <div className="page-sub">{t('exams.dates_are_optional_add_them')}</div>
         </div>
       </div>
 
@@ -163,8 +163,8 @@ export function Exams({
         <div className="grid">
           <GradesCard notify={notify} stamp={assessments.map((a) => `${a.id}:${a.weightPct ?? ''}`).join('|')} />
 
-          <Card title="Assessments">
-            {assessments.length === 0 ? <Empty>Nothing recorded yet.</Empty> : (
+          <Card title={t('exams.assessments')}>
+            {assessments.length === 0 ? <Empty>{t('exams.nothing_recorded_yet')}</Empty> : (
               <div className="list">
                 {assessments.map((a) => (
                   <div key={a.id} className="list-row" style={{
@@ -177,12 +177,12 @@ export function Exams({
                     </button>
                     <div className="spacer" />
                     {a.scheduledAt && !a.isDateConfirmed && (
-                      <button className="btn sm" disabled={busy} title="Read from a document or photo — confirm it is right"
+                      <button className="btn sm" disabled={busy} title={t('exams.read_from_a_document_or')}
                               onClick={() => void setDateFor(a.id, localInput(a.scheduledAt!))}>
-                        Confirm date
+                        {t('exams.confirm_date')}
                       </button>
                     )}
-                    <button className="btn sm ghost" disabled={busy} title="Remove this assessment"
+                    <button className="btn sm ghost" disabled={busy} title={t('exams.remove_this_assessment')}
                             onClick={() => void removeAssessment(a.id, a.title)}>
                       {removing === a.id ? 'Sure?' : '×'}
                     </button>
@@ -196,70 +196,68 @@ export function Exams({
             )}
           </Card>
 
-          <Card title="Add an assessment">
+          <Card title={t('exams.add_an_assessment')}>
             <div className="grid cols-2">
               <label className="field">
-                Course
+                {t('exams.course')}
                 <select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
                   {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                 </select>
               </label>
               <label className="field">
-                Type
+                {t('exams.type')}
                 <select value={kind} onChange={(e) => setKind(e.target.value)}>
                   {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
                 </select>
               </label>
               <label className="field">
-                Title
-                <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Midterm" />
+                {t('exams.title')}
+                <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={t('exams.midterm')} />
               </label>
               <label className="field">
-                Weight %
+                {t('exams.weight')}
                 <input type="number" min={0} max={100} value={weight}
                        onChange={(e) => setWeight(e.target.value === '' ? '' : Number(e.target.value))} />
               </label>
               <label className="field">
-                Date <span style={{ color: 'var(--dim)' }}>(leave blank if unknown)</span>
+                Date <span style={{ color: 'var(--dim)' }}>{t('exams.leave_blank_if_unknown')}</span>
                 <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
               </label>
             </div>
             <div className="row" style={{ marginTop: 12 }}>
               <div className="spacer" />
-              <button className="btn primary" onClick={() => void add()} disabled={busy}>Add</button>
+              <button className="btn primary" onClick={() => void add()} disabled={busy}>{t('exams.add')}</button>
             </div>
           </Card>
         </div>
 
         <div className="grid">
-          <Card title="Sit a paper">
+          <Card title={t('exams.sit_a_paper')}>
             <p className="small muted" style={{ marginTop: 0 }}>
-              A simulation is built from the exam's own topic weighting and ignores what you are
-              good at, because a paper aimed at your weak spots predicts a mark you will not get.
-              Practice is the mode that aims at weakness.
+              {t('exams.a_simulation_is_built_from')}
             </p>
             <div className="grid cols-2">
               <label className="field">
-                Course
+                {t('exams.course')}
                 <select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
                   {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                 </select>
               </label>
               <label className="field">
-                Mode
+                {t('exams.mode')}
                 <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                  <option value="practice">practice — untimed, aimed at what is weak</option>
-                  <option value="simulation">simulation — timed, mirrors the real paper</option>
-                  <option value="hardcore">hardcore — timed, harder, no going back</option>
+                  <option value="practice">{t('exams.practice_untimed_aimed_at_what')}</option>
+                  <option value="simulation">{t('exams.simulation_timed_mirrors_the_real')}</option>
+                  <option value="hardcore">{t('exams.hardcore_timed_harder_no_going')}</option>
                 </select>
               </label>
               <label className="field">
-                Questions
+                {t('exams.questions')}
                 <input type="number" min={1} max={60} value={questionCount}
                        onChange={(e) => setQuestionCount(Number(e.target.value))} />
               </label>
               <label className="field">
-                Minutes
+                {t('exams.minutes')}
                 <input type="number" min={5} max={300} value={durationMin}
                        onChange={(e) => setDurationMin(Number(e.target.value))} />
               </label>
@@ -269,14 +267,14 @@ export function Exams({
                 {selected ? 'Scoped to the selected assessment.' : 'Covers the whole course.'}
               </span>
               <div className="spacer" />
-              <button className="btn primary" disabled={busy} onClick={() => void sit()}>Start</button>
+              <button className="btn primary" disabled={busy} onClick={() => void sit()}>{t('exams.start')}</button>
             </div>
           </Card>
 
           <PastQuestions courses={courses} notify={notify} />
 
-          <Card title="Papers sat">
-            {papers.length === 0 ? <Empty>None yet.</Empty> : (
+          <Card title={t('exams.papers_sat')}>
+            {papers.length === 0 ? <Empty>{t('exams.none_yet')}</Empty> : (
               <div className="list">
                 {papers.slice(0, 8).map((paper) => (
                   <div key={paper.id} className="list-row">
@@ -300,8 +298,8 @@ export function Exams({
             )}
           </Card>
 
-          <Card title="Readiness">
-          {!readiness ? <Empty>Select an assessment.</Empty> : (
+          <Card title={t('exams.readiness')}>
+          {!readiness ? <Empty>{t('exams.select_an_assessment')}</Empty> : (
             <>
               <div className="row" style={{ marginBottom: 4 }}>
                 <div>
@@ -331,7 +329,7 @@ export function Exams({
               </div>
 
               <div className="dim-row" style={{ marginTop: 14 }}>
-                <span className="muted small">Syllabus covered</span>
+                <span className="muted small">{t('exams.syllabus_covered')}</span>
                 <Bar value={readiness.coverage} tone={readiness.coverage >= 0.8 ? 'ok' : 'danger'} />
                 <span className="mono small" style={{ textAlign: 'right' }}>{pct(readiness.coverage)}</span>
               </div>
@@ -340,7 +338,7 @@ export function Exams({
 
               {readiness.weakest.length > 0 && (
                 <>
-                  <h3 style={{ marginTop: 18 }}>Weakest topics</h3>
+                  <h3 style={{ marginTop: 18 }}>{t('exams.weakest_topics')}</h3>
                   <div className="list">
                     {readiness.weakest.map((w) => (
                       <div key={w.nodeId} className="list-row">

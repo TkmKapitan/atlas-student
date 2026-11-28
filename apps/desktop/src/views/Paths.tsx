@@ -75,14 +75,14 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
     );
   }
 
-  if (!view) return <Empty>Loading…</Empty>;
+  if (!view) return <Empty>{t('paths.loading')}</Empty>;
 
   return (
     <div className="paths">
       <div className="page-head">
         <div>
-          <h1>Paths</h1>
-          <div className="page-sub">A ten-minute lesson for every topic your class has reached. It asks before it tells.</div>
+          <h1>{t('paths.paths')}</h1>
+          <div className="page-sub">{t('paths.a_ten_minute_lesson_for')}</div>
         </div>
         <div className="bites-today"><strong>{view.finished}</strong>/{view.ready} finished</div>
       </div>
@@ -92,11 +92,11 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
         <button className="paths-next" onClick={() => void open(view.next!.nodeId)}>
           <span className="paths-next-k">Next up · {view.next.course}</span>
           <span className="paths-next-t"><MathText text={view.next.title} /></span>
-          <span className="paths-next-go">Start →</span>
+          <span className="paths-next-go">{t('paths.start')}</span>
         </button>
       )}
 
-      {view.courses.length === 0 && <Empty>No topic has been reached yet. Lessons appear as your classes move through the weeks.</Empty>}
+      {view.courses.length === 0 && <Empty>{t('paths.no_topic_has_been_reached')}</Empty>}
 
       <div className="paths-courses">
         {view.courses.map((c) => (

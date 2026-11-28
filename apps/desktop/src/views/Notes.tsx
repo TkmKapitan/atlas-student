@@ -15,6 +15,7 @@ import { Reader } from '../reader.tsx';
 import { RichEditor } from '../rich-editor.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft } from '../api.ts';
+import { t } from '../i18n.ts';
 
 /**
  * Notes: a notebook, the book being read, and the map of what connects to what.
@@ -206,21 +207,21 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
     <>
       <div className="page-head">
         <div>
-          <h1>Notes</h1>
+          <h1>{t('notes.notes')}</h1>
           <div className="page-sub">
             {graph?.rationale.summary ??
               'Write about what you read. A link in double brackets makes a connection, whether or not the other note exists yet.'}
           </div>
         </div>
         <div className="spacer" />
-        <button className="btn primary" onClick={() => void create()}>New note</button>
+        <button className="btn primary" onClick={() => void create()}>{t('notes.new_note')}</button>
       </div>
 
       <div className={`notes-layout${centre === 'graph' ? ' graphing' : ''}`}>
         <div className="notes-list">
           <input
             className="input"
-            placeholder="Search notes"
+            placeholder={t('notes.search_notes')}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -242,7 +243,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
               ))}
               {tag && (
                 <button className="btn small ghost" onClick={() => chooseTag(null)}>
-                  clear
+                  {t('notes.clear')}
                 </button>
               )}
             </div>
@@ -252,8 +253,8 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
             <div className="row small note-deleted">
               <span>Deleted “{deleted.title}”.</span>
               <div className="spacer" />
-              <button className="btn small" onClick={() => void undoRemove()}>Undo</button>
-              <button className="btn small ghost" onClick={() => setDeleted(null)}>Dismiss</button>
+              <button className="btn small" onClick={() => void undoRemove()}>{t('notes.undo')}</button>
+              <button className="btn small ghost" onClick={() => setDeleted(null)}>{t('notes.dismiss')}</button>
             </div>
           )}
 
@@ -269,7 +270,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
                 >
                   <div className="row">
                     <strong>{note.title}</strong>
-                    {note.pinned && <Pill>pinned</Pill>}
+                    {note.pinned && <Pill>{t('notes.pinned')}</Pill>}
                   </div>
                   <div className="small" style={{ color: 'var(--dim)' }}>
                     {note.match ?? note.stub ?? 'Empty'}
@@ -280,9 +281,9 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
           )}
 
           {graph && graph.wanted.length > 0 && (
-            <Card title="Linked but not written">
+            <Card title={t('notes.linked_but_not_written')}>
               <p className="small muted" style={{ marginTop: 0 }}>
-                A reading list you made for yourself.
+                {t('notes.a_reading_list_you_made')}
               </p>
               <div className="row wrap" style={{ gap: 6 }}>
                 {graph.wanted.slice(0, 12).map((w) => (
@@ -301,13 +302,13 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
               className={`btn small${centre === 'read' ? ' primary' : ''}`}
               onClick={() => setCentre('read')}
             >
-              Read
+              {t('notes.read')}
             </button>
             <button
               className={`btn small${centre === 'graph' ? ' primary' : ''}`}
               onClick={() => setCentre('graph')}
             >
-              Graph
+              {t('notes.graph')}
             </button>
           </div>
 
@@ -346,7 +347,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
               onOpenSlug={(slug) => void openSlug(slug)}
             />
           ) : (
-            <Empty>No graph yet.</Empty>
+            <Empty>{t('notes.no_graph_yet')}</Empty>
           )}
         </div>
 
@@ -454,7 +455,7 @@ function Editor({
   if (!detail) {
     return (
       <div className="note-editor">
-        <Empty>Pick a note, or start one.</Empty>
+        <Empty>{t('notes.pick_a_note_or_start')}</Empty>
       </div>
     );
   }
@@ -472,7 +473,7 @@ function Editor({
         <span className="muted">{wordCount(detail.body)} words</span>
         <button
           className={`btn small ${confirming ? 'danger' : 'ghost'}`}
-          title="Delete this note"
+          title={t('notes.delete_this_note')}
           onClick={() => {
             if (!confirming) {
               setConfirming(true);
@@ -498,7 +499,7 @@ function Editor({
         linkTitles={everyNote.map((note) => note.title)}
         onOpenLink={(target) => onOpenSlug(noteSlug(target))}
         onOpenTag={onOpenTag}
-        placeholder="Write here. [[ links to another note, #tags file it, ☑ makes a checklist."
+        placeholder={t('notes.write_here_links_to_another')}
         onMakeCard={(markdown) => setCardDraft({ back: markdown, origin: 'note', courseId: detail.courseId, nodeId: detail.nodeId })}
       />
       {cardDraft && (
@@ -510,7 +511,7 @@ function Editor({
       </div>
 
       {headings.length > 1 && (
-        <Card title="Outline">
+        <Card title={t('notes.outline')}>
           <div className="list">
             {headings.map((entry) => (
               <button
@@ -531,7 +532,7 @@ function Editor({
       )}
 
       {detail.outbound.length > 0 && (
-        <Card title="Links out">
+        <Card title={t('notes.links_out')}>
           <div className="row wrap" style={{ gap: 6 }}>
             {detail.outbound.map((link) => (
               <button
@@ -548,7 +549,7 @@ function Editor({
       )}
 
       {detail.backlinks.length > 0 && (
-        <Card title="Links here">
+        <Card title={t('notes.links_here')}>
           <div className="list">
             {detail.backlinks.map((back) => (
               <button key={back.id} className="backlink" onClick={() => onOpen(back.id)}>
@@ -561,10 +562,9 @@ function Editor({
       )}
 
       {detail.unlinked.length > 0 && (
-        <Card title="Mentioned, not linked">
+        <Card title={t('notes.mentioned_not_linked')}>
           <p className="small muted" style={{ marginTop: 0 }}>
-            These notes talk about this one without pointing at it. Nothing is linked unless you
-            say so.
+            {t('notes.these_notes_talk_about_this')}
           </p>
           <div className="list">
             {detail.unlinked.map((mention) => (
@@ -588,7 +588,7 @@ function Editor({
                     })()
                   }
                 >
-                  Link it
+                  {t('notes.link_it')}
                 </button>
               </div>
             ))}
@@ -597,14 +597,14 @@ function Editor({
       )}
 
       {detail.anchors.length > 0 && (
-        <Card title="From the book">
+        <Card title={t('notes.from_the_book')}>
           <div className="list">
             {detail.anchors.map((anchor) => (
               <div key={anchor.id} className="list-row" style={{ alignItems: 'flex-start' }}>
                 <span className="mono small">p. {anchor.pageNo}</span>
                 <div style={{ marginLeft: 10, minWidth: 0 }}>
                   {anchor.kind === 'clip' && anchor.mediaAssetId ? (
-                    <img className="clip-thumb" src={api.clipUrl(anchor.mediaAssetId)} alt="clip" />
+                    <img className="clip-thumb" src={api.clipUrl(anchor.mediaAssetId)} alt={t('notes.clip')} />
                   ) : (
                     <span className="small">{anchor.quote ?? 'the page'}</span>
                   )}

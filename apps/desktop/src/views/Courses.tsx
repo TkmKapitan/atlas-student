@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, type CatalogueHitView, type Course, type IntakeResultView, type NotesModeView, type NotesTopicProposal, type Topic } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { Captures } from './Captures.tsx';
+import { t as say } from '../i18n.ts';
 
 /**
  * Adding a course, the way the rest of ATLAS takes things in: say what it is and let it be read.
@@ -137,25 +138,25 @@ function AddCourse({
   };
 
   return (
-    <Card title="Add a course">
+    <Card title={say('courses.add_a_course')}>
       <div className="row wrap">
         <input
           className="input"
           style={{ flex: 1, minWidth: 220 }}
           value={query}
-          placeholder="MATH 101, calculus, or a catalogue link"
+          placeholder={say('courses.math_101_calculus_or_a')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void find();
           }}
         />
         <button className="btn primary" disabled={busy !== null || query.trim().length < 2} onClick={() => void find()}>
-          Find
+          {say('courses.find')}
         </button>
         <button
           className="btn"
           disabled={busy !== null}
-          title="Read the university's catalogue again now — a new academic year, a changed weekly plan"
+          title={say('courses.read_the_university_s_catalogue')}
           onClick={() => {
             setBusy('refresh');
             void api
@@ -196,15 +197,15 @@ function AddCourse({
           accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg"
           onChange={(e) => void sendFile(e.target.files)}
         />
-        <strong>…or drop its syllabus</strong>
-        <span className="small muted">PDF · Word · photo — ATLAS reads which course it is</span>
+        <strong>{say('courses.or_drop_its_syllabus')}</strong>
+        <span className="small muted">{say('courses.pdf_word_photo_atlas_reads')}</span>
       </div>
 
       {busy && <div className="banner" style={{ marginTop: 10 }}>{busy}</div>}
 
       {hits !== null && (
         hits.length === 0 ? (
-          <Empty>Nothing in the catalogue matches that. Try the code, or fewer words.</Empty>
+          <Empty>{say('courses.nothing_in_the_catalogue_matches')}</Empty>
         ) : (
           <div className="list" style={{ marginTop: 10 }}>
             {hits.map((hit) => (
@@ -214,10 +215,10 @@ function AddCourse({
                   <strong>{hit.name}</strong>
                   <div className="spacer" />
                   {hit.alreadyAdded ? (
-                    <Pill tone="ok">added</Pill>
+                    <Pill tone="ok">{say('courses.added')}</Pill>
                   ) : (
                     <button className="btn sm primary" disabled={busy !== null} onClick={() => void add(hit)}>
-                      Add
+                      {say('courses.add')}
                     </button>
                   )}
                 </div>
@@ -248,7 +249,7 @@ function AddCourse({
                   );
                 }}
               >
-                Add it and file this
+                {say('courses.add_it_and_file_this')}
               </button>
             </div>
           ))}
@@ -265,13 +266,13 @@ function AddCourse({
                   void followUp('Reading a course out of it…', () => api.courseFromDocument(documentId));
                 }}
               >
-                Make a course out of this document
+                {say('courses.make_a_course_out_of')}
               </button>
             )}
 
           {outcome.state === 'needs_ocr' && (
             <p className="small">
-              It is a scan or a photo — open <strong>Add anything</strong> to read it first, and it
+              It is a scan or a photo — open <strong>{say('courses.add_anything')}</strong> to read it first, and it
               will offer the course once there is text to go on.
             </p>
           )}
@@ -404,15 +405,15 @@ export function Courses({
     <>
       <div className="page-head">
         <div>
-          <h1>Courses</h1>
-          <div className="page-sub">Topics are what ATLAS measures. Prerequisites are what let it repair.</div>
+          <h1>{say('courses.courses')}</h1>
+          <div className="page-sub">{say('courses.topics_are_what_atlas_measures')}</div>
         </div>
       </div>
 
       <div className="grid cols-2">
         <div className="grid">
-          <Card title="Your courses">
-            {courses.length === 0 ? <Empty>No courses yet.</Empty> : (
+          <Card title={say('courses.your_courses')}>
+            {courses.length === 0 ? <Empty>{say('courses.no_courses_yet')}</Empty> : (
               <div className="list">
                 {courses.map((c) => (
                   <div key={c.id} className="list-row" style={{
@@ -423,7 +424,7 @@ export function Courses({
                       <strong>{c.code ? `${c.code} · ` : ''}{c.title}</strong>
                     </button>
                     <div className="spacer" />
-                    <label className="small muted" title="Exempt from attendance: shown on the calendar, gives way on a clash">
+                    <label className="small muted" title={say('courses.exempt_from_attendance_shown_on')}>
                       <input
                         type="checkbox"
                         checked={!c.attendanceRequired}
@@ -440,12 +441,12 @@ export function Courses({
                       <option value="auto">
                         notes: auto{modes[c.id] ? ` (${modes[c.id]!.mode === 'notes' ? 'yours' : 'catalogue'})` : ''}
                       </option>
-                      <option value="notes">I take notes</option>
-                      <option value="catalogue">no notes — follow the catalogue</option>
+                      <option value="notes">{say('courses.i_take_notes')}</option>
+                      <option value="catalogue">{say('courses.no_notes_follow_the_catalogue')}</option>
                     </select>
                     <span className="small muted mono">{c.ects ?? '—'} ECTS</span>
                     <button className="btn sm ghost" disabled={busy}
-                            onClick={() => void removeCourse(c.id, c.title)}>Remove</button>
+                            onClick={() => void removeCourse(c.id, c.title)}>{say('courses.remove')}</button>
                   </div>
                 ))}
               </div>
@@ -461,22 +462,22 @@ export function Courses({
           >
             <details style={{ marginTop: 14 }}>
               <summary className="small muted" style={{ cursor: 'pointer' }}>
-                Not in the catalogue? Add it by hand
+                {say('courses.not_in_the_catalogue_add')}
               </summary>
               <div className="grid cols-2" style={{ marginTop: 10 }}>
                 <label className="field">
-                  Title
-                  <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Physics I" />
+                  {say('courses.title')}
+                  <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={say('courses.physics_i')} />
                 </label>
                 <label className="field">
-                  Code
-                  <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} placeholder="PHYS101" />
+                  {say('courses.code')}
+                  <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} placeholder={say('courses.phys101')} />
                 </label>
               </div>
               <div className="row" style={{ marginTop: 12 }}>
-                <span className="small muted">A title and a code, and nothing else — the weeks are yours to add below.</span>
+                <span className="small muted">{say('courses.a_title_and_a_code')}</span>
                 <div className="spacer" />
-                <button className="btn" onClick={() => void addCourse()} disabled={busy}>Add by hand</button>
+                <button className="btn" onClick={() => void addCourse()} disabled={busy}>{say('courses.add_by_hand')}</button>
               </div>
             </details>
           </AddCourse>
@@ -484,9 +485,9 @@ export function Courses({
 
         <div className="grid">
           <Card title={current ? `Topics — ${current.title}` : 'Topics'}>
-            {!current ? <Empty>Select a course.</Empty> : (
+            {!current ? <Empty>{say('courses.select_a_course')}</Empty> : (
               <>
-                {topics.length === 0 ? <Empty>No topics yet. ATLAS cannot measure what is not listed.</Empty> : (
+                {topics.length === 0 ? <Empty>{say('courses.no_topics_yet_atlas_cannot')}</Empty> : (
                   <div className="list" style={{ marginBottom: 14 }}>
                     {topics.map((t) => (
                       <div key={t.id} className="list-row">
@@ -498,14 +499,14 @@ export function Courses({
                         {t.nodeId && (
                           <>
                             <button className="btn sm ghost" onClick={() => onStudy(t.nodeId!, null, t.title)}>
-                              Study
+                              {say('courses.study')}
                             </button>
                             <button
                               className="btn sm ghost"
-                              title="I studied it already — go straight to the check"
+                              title={say('courses.i_studied_it_already_go')}
                               onClick={() => onStudy(t.nodeId!, null, t.title, 'test')}
                             >
-                              Test me
+                              {say('courses.test_me')}
                             </button>
                           </>
                         )}
@@ -518,17 +519,17 @@ export function Courses({
 
                 <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
                   <label className="field" style={{ width: 76 }}>
-                    Week
+                    {say('courses.week')}
                     <input type="number" min={1} max={30} value={newWeek}
                            onChange={(e) => setNewWeek(e.target.value === '' ? '' : Number(e.target.value))} />
                   </label>
                   <label className="field" style={{ flex: 1 }}>
-                    New topic
+                    {say('courses.new_topic')}
                     <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)}
                            maxLength={200}
                            onKeyDown={(e) => { if (e.key === 'Enter') void addTopic(); }} />
                   </label>
-                  <button className="btn" onClick={() => void addTopic()} disabled={busy || !newTopic.trim()}>Add</button>
+                  <button className="btn" onClick={() => void addTopic()} disabled={busy || !newTopic.trim()}>{say('courses.add')}</button>
                 </div>
               </>
             )}
@@ -536,25 +537,24 @@ export function Courses({
 
           {current && <Captures courses={courses} courseId={current.id} notify={notify} />}
 
-          <Card title="Prerequisites">
+          <Card title={say('courses.prerequisites')}>
             <p className="small muted" style={{ marginTop: 0 }}>
-              When a topic fails because of a weaker one underneath it, ATLAS stops the topic and
-              repairs the foundation. It can only do that if it knows what depends on what.
+              {say('courses.when_a_topic_fails_because')}
             </p>
             <div className="grid cols-2">
               <label className="field">
-                This topic…
+                {say('courses.this_topic')}
                 <select value={prereqOf} onChange={(e) => setPrereqOf(e.target.value)}>
-                  <option value="">select</option>
+                  <option value="">{say('courses.select')}</option>
                   {topics.filter((t) => t.nodeId).map((t) => (
                     <option key={t.id} value={t.nodeId!}>{t.title}</option>
                   ))}
                 </select>
               </label>
               <label className="field">
-                …requires
+                {say('courses.requires')}
                 <select value={prereqIs} onChange={(e) => setPrereqIs(e.target.value)}>
-                  <option value="">select</option>
+                  <option value="">{say('courses.select')}</option>
                   {topics.filter((t) => t.nodeId && t.nodeId !== prereqOf).map((t) => (
                     <option key={t.id} value={t.nodeId!}>{t.title}</option>
                   ))}
@@ -564,7 +564,7 @@ export function Courses({
             <div className="row" style={{ marginTop: 12 }}>
               <div className="spacer" />
               <button className="btn" onClick={() => void linkPrerequisite()}
-                      disabled={busy || !prereqOf || !prereqIs}>Link</button>
+                      disabled={busy || !prereqOf || !prereqIs}>{say('courses.link')}</button>
             </div>
           </Card>
         </div>
@@ -628,7 +628,7 @@ function FromNotes({
           {busy ? 'Reading your notes…' : 'Name the weeks from my notes'}
         </button>
       ) : rows.length === 0 ? (
-        <p className="small muted">Nothing to propose.</p>
+        <p className="small muted">{say('courses.nothing_to_propose')}</p>
       ) : (
         <div className="list">
           {rows.map((row, i) => (
@@ -646,9 +646,9 @@ function FromNotes({
           ))}
           <div className="row" style={{ gap: 8, marginTop: 8 }}>
             <button className="btn sm primary" disabled={busy || !rows.some((x) => x.keep && x.title.trim().length >= 3)} onClick={() => void adopt()}>
-              Add these
+              {say('courses.add_these')}
             </button>
-            <button className="btn sm ghost" onClick={() => setRows(null)}>Cancel</button>
+            <button className="btn sm ghost" onClick={() => setRows(null)}>{say('courses.cancel')}</button>
           </div>
         </div>
       )}

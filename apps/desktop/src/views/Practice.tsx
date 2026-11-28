@@ -5,6 +5,7 @@ import { MathText } from '../math.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import { ExamRoom } from './ExamRoom.tsx';
 import { RecallCard } from './Recall.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * Mixed sets and the mistakes notebook.
@@ -100,9 +101,9 @@ export function Practice({
       <>
         <div className="page-head">
           <div>
-            <h1>Mixed practice</h1>
+            <h1>{t('practice.mixed_practice')}</h1>
             <div className="page-sub">
-              No topic is shown. For each question, decide first which method it wants — then work it on paper and write the answer.
+              {t('practice.no_topic_is_shown_for')}
             </div>
           </div>
         </div>
@@ -125,16 +126,16 @@ export function Practice({
     <>
       <div className="page-head">
         <div>
-          <h1>Practice</h1>
-          <div className="page-sub">Mixed sets across the weeks you have studied, and every mistake until it is put right.</div>
+          <h1>{t('practice.practice')}</h1>
+          <div className="page-sub">{t('practice.mixed_sets_across_the_weeks')}</div>
         </div>
       </div>
 
       <Card
-        title="Mixed set"
+        title={t('practice.mixed_set')}
         action={
           <label className="small muted row" style={{ gap: 6 }}>
-            questions
+            {t('practice.questions')}
             <select className="input sm" value={count} onChange={(e) => setCount(Number(e.target.value))}>
               {[3, 5, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
@@ -142,15 +143,13 @@ export function Practice({
         }
       >
         <p className="small muted" style={{ marginTop: 0 }}>
-          A few questions from different weeks, shuffled, topic hidden until you hand it in. Your open mistakes come first,
-          then questions you have never tried. Untimed; marked like any paper.
+          {t('practice.a_few_questions_from_different')}
         </p>
         {!data ? (
-          <Empty>Loading…</Empty>
+          <Empty>{t('practice.loading')}</Empty>
         ) : data.courses.length === 0 ? (
           <Empty>
-            Nothing to mix yet. A mixed set needs questions from at least two topics you have studied — pass a check or two in
-            Study, or add past questions under Exams.
+            {t('practice.nothing_to_mix_yet_a')}
           </Empty>
         ) : (
           <div className="list">
@@ -208,7 +207,7 @@ export function Practice({
           </div>
         )}
         {!data ? (
-          <Empty>Loading…</Empty>
+          <Empty>{t('practice.loading')}</Empty>
         ) : mistakes.length === 0 ? (
           <Empty>{data.fixed > 0 ? 'Every mistake so far has been put right.' : 'No mistakes recorded yet. They appear here after a check, a paper or a mixed set is marked.'}</Empty>
         ) : (
@@ -230,23 +229,23 @@ export function Practice({
                     <div className="mistake-body">
                       <div className="small muted">{m.topic}{m.past ? ` · asked before: ${m.past}` : ''}</div>
 
-                      <h4>You wrote</h4>
-                      {m.response === null ? <p className="muted">Left blank.</p> : <p className="pre"><MathText text={m.response} /></p>}
+                      <h4>{t('practice.you_wrote')}</h4>
+                      {m.response === null ? <p className="muted">{t('practice.left_blank')}</p> : <p className="pre"><MathText text={m.response} /></p>}
 
                       {m.note && m.response !== null && (
                         <>
-                          <h4>The marker said</h4>
+                          <h4>{t('practice.the_marker_said')}</h4>
                           <p className="pre"><MathText text={m.note} /></p>
                         </>
                       )}
                       {m.answerKey && (
                         <details>
-                          <summary>The answer</summary>
+                          <summary>{t('practice.the_answer')}</summary>
                           <p className="pre"><MathText text={m.answerKey} /></p>
                         </details>
                       )}
 
-                      <h4>Why did it go wrong?</h4>
+                      <h4>{t('practice.why_did_it_go_wrong')}</h4>
                       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                         {CAUSES.map((c) => (
                           <button
@@ -262,12 +261,12 @@ export function Practice({
                       {m.cause && <p className="small muted" style={{ marginTop: 8 }}>{ADVICE[m.cause]}</p>}
 
                       <div className="row" style={{ gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-                        <button className="btn sm" disabled={busy !== null || m.variantWaiting} title="A new question on the same method, asked first in the next mixed set" onClick={() => void variant(m)}>
+                        <button className="btn sm" disabled={busy !== null || m.variantWaiting} title={t('practice.a_new_question_on_the')} onClick={() => void variant(m)}>
                           {busy === m.attemptId ? 'Writing…' : m.variantWaiting ? 'Variant waiting in the next set' : 'Write me a variant'}
                         </button>
                         <button
                           className="btn sm"
-                          title="Keep it as a flashcard: the question on the front, the answer on the back"
+                          title={t('practice.keep_it_as_a_flashcard')}
                           onClick={() =>
                             setCardDraft({
                               front: m.prompt,
@@ -278,9 +277,9 @@ export function Practice({
                             })
                           }
                         >
-                          🃏 Make a card
+                          {t('practice.make_a_card')}
                         </button>
-                        <button className="btn sm ghost" onClick={() => onStudy(m.nodeId, null, m.topic)}>Read the topic again</button>
+                        <button className="btn sm ghost" onClick={() => onStudy(m.nodeId, null, m.topic)}>{t('practice.read_the_topic_again')}</button>
                       </div>
                     </div>
                   )}

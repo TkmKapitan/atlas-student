@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { SCREENS_EN, SCREENS_TR } from './i18n-screens.ts';
 
 /**
  * English and Turkish, chosen by the student.
@@ -13,6 +14,7 @@ import { useSyncExternalStore } from 'react';
 export type Lang = 'en' | 'tr';
 
 const EN = {
+  ...SCREENS_EN,
   // --- the menu -----------------------------------------------------------------------
   'nav.myDay': 'My day',
   'nav.today': 'Today',
@@ -319,6 +321,7 @@ const EN = {
 export type Key = keyof typeof EN;
 
 const TR: Partial<Record<Key, string>> = {
+  ...SCREENS_TR,
   'nav.myDay': 'Günüm',
   'nav.today': 'Bugün',
   'nav.day': 'Gün',

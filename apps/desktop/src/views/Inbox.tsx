@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type InboxView, type NoticeRow, type QuietHours, type ReminderRow } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /** The screens a notification is allowed to send the student to. */
 const DESTINATIONS = new Set([
@@ -85,22 +86,21 @@ export function Inbox({
     <>
       <div className="page-head">
         <div>
-          <h1>Inbox</h1>
+          <h1>{t('inbox.inbox')}</h1>
           <div className="page-sub">
-            Everything ATLAS decided was worth saying without being asked. Each line is a condition
-            it observed, not a setting somebody chose.
+            {t('inbox.everything_atlas_decided_was_worth')}
           </div>
         </div>
         <div className="row">
           <button className="btn sm" disabled={busy} onClick={() => void act(() => api.sweepNotices(), 'Checked.')}>
-            Check now
+            {t('inbox.check_now')}
           </button>
           <button
             className="btn sm"
             disabled={busy || view.unread === 0}
             onClick={() => void act(() => api.readAllNotices())}
           >
-            Mark all read
+            {t('inbox.mark_all_read')}
           </button>
         </div>
       </div>
@@ -109,8 +109,7 @@ export function Inbox({
         <Card title={view.unread > 0 ? `${view.unread} unread` : 'Nothing unread'}>
           {view.notices.length === 0 ? (
             <Empty>
-              Nothing yet. Reviews falling due, an exam close enough to act on, and a background job
-              that has given up are what will appear here.
+              {t('inbox.nothing_yet_reviews_falling_due')}
             </Empty>
           ) : (
             <div className="list">
@@ -136,7 +135,7 @@ export function Inbox({
                           disabled={busy}
                           onClick={() => void act(() => api.readNotices([notice.id]))}
                         >
-                          Mark read
+                          {t('inbox.mark_read')}
                         </button>
                       )}
                     </div>
@@ -148,16 +147,13 @@ export function Inbox({
         </Card>
 
         <div className="grid">
-          <Card title="Quiet hours">
+          <Card title={t('inbox.quiet_hours')}>
             <p className="small muted" style={{ marginTop: 0 }}>
-              Nothing is announced inside this window, and nothing is lost either — it waits and
-              arrives when the window ends. A wake-up alarm is the exception and always rings:
-              silencing the one message that gets you to a nine o&rsquo;clock lecture would defeat
-              the point of having one.
+              {t('inbox.nothing_is_announced_inside_this')}
             </p>
             <div className="row wrap">
               <label className="field small">
-                <span className="muted">From</span>
+                <span className="muted">{t('inbox.from')}</span>
                 <input
                   className="input mono"
                   type="time"
@@ -166,7 +162,7 @@ export function Inbox({
                 />
               </label>
               <label className="field small">
-                <span className="muted">Until</span>
+                <span className="muted">{t('inbox.until')}</span>
                 <input
                   className="input mono"
                   type="time"
@@ -179,21 +175,20 @@ export function Inbox({
                 disabled={busy}
                 onClick={() => void act(() => api.setQuietHours(quiet), 'Quiet hours saved.')}
               >
-                Save
+                {t('inbox.save')}
               </button>
             </div>
           </Card>
 
-          <Card title="Remind me before">
+          <Card title={t('inbox.remind_me_before')}>
             <p className="small muted" style={{ marginTop: 0 }}>
-              These go to the phone, which is where a reminder is any use. One is never delivered
-              late: once the thing has started, saying so is commentary rather than help.
+              {t('inbox.these_go_to_the_phone')}
             </p>
 
             <AddReminder busy={busy} onAdd={(body) => act(() => api.saveReminder(body), 'Saved.')} />
 
             {reminders.length === 0 ? (
-              <Empty>No rules yet.</Empty>
+              <Empty>{t('inbox.no_rules_yet')}</Empty>
             ) : (
               <div className="list" style={{ marginTop: 12 }}>
                 {reminders.map((rule) => (
@@ -201,7 +196,7 @@ export function Inbox({
                     <span>
                       {rule.offsetMinutes} min before{' '}
                       {rule.entityKind === 'assessment' ? 'every exam' : 'every class'}
-                      {rule.entityId !== '*' && <span className="small muted"> (one only)</span>}
+                      {rule.entityId !== '*' && <span className="small muted">{' '}{t('inbox.one_only')}</span>}
                     </span>
                     <div className="spacer" />
                     <button
@@ -209,7 +204,7 @@ export function Inbox({
                       disabled={busy}
                       onClick={() => void act(() => api.deleteReminder(rule.id), 'Removed.')}
                     >
-                      Remove
+                      {t('inbox.remove')}
                     </button>
                   </div>
                 ))}
@@ -235,14 +230,14 @@ function AddReminder({
   return (
     <div className="row wrap">
       <label className="field small">
-        <span className="muted">Before</span>
+        <span className="muted">{t('inbox.before')}</span>
         <select className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="class_meeting">every class</option>
-          <option value="assessment">every exam</option>
+          <option value="class_meeting">{t('inbox.every_class')}</option>
+          <option value="assessment">{t('inbox.every_exam')}</option>
         </select>
       </label>
       <label className="field small">
-        <span className="muted">By</span>
+        <span className="muted">{t('inbox.by')}</span>
         <select className="input" value={offset} onChange={(e) => setOffset(Number(e.target.value))}>
           {OFFSETS.map((m) => (
             <option key={m} value={m}>{m} minutes</option>
@@ -254,7 +249,7 @@ function AddReminder({
         disabled={busy}
         onClick={() => void onAdd({ entityKind: kind, offsetMinutes: offset })}
       >
-        Add
+        {t('inbox.add')}
       </button>
     </div>
   );

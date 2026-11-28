@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type PrepareItemView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 /**
  * The next class in every course, and what to do before it.
@@ -39,20 +40,19 @@ export function Prepare({
     <>
       <div className="page-head">
         <div>
-          <h1>Prepare</h1>
+          <h1>{t('prepare.prepare')}</h1>
           <div className="page-sub">
-            The next class in each course, at the pace your notes say the class is really going — and
-            what to read, look at and watch before it.
+            {t('prepare.the_next_class_in_each')}
           </div>
         </div>
         <div className="spacer" />
-        <button className="btn small" onClick={() => void load()}>Refresh</button>
+        <button className="btn small" onClick={() => void load()}>{t('prepare.refresh')}</button>
       </div>
 
       {items === null ? (
-        <Card><Empty>Working out where each class is…</Empty></Card>
+        <Card><Empty>{t('prepare.working_out_where_each_class')}</Empty></Card>
       ) : items.length === 0 ? (
-        <Card><Empty>No courses yet.</Empty></Card>
+        <Card><Empty>{t('prepare.no_courses_yet')}</Empty></Card>
       ) : (
         <div className="grid">
           {items.map((item) => (
@@ -87,12 +87,12 @@ function PrepareCard({
             {pace.nextClass.location ? ` · ${pace.nextClass.location}` : ''}
           </Pill>
         ) : (
-          <Pill tone="warn">no class in the next three weeks</Pill>
+          <Pill tone="warn">{t('prepare.no_class_in_the_next')}</Pill>
         )}
         {pace.behindBy !== null && pace.behindBy >= 1 && <Pill tone="warn">class {pace.behindBy} wk behind the catalogue</Pill>}
-        {pace.notesMode.mode === 'catalogue' && <Pill>follows the catalogue</Pill>}
-        {item.gate?.state === 'learned' && <Pill tone="ok">learned</Pill>}
-        {item.gate?.state === 'reread' && <Pill tone="danger">not learned — read again</Pill>}
+        {pace.notesMode.mode === 'catalogue' && <Pill>{t('prepare.follows_the_catalogue')}</Pill>}
+        {item.gate?.state === 'learned' && <Pill tone="ok">{t('prepare.learned')}</Pill>}
+        {item.gate?.state === 'reread' && <Pill tone="danger">{t('prepare.not_learned_read_again')}</Pill>}
       </div>
       <p className="small muted" style={{ margin: '8px 0' }}>{pace.line}</p>
 
@@ -104,7 +104,7 @@ function PrepareCard({
             <div className="small muted">{next.why}</div>
             {item.keyPoints.length > 0 && (
               <div className="keypoints">
-                <div className="small muted">The lecturer stressed</div>
+                <div className="small muted">{t('prepare.the_lecturer_stressed')}</div>
                 <ul className="small prepare-list">
                   {item.keyPoints.map((k) => (
                     <li key={k.id}><strong>{k.text}</strong></li>
@@ -118,7 +118,7 @@ function PrepareCard({
             {next.nodeId && (
               <>
                 <button className="btn primary" onClick={() => onStudy(next.nodeId!, null, next.title, 'read')}>
-                  Prepare — read it
+                  {t('prepare.prepare_read_it')}
                 </button>
                 <button
                   className="btn"
@@ -126,7 +126,7 @@ function PrepareCard({
                   title={item.gate?.state === 'reread' ? 'The last check was not passed: read it again first' : 'Go straight to the check'}
                   onClick={() => onStudy(next.nodeId!, null, next.title, 'test')}
                 >
-                  I studied it — test me
+                  {t('prepare.i_studied_it_test_me')}
                 </button>
               </>
             )}
@@ -134,10 +134,10 @@ function PrepareCard({
 
           <div className="prepare-grid">
             <div>
-              <h4 className="prepare-h">Where it is taught</h4>
+              <h4 className="prepare-h">{t('prepare.where_it_is_taught')}</h4>
               {item.materials.length === 0 ? (
                 <p className="small muted">
-                  No pages yet — they are found the first time you open it to read, and you can add your own there.
+                  {t('prepare.no_pages_yet_they_are')}
                 </p>
               ) : (
                 <ul className="small prepare-list">
@@ -148,7 +148,7 @@ function PrepareCard({
                       ) : (
                         m.title
                       )}
-                      {m.origin === 'atlas' && <span className="muted"> · found by ATLAS</span>}
+                      {m.origin === 'atlas' && <span className="muted">{' '}{t('prepare.found_by_atlas')}</span>}
                     </li>
                   ))}
                 </ul>
@@ -156,7 +156,7 @@ function PrepareCard({
             </div>
 
             <div>
-              <h4 className="prepare-h">From your class notes</h4>
+              <h4 className="prepare-h">{t('prepare.from_your_class_notes')}</h4>
               {item.notes.length === 0 ? (
                 <p className="small muted">
                   {pace.notesMode.mode === 'catalogue'
@@ -167,7 +167,7 @@ function PrepareCard({
                 <div className="prepare-thumbs">
                   {item.notes.map((n) => (
                     <a key={n.captureId} href={api.documentFileUrl(n.documentId)} target="_blank" rel="noreferrer" title={n.excerpt}>
-                      {/\.(jpe?g|png)$/i.test(n.filename) ? <img src={api.documentFileUrl(n.documentId)} alt="" loading="lazy" /> : <span>PDF</span>}
+                      {/\.(jpe?g|png)$/i.test(n.filename) ? <img src={api.documentFileUrl(n.documentId)} alt="" loading="lazy" /> : <span>{t('prepare.pdf')}</span>}
                     </a>
                   ))}
                 </div>
@@ -175,9 +175,9 @@ function PrepareCard({
             </div>
 
             <div>
-              <h4 className="prepare-h">Watch</h4>
+              <h4 className="prepare-h">{t('prepare.watch')}</h4>
               {item.videos.length === 0 ? (
-                <p className="small muted">Nothing in the video library matches this topic.</p>
+                <p className="small muted">{t('prepare.nothing_in_the_video_library')}</p>
               ) : (
                 <div className="video-list">
                   {item.videos.map((v) => (
@@ -195,7 +195,7 @@ function PrepareCard({
           </div>
         </>
       ) : (
-        <Empty>This course has no weekly topics to predict from.</Empty>
+        <Empty>{t('prepare.this_course_has_no_weekly')}</Empty>
       )}
     </Card>
   );

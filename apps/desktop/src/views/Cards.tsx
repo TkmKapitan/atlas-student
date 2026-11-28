@@ -7,6 +7,7 @@ import { CardEditor } from '../card-editor.tsx';
 import { firstPicture, MaskedPicture } from '../card-masks.tsx';
 import { HarvestPanel } from './CardHarvest.tsx';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
+import { t } from '../i18n.ts';
 
 /**
  * Flashcards: the decks (a course, its topics), the review, and the cards themselves.
@@ -83,15 +84,15 @@ export function Cards({
   return (
     <div className="grid" style={{ gap: 14 }}>
       <div className="row wrap" style={{ gap: 8 }}>
-        <h2 style={{ margin: 0 }}>Cards</h2>
+        <h2 style={{ margin: 0 }}>{t('cards.cards')}</h2>
         <Pill tone={summary.dueNow > 0 ? 'ok' : undefined}>{summary.dueNow} due</Pill>
         <span className="small muted">{summary.newLeft} new left today</span>
         <div className="spacer" />
-        <button className={`btn small${tab === 'decks' ? ' primary' : ''}`} onClick={() => setTab('decks')}>Decks</button>
-        <button className={`btn small${tab === 'browse' ? ' primary' : ''}`} onClick={() => setTab('browse')}>Browse</button>
-        <button className="btn small" onClick={() => setMaking(true)}>＋ New card</button>
+        <button className={`btn small${tab === 'decks' ? ' primary' : ''}`} onClick={() => setTab('decks')}>{t('cards.decks')}</button>
+        <button className={`btn small${tab === 'browse' ? ' primary' : ''}`} onClick={() => setTab('browse')}>{t('cards.browse')}</button>
+        <button className="btn small" onClick={() => setMaking(true)}>{t('cards.new_card')}</button>
         <button className="btn small primary" disabled={summary.dueNow + summary.newLeft === 0 || decks.length === 0} onClick={() => setReviewing({ label: 'All cards' })}>
-          Review all
+          {t('cards.review_all')}
         </button>
       </div>
 
@@ -102,16 +103,15 @@ export function Cards({
         <Card>
           {decks.length === 0 ? (
             <Empty>
-              No cards yet. Make them while you read: select a sentence or press ＋ Card above a page to clip a part of it, or select
-              words in a note and press 🃏 — the back is filled in, and ATLAS suggests the front.
+              {t('cards.no_cards_yet_make_them')}
             </Empty>
           ) : (
             <>
               <div className="deck-row small muted">
-                <span>Deck</span>
-                <span className="num">Due</span>
-                <span className="num">New</span>
-                <span className="num">All</span>
+                <span>{t('cards.deck')}</span>
+                <span className="num">{t('cards.due')}</span>
+                <span className="num">{t('cards.new')}</span>
+                <span className="num">{t('cards.all')}</span>
                 <span />
               </div>
               {courses.map(([key, label]) => {
@@ -125,7 +125,7 @@ export function Cards({
                       <span className="num due">{sum.due}</span>
                       <span className="num new">{sum.fresh}</span>
                       <span className="num">{sum.total}</span>
-                      <button className="btn small" disabled={sum.due + Math.min(sum.fresh, summary.newLeft) === 0} onClick={() => setReviewing({ courseId, label })}>Review</button>
+                      <button className="btn small" disabled={sum.due + Math.min(sum.fresh, summary.newLeft) === 0} onClick={() => setReviewing({ courseId, label })}>{t('cards.review')}</button>
                     </div>
                     {rows.filter((d) => d.nodeId).map((d) => (
                       <div key={d.nodeId} className="deck-row">
@@ -133,7 +133,7 @@ export function Cards({
                         <span className="num due small">{d.due}</span>
                         <span className="num new small">{d.fresh}</span>
                         <span className="num small">{d.total}</span>
-                        <button className="btn small ghost" disabled={waiting(d) === 0} onClick={() => setReviewing({ courseId: d.courseId, nodeId: d.nodeId, label: d.nodeLabel ?? label })}>Review</button>
+                        <button className="btn small ghost" disabled={waiting(d) === 0} onClick={() => setReviewing({ courseId: d.courseId, nodeId: d.nodeId, label: d.nodeLabel ?? label })}>{t('cards.review')}</button>
                       </div>
                     ))}
                   </div>
@@ -166,9 +166,9 @@ function StatsPanel({ stats }: { stats: CardStats }) {
   const most = Math.max(1, ...stats.forecast.map((d) => d.due));
   const weekday = (date: string, i: number): string => (i === 0 ? 'Today' : new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' }));
   return (
-    <Card title="The week ahead">
+    <Card title={t('cards.the_week_ahead')}>
       <div className="card-stats">
-        <div className="forecast" role="img" aria-label="Cards due on each of the next seven days">
+        <div className="forecast" role="img" aria-label={t('cards.cards_due_on_each_of')}>
           {stats.forecast.map((d, i) => (
             <div key={d.date} className="forecast-day" title={`${d.due} card${d.due === 1 ? '' : 's'} due`}>
               <span className="forecast-n">{d.due}</span>
@@ -181,7 +181,7 @@ function StatsPanel({ stats }: { stats: CardStats }) {
           <div><strong>{stats.reviewedToday}</strong> answered today{stats.streakDays > 1 ? ` · ${stats.streakDays} days in a row` : ''}</div>
           <div>
             {stats.retention.pct === null
-              ? <span className="muted">Remembered: not enough answers yet to say</span>
+              ? <span className="muted">{t('cards.remembered_not_enough_answers_yet')}</span>
               : <><strong>{stats.retention.pct}%</strong> remembered over 30 days <span className="muted">({stats.retention.remembered} of {stats.retention.answers}; about 90% is the aim)</span></>}
           </div>
           <div className="muted">
@@ -193,7 +193,7 @@ function StatsPanel({ stats }: { stats: CardStats }) {
       {stats.leeches.length > 0 && (
         <div className="leeches">
           <div className="small"><strong>{stats.leeches.length} card{stats.leeches.length === 1 ? ' keeps' : 's keep'} being forgotten.</strong>{' '}
-            <span className="muted">The card is the problem, not your memory: make it ask one thing, split it, or read the topic again. Find them in Browse.</span>
+            <span className="muted">{t('cards.the_card_is_the_problem')}</span>
           </div>
           {stats.leeches.slice(0, 5).map((l) => (
             <div key={l.id} className="small leech"><span className="mono muted">{l.lapses}×</span> <MathText text={l.front.length > 110 ? `${l.front.slice(0, 110)}…` : l.front} /></div>
@@ -309,38 +309,38 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
   return (
     <div className="flash">
       <div className="row" style={{ marginBottom: 10, gap: 8 }}>
-        <button className="btn small" onClick={onDone}>← Decks</button>
+        <button className="btn small" onClick={onDone}>{t('cards.decks_2')}</button>
         <strong>{scope.label}</strong>
         <div className="spacer" />
         {last && (
-          <button className="btn small ghost" title="Take the last answer back (U, or Ctrl+Z)" onClick={() => void undo()}>
+          <button className="btn small ghost" title={t('cards.take_the_last_answer_back')} onClick={() => void undo()}>
             ↶ Undo “{last.rating}”
           </button>
         )}
         <span className="small muted">{done} done · {left} left</span>
         {current && left > 1 && (
-          <button className="btn small ghost" title="Not now: to the back of the queue, unanswered (S)" onClick={skip}>
-            Skip ⇥
+          <button className="btn small ghost" title={t('cards.not_now_to_the_back')} onClick={skip}>
+            {t('cards.skip')}
           </button>
         )}
-        {current && <button className="btn small ghost" title="Edit this card" onClick={() => setEditing(current)}>✎</button>}
+        {current && <button className="btn small ghost" title={t('cards.edit_this_card')} onClick={() => setEditing(current)}>✎</button>}
       </div>
 
       {queue === null ? (
-        <Empty>Loading…</Empty>
+        <Empty>{t('cards.loading')}</Empty>
       ) : !current ? (
         waitingFor !== null && Number.isFinite(waitingFor) ? (
           <Card>
             <p>The cards you are learning come back in {Math.max(1, Math.ceil((waitingFor - now) / 60_000))} min.</p>
             <div className="row" style={{ gap: 8 }}>
-              <button className="btn small" onClick={() => setQueue((q) => (q ?? []).map((c) => ({ ...c, dueAt: new Date().toISOString() })))}>Show them now</button>
-              <button className="btn small primary" onClick={onDone}>Done for now</button>
+              <button className="btn small" onClick={() => setQueue((q) => (q ?? []).map((c) => ({ ...c, dueAt: new Date().toISOString() })))}>{t('cards.show_them_now')}</button>
+              <button className="btn small primary" onClick={onDone}>{t('cards.done_for_now')}</button>
             </div>
           </Card>
         ) : (
           <Card>
-            <p><strong>Done.</strong> {done > 0 ? `${done} card${done === 1 ? '' : 's'} reviewed.` : 'Nothing is due here right now.'}</p>
-            <button className="btn small primary" onClick={onDone}>Back to the decks</button>
+            <p><strong>{t('cards.done')}</strong> {done > 0 ? `${done} card${done === 1 ? '' : 's'} reviewed.` : 'Nothing is due here right now.'}</p>
+            <button className="btn small primary" onClick={onDone}>{t('cards.back_to_the_decks')}</button>
           </Card>
         )
       ) : (
@@ -350,7 +350,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
               {current.courseLabel && <span>{current.courseLabel}</span>}
               {current.nodeLabel && <span>· {current.nodeLabel.slice(0, 60)}</span>}
               <div className="spacer" />
-              {current.state === 'new' && <Pill>new</Pill>}
+              {current.state === 'new' && <Pill>{t('cards.new_2')}</Pill>}
             </div>
             <div className={`flash-front${shown && hasCloze(current.front) ? ' filled' : ''}`}>
               <MathText text={shown ? clozeFull(current.front) : clozeFront(current.front)} />
@@ -369,7 +369,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
               </div>
             ) : (
               <button className="btn primary" style={{ alignSelf: 'center', marginTop: 'auto' }} onClick={() => setShown(true)}>
-                Show answer <span className="small muted">(Space)</span>
+                Show answer <span className="small muted">{t('cards.space')}</span>
               </button>
             )}
           </div>
@@ -437,13 +437,13 @@ function Browse({ notify, onChanged, initial }: { notify: (text: string, danger?
 
   return (
     <Card>
-      <input className="input" style={{ width: 280, marginBottom: 10 }} placeholder="Search the cards" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input className="input" style={{ width: 280, marginBottom: 10 }} placeholder={t('cards.search_the_cards')} value={query} onChange={(e) => setQuery(e.target.value)} />
       {cards.length === 0 ? (
         <Empty>{query ? 'No card says that.' : 'No cards yet.'}</Empty>
       ) : (
         cards.map((c) => (
           <div key={c.id} className="card-list-row">
-            <span className="front" title="Edit" onClick={() => setEditing(c)}><MathText text={clozeFront(c.front)} /></span>
+            <span className="front" title={t('cards.edit')} onClick={() => setEditing(c)}><MathText text={clozeFront(c.front)} /></span>
             <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.courseLabel ?? '—'}</span>
             <span className="small">{due(c)}</span>
             <span className="row" style={{ gap: 4 }}>

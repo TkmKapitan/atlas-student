@@ -8,6 +8,7 @@ import {
   type Mission,
 } from '../api.ts';
 import { Card, Bar, Pill, Empty } from '../ui.tsx';
+import { t as say } from '../i18n.ts';
 
 /**
  * Focus mode (§35, §45).
@@ -111,19 +112,18 @@ export function Focus({
     <>
       <div className="page-head">
         <div>
-          <h1>Focus</h1>
+          <h1>{say('focus.focus')}</h1>
           <div className="page-sub">
-            Pick what this session is for. It ends when those are done — there is no timer here
-            on purpose.
+            {say('focus.pick_what_this_session_is')}
           </div>
         </div>
       </div>
 
       {report && <Debrief report={report} />}
 
-      <Card title="What is this session for?">
+      <Card title={say('focus.what_is_this_session_for')}>
         {available.length === 0 ? (
-          <Empty>Nothing outstanding in today’s plan. Rebuild it from Today, or take the evening off.</Empty>
+          <Empty>{say('focus.nothing_outstanding_in_today_s')}</Empty>
         ) : (
           <div className="list">
             {available.map((task) => {
@@ -153,13 +153,12 @@ export function Focus({
         )}
       </Card>
 
-      <Card title="What are you staying off?">
+      <Card title={say('focus.what_are_you_staying_off')}>
         <p className="small muted" style={{ marginTop: 0 }}>
-          ATLAS cannot block any of it, and will not pretend to. It records what you said and
-          counts every break, with your reason — which is the part you can actually act on.
+          {say('focus.atlas_cannot_block_any_of')}
         </p>
         <label className="field">
-          Comma separated
+          {say('focus.comma_separated')}
           <input value={blocked} onChange={(e) => setBlocked(e.target.value)} />
         </label>
         <button
@@ -205,15 +204,15 @@ function Running({
     <>
       <div className="page-head">
         <div>
-          <h1>Focusing</h1>
+          <h1>{say('focus.focusing')}</h1>
           <div className="page-sub">{session.note}</div>
         </div>
         <button className="btn" disabled={busy} onClick={onEnd}>
-          End session
+          {say('focus.end_session')}
         </button>
       </div>
 
-      <Card title="What this session is for">
+      <Card title={say('focus.what_this_session_is_for')}>
         <div style={{ marginBottom: 12 }}>
           <Bar
             value={session.committed === 0 ? 0 : session.completed / session.committed}
@@ -230,11 +229,11 @@ function Running({
               </div>
               <div className="spacer" />
               {t.done ? (
-                <Pill tone="ok">done</Pill>
+                <Pill tone="ok">{say('focus.done')}</Pill>
               ) : (
                 t.nodeId && (
                   <button className="btn sm" onClick={() => onStudy(t.nodeId!, t.id, t.title)}>
-                    Study
+                    {say('focus.study')}
                   </button>
                 )
               )}
@@ -242,20 +241,17 @@ function Running({
           ))}
         </div>
         <p className="small muted" style={{ marginBottom: 0 }}>
-          Press Study on any of these to open the reading, the notebook and the check for it,
-          right here. Anything left when you stop goes back into the plan — it is not counted
-          against you.
+          {say('focus.press_study_on_any_of')}
         </p>
       </Card>
 
-      <Card title="Broke focus?">
+      <Card title={say('focus.broke_focus')}>
         <p className="small muted" style={{ marginTop: 0 }}>
-          Saying so costs nothing and is not a failure. It is the only way the system can tell
-          the difference between a distracting room and material that is too hard.
+          {say('focus.saying_so_costs_nothing_and')}
         </p>
         <label className="field" style={{ marginBottom: 10 }}>
-          What happened (optional)
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="phone" />
+          {say('focus.what_happened_optional')}
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={say('focus.phone')} />
         </label>
         <div className="row wrap">
           {OVERRIDES.map((o) => (
@@ -279,20 +275,20 @@ function Running({
       <div className="grid cols-3">
         <div className="card">
           <div className="stat">{session.completed}/{session.committed}</div>
-          <div className="stat-sub">outcomes done</div>
+          <div className="stat-sub">{say('focus.outcomes_done')}</div>
         </div>
         <div className="card">
           <div className="stat">{session.overrides}</div>
-          <div className="stat-sub">breaks recorded</div>
+          <div className="stat-sub">{say('focus.breaks_recorded')}</div>
         </div>
         <div className="card">
           <div className="stat">{session.heldCount}</div>
-          <div className="stat-sub">things held until you finish</div>
+          <div className="stat-sub">{say('focus.things_held_until_you_finish')}</div>
         </div>
       </div>
 
       {session.blocked.length > 0 && (
-        <Card title="Staying off">
+        <Card title={say('focus.staying_off')}>
           <div className="row wrap">
             {session.blocked.map((b) => (
               <Pill key={b}>{b}</Pill>
@@ -314,24 +310,24 @@ function Running({
 function Debrief({ report }: { report: FocusReport }) {
   const s = report.summary;
   return (
-    <Card title="Last session">
+    <Card title={say('focus.last_session')}>
       <p style={{ marginTop: 0 }}>{report.note}</p>
       <div className="grid cols-4" style={{ marginBottom: 12 }}>
         <div className="card">
           <div className="stat">{s.completed}/{s.committed}</div>
-          <div className="stat-sub">outcomes done</div>
+          <div className="stat-sub">{say('focus.outcomes_done')}</div>
         </div>
         <div className="card">
           <div className="stat">{s.overrides}</div>
-          <div className="stat-sub">breaks</div>
+          <div className="stat-sub">{say('focus.breaks')}</div>
         </div>
         <div className="card">
           <div className="stat">{Math.round(s.measuredMinutes)}</div>
-          <div className="stat-sub">min measured</div>
+          <div className="stat-sub">{say('focus.min_measured')}</div>
         </div>
         <div className="card">
           <div className="stat">{Math.round(s.estimatedMinutes)}</div>
-          <div className="stat-sub">min planned</div>
+          <div className="stat-sub">{say('focus.min_planned')}</div>
         </div>
       </div>
       <p className="small muted">{s.rationale.summary}</p>
@@ -339,7 +335,7 @@ function Debrief({ report }: { report: FocusReport }) {
       {report.held.length > 0 && (
         <>
           <p className="small muted" style={{ marginBottom: 6 }}>
-            Held back while you were working:
+            {say('focus.held_back_while_you_were')}
           </p>
           <div className="list">
             {report.held.map((h, i) => (
@@ -357,15 +353,15 @@ function Debrief({ report }: { report: FocusReport }) {
 
 function Pace({ pace }: { pace: PaceCalibration }) {
   return (
-    <Card title="How long things actually take you">
+    <Card title={say('focus.how_long_things_actually_take')}>
       <div className="row wrap" style={{ gap: 24, marginBottom: 10 }}>
         <div>
           <div className="stat" style={{ fontSize: 22 }}>{pace.observed}×</div>
-          <div className="stat-sub">measured against planned</div>
+          <div className="stat-sub">{say('focus.measured_against_planned')}</div>
         </div>
         <div>
           <div className="stat" style={{ fontSize: 22 }}>{pace.samples}</div>
-          <div className="stat-sub">tasks measured</div>
+          <div className="stat-sub">{say('focus.tasks_measured')}</div>
         </div>
         <div>
           <Pill tone={pace.measured ? 'ok' : undefined}>
