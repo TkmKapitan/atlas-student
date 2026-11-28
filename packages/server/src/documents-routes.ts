@@ -22,6 +22,9 @@ import {
   aiStatus,
   discoverModels,
   aiChoice,
+  youtubeKeyState,
+  setYoutubeKey,
+  loadYoutubeKey,
   addEndpoint,
   removeEndpoint,
   testEndpoint,
@@ -43,6 +46,8 @@ export function registerDocumentRoutes(
   app: AtlasApp,
   send: <T>(reply: FastifyReply, result: { ok: true; value: T } | { ok: false; error: AtlasError }) => FastifyReply,
 ): void {
+  // The YouTube key kept on this computer, read once now and again whenever it changes.
+  loadYoutubeKey(app);
   server.get('/api/documents', async (request) => {
     const query = z.object({ courseId: z.string().regex(idPattern).optional() }).safeParse(request.query);
     return listDocuments(app, query.success ? query.data.courseId : undefined);
@@ -288,6 +293,10 @@ export function registerDocumentRoutes(
     models: z.array(z.string().max(200)).max(20).optional(),
   });
   server.get('/api/ai/choice', async () => aiChoice(app));
+  /** The YouTube key: whether there is one (never the key), set it, remove it. Desk only. */
+  server.get('/api/youtube-key', async () => youtubeKeyState(app));
+  server.post('/api/youtube-key', async (request, reply) => send(reply, setYoutubeKey(app, (request.body as { key?: unknown } | null)?.key ?? '')));
+  server.delete('/api/youtube-key', async (_request, reply) => send(reply, setYoutubeKey(app, null)));
   server.post('/api/ai/endpoints/test', async (request, reply) => {
     const parsed = endpointBody.safeParse(request.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: 'validation_failed', message: 'not an endpoint' });

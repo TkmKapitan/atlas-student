@@ -2466,6 +2466,9 @@ export const api = {
   pace: () => get<CoursePaceView[]>('/api/pace'),
   prepare: () => get<PrepareItemView[]>('/api/prepare'),
   nodeMaterials: (nodeId: string) => get<NodeMaterialsView>(`/api/nodes/${encodeURIComponent(nodeId)}/materials`),
+  youtubeKey: () => get<{ set: boolean; source: 'saved' | 'environment' | null }>('/api/youtube-key'),
+  setYoutubeKey: (key: string) => post<{ set: boolean; source: 'saved' | 'environment' | null }>('/api/youtube-key', { key }),
+  removeYoutubeKey: () => del<{ set: boolean; source: 'saved' | 'environment' | null }>('/api/youtube-key'),
   topicSummary: (nodeId: string, lang: 'tr' | 'en') => get<TopicSummaryView>(`/api/nodes/${encodeURIComponent(nodeId)}/summary?lang=${lang}`),
   makeTopicSummary: (nodeId: string, lang: 'tr' | 'en') => post<TopicSummaryView>(`/api/nodes/${encodeURIComponent(nodeId)}/summary`, { lang }),
   addTopicMaterial: (body: { topicId: string; kind: 'book_pages' | 'link' | 'document'; documentId?: string | null; pageFrom?: number | null; pageTo?: number | null; url?: string | null; title?: string }) =>

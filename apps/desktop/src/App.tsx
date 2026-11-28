@@ -30,6 +30,7 @@ import { CalendarPage } from './views/CalendarPage.tsx';
 import { CoachPage } from './views/CoachPage.tsx';
 import { MusicDock } from './music.tsx';
 import { Palette, type PaletteChoice } from './palette.tsx';
+import { YoutubeKeyCard } from './views/YoutubeKey.tsx';
 
 export type View =
   | 'today' | 'day' | 'focus' | 'courses' | 'map' | 'import'
@@ -431,7 +432,12 @@ export function App() {
           />
         )}
         {view === 'data' && <Data session={session} notify={notify} />}
-        {view === 'ai' && <Setup start="ai" embedded onDone={() => setView('today')} notify={notify} />}
+        {view === 'ai' && (
+          <>
+            <Setup start="ai" embedded onDone={() => setView('today')} notify={notify} />
+            <YoutubeKeyCard notify={notify} />
+          </>
+        )}
         </Fragment>
       </main>
 

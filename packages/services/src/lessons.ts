@@ -83,10 +83,43 @@ async function fetchText(url: string, extraHeaders: Record<string, string> = {})
   }
 }
 
+const YOUTUBE_KEY_FORM = /^[A-Za-z0-9_-]{20,80}$/;
+const YOUTUBE_SECRET = 'youtube.key';
+/** The key from the secret store, read when the application opens and whenever it is changed. */
+let savedKey: string | null = null;
+
 /** The student's YouTube Data API key, if they have given one. Never shown anywhere. */
 function apiKey(): string | null {
-  const key = process.env.YOUTUBE_API_KEY?.trim() ?? '';
-  return /^[A-Za-z0-9_-]{20,80}$/.test(key) ? key : null;
+  const env = process.env.YOUTUBE_API_KEY?.trim() ?? '';
+  if (YOUTUBE_KEY_FORM.test(env)) return env;
+  return savedKey;
+}
+
+/** Read the saved key again (at start, and after it is set or removed). */
+export function loadYoutubeKey(app: AtlasApp): void {
+  const saved = app.store.secrets.get(YOUTUBE_SECRET)?.trim() ?? '';
+  savedKey = YOUTUBE_KEY_FORM.test(saved) ? saved : null;
+}
+
+/** Whether there is a key, and where it comes from — never the key. */
+export function youtubeKeyState(app: AtlasApp): { set: boolean; source: 'saved' | 'environment' | null } {
+  const env = process.env.YOUTUBE_API_KEY?.trim() ?? '';
+  if (YOUTUBE_KEY_FORM.test(env)) return { set: true, source: 'environment' };
+  return app.store.secrets.has(YOUTUBE_SECRET) ? { set: true, source: 'saved' } : { set: false, source: null };
+}
+
+/** Keep the key (sealed in the secret store, like the AI keys), or remove it with null. */
+export function setYoutubeKey(app: AtlasApp, raw: unknown): Result<{ set: boolean; source: 'saved' | 'environment' | null }, AtlasError> {
+  if (raw === null) {
+    app.store.secrets.delete(YOUTUBE_SECRET);
+  } else {
+    const key = typeof raw === 'string' ? raw.trim() : '';
+    if (!YOUTUBE_KEY_FORM.test(key)) return err(atlasError('validation_failed', 'that does not look like a YouTube Data API key'));
+    const saved = app.store.secrets.set(YOUTUBE_SECRET, key);
+    if (isErr(saved)) return saved;
+  }
+  loadYoutubeKey(app);
+  return ok(youtubeKeyState(app));
 }
 
 export const youtubeKeyReady = (): boolean => apiKey() !== null;
@@ -764,7 +797,7 @@ export const findTeachersInput = z.object({ courseId: z.string().regex(/^[0-9a-f
 export async function findMoreTeachers(app: AtlasApp, input: unknown): Promise<Result<LessonsView, AtlasError>> {
   const parsed = findTeachersInput.safeParse(input);
   if (!parsed.success) return err(atlasError('validation_failed', 'which course?'));
-  if (!apiKey()) return err(atlasError('validation_failed', 'looking for new teachers needs your YouTube key in .env (YOUTUBE_API_KEY)'));
+  if (!apiKey()) return err(atlasError('validation_failed', 'looking for new teachers needs your YouTube key — add it on the AI screen'));
   const entry = models(app).find((m) => String(m.course.id) === parsed.data.courseId);
   if (!entry?.model) return err(atlasError('not_found', 'no teaching channel covers a course like that'));
 
