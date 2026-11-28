@@ -758,6 +758,16 @@ export interface CardMark {
   origin: CardOrigin;
 }
 
+export interface TopicSummaryView {
+  nodeId: string;
+  title: string | null;
+  course: string | null;
+  text: string | null;
+  madeAt: string | null;
+  stale: boolean;
+  hasMaterial: boolean;
+}
+
 export interface CardDeck {
   courseId: string | null;
   courseLabel: string;
@@ -2452,6 +2462,8 @@ export const api = {
   pace: () => get<CoursePaceView[]>('/api/pace'),
   prepare: () => get<PrepareItemView[]>('/api/prepare'),
   nodeMaterials: (nodeId: string) => get<NodeMaterialsView>(`/api/nodes/${encodeURIComponent(nodeId)}/materials`),
+  topicSummary: (nodeId: string, lang: 'tr' | 'en') => get<TopicSummaryView>(`/api/nodes/${encodeURIComponent(nodeId)}/summary?lang=${lang}`),
+  makeTopicSummary: (nodeId: string, lang: 'tr' | 'en') => post<TopicSummaryView>(`/api/nodes/${encodeURIComponent(nodeId)}/summary`, { lang }),
   addTopicMaterial: (body: { topicId: string; kind: 'book_pages' | 'link' | 'document'; documentId?: string | null; pageFrom?: number | null; pageTo?: number | null; url?: string | null; title?: string }) =>
     post<TopicMaterialView>('/api/topics/materials', body),
   removeTopicMaterial: (id: string) => del<{ ok: true }>(`/api/topics/materials/${id}`),

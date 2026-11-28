@@ -17,6 +17,9 @@ import {
   topicOfNode,
   topicMaterials,
   topicNotes,
+  topicSummary,
+  makeTopicSummary,
+  summaryLang,
   addTopicMaterial,
   removeTopicMaterial,
   chosenPages,
@@ -73,6 +76,19 @@ export function registerPrepareRoutes(server: FastifyInstance, app: AtlasApp, se
     const topic = app.store.repo('syllabus_topic').findById(topicId);
     return topic ? keyPoints(app, String(topic.course_id), topicId).map((k) => ({ id: k.id, text: k.text, quote: k.quote })) : [];
   };
+
+  /** A topic's summary, written from its own material, in the student's language. */
+  const nodeParam = z.object({ nodeId: z.string().regex(/^[0-9a-fA-F-]{36}$/) });
+  server.get('/api/nodes/:nodeId/summary', async (request, reply) => {
+    const params = nodeParam.safeParse(request.params);
+    if (!params.success) return invalid(reply, 'invalid topic');
+    return topicSummary(app, params.data.nodeId, summaryLang.parse((request.query as { lang?: unknown } | null)?.lang));
+  });
+  server.post('/api/nodes/:nodeId/summary', async (request, reply) => {
+    const params = nodeParam.safeParse(request.params);
+    if (!params.success) return invalid(reply, 'invalid topic');
+    return send(reply, await makeTopicSummary(app, params.data.nodeId, summaryLang.parse((request.body as { lang?: unknown } | null)?.lang)));
+  });
 
   /** By knowledge-graph node, which is what Study holds. */
   server.get('/api/nodes/:nodeId/materials', async (request, reply) => {

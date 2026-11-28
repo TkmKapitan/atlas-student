@@ -26,6 +26,8 @@ import { StudyMaterials } from './StudyMaterials.tsx';
 import { FocusMusicCard } from './FocusMusic.tsx';
 import { ConceptPrimer } from './ConceptPrimer.tsx';
 import { MathText } from '../math.tsx';
+import { TopicSummaryPane } from './TopicSummary.tsx';
+import { t } from '../i18n.ts';
 
 type Mastery = Awaited<ReturnType<typeof api.mastery>>;
 
@@ -456,7 +458,7 @@ function ReadingRoom({
 }) {
   const [reading, setReading] = useState<DocumentRow | null>(null);
   const [page, setPage] = useState(1);
-  const [side, setSide] = useState<'notes' | 'tutor' | 'class' | 'materials'>('notes');
+  const [side, setSide] = useState<'notes' | 'tutor' | 'class' | 'materials' | 'summary'>('notes');
   const [options, setOptions] = useState<ReadingOption[] | null>(null);
   const [count, setCount] = useState(4);
   const [note, setNote] = useState<NoteRow | null>(null);
@@ -898,6 +900,9 @@ function ReadingRoom({
             <button className={`btn small${side === 'materials' ? ' primary' : ''}`} onClick={() => setSide('materials')}>
               Pages &amp; links
             </button>
+            <button className={`btn small${side === 'summary' ? ' primary' : ''}`} onClick={() => setSide('summary')}>
+              {t('summary.tab')}
+            </button>
             <div className="spacer" />
             <button className="btn small" title="Smaller" onClick={() => zoomSide(sideZoom - 0.1)}>A−</button>
             <button className="btn small" title="Larger" onClick={() => zoomSide(sideZoom + 0.1)}>A+</button>
@@ -919,6 +924,8 @@ function ReadingRoom({
             />
           ) : side === 'tutor' ? (
             <TutorPane session={session} page={page} fail={fail} />
+          ) : side === 'summary' ? (
+            <TopicSummaryPane nodeId={session.nodeId} fail={fail} />
           ) : (
             <StudyMaterials
               nodeId={session.nodeId}
