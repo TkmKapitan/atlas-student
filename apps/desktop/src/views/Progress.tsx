@@ -164,7 +164,7 @@ function Badge({ achievement }: { achievement: Achievement }) {
       <div className="row" style={{ marginBottom: 6 }}>
         <strong>{achievement.name}</strong>
         <div className="spacer" />
-        <Pill tone={tone}>{achievement.xp} XP</Pill>
+        <Pill tone={tone}>{t('progress.xp', { xp: achievement.xp })}</Pill>
       </div>
       <p className="small muted" style={{ margin: '0 0 8px' }}>{achievement.description}</p>
 
@@ -180,9 +180,9 @@ function Badge({ achievement }: { achievement: Achievement }) {
         {/* The high-water mark is shown whenever it is ahead of now: a broken 47-day streak
             still records 47, and hiding that would erase something that was true. */}
         {achievement.bestValue > achievement.value && (
-          <span className="mono">best {achievement.bestValue}</span>
+          <span className="mono">{t('progress.best', { bestValue: achievement.bestValue })}</span>
         )}
-        {achievement.timesEarned > 1 && <span>· earned {achievement.timesEarned}×</span>}
+        {achievement.timesEarned > 1 && <span>{t('progress.earned_2', { timesEarned: achievement.timesEarned })}</span>}
       </div>
     </div>
   );

@@ -292,8 +292,7 @@ function Snap({ paired }: { paired: boolean }) {
       )}
       {waiting.length > 0 && !busy && (
         <button className="btn wide" style={{ marginTop: 8 }} onClick={() => void send(waiting)}>
-          Try again ({waiting.length})
-        </button>
+          {t('m_app.try_again', { waiting: waiting.length })}</button>
       )}
       <p className="small muted" style={{ marginTop: 12 }}>
         {t('m_app.up_to_10_at_a')}
@@ -362,11 +361,11 @@ function Now({
       {alarm ? (
         <Card title={alarm.title}>
           <div className="big">{clock(alarm.departAt)}</div>
-          <div className="muted">leave — {until(alarm.departAt)}</div>
+          <div className="muted">{t('m_app.leave', { departAt: until(alarm.departAt) })}</div>
 
           <div className="row spread small" style={{ marginTop: 10 }}>
-            <span>up at {clock(alarm.wakeAt)}</span>
-            <span>there by {clock(alarm.targetAt)}</span>
+            <span>{t('m_app.up_at', { wakeAt: clock(alarm.wakeAt) })}</span>
+            <span>{t('m_app.there_by', { targetAt: clock(alarm.targetAt) })}</span>
           </div>
 
           <p className="small muted">{alarm.why}</p>
@@ -549,7 +548,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
             {t('m_app.test_in_5s')}
           </button>
         </div>
-        <p className="small muted">Channel: {channel()}</p>
+        <p className="small muted">{t('m_app.channel', { channel: channel() })}</p>
       </Card>
 
       {homeSyncAvailable() && state.desk && <BackgroundSync />}
@@ -655,7 +654,7 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
       <div className="row">
         <h2>{t('m_app.today_s_quests')}</h2>
         <span className="spacer" />
-        <span className="small muted">{quests.done}/{quests.total} · +{quests.xpToday} XP</span>
+        <span className="small muted">{t('m_app.xp', { done: quests.done, total: quests.total, xpToday: quests.xpToday })}</span>
       </div>
       {quests.quests.map((q) => {
         const target = where[q.kind] ?? null;
@@ -675,9 +674,9 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
       {boss && (
         <div className="boss">
           <div className="row small">
-            <strong>Boss: {boss.course} {boss.title}</strong>
+            <strong>{t('m_app.boss', { course: boss.course, title: boss.title })}</strong>
             <span className="spacer" />
-            <span className="muted">in {boss.daysAway} d</span>
+            <span className="muted">{t('m_app.in_d', { daysAway: boss.daysAway })}</span>
           </div>
           <div className="hp"><i style={{ width: `${boss.maxHp === 0 ? 0 : (boss.hp / boss.maxHp) * 100}%` }} /></div>
           <div className="small muted">

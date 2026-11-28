@@ -94,9 +94,7 @@ export function Puzzles({ notify }: { notify: (text: string, danger?: boolean) =
 
       <Card title={`New · ${view.fresh.length}`}>
         <p className="small muted" style={{ marginTop: 0 }}>
-          Problems in the style of Codeforces {view.band.min}–{view.band.max}, mathematics only — AtCoder tasks with their
-          official editorials, and Stack Exchange puzzles with an accepted answer. Chosen around ≈ {view.level}; “too easy”
-          and “too hard” move it. {view.feed.line}
+          {t('puzzles.problems_in_the_style_of', { min: view.band.min, max: view.band.max, level: view.level, line: view.feed.line })}
         </p>
         <div className="row wrap" style={{ gap: 6 }}>
           {view.fresh.length === 0 ? <span className="small muted">{t('puzzles.none_waiting')}</span> : view.fresh.map(chip)}
@@ -245,7 +243,7 @@ function PuzzleCard({
       )}
 
       {puzzle.hints.map((h, i) => (
-        <p key={i} className="small"><strong>Hint {i + 1}.</strong> {h}</p>
+        <p key={i} className="small"><strong>{t('puzzles.hint', { i: i + 1 })}</strong> {h}</p>
       ))}
 
       {!done && (

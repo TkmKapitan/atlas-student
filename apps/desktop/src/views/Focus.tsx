@@ -144,7 +144,7 @@ export function Focus({
                       <div className="small" style={{ color: 'var(--dim)' }}>{task.definitionOfDone}</div>
                     </div>
                     <div className="spacer" />
-                    <span className="mono small">{Math.round(task.estMinutes)} min</span>
+                    <span className="mono small">{say('focus.min', { estMinutes: Math.round(task.estMinutes) })}</span>
                   </div>
                 </button>
               );
@@ -299,8 +299,7 @@ function Running({
 
       {/* Small, and last. The number that matters is above. */}
       <p className="small" style={{ color: 'var(--dim)' }}>
-        {Math.round(session.elapsedMinutes)} minutes so far, which is not what this is scored on.
-      </p>
+        {say('focus.minutes_so_far_which_is', { elapsedMinutes: Math.round(session.elapsedMinutes) })}</p>
     </>
   );
 }

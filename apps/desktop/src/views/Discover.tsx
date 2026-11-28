@@ -380,8 +380,7 @@ function Catalogue({
         <Card title={t('discover.your_programme')}>
           <label className="field small" style={{ marginBottom: 10 }}>
             <span className="muted">
-              Search {programmes.length} programmes — every faculty and every level
-            </span>
+              {t('discover.search_programmes_every_faculty_and', { programmes: programmes.length })}</span>
             <input
               className="input"
               value={search}
@@ -451,7 +450,7 @@ function Catalogue({
                           <span className="mono">{course.code}</span>
                           <span>{course.name}</span>
                           <div className="spacer" />
-                          {course.ects !== null && <span className="small muted">{course.ects} AKTS</span>}
+                          {course.ects !== null && <span className="small muted">{t('discover.akts', { ects: course.ects })}</span>}
                           {!course.compulsory && <Pill>{t('discover.sec_meli')}</Pill>}
                           {course.alreadyAdded && <Pill tone="ok">{t('discover.added')}</Pill>}
                         </label>

@@ -403,7 +403,7 @@ function TransitFeedCard({
     <Card title={t('import.bus_timetable')}>
       <div className="row wrap" style={{ marginBottom: 8 }}>
         {feed.stale ? <Pill tone="warn">{t('import.newer_feed_available')}</Pill> : <Pill tone="ok">{t('import.up_to_date')}</Pill>}
-        {feed.publishedAt && <span className="small muted mono">published {feed.publishedAt.slice(0, 10)}</span>}
+        {feed.publishedAt && <span className="small muted mono">{t('import.published', { slice: feed.publishedAt.slice(0, 10) })}</span>}
       </div>
       <p className="small muted" style={{ marginTop: 0 }}>{feed.note}</p>
       {feed.stale && (

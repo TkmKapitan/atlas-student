@@ -251,7 +251,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
 
           {deleted && (
             <div className="row small note-deleted">
-              <span>Deleted “{deleted.title}”.</span>
+              <span>{t('notes.deleted', { title: deleted.title })}</span>
               <div className="spacer" />
               <button className="btn small" onClick={() => void undoRemove()}>{t('notes.undo')}</button>
               <button className="btn small ghost" onClick={() => setDeleted(null)}>{t('notes.dismiss')}</button>
@@ -470,7 +470,7 @@ function Editor({
 
       <div className="row small">
         <div className="spacer" />
-        <span className="muted">{wordCount(detail.body)} words</span>
+        <span className="muted">{t('notes.words', { body: wordCount(detail.body) })}</span>
         <button
           className={`btn small ${confirming ? 'danger' : 'ghost'}`}
           title={t('notes.delete_this_note')}

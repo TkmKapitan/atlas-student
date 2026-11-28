@@ -349,7 +349,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
                         <div className="small">
                           <div className="muted">You: {answers[i] || '—'}</div>
                           <div>{result.marks[i]?.correct === true ? '✓ ' : result.marks[i]?.correct === false ? '✗ ' : ''}{result.marks[i]?.feedback}</div>
-                          {result.marks[i]?.answer && <div className="muted">Reference: {result.marks[i]!.answer}</div>}
+                          {result.marks[i]?.answer && <div className="muted">{t('gym.reference', { answer: result.marks[i]!.answer })}</div>}
                         </div>
                       )
                     )}
@@ -360,7 +360,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
                     {busy ? t('gym.marking') : t('gym.mark_my_answers')}
                   </button>
                 )}
-                {phase === 'marked' && result && result.score !== null && <div className="banner ok">Score {Math.round(result.score * 100)}%, read in {(result.readMs / 1000).toFixed(1)} s.</div>}
+                {phase === 'marked' && result && result.score !== null && <div className="banner ok">{t('gym.score_read_in_s', { score: Math.round(result.score * 100), toFixed: (result.readMs / 1000).toFixed(1) })}</div>}
               </>
             )}
           </>
@@ -450,16 +450,16 @@ function Problem({
           {current.note && <div className="banner warn">{current.note}</div>}
           <p style={{ whiteSpace: 'pre-wrap' }}><MathText text={current.text} /></p>
           <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
-            {current.lesson && <a className="btn sm ghost" href={current.lesson.url} target="_blank" rel="noreferrer noopener">Lesson: {current.lesson.channel}</a>}
+            {current.lesson && <a className="btn sm ghost" href={current.lesson.url} target="_blank" rel="noreferrer noopener">{t('gym.lesson', { channel: current.lesson.channel })}</a>}
             {current.topic?.nodeId && <button className="btn sm ghost" onClick={() => onStudy(current.topic!.nodeId!, null, current.topic!.title, 'read')}>{t('gym.the_book_on_this')}</button>}
             {current.exercises.length > 0 && (
               <span className="small muted">Like it in the book: {current.exercises.map((x) => `${x.label ?? 'exercise'}${x.page ? ` (p. ${x.page})` : ''}`).join(', ')}</span>
             )}
           </div>
           {current.hints.map((h, i) => (
-            <p key={i} style={{ whiteSpace: 'pre-wrap' }}><strong>Hint {i + 1}.</strong> <MathText text={h} /></p>
+            <p key={i} style={{ whiteSpace: 'pre-wrap' }}><strong>{t('gym.hint', { i: i + 1 })}</strong> <MathText text={h} /></p>
           ))}
-          {current.hints.length > 0 && current.method && <p className="small muted">Method: {current.method}</p>}
+          {current.hints.length > 0 && current.method && <p className="small muted">{t('gym.method', { method: current.method })}</p>}
           <div className="row wrap" style={{ gap: 8 }}>
             <button className="btn sm primary" disabled={busy !== null || current.hintsLeft === 0} onClick={() => void run('…', () => api.problemHint(current.id))}>
               {current.hintsLeft === 0 ? t('gym.no_hints_left') : current.hints.length === 0 ? t('gym.first_hint') : t('gym.next_hint')}

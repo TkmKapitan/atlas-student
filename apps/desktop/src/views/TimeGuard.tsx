@@ -124,7 +124,7 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
     const left = Math.max(0, Math.ceil(minutes(breakEnds - now)));
     return (
       <div className="guard-strip break">
-        <span>Break — {left} min left. Stand up, look away from the screen.</span>
+        <span>{t('timeguard.break_min_left_stand_up', { left: left })}</span>
         <div className="spacer" />
         <button className="btn sm" onClick={() => { write(`${key}.breakEnds`, Date.now()); write(`${key}.workFrom`, Date.now()); bump((n) => n + 1); }}>
           {t('timeguard.back_now')}
@@ -138,7 +138,7 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
       <span>{state.line}</span>
       <div className="spacer" />
       {state.kind === 'break' && (
-        <button className="btn sm primary" onClick={() => void takeBreak()}>Take {BREAK_MINUTES} min</button>
+        <button className="btn sm primary" onClick={() => void takeBreak()}>{t('timeguard.take_min', { BREAK_MINUTES: BREAK_MINUTES })}</button>
       )}
       {state.kind !== 'fine' && <button className="btn sm" onClick={later}>{t('timeguard.10_more_minutes')}</button>}
       <button className="btn sm ghost" title={t('timeguard.how_long_a_block_of')} onClick={cycleBlock}>

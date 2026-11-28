@@ -165,8 +165,8 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
           </div>
           <div className="bites-meta">
             <span>{Math.min(pos + 1, slots.length)} / {slots.length || RUN_LENGTH}</span>
-            {combo >= 2 && <span className="bites-combo">×{combo} in a row</span>}
-            {xpFloat && <span key={xpFloat.key} className="bites-xp">+{xpFloat.n} XP</span>}
+            {combo >= 2 && <span className="bites-combo">{t('bites.in_a_row', { combo: combo })}</span>}
+            {xpFloat && <span key={xpFloat.key} className="bites-xp">{t('bites.xp', { n: xpFloat.n })}</span>}
           </div>
 
           {finished ? (
@@ -198,7 +198,7 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
                 ))}
               </ol>
             )}
-            {log.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>{right} of {log.length} right</p>}
+            {log.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>{t('bites.of_right', { right: right, log: log.length })}</p>}
           </Card>
           {today && today.entries.length > log.length && (
             <Card title={t('bites.earlier_today')}>

@@ -118,7 +118,7 @@ export function Captures({
           </Pill>
           {c.kind && <span className="small muted">{KIND_LABEL[c.kind]}</span>}
           {c.courseTitle && <strong className="small">{c.courseTitle}</strong>}
-          {c.weekNo !== null && <span className="small">week {c.weekNo}</span>}
+          {c.weekNo !== null && <span className="small">{t('captures.week', { weekNo: c.weekNo })}</span>}
           {c.topicTitle && <span className="small muted">· {c.topicTitle}</span>}
           {c.origin === 'phone' && <span className="small muted">{t('captures.from_the_phone')}</span>}
         </div>
@@ -185,7 +185,7 @@ export function Captures({
             >
               <option value="">{t('captures.no_week')}</option>
               {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
-                <option key={w} value={w}>week {w}</option>
+                <option key={w} value={w}>{t('captures.week_2', { w: w })}</option>
               ))}
             </select>
           )}

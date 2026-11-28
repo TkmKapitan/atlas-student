@@ -90,7 +90,7 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
 
       {view.next && (
         <button className="paths-next" onClick={() => void open(view.next!.nodeId)}>
-          <span className="paths-next-k">Next up · {view.next.course}</span>
+          <span className="paths-next-k">{say('paths.next_up', { course: view.next.course })}</span>
           <span className="paths-next-t"><MathText text={view.next.title} /></span>
           <span className="paths-next-go">{say('paths.start')}</span>
         </button>
@@ -101,7 +101,7 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
       <div className="paths-courses">
         {view.courses.map((c) => (
           <section key={c.courseId} className="paths-course">
-            <h2>{c.course} <span className="muted small">· week {c.classWeek}</span></h2>
+            <h2>{c.course} <span className="muted small">{say('paths.week', { classWeek: c.classWeek })}</span></h2>
             <ol className="paths-trail">
               {c.topics.map((t, i) => {
                 const state = t.stars > 0 ? 'done' : t.pathId ? 'ready' : 'waiting';
@@ -120,7 +120,7 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
                       <div><MathText text={t.lessonTitle ?? t.title} /></div>
                       <div className="small">
                         {state === 'done' && <span className="paths-stars">{'★'.repeat(t.stars)}<span className="muted">{'★'.repeat(3 - t.stars)}</span></span>}
-                        {state === 'ready' && <span className="muted">{t.steps} steps</span>}
+                        {state === 'ready' && <span className="muted">{say('paths.steps', { steps: t.steps })}</span>}
                         {state === 'waiting' && <span className="muted">{writing === t.nodeId ? say('paths.writing_the_lesson_a_few') : say('paths.not_written_yet_click_to')}</span>}
                       </div>
                     </div>

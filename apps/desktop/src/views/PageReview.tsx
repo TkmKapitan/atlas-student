@@ -169,10 +169,7 @@ export function PageReview({
 
         {unreliable > 0 && !progress.more && (
           <div className="banner warn" style={{ marginTop: 12, marginBottom: 0 }}>
-            {unreliable} page(s) were not read reliably enough to take course facts from. The text
-            is stored so you can read and correct it, but nothing was applied to the course from
-            those pages.
-          </div>
+            {t('pagereview.page_s_were_not_read', { unreliable: unreliable })}</div>
         )}
 
         {progress.extraction?.extracted && (
@@ -222,8 +219,7 @@ function PageCard({
       <Card title={`Page ${page.pageNo}`}>
         <Pill tone="ok">{t('pagereview.read_from_the_file')}</Pill>
         <span className="small muted" style={{ marginLeft: 8 }}>
-          {page.characters} characters — this page had real text, so nothing was transcribed.
-        </span>
+          {t('pagereview.characters_this_page_had_real', { characters: page.characters })}</span>
       </Card>
     );
   }
@@ -240,8 +236,7 @@ function PageCard({
         )}
         {page.confidence !== null && page.state === 'transcribed' && (
           <span className="mono small muted">
-            {Math.round(page.confidence * 100)}% agreement between the two readings
-          </span>
+            {t('pagereview.agreement_between_the_two_readings', { confidence: Math.round(page.confidence * 100) })}</span>
         )}
         <div className="spacer" />
         {page.model && <span className="small" style={{ color: 'var(--dim)' }}>{page.model}</span>}
@@ -297,7 +292,7 @@ function PageCard({
           )}
 
           {page.state === 'transcribed' && (
-            <div className="small muted">{page.characters} characters stored for this page.</div>
+            <div className="small muted">{t('pagereview.characters_stored_for_this_page', { characters: page.characters })}</div>
           )}
         </div>
       </div>

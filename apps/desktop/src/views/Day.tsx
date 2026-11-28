@@ -75,9 +75,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
 
       {shape.conflicts.map((c) => (
         <div key={`${c.firstId}-${c.secondId}`} className="banner danger">
-          {c.detail} Nothing has been moved for you — the system does not know which of these
-          matters more.
-        </div>
+          {t('day.nothing_has_been_moved_for', { detail: c.detail })}</div>
       ))}
 
       {day.departure && <Leaving departure={day.departure} onSet={() => void syncAlarm(fail, notify, load)} />}
@@ -93,9 +91,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
         <p className="small muted" style={{ marginTop: 0 }}>{shape.rationale.summary}</p>
         {shape.reviewableMinutes > 0 && (
           <p className="small muted">
-            {Math.round(shape.reviewableMinutes)} min of the commute are hands-free, so they can
-            hold a review — they are not counted towards the day, because a bus is a poor desk.
-          </p>
+            {t('day.min_of_the_commute_are', { reviewableMinutes: Math.round(shape.reviewableMinutes) })}</p>
         )}
       </Card>
 
@@ -113,7 +109,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
                   {clock(w.startsAt)}–{clock(w.endsAt)}
                 </div>
                 <div className="spacer" />
-                <span className="mono small">{Math.round(w.minutes)} min</span>
+                <span className="mono small">{t('day.min', { minutes: Math.round(w.minutes) })}</span>
                 <Pill tone={w.place === 'campus' ? undefined : 'ok'}>{w.place}</Pill>
               </div>
             ))}

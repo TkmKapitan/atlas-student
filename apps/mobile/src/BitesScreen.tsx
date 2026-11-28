@@ -150,7 +150,7 @@ export function BitesScreen() {
       </div>
       <div className="row small muted" style={{ justifyContent: 'space-between' }}>
         <span>{Math.min(pos + 1, run.slots.length)}/{run.slots.length}{combo >= 2 ? ` · ×${combo}` : ''}</span>
-        <span>{todayCount}/{data?.today.goal ?? 36} today</span>
+        <span>{t('m_bites.today', { todayCount: todayCount, goal: data?.today.goal ?? 36 })}</span>
       </div>
 
       {run.slots.length === 0 ? (

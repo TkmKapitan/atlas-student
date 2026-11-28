@@ -53,7 +53,7 @@ export function QuestPanel({
           </div>
           <div className="quests-score">
             <strong>{board.done}<span>/{board.total}</span></strong>
-            <span className="small muted">+{board.xpToday} XP today</span>
+            <span className="small muted">{t('quests.xp_today', { xpToday: board.xpToday })}</span>
           </div>
         </div>
         <div className="quest-list">
@@ -88,7 +88,7 @@ export function QuestPanel({
             <div className="boss-hp"><i style={{ width: `${hpPct}%` }} /></div>
             <div className="boss-meta">
               <span>{boss.hp === 0 ? t('quests.defeated') : `${boss.hp} / ${boss.maxHp} HP`}</span>
-              {boss.minutesPerDay !== null && boss.hp > 0 && <span className="muted">{boss.minutesPerDay} min a day brings it down</span>}
+              {boss.minutesPerDay !== null && boss.hp > 0 && <span className="muted">{t('quests.min_a_day_brings_it', { minutesPerDay: boss.minutesPerDay })}</span>}
             </div>
             <p className="small muted" style={{ margin: '10px 0 0' }}>
               {t('quests.one_hit_point_for_every')}

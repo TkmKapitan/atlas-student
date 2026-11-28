@@ -59,9 +59,9 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
       </p>
       <div className="row wrap" style={{ gap: 10 }}>
         <Pill tone="ok">{view.inDeck} card{view.inDeck === 1 ? '' : 's'} in your deck</Pill>
-        <Pill>{view.topics.length - view.pending} of {view.topics.length} topics read</Pill>
-        {view.pending > 0 && <Pill tone="warn">{view.pending} waiting</Pill>}
-        {weekLine && <span className="small muted">This week: {weekLine}</span>}
+        <Pill>{say('harvest.of_topics_read', { pending: view.topics.length - view.pending, topics: view.topics.length })}</Pill>
+        {view.pending > 0 && <Pill tone="warn">{say('harvest.waiting', { pending: view.pending })}</Pill>}
+        {weekLine && <span className="small muted">{say('harvest.this_week', { weekLine: weekLine })}</span>}
         <div className="spacer" />
         <button className="btn sm ghost" onClick={() => setOpen((v) => !v)}>{open ? say('harvest.hide_topics') : say('harvest.by_topic')}</button>
       </div>

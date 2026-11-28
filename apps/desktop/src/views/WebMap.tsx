@@ -96,7 +96,7 @@ export function WebMap({
             </button>
           ))}
           <span className="web-key"><i className="k learned" /> learned <i className="k started" /> started <i className="k untouched" /> not yet <i className="k note" /> note</span>
-          {counts && <span className="web-key muted">{counts.learned}/{counts.topics} topics learned · {counts.notes} notes</span>}
+          {counts && <span className="web-key muted">{t('webmap.topics_learned_notes', { learned: counts.learned, topics: counts.topics, notes: counts.notes })}</span>}
         </div>
 
         {node && (

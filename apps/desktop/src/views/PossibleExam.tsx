@@ -275,7 +275,7 @@ function PredictionCard({
                 <span style={{ width: 80 }}><Bar value={q.likelihood} tone={q.likelihood >= 0.6 ? 'danger' : q.likelihood >= 0.4 ? 'warn' : 'ok'} /></span>
               </div>
               <div className="past-q-prompt"><MathText question text={q.prompt} /></div>
-              {q.why && <div className="small muted">Why: {q.why}</div>}
+              {q.why && <div className="small muted">{t('possible.why', { why: q.why })}</div>}
               {q.basedOn.length > 0 && <div className="small muted">Modelled on: {q.basedOn.join(', ')}</div>}
               {showAnswers && q.answerKey && <div className="past-q-answer small"><MathText text={q.answerKey} /></div>}
             </div>
@@ -283,8 +283,7 @@ function PredictionCard({
         </div>
         {total > prediction.durationMin && (
           <p className="small" style={{ color: 'var(--warn)' }}>
-            These questions add up to about {Math.round(total)} minutes against {prediction.durationMin} — the real paper will be just as tight.
-          </p>
+            {t('possible.these_questions_add_up_to', { total: Math.round(total), durationMin: prediction.durationMin })}</p>
         )}
       </details>
       <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
@@ -292,7 +291,7 @@ function PredictionCard({
           <option value="simulation">{t('possible.timed')}</option>
           <option value="hardcore">{t('possible.timed_no_going_back')}</option>
         </select>
-        <button className="btn primary" onClick={onSit}>Sit it now ({prediction.durationMin} min)</button>
+        <button className="btn primary" onClick={onSit}>{t('possible.sit_it_now_min', { durationMin: prediction.durationMin })}</button>
         <button className="btn small ghost" onClick={() => setShowAnswers((v) => !v)}>
           {showAnswers ? t('possible.hide_answers') : t('possible.show_answers')}
         </button>

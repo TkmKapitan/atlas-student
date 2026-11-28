@@ -306,7 +306,7 @@ export function CalendarScreen() {
             <p>{dayName(open.startsAt.slice(0, 10))} · {time(open.startsAt)}–{time(open.endsAt)}</p>
             {open.location && <p className="small">{open.location}{open.online ? t('m_desk.online') : ''}</p>}
             {open.optional && <p className="small muted">{t('m_desk.attendance_not_required')}</p>}
-            {open.yieldsTo && <p className="small warn-text">Clashes with {open.yieldsTo} — that one gets the slot.</p>}
+            {open.yieldsTo && <p className="small warn-text">{t('m_desk.clashes_with_that_one_gets', { yieldsTo: open.yieldsTo })}</p>}
             <div className="row" style={{ marginTop: 12 }}>
               {open.eventId && (
                 <button className={`btn ${confirming === open.eventId ? 'danger' : ''}`} onClick={() => void remove(open.eventId!)}>
@@ -445,7 +445,7 @@ export function CoursesScreen() {
           </div>
           <div className="row wrap">
             <span className={`pill ${STATUS[c.status].tone}`}>{STATUS[c.status].label}</span>
-            {c.classWeek !== null && <span className="pill">class at week {c.classWeek}</span>}
+            {c.classWeek !== null && <span className="pill">{t('m_desk.class_at_week', { classWeek: c.classWeek })}</span>}
             {c.followsCatalogue && <span className="pill">{t('m_desk.follows_the_catalogue')}</span>}
             {!c.attendanceRequired && <span className="pill">{t('m_desk.attendance_not_required_2')}</span>}
           </div>
@@ -648,8 +648,8 @@ export function DiscoverScreen() {
       >
         {tabs}
         <p className="small muted">{FEEDS.find((f) => f.id === kind)?.hint}</p>
-        {data?.lastSweep && <p className="small muted">The desk last looked {ago(data.lastSweep.at)}.</p>}
-        {state.discover.lastLook && <p className="small muted">This phone last looked {ago(state.discover.lastLook.at)}.</p>}
+        {data?.lastSweep && <p className="small muted">{t('m_desk.the_desk_last_looked', { at: ago(data.lastSweep.at) })}</p>}
+        {state.discover.lastLook && <p className="small muted">{t('m_desk.this_phone_last_looked', { at: ago(state.discover.lastLook.at) })}</p>}
         {!home && (
           <p className="small muted">
             {t('m_desk.away_from_the_desk_look')}
@@ -676,7 +676,7 @@ export function DiscoverScreen() {
           {f.matched.length > 0 ? (
             <div className="small">Because your syllabus says {f.matched.slice(0, 3).map((m) => `“${m}”`).join(', ')}</div>
           ) : (
-            f.kind !== 'event' && f.author && <div className="small muted">New from {f.author}, which covers your subjects.</div>
+            f.kind !== 'event' && f.author && <div className="small muted">{t('m_desk.new_from_which_covers_your', { author: f.author })}</div>
           )}
           {f.summary && <p className="small muted find-summary">{f.summary}</p>}
           <div className="row">
@@ -843,7 +843,7 @@ function LessonsPanel() {
                       return (
                         <div key={v.videoId} className="lesson-video">
                           <a className="find-title" href={v.url} target="_blank" rel="noreferrer noopener">{v.title}</a>
-                          {v.minutes !== null && <div className="small muted">{v.minutes} min</div>}
+                          {v.minutes !== null && <div className="small muted">{t('m_desk.min', { minutes: v.minutes })}</div>}
                           <div className="row">
                             {(['got_it', 'partly', 'not'] as const).map((value) => (
                               <button key={value} className={`btn small${mine === value ? ' primary' : ' ghost'}`} onClick={() => void verdict(course, topic, v, value)}>
@@ -1034,7 +1034,7 @@ function PuzzlesPanel() {
               )}
             </div>
           ))}
-          {p.hints.map((h, i) => <p key={i} className="small"><strong>Hint {i + 1}.</strong> {h}</p>)}
+          {p.hints.map((h, i) => <p key={i} className="small"><strong>{t('m_desk.hint_2', { i: i + 1 })}</strong> {h}</p>)}
           {p.state === 'open' ? (
             <>
               <textarea className="input" rows={3} placeholder={t('m_desk.your_answer_and_why')} value={answer} onChange={(e) => setAnswer(e.target.value)} />

@@ -130,7 +130,7 @@ function Review() {
   return (
     <>
       <div className="row small" style={{ gap: 8, marginBottom: 8 }}>
-        <span>{queue.length} to review</span>
+        <span>{t('m_cards.to_review', { queue: queue.length })}</span>
         {canUndo() && <button className="btn small" title={t('m_cards.take_the_last_answer_back')} onClick={() => undo()}>{t('m_cards.undo')}</button>}
         {store.queue.length > 0 && <span className="muted">· {store.queue.length} answer{store.queue.length === 1 ? '' : 's'} waiting for the desk</span>}
         <span className="spacer" />
@@ -156,7 +156,7 @@ function Review() {
           {store.cards.length === 0 ? (
             <p>{t('m_cards.no_cards_on_the_phone')}</p>
           ) : soon ? (
-            <p>The cards you are learning come back in {Math.max(1, Math.ceil((soon - Date.now()) / 60_000))} min.</p>
+            <p>{t('m_cards.the_cards_you_are_learning', { v: Math.max(1, Math.ceil((soon - Date.now()) / 60_000)) })}</p>
           ) : (
             <p><strong>{t('m_cards.done')}</strong> Nothing else is due on the phone right now.</p>
           )}

@@ -153,7 +153,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
           No teaching channel covers {untaught.map((c) => c.title).join(', ')} yet (no weekly topics, or no channel teaches it).{' '}
           {untaught.map((c) => (
             <button key={c.courseId} className="btn sm ghost" onClick={() => void run('…', () => api.hideLessonCourse(c.courseId, true))}>
-              Hide {c.title}
+              {say('lessons.hide_2', { title: c.title })}
             </button>
           ))}
         </p>
@@ -163,8 +163,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
           Hidden from Lessons:{' '}
           {view.hiddenCourses.map((c) => (
             <button key={c.courseId} className="btn sm ghost" onClick={() => void run('…', () => api.hideLessonCourse(c.courseId, false))}>
-              {c.title} — show
-            </button>
+              {say('lessons.show', { title: c.title })}</button>
           ))}
         </p>
       )}
@@ -398,7 +397,7 @@ function TopicRow({
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <a href={v.url} target="_blank" rel="noreferrer noopener">{v.title}</a>
-                  {v.minutes !== null && <div className="small muted">{v.minutes} min</div>}
+                  {v.minutes !== null && <div className="small muted">{say('lessons.min', { minutes: v.minutes })}</div>}
                 </div>
                 <div className="row" style={{ gap: 4 }}>
                   {(['got_it', 'partly', 'not'] as const).map((value) => (

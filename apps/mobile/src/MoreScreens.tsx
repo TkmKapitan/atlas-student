@@ -215,7 +215,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
         <h2 className="sheet-title" style={{ marginTop: 10 }}>{picked.title}</h2>
         {session?.courseTitle && <p className="small muted">{session.courseTitle}</p>}
         {session?.reading && (
-          <p className="small">Reading: {session.reading.filename}, pp. {session.reading.firstPage}–{session.reading.lastPage}.</p>
+          <p className="small">{t('m_more.reading_pp', { filename: session.reading.filename, firstPage: session.reading.firstPage, lastPage: session.reading.lastPage })}</p>
         )}
         {session?.gate && <p className={`small ${session.gate.state === 'learned' ? 'ok' : 'warn-text'}`}>{session.gate.state === 'learned' ? `Learned — last check ${session.gate.scorePct ?? ''}%` : `Read it again first${session.gate.reason ? `: ${session.gate.reason}` : ''}`}</p>}
         {busy && <p className="small muted">{busy}</p>}
@@ -456,7 +456,7 @@ export function ExamsScreen() {
             <div className="mistake-part">
               <p><strong>{pct(readiness[a.id]!.overall)}</strong> ready · {readiness[a.id]!.risk} risk{readiness[a.id]!.daysRemaining !== null ? ` · ${readiness[a.id]!.daysRemaining} days` : ''}</p>
               <p className="small">{readiness[a.id]!.summary}</p>
-              {readiness[a.id]!.weakest.slice(0, 3).map((w) => <p key={w.label} className="small muted">Weakest: {w.label} ({pct(w.score)})</p>)}
+              {readiness[a.id]!.weakest.slice(0, 3).map((w) => <p key={w.label} className="small muted">{t('m_more.weakest', { label: w.label, score: pct(w.score) })}</p>)}
             </div>
           )}
         </section>
@@ -487,11 +487,11 @@ export function PossibleScreen() {
         <button className="btn small" onClick={() => setOpen(null)}>{t('m_more.papers')}</button>
         <Card title={`${open.courseTitle}${open.assessment ? ` · ${open.assessment.title}` : ''}`}>
           {open.summary && <p className="small">{open.summary}</p>}
-          <p className="small muted">{open.questions.length} questions · {open.durationMin} min. Work them on paper; open each answer after.</p>
+          <p className="small muted">{t('m_more.questions_min_work_them_on', { questions: open.questions.length, durationMin: open.durationMin })}</p>
         </Card>
         {open.questions.map((q) => (
           <section key={q.id} className="card">
-            <div className="small muted">{q.ord}. {q.topic} · {pct(q.likelihood)} likely</div>
+            <div className="small muted">{t('m_more.likely', { ord: q.ord, topic: q.topic, likelihood: pct(q.likelihood) })}</div>
             <div className="paper-prompt"><MathText question text={q.prompt} /></div>
             {q.answerKey && (shown.has(q.id) ? (
               <div className="mistake-part"><MathText text={q.answerKey} /></div>
@@ -509,7 +509,7 @@ export function PossibleScreen() {
       <Stale at={list.at} message={list.message} />
       {(list.data ?? []).map((p) => (
         <button key={p.id} className="card topic-pick" style={{ width: '100%' }} onClick={() => setOpen(p)}>
-          <span><strong>{p.courseTitle}{p.assessment ? ` · ${p.assessment.title}` : ''}</strong><span className="small muted">{p.questions.length} questions · predicted {dateLine(p.createdAt)}</span></span>
+          <span><strong>{p.courseTitle}{p.assessment ? ` · ${p.assessment.title}` : ''}</strong><span className="small muted">{t('m_more.questions_predicted', { questions: p.questions.length, createdAt: dateLine(p.createdAt) })}</span></span>
         </button>
       ))}
       {list.data && list.data.length === 0 && <Card><p>{t('m_more.no_predicted_paper_yet_make')}</p></Card>}
@@ -535,7 +535,7 @@ export function ProgressScreen() {
           <div style={{ flex: 1 }}>
             <strong>{level.title}</strong>
             <div className="hp xp"><i style={{ width: `${(level.xpIntoLevel / Math.max(1, level.xpIntoLevel + level.xpToNext)) * 100}%` }} /></div>
-            <span className="small muted">{level.xpTotal} XP · {level.xpToNext} to level {level.level + 1}</span>
+            <span className="small muted">{t('m_more.xp_to_level', { xpTotal: level.xpTotal, xpToNext: level.xpToNext, level: level.level + 1 })}</span>
           </div>
         </section>
       )}
@@ -549,7 +549,7 @@ export function ProgressScreen() {
         <Card title={t('m_more.in_reach')}>
           {ach.data!.inProgress.slice(0, 12).map((a) => (
             <div key={a.key} style={{ marginBottom: 10 }}>
-              <div className="row small"><strong>{a.name}</strong><span className="spacer" /><span className="muted">+{a.xp} XP</span></div>
+              <div className="row small"><strong>{a.name}</strong><span className="spacer" /><span className="muted">{t('m_more.xp', { xp: a.xp })}</span></div>
               <div className="hp xp"><i style={{ width: `${Math.round(a.progress * 100)}%` }} /></div>
               <span className="small muted">{a.description}</span>
             </div>

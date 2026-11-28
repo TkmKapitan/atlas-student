@@ -85,8 +85,8 @@ export function Cards({
     <div className="grid" style={{ gap: 14 }}>
       <div className="row wrap" style={{ gap: 8 }}>
         <h2 style={{ margin: 0 }}>{t('cards.cards')}</h2>
-        <Pill tone={summary.dueNow > 0 ? 'ok' : undefined}>{summary.dueNow} due</Pill>
-        <span className="small muted">{summary.newLeft} new left today</span>
+        <Pill tone={summary.dueNow > 0 ? 'ok' : undefined}>{t('cards.due_2', { dueNow: summary.dueNow })}</Pill>
+        <span className="small muted">{t('cards.new_left_today', { newLeft: summary.newLeft })}</span>
         <div className="spacer" />
         <button className={`btn small${tab === 'decks' ? ' primary' : ''}`} onClick={() => setTab('decks')}>{t('cards.decks')}</button>
         <button className={`btn small${tab === 'browse' ? ' primary' : ''}`} onClick={() => setTab('browse')}>{t('cards.browse')}</button>
@@ -182,7 +182,7 @@ function StatsPanel({ stats }: { stats: CardStats }) {
           <div>
             {stats.retention.pct === null
               ? <span className="muted">{t('cards.remembered_not_enough_answers_yet')}</span>
-              : <><strong>{stats.retention.pct}%</strong> remembered over 30 days <span className="muted">({stats.retention.remembered} of {stats.retention.answers}; about 90% is the aim)</span></>}
+              : <><strong>{stats.retention.pct}%</strong> remembered over 30 days <span className="muted">{t('cards.of_about_90_is_the', { remembered: stats.retention.remembered, answers: stats.retention.answers })}</span></>}
           </div>
           <div className="muted">
             {stats.total} cards · {stats.byState.new ?? 0} new · {(stats.byState.learning ?? 0) + (stats.byState.relearning ?? 0)} being learned · {stats.byState.review ?? 0} learned
@@ -314,10 +314,9 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
         <div className="spacer" />
         {last && (
           <button className="btn small ghost" title={t('cards.take_the_last_answer_back')} onClick={() => void undo()}>
-            ↶ Undo “{last.rating}”
-          </button>
+            {t('cards.undo', { rating: last.rating })}</button>
         )}
-        <span className="small muted">{done} done · {left} left</span>
+        <span className="small muted">{t('cards.done_left', { done: done, left: left })}</span>
         {current && left > 1 && (
           <button className="btn small ghost" title={t('cards.not_now_to_the_back')} onClick={skip}>
             {t('cards.skip')}
@@ -331,7 +330,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
       ) : !current ? (
         waitingFor !== null && Number.isFinite(waitingFor) ? (
           <Card>
-            <p>The cards you are learning come back in {Math.max(1, Math.ceil((waitingFor - now) / 60_000))} min.</p>
+            <p>{t('cards.the_cards_you_are_learning', { v: Math.max(1, Math.ceil((waitingFor - now) / 60_000)) })}</p>
             <div className="row" style={{ gap: 8 }}>
               <button className="btn small" onClick={() => setQueue((q) => (q ?? []).map((c) => ({ ...c, dueAt: new Date().toISOString() })))}>{t('cards.show_them_now')}</button>
               <button className="btn small primary" onClick={onDone}>{t('cards.done_for_now')}</button>

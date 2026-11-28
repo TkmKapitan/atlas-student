@@ -119,7 +119,7 @@ export function SourcesCard({ courseId, notify, onChanged }: { courseId: string;
       )}
       {gone.length > 0 && (
         <details style={{ marginTop: 8 }}>
-          <summary className="small muted" style={{ cursor: 'pointer' }}>Taken back ({gone.length})</summary>
+          <summary className="small muted" style={{ cursor: 'pointer' }}>{t('sources.taken_back', { gone: gone.length })}</summary>
           <ul className="small prepare-list">
             {gone.map((i) => (
               <li key={i.id}>
@@ -185,10 +185,7 @@ export function BookPracticeCard({
       action={shelf.uploaded.length > 0 ? <button className="btn sm ghost" onClick={() => void harvest()}>{t('sources.rank_again')}</button> : undefined}
     >
       <p className="small muted" style={{ marginTop: 0 }}>
-        The exercises your books set, ranked by how much they look like the questions this lecturer
-        really asked. Practising one first checks the ideas it needs, and teaches any you don't know.
-        Scope: {scope.reason}.
-      </p>
+        {t('sources.the_exercises_your_books_set', { reason: scope.reason })}</p>
 
       {shelf.uploaded.length === 0 ? (
         <Empty>{t('sources.no_book_for_this_course')}</Empty>
@@ -239,8 +236,7 @@ export function BookPracticeCard({
       {shelf.recommended.length > 0 && (
         <details style={{ marginTop: 10 }}>
           <summary className="small muted" style={{ cursor: 'pointer' }}>
-            The catalogue's reading list — {shelf.recommended.filter((r) => r.documentId).length} of {shelf.recommended.length} uploaded
-          </summary>
+            {t('sources.the_catalogue_s_reading_list', { documentId: shelf.recommended.filter((r) => r.documentId).length, recommended: shelf.recommended.length })}</summary>
           <ul className="small prepare-list">
             {shelf.recommended.map((r) => (
               <li key={r.title}>
@@ -330,7 +326,7 @@ export function PracticeRoom({
   return (
     <div className="grid">
       <div className="row">
-        <span className="small muted">Question {index + 1} of {exercises.length}</span>
+        <span className="small muted">{t('sources.question_of', { index: index + 1, exercises: exercises.length })}</span>
         <div className="spacer" />
         <button className="btn sm ghost" onClick={onClose}>{t('sources.stop_practising')}</button>
       </div>

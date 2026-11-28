@@ -141,7 +141,7 @@ function Mistakes({ mistakes, marked }: { mistakes: PhoneMistake[]; marked: Reco
                   ) : (
                     <span className="small muted">{m.answerKey ? t('m_practice.missed_today_it_can_be') : t('m_practice.no_answer_is_kept_for')}</span>
                   )}
-                  {marked[m.questionId] && <span className="small muted">marked {marked[m.questionId]} just now</span>}
+                  {marked[m.questionId] && <span className="small muted">{t('m_practice.marked_just_now', { questionId: marked[m.questionId] ?? '' })}</span>}
                 </div>
               </>
             )}
@@ -214,7 +214,7 @@ function OnPaper({ sets, marked }: { sets: { courseId: string; label: string; qu
     const right = tally.filter((v) => v === 'right').length;
     return (
       <Card title={t('m_practice.set_finished')}>
-        <p><strong>{right} of {tally.length}</strong> right{tally.includes('partly') ? `, ${tally.filter((v) => v === 'partly').length} partly` : ''}.</p>
+        <p><strong>{t('m_practice.of', { right: right, tally: tally.length })}</strong> right{tally.includes('partly') ? `, ${tally.filter((v) => v === 'partly').length} partly` : ''}.</p>
         <p className="small muted">{t('m_practice.the_ones_you_missed_are')}</p>
         <button className="btn wide" onClick={() => setCourseId(null)}>{t('m_practice.back')}</button>
       </Card>
@@ -223,7 +223,7 @@ function OnPaper({ sets, marked }: { sets: { courseId: string; label: string; qu
   return (
     <section className="card">
       <div className="row small muted">
-        <span>{set.label} · {at + 1} of {questions.length}</span>
+        <span>{t('m_practice.of_2', { label: set.label, at: at + 1, questions: questions.length })}</span>
         <span className="spacer" />
         <button className="btn small ghost" onClick={() => setCourseId(null)}>{t('m_practice.leave')}</button>
       </div>
@@ -265,7 +265,7 @@ function BlankPage() {
   if (writing) {
     return (
       <Card title={writing.title}>
-        <p className="small muted">{writing.course} · notes closed. Everything you remember: the definitions, the theorems with their conditions, how the method goes.</p>
+        <p className="small muted">{t('m_practice.notes_closed_everything_you_remember', { course: writing.course })}</p>
         <textarea className="input" rows={12} value={text} maxLength={12000} autoFocus placeholder={t('m_practice.in_your_own_words_turkish')} onChange={(e) => setText(e.target.value)} />
         <div className="row" style={{ marginTop: 10, gap: 8 }}>
           <button className="btn" onClick={() => { setWriting(null); setText(''); }}>{t('m_practice.cancel')}</button>
@@ -294,7 +294,7 @@ function BlankPage() {
       </Card>
       {waiting.length > 0 && (
         <Card title={t('m_practice.waiting_for_the_desk')}>
-          {waiting.map((q) => q.kind === 'recall' && <p key={q.clientRef} className="small">{q.topic} — written {ago(q.writtenAt)}</p>)}
+          {waiting.map((q) => q.kind === 'recall' && <p key={q.clientRef} className="small">{t('m_practice.written', { topic: q.topic, writtenAt: ago(q.writtenAt) })}</p>)}
         </Card>
       )}
       {recent.map((entry) => <RecallCard key={entry.id} entry={entry} />)}
@@ -362,12 +362,12 @@ export function ResultsScreen() {
             <p className="small warn-text">{c.note}</p>
           ) : c.weightLeft > 0 && c.weightGraded > 0 ? (
             <>
-              <p className="small muted" style={{ marginBottom: 6 }}>The remaining {c.weightLeft}% must average</p>
+              <p className="small muted" style={{ marginBottom: 6 }}>{t('m_practice.the_remaining_must_average', { weightLeft: c.weightLeft })}</p>
               <div className="needs">
                 {c.needs.map((n) => (
                   <span key={n.target} className={`need ${n.state}`}>
                     <b>{n.state === 'secured' ? '✓' : n.state === 'out_of_reach' ? '—' : `${Math.ceil(n.needPct ?? 0)}%`}</b>
-                    <i>for {n.target}</i>
+                    <i>{t('m_practice.for', { target: n.target })}</i>
                   </span>
                 ))}
               </div>
@@ -454,7 +454,7 @@ export function SearchScreen() {
     <>
       <input className="input" autoFocus placeholder={t('m_practice.a_word_from_your_notes')} value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)} />
       {message && <p className="small warn-text">{message}</p>}
-      {hits && hits.length === 0 && <p className="small muted" style={{ marginTop: 10 }}>Nothing found for “{query.trim()}”.</p>}
+      {hits && hits.length === 0 && <p className="small muted" style={{ marginTop: 10 }}>{t('m_practice.nothing_found_for', { trim: query.trim() })}</p>}
       {(hits ?? []).map((hit) => (
         <section key={`${hit.kind}-${hit.id}-${hit.page ?? ''}`} className="card search-hit">
           <div className="small muted">{KIND[hit.kind]}{hit.page !== null ? ` · p. ${hit.page}` : ''}</div>

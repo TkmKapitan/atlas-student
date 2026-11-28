@@ -68,16 +68,16 @@ export function GradesCard({ notify, stamp }: { notify: (text: string, danger?: 
                 <div className="small warn-text" style={{ marginTop: 6 }}>{c.note}</div>
               ) : c.weightLeft > 0 && c.weightGraded > 0 ? (
                 <div className="needs">
-                  <span className="small muted">The remaining {c.weightLeft}% must average</span>
+                  <span className="small muted">{t('grades.the_remaining_must_average', { weightLeft: c.weightLeft })}</span>
                   {c.needs.map((n) => (
                     <span key={n.target} className={`need ${n.state}`} title={`To finish the course on ${n.target}`}>
                       <b>{n.state === 'secured' ? '✓' : n.state === 'out_of_reach' ? '—' : `${Math.ceil(n.needPct ?? 0)}%`}</b>
-                      <i>for {n.target}</i>
+                      <i>{t('grades.for', { target: n.target })}</i>
                     </span>
                   ))}
                 </div>
               ) : c.weightLeft <= 0 && c.weightGraded > 0 ? (
-                <div className="small muted" style={{ marginTop: 6 }}>Every paper is marked: the course finished on {c.earned}.</div>
+                <div className="small muted" style={{ marginTop: 6 }}>{t('grades.every_paper_is_marked_the', { earned: c.earned })}</div>
               ) : null}
             </div>
           ))}

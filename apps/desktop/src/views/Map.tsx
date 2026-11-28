@@ -133,7 +133,7 @@ function OrderMap({ notify }: { notify: (text: string, danger?: boolean) => void
                     <div className="spacer" />
                     {topic.unblocks > 0 && (
                       <span className="small" style={{ color: 'var(--dim)' }}>
-                        opens {topic.unblocks}
+                        {t('map.opens', { unblocks: topic.unblocks })}
                       </span>
                     )}
                     <span className="mono small">{pct(topic.mastery)}</span>
@@ -154,9 +154,7 @@ function OrderMap({ notify }: { notify: (text: string, danger?: boolean) => void
               </div>
               {graph.cycles.length > 0 && (
                 <div className="banner danger" style={{ marginTop: 12, marginBottom: 0 }}>
-                  {graph.cycles.length} prerequisite chain(s) loop back on themselves. Remove one
-                  link in each — until then nothing in the loop can ever be reached.
-                </div>
+                  {t('map.prerequisite_chain_s_loop_back', { cycles: graph.cycles.length })}</div>
               )}
             </Card>
           )}

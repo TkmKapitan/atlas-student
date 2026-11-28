@@ -76,7 +76,7 @@ function ProgrammeCourses({
                   <span className="mono">{course.code}</span>
                   <span>{course.name}</span>
                   <div className="spacer" />
-                  {course.ects !== null && <span className="small muted">{course.ects} AKTS</span>}
+                  {course.ects !== null && <span className="small muted">{t('intake.akts', { ects: course.ects })}</span>}
                   {!course.compulsory && <Pill>{t('intake.sec_meli')}</Pill>}
                   {course.alreadyAdded && <Pill tone="ok">{t('intake.added')}</Pill>}
                 </label>
@@ -359,13 +359,12 @@ export function Intake({
 
               {result.summary && (
                 <div className="row wrap small muted" style={{ marginBottom: 10 }}>
-                  <span>{result.summary.topicsCreated} topics</span>
-                  <span>{result.summary.assessmentsCreated} assessments</span>
+                  <span>{t('intake.topics', { topicsCreated: result.summary.topicsCreated })}</span>
+                  <span>{t('intake.assessments', { assessmentsCreated: result.summary.assessmentsCreated })}</span>
                   <span>
-                    {result.summary.appliedFacts}/{result.summary.proposedFacts} facts applied
-                  </span>
+                    {t('intake.facts_applied', { appliedFacts: result.summary.appliedFacts, proposedFacts: result.summary.proposedFacts })}</span>
                   {result.summary.conflicts.length > 0 && (
-                    <Pill tone="warn">{result.summary.conflicts.length} disagreements</Pill>
+                    <Pill tone="warn">{t('intake.disagreements', { conflicts: result.summary.conflicts.length })}</Pill>
                   )}
                 </div>
               )}

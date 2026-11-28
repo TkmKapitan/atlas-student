@@ -140,7 +140,7 @@ export function StudyMaterials({
         <div className="small"><strong>{t('materials.add_the_pages_in_the')}</strong></div>
         {reading ? (
           <div className="row wrap" style={{ gap: 6 }}>
-            <span className="small muted">{reading.filename}, from p. {page} to</span>
+            <span className="small muted">{t('materials.from_p_to', { filename: reading.filename, page: page })}</span>
             <input
               className="input"
               style={{ width: 70 }}

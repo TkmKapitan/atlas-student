@@ -126,7 +126,7 @@ export function Inbox({
                     <div className="row" style={{ marginTop: 6 }}>
                       {notice.action && DESTINATIONS.has(notice.action.view) && (
                         <button className="btn sm ghost" onClick={() => open(notice)}>
-                          Open {notice.action.view}
+                          {t('inbox.open', { view: notice.action.view })}
                         </button>
                       )}
                       {notice.readAt === null && (
@@ -240,7 +240,7 @@ function AddReminder({
         <span className="muted">{t('inbox.by')}</span>
         <select className="input" value={offset} onChange={(e) => setOffset(Number(e.target.value))}>
           {OFFSETS.map((m) => (
-            <option key={m} value={m}>{m} minutes</option>
+            <option key={m} value={m}>{t('inbox.minutes', { m: m })}</option>
           ))}
         </select>
       </label>

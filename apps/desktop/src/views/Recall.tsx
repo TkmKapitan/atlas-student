@@ -150,7 +150,7 @@ function RecallResult({
         <strong>{entry.topic}</strong>
         <div className="spacer" />
         {entry.marked && entry.coveredPct !== null ? (
-          <Pill tone={entry.coveredPct >= 70 ? 'ok' : entry.coveredPct >= 40 ? 'warn' : 'danger'}>{entry.coveredPct}% of it was on your page</Pill>
+          <Pill tone={entry.coveredPct >= 70 ? 'ok' : entry.coveredPct >= 40 ? 'warn' : 'danger'}>{say('recall.of_it_was_on_your', { coveredPct: entry.coveredPct })}</Pill>
         ) : (
           <Pill>{say('recall.waiting_to_be_read')}</Pill>
         )}

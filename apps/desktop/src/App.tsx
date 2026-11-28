@@ -375,7 +375,7 @@ export function App() {
           <div style={{ margin: '6px 0' }}>
             <div className="bar"><i style={{ width: `${xpPct(dashboard)}%` }} /></div>
           </div>
-          <div>{dashboard.level.xpTotal} XP</div>
+          <div>{t('app.xp', { xpTotal: dashboard.level.xpTotal })}</div>
         </div>
       </nav>
 

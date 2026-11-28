@@ -299,7 +299,7 @@ function Comprehension() {
           {phase === 'read' && <button className="btn primary wide" onClick={() => { setReadMs(Date.now() - shownAt.current); setPhase('answer'); }}>{t('m_gym.i_ve_got_it')}</button>}
           {phase !== 'read' && (
             <>
-              <p className="small muted">Read in {(readMs / 1000).toFixed(1)} s.</p>
+              <p className="small muted">{t('m_gym.read_in_s', { toFixed: (readMs / 1000).toFixed(1) })}</p>
               {item.questions.map((q, i) => (
                 <div key={i} className="lesson">
                   <div className="small"><strong>{i + 1}.</strong> <MathText question text={q.prompt} /></div>
@@ -308,7 +308,7 @@ function Comprehension() {
                   ) : (
                     <div className="small">
                       {marks?.[i]?.correct === true ? '✓ ' : marks?.[i]?.correct === false ? '✗ ' : ''}{marks?.[i]?.feedback}
-                      {marks?.[i]?.answer && <div className="muted">Reference: {marks[i]!.answer}</div>}
+                      {marks?.[i]?.answer && <div className="muted">{t('m_gym.reference', { answer: marks[i]!.answer })}</div>}
                     </div>
                   )}
                 </div>
@@ -369,9 +369,9 @@ function Problem() {
         <Card title={current.course ? `${current.course.title}${current.topic ? ` · ${current.topic.title}` : ''}` : t('m_gym.your_problem')}>
           {current.note && <p className="small warn-text">{current.note}</p>}
           <p className="small" style={{ whiteSpace: 'pre-wrap' }}><MathText text={current.text} /></p>
-          {current.lesson && <a className="find-title" href={current.lesson.url} target="_blank" rel="noreferrer noopener">Lesson: {current.lesson.channel}</a>}
+          {current.lesson && <a className="find-title" href={current.lesson.url} target="_blank" rel="noreferrer noopener">{t('m_gym.lesson', { channel: current.lesson.channel })}</a>}
           {current.exercises.length > 0 && <p className="small muted">Like it in the book: {current.exercises.map((x) => `${x.label ?? 'exercise'}${x.page ? ` (p. ${x.page})` : ''}`).join(', ')}</p>}
-          {current.hints.map((h, i) => <p key={i} className="small"><strong>Hint {i + 1}.</strong> <MathText text={h} /></p>)}
+          {current.hints.map((h, i) => <p key={i} className="small"><strong>{t('m_gym.hint', { i: i + 1 })}</strong> <MathText text={h} /></p>)}
           <div className="row">
             <button className="btn small primary" disabled={current.hintsLeft === 0} onClick={() => void deskPost<ProblemView>('/api/mobile/problems/hint', { id: current.id }).then(done)}>
               {current.hints.length === 0 ? t('m_gym.first_hint') : t('m_gym.next_hint')}

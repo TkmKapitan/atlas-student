@@ -281,8 +281,7 @@ export function Exams({
                     <div style={{ minWidth: 0 }}>
                       <div>{paper.mode} · {courseName(paper.courseId)}</div>
                       <div className="small" style={{ color: 'var(--dim)' }}>
-                        {paper.startedAt.slice(0, 10)} · {paper.questionCount} questions
-                      </div>
+                        {t('exams.questions_2', { slice: paper.startedAt.slice(0, 10), questionCount: paper.questionCount })}</div>
                     </div>
                     <div className="spacer" />
                     {paper.pct !== null && <span className="mono small">{pct(paper.pct)}</span>}
@@ -307,7 +306,7 @@ export function Exams({
                   <div className="stat-sub">{readiness.assessmentTitle}</div>
                 </div>
                 <div className="spacer" />
-                <Pill tone={toneForRisk(readiness.risk)}>risk {readiness.risk}</Pill>
+                <Pill tone={toneForRisk(readiness.risk)}>{t('exams.risk', { risk: readiness.risk })}</Pill>
                 {readiness.daysRemaining !== null && <Pill>{readiness.daysRemaining}d</Pill>}
               </div>
 

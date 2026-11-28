@@ -76,7 +76,7 @@ export function FocusMusicCard({ notify }: { notify: (t: string, danger?: boolea
           {view.mine && <button className="btn sm ghost" onClick={() => void save(null)}>{t('music.use_the_weekly_one')}</button>}
           <a href={view.openUrl} target="_blank" rel="noreferrer noopener">{t('music.open_on_youtube')}</a>
           {view.mine && (
-            <a href={view.weekly.openUrl} target="_blank" rel="noreferrer noopener">This week’s suggestion: {view.weekly.title}</a>
+            <a href={view.weekly.openUrl} target="_blank" rel="noreferrer noopener">{t('music.this_week_s_suggestion_2', { title: view.weekly.title })}</a>
           )}
         </div>
       )}

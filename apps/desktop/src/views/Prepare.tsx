@@ -89,7 +89,7 @@ function PrepareCard({
         ) : (
           <Pill tone="warn">{t('prepare.no_class_in_the_next')}</Pill>
         )}
-        {pace.behindBy !== null && pace.behindBy >= 1 && <Pill tone="warn">class {pace.behindBy} wk behind the catalogue</Pill>}
+        {pace.behindBy !== null && pace.behindBy >= 1 && <Pill tone="warn">{t('prepare.class_wk_behind_the_catalogue', { behindBy: pace.behindBy })}</Pill>}
         {pace.notesMode.mode === 'catalogue' && <Pill>{t('prepare.follows_the_catalogue')}</Pill>}
         {item.gate?.state === 'learned' && <Pill tone="ok">{t('prepare.learned')}</Pill>}
         {item.gate?.state === 'reread' && <Pill tone="danger">{t('prepare.not_learned_read_again')}</Pill>}

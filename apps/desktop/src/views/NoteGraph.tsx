@@ -213,10 +213,10 @@ export function NoteGraph({
       </svg>
 
       <div className="row small muted graph-legend">
-        <span>{nodes.length} notes</span>
-        <span>{drawnEdges.length} links</span>
+        <span>{t('notegraph.notes', { nodes: nodes.length })}</span>
+        <span>{t('notegraph.links', { drawnEdges: drawnEdges.length })}</span>
         <span className="legend-key unwritten">{t('notegraph.not_written_yet')}</span>
-        {graph.orphans.length > 0 && <span>{graph.orphans.length} unconnected</span>}
+        {graph.orphans.length > 0 && <span>{t('notegraph.unconnected', { orphans: graph.orphans.length })}</span>}
       </div>
     </div>
   );

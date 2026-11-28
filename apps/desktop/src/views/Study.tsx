@@ -423,7 +423,7 @@ function SourcePicker({
         >
           <span className="source-role">{source.role ? ROLE_LABEL[source.role] : t('study.document')}</span>
           <span>{shortName(source.filename)}</span>
-          <span className="mono small">pp. {source.firstPage}–{source.lastPage}</span>
+          <span className="mono small">{t('study.pp', { firstPage: source.firstPage, lastPage: source.lastPage })}</span>
         </button>
       ))}
     </div>
@@ -680,7 +680,7 @@ function ReadingRoom({
               <strong>{parts.length > 1 ? `${parts.length} files` : session.reading.filename}</strong>
               {parts.length === 1 && (
                 <Pill tone={session.reading.chosenBy === 'student' ? undefined : 'ok'}>
-                  pages {session.reading.firstPage}–{session.reading.lastPage}
+                  {t('study.pages', { firstPage: session.reading.firstPage, lastPage: session.reading.lastPage })}
                 </Pill>
               )}
               <span className="small" style={{ color: 'var(--dim)' }}>
@@ -696,7 +696,7 @@ function ReadingRoom({
                       title={t('study.open_this_part')}
                       onClick={() => openPart(i)}
                     >
-                      {i + 1}. {part.filename} pp. {part.firstPage}–{part.lastPage}
+                      {t('study.pp_2', { i: i + 1, filename: part.filename, firstPage: part.firstPage, lastPage: part.lastPage })}
                     </button>
                   ))}
                 </div>
@@ -709,8 +709,7 @@ function ReadingRoom({
           )}
           <div className="spacer" />
           <span className="mono small" style={{ color: 'var(--dim)' }}>
-            {session.minutesRead} min · {session.pagesRead} pages
-          </span>
+            {t('study.min_pages', { minutesRead: session.minutesRead, pagesRead: session.pagesRead })}</span>
           <button
             className="btn small"
             onClick={() => {
@@ -757,7 +756,7 @@ function ReadingRoom({
                 >
                   <span>{option.filename}</span>
                   <span className="mono small" style={{ marginLeft: 8 }}>
-                    pp. {option.firstPage}–{option.lastPage}
+                    {t('study.pp_3', { firstPage: option.firstPage, lastPage: option.lastPage })}
                   </span>
                   <div className="spacer" />
                   <span className="small" style={{ color: 'var(--dim)' }}>{option.why}</span>
@@ -959,7 +958,7 @@ function ReadingRoom({
           <div className="spacer" />
           <label className="field" style={{ marginBottom: 0 }}>
             <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
-              {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} questions</option>)}
+              {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{t('study.questions', { n: n })}</option>)}
             </select>
           </label>
           <button
@@ -1096,7 +1095,7 @@ function NotePane({
           {note ? `Saved to "${note.title}"` : t('study.a_note_is_created_the')}
         </span>
         <div className="spacer" />
-        {saved && <span className="mono">saved {saved}</span>}
+        {saved && <span className="mono">{t('study.saved', { saved: saved })}</span>}
       </div>
     </Card>
   );
@@ -1424,8 +1423,8 @@ function CheckRoom({
         <Card key={check.ord} title={`Question ${check.ord} of ${session.checks.length}`}>
           <div className="row wrap" style={{ marginBottom: 8 }}>
             <Pill>{check.level.replace('_', ' ')}</Pill>
-            {check.fromBook && <Pill tone="ok">from your book · p. {check.fromBook.page}</Pill>}
-            <span className="mono small" style={{ color: 'var(--dim)' }}>~{check.estMinutes} min</span>
+            {check.fromBook && <Pill tone="ok">{t('study.from_your_book_p', { page: check.fromBook.page })}</Pill>}
+            <span className="mono small" style={{ color: 'var(--dim)' }}>{t('study.min', { estMinutes: check.estMinutes })}</span>
           </div>
 
           <p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}><MathText question text={check.prompt} /></p>
@@ -1636,8 +1635,7 @@ function MarkedPaper({
           )}
           <div className="spacer" />
           <span className="mono small" style={{ color: 'var(--dim)' }}>
-            {session.minutesRead} min reading · {session.pagesRead} pages
-          </span>
+            {t('study.min_reading_pages', { minutesRead: session.minutesRead, pagesRead: session.pagesRead })}</span>
           <button className="btn" onClick={onAgain}>{t('study.study_it_again')}</button>
         </div>
 
@@ -1669,7 +1667,7 @@ function MarkedPaper({
                 {pct(check.score)}
               </Pill>
             )}
-            {check.fromBook && <Pill tone="ok">from your book · p. {check.fromBook.page}</Pill>}
+            {check.fromBook && <Pill tone="ok">{t('study.from_your_book_p_2', { page: check.fromBook.page })}</Pill>}
             {check.gradedBy && (
               <span className="small" style={{ color: 'var(--dim)' }}>
                 {check.gradedBy === 'ai_unkeyed'

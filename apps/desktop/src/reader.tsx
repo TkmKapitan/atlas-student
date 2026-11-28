@@ -252,7 +252,7 @@ function BackChip({ anchor, page, onBack, onClose }: { anchor: () => HTMLElement
   return createPortal(
     <div className="back-chip" style={{ right: pos.right, bottom: pos.bottom }}>
       <button className="back-chip-go" title={t('reader.back_to_where_the_link')} onClick={onBack}>
-        ↩ Back to p. {page}
+        {t('reader.back_to_p', { page: page })}
       </button>
       <button className="back-chip-close" aria-label={t('reader.close')} title={t('reader.close_stay_here')} onClick={onClose}>
         ×
@@ -976,7 +976,7 @@ export function Reader({
                 <button key={d.id} className="list-row" onClick={() => { setReading(d); setPage(1); }}>
                   <span>{d.filename}</span>
                   <div className="spacer" />
-                  <span className="mono small">{d.pageCount} pp</span>
+                  <span className="mono small">{t('reader.pp', { pageCount: d.pageCount ?? '' })}</span>
                 </button>
               ))}
             </div>
@@ -1000,7 +1000,7 @@ export function Reader({
             <div className="small muted">{spotBusy}</div>
           ) : spots && spots.list.length === 0 ? (
             <div className="row small" style={{ gap: 8 }}>
-              <span>Nothing on {spots.pages} looks like a definition or theorem without a card. (A scanned page has no text to look in: clip those by hand.)</span>
+              <span>{t('reader.nothing_on_looks_like_a', { pages: spots.pages })}</span>
               <div className="spacer" />
               <button className="btn small ghost" onClick={() => setSpots(null)}>{t('reader.close')}</button>
             </div>
@@ -1219,7 +1219,7 @@ export function Reader({
         <div className="row reading-continues">
           <span className="small muted">{t('reader.the_reading_goes_on_in')}</span>
           <div className="spacer" />
-          <button className="btn small primary" onClick={() => continuation.next?.go()}>Continues in {continuation.next.label} →</button>
+          <button className="btn small primary" onClick={() => continuation.next?.go()}>{t('reader.continues_in', { label: continuation.next.label })}</button>
         </div>
       )}
       {pageNotes.length > 0 && (

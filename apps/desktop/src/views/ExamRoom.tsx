@@ -285,7 +285,7 @@ function LiveQuestion({
       <div className="row wrap" style={{ marginBottom: 12 }}>
         <Pill>{question.points} mark{question.points === 1 ? '' : 's'}</Pill>
         <span className="small" style={{ color: 'var(--dim)' }}>{question.topic}</span>
-        {question.past && <Pill tone="warn">asked before · {question.past}</Pill>}
+        {question.past && <Pill tone="warn">{t('examroom.asked_before', { past: question.past })}</Pill>}
         <div className="spacer" />
         {allowFlagging && (
           <button
@@ -373,10 +373,7 @@ function Verdict({ session }: { session: ExamSession }) {
 
       {(session.unmarked ?? 0) > 0 && (
         <div className="banner warn">
-          {session.unmarked} answer(s) could not be marked automatically, so they are left out of
-          the percentage entirely rather than counted as wrong. Mark them below and the score
-          updates.
-        </div>
+          {t('examroom.answer_s_could_not_be', { unmarked: session.unmarked ?? 0 })}</div>
       )}
 
       {analysis && <div className="banner">{analysis.verdict}</div>}
@@ -395,7 +392,7 @@ function Verdict({ session }: { session: ExamSession }) {
             {analysis.strategy.perQuestion.map((q) => (
               <div key={q.ord} className="list-row">
                 <span className="mono" style={{ width: 34 }}>Q{q.ord}</span>
-                <span style={{ width: 70 }}>{q.points} pt</span>
+                <span style={{ width: 70 }}>{t('examroom.pt', { points: q.points })}</span>
                 <span style={{ width: 130 }}>{q.answered ? `${q.minutes} / ${q.budgetMin} min` : 'blank'}</span>
                 <span>{q.pct === null ? '' : `${Math.round(q.pct * 100)}%`}</span>
                 <div className="spacer" />
@@ -460,11 +457,11 @@ function MarkedQuestion({
           <Pill tone="warn">{t('examroom.not_marked')}</Pill>
         ) : (
           <Pill tone={question.score! >= 0.99 ? 'ok' : question.score! > 0 ? 'warn' : 'danger'}>
-            {pct(question.score!)} of {question.points}
+            {t('examroom.of', { score: pct(question.score!), points: question.points })}
           </Pill>
         )}
         {question.gradedBy && (
-          <span className="small" style={{ color: 'var(--dim)' }}>marked by {question.gradedBy}</span>
+          <span className="small" style={{ color: 'var(--dim)' }}>{t('examroom.marked_by', { gradedBy: question.gradedBy })}</span>
         )}
       </div>
 
