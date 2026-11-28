@@ -289,20 +289,31 @@ async function offerRestore() {
  */
 function othersCanChange(dir) {
   if (process.platform !== 'win32') return false;
-  const script =
-    "$a = Get-Acl -LiteralPath $env:ATLAS_ACL_DIR; $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; " +
-    "$a.Access | Where-Object { $_.AccessControlType -eq 'Allow' -and ($_.FileSystemRights -band 0x116) } | " +
-    "ForEach-Object { try { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { 'unknown' } } | " +
-    "Where-Object { $_ -ne $me -and $_ -ne 'S-1-5-18' -and $_ -ne 'S-1-5-32-544' -and $_ -ne 'S-1-3-0' }";
+  // Rules read as SIDs (no name lookups, which can fail or hang); any right that writes, deletes or
+  // changes permissions or owner counts; the owner counts too (an owner can always change the
+  // permissions). Trusted: this account, SYSTEM, Administrators, CREATOR OWNER, TrustedInstaller.
+  const script = [
+    '$ErrorActionPreference = "Stop"',
+    '$me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value',
+    "$ok = @($me, 'S-1-5-18', 'S-1-5-32-544', 'S-1-3-0', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')",
+    '$a = Get-Acl -LiteralPath $env:ATLAS_ACL_DIR',
+    '$sid = [Security.Principal.SecurityIdentifier]',
+    '$owner = $a.GetOwner($sid).Value',
+    'if ($ok -notcontains $owner) { "owner $owner" }',
+    '$a.GetAccessRules($true, $true, $sid) | Where-Object { $_.AccessControlType -eq "Allow" -and ([int64]$_.FileSystemRights -band 0x500D0156) -and ($ok -notcontains $_.IdentityReference.Value) } | ForEach-Object { $_.IdentityReference.Value }',
+    '"checked"',
+  ].join('; ');
   try {
     const out = execFileSync(
       join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
       ['-NoProfile', '-NonInteractive', '-Command', script],
       { encoding: 'utf8', windowsHide: true, timeout: 15_000, env: { ...process.env, ATLAS_ACL_DIR: dir } },
-    );
-    return out.trim().length > 0;
+    ).trim();
+    // Only a check that ran to its end and found no one else says "no".
+    return out !== 'checked';
   } catch {
-    return false;
+    // A check that could not run is not a reason to say the folder is safe.
+    return true;
   }
 }
 

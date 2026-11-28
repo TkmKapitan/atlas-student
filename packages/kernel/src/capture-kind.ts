@@ -127,8 +127,12 @@ export function findExamDates(text: string, defaultYear: number): ExamDate[] {
   const seen = new Set<string>();
 
   lines.forEach((raw, i) => {
-    const folded = fold(raw);
-    const context = `${i > 0 ? fold(lines[i - 1]!) : ''} ${folded}`;
+    // An announcement's line is short; one of thousands of characters is not one, and reading
+    // it with these patterns would hold the core. Folding can leave runs of spaces (a "¨" folds
+    // to a space and a mark): collapsed before anything is matched.
+    if (raw.length > 1000) return;
+    const folded = fold(raw).replace(/\s+/g, ' ');
+    const context = `${i > 0 ? fold(lines[i - 1]!.slice(0, 1000)).replace(/\s+/g, ' ') : ''} ${folded}`;
     if (!EXAM_WORD.test(context)) return;
 
     const found: { date: string; index: number }[] = [];
@@ -159,13 +163,13 @@ export function findExamDates(text: string, defaultYear: number): ExamDate[] {
     const kind = examKindOf(own);
     const label = examLabelOf(own, kind);
     for (const { date, index } of found) {
-      // The first clock after the date on the same line: "03.10.2030 13:00-13:45".
-      const after = folded.slice(index);
-      const clock = /\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/.exec(after.replace(/^\S+/, ''));
-      const minute = clock ? Number(clock[1]) * 60 + Number(clock[2]) : null;
       const key = `${date}|${label}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      // The first clock after the date on the same line, close to it: "03.10.2030 13:00-13:45".
+      const after = folded.slice(index, index + 200);
+      const clock = /\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/.exec(after.replace(/^\S+/, ''));
+      const minute = clock ? Number(clock[1]) * 60 + Number(clock[2]) : null;
       out.push({ date, minute, kind, label, line: raw.trim().slice(0, 200) });
     }
   });

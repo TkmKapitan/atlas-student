@@ -452,7 +452,7 @@ function runsToLines(runs: readonly Run[]): string[] {
   }
   // A trailing <br> is how the browser keeps an empty line open; it is not a line of its own.
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
-  return lines.map((line) => line.replace(/^(\s*)([-+>]|\d{1,9}[.)])(?=\s|$)/, (_m, sp: string, mark: string) => `${sp}${mark.replace(/([-+>.)])$/, '\\$1')}`).replace(/\s+$/, ''));
+  return lines.map((line) => line.replace(/^(\s*)([-+>]|\d{1,9}[.)])(?=\s|$)/, (_m, sp: string, mark: string) => `${sp}${mark.replace(/([-+>.)])$/, '\\$1')}`).trimEnd());
 }
 
 function blockStyleOf(node: HTMLElement): string {
@@ -494,7 +494,8 @@ function listToMarkdown(list: HTMLElement, depth: string): string[] {
     const text = runsToLines(runs);
     const marker = ordered ? `${n}.` : '-';
     const box = tasks ? (li.dataset['checked'] === 'true' ? '[x] ' : '[ ] ') : '';
-    lines.push(`${depth}${marker} ${box}${text[0] ?? ''}`.replace(/\s+$/, tasks ? ' ' : ''));
+    lines.push(`${depth}${marker} ${box}${text[0] ?? ''}`);
+    { const last = lines[lines.length - 1]!; const cut = last.trimEnd(); if (cut.length < last.length) lines[lines.length - 1] = cut + (tasks ? ' ' : ''); }
     for (const more of text.slice(1)) lines.push(`${depth}  ${more}`);
     for (const sub of nested) lines.push(...listToMarkdown(sub, `${depth}  `));
     n += 1;

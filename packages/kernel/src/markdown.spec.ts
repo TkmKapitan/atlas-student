@@ -299,3 +299,16 @@ describe('pass 7: separators and unclosed inline markup', () => {
     expect(parseInline('**bold** and *em*').map((n) => n.kind)).toEqual(['strong', 'text', 'em']);
   });
 });
+
+describe('pass 8: tables, size and depth', () => {
+  it('reads a table row followed by a sea of spaces at once, and deep nesting without falling over', () => {
+    const t = performance.now();
+    parseMarkdown(`a|b\n${' '.repeat(199_990)}x`);
+    expect(performance.now() - t).toBeLessThan(1500);
+    expect(() => parseMarkdown('- '.repeat(3000) + 'x')).not.toThrow();
+    expect(() => parseMarkdown('>'.repeat(6000) + ' x')).not.toThrow();
+    expect(parseMarkdown('| a | b |\n|---|---|\n| 1 | 2 |')[0]?.kind).toBe('table');
+    const big = parseMarkdown('word '.repeat(50_000));
+    expect(big.length).toBeGreaterThan(0);
+  });
+});

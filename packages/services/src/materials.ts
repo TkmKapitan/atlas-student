@@ -235,7 +235,7 @@ export function notePhrases(texts: readonly string[], max = 8): string[] {
   };
 
   for (const text of texts) {
-    for (const line of text.split(/\r?\n/)) {
+    for (const line of text.split(/\r\n?|\n|[\u2028\u2029]/)) {
       const m =
         /^\s*(?:definition|def|theorem|thm|proposition|prop|lemma|corollary|axiom|tanım|teorem|önerme)\b\.?\s*(?:\(([^)]{3,60})\))?\s*[:.-]?\s*(.*)$/i.exec(line);
       if (m) {

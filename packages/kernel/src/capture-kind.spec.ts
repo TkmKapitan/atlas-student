@@ -61,3 +61,14 @@ describe('exam dates on a page', () => {
     expect(findExamDates('Quiz 09.10-10.00', 2030)).toEqual([]);
   });
 });
+
+describe('pass 8: a page built to make the date reader backtrack', () => {
+  it('reads it at once, and still finds a real date', () => {
+    const t = performance.now();
+    findExamDates(`quiz ${'¨'.repeat(190_000)}`);
+    findExamDates(`quiz ${'1.1 '.repeat(50_000)}`);
+    findExamDates(`midterm ${'12 oct '.repeat(30_000)}`);
+    expect(performance.now() - t).toBeLessThan(2000);
+    expect(findExamDates('Midterm 1: 03.11.2030 13:00').length).toBeGreaterThan(0);
+  });
+});

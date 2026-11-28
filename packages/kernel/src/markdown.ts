@@ -327,7 +327,7 @@ const SPECIAL = /[\\`![*_~=#h+{]/;
  * hundred characters; one of twelve thousand is a paste, and reading markup out of it with rules
  * that can backtrack is how a single note froze the application.
  */
-const MAX_INLINE = 12_000;
+const MAX_INLINE = 4_000;
 
 export function parseInline(source: string): Inline[] {
   if (source.length > MAX_INLINE) return [{ kind: 'text', text: source }];
@@ -458,7 +458,15 @@ const BULLET = /^(\s*)([-*+])\s+(.*)$/;
 const NUMBERED = /^(\s*)(\d{1,9})[.)]\s+(.*)$/;
 const QUOTE = /^\s{0,3}>\s?(.*)$/;
 const TASK = /^\[([ xX])\]\s+(.*)$/;
-const TABLE_DIVIDER = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$/;
+// Tested on the trimmed line, and only a short one: with spaces at both ends inside the pattern a
+// line of a few hundred thousand spaces was tried every way, for a minute.
+const TABLE_DIVIDER_RE = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?$/;
+const TABLE_DIVIDER = {
+  test: (line: string): boolean => {
+    const t = line.trim();
+    return t.length > 0 && t.length < 1000 && TABLE_DIVIDER_RE.test(t);
+  },
+};
 const BLOCK_ATTRS = /^\{:((?:\s*(?:align=(?:left|center|right|justify)|line=(?:1|1\.15|1\.5|2|2\.5|3)|indent=[1-8]))*)\s*\}[ \t]?(.*)$/;
 
 /** A `{:…}` prefix taken off a line: the layout, and what is left of the line. */
@@ -478,15 +486,26 @@ function blockAttrs(line: string): { style: BlockStyle; rest: string } | null {
 /** Counter threaded through the parse so every checkbox knows its own number. */
 interface Counters {
   tasks: number;
+  /** How many quotes and lists this is inside. */
+  depth: number;
 }
 
+/** As much as a note may hold through the API; past it (a bundle's note, say) the rest is shown as written. */
+const MAX_PARSED = 200_000;
+/** Quotes and lists inside each other, at most this deep; deeper is shown as written. */
+const MAX_DEPTH = 32;
+
 export function parseMarkdown(source: string): Block[] {
+  const head = source.length > MAX_PARSED ? source.slice(0, MAX_PARSED) : source;
   // U+2028/U+2029 end a line too: left inside one, `.` stops at them and the line rules backtrack.
-  const lines = source.replace(/\r\n?|[\u2028\u2029]/g, '\n').split('\n');
-  return parseLines(lines, { tasks: 0 });
+  const lines = head.replace(/\r\n?|[\u2028\u2029]/g, '\n').split('\n');
+  const blocks = parseLines(lines, { tasks: 0, depth: 0 });
+  if (head.length < source.length) blocks.push({ kind: 'paragraph', children: [{ kind: 'text', text: source.slice(MAX_PARSED) }] });
+  return blocks;
 }
 
 function parseLines(lines: readonly string[], counters: Counters): Block[] {
+  if (counters.depth > MAX_DEPTH) return [{ kind: 'paragraph', children: [{ kind: 'text', text: lines.join('\n') }] }];
   const blocks: Block[] = [];
   let i = 0;
 
@@ -544,7 +563,9 @@ function parseLines(lines: readonly string[], counters: Counters): Block[] {
         inner.push(quoted[1] ?? '');
         i += 1;
       }
+      counters.depth += 1;
       blocks.push({ kind: 'quote', blocks: parseLines(inner, counters) });
+      counters.depth -= 1;
       continue;
     }
 
@@ -659,7 +680,9 @@ function parseList(lines: readonly string[], from: number, counters: Counters): 
       own[0] = task[2] ?? '';
     }
 
+    counters.depth += 1;
     items.push({ blocks: parseLines(own, counters), checked, taskIndex });
+    counters.depth -= 1;
   }
 
   return [{ kind: 'list', ordered, start, items }, i];

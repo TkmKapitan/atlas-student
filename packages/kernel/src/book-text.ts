@@ -215,7 +215,7 @@ export function notesDefinitions(
   text: string,
   termOf: (sentence: string) => string | null,
 ): { term: string; text: string }[] {
-  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  const lines = text.split(/\r\n?|\n|[\u2028\u2029]/).map((l) => l.trim());
   const out: { term: string; text: string }[] = [];
   for (let i = 0; i < lines.length; i++) {
     const m = /^(?:definition|def|tanım|tanim)\b\.?\s*(?:\d+(?:\.\d+)*)?\s*(?:\(([^)]{3,60})\))?\s*[:.-]?\s*(.*)$/i.exec(lines[i]!);

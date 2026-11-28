@@ -122,11 +122,14 @@ export function sectionsIn(folded: string): string[] {
     out.push(m[1]!.replace(/\s+/g, ''));
   }
   // A bare range of section numbers is a scope on its own: "2.1-2.5".
+  const starts = new Set(out.flatMap((s) => s.split(/[-–,]|to|ve|and/)));
   for (const m of folded.matchAll(/\b(\d+\.\d+)\s*(?:-|–)\s*(\d+\.\d+)\b/g)) {
-    const r = `${m[1]}-${m[2]}`;
-    if (!out.some((s) => s.includes(m[1]!))) out.push(r);
+    if (out.length >= 20) break;
+    if (starts.has(m[1]!)) continue;
+    starts.add(m[1]!);
+    out.push(`${m[1]}-${m[2]}`);
   }
-  return out;
+  return out.slice(0, 20);
 }
 
 /** The subject words of a scope list: what follows the scope verb, split on commas and "and". */

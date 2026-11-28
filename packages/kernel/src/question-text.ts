@@ -68,14 +68,14 @@ function breakParts(text: string): string {
     // A label starts a part when it stands after a space — "f(a)" has none — and is not a
     // reference like "as in (a)" or "part (b)".
     text = text.replace(
-      new RegExp(`([^\\n])(?<!\\b(?:in|of|from|part|parts|and|or|using|see|to|by|with))[ \\t]+(?=${pattern.source})`, 'g'),
+      new RegExp(`([^\\n \\t])(?<!\\b(?:in|of|from|part|parts|and|or|using|see|to|by|with))[ \\t]+(?=${pattern.source})`, 'g'),
       '$1\n',
     );
   }
   // "a) … b) …" with no opening bracket.
   const bare = [...text.matchAll(/(?:^|[\s.;:])([a-h])\)\s/g)].map((m) => m[1]);
   if (bare.includes('a') && bare.includes('b')) {
-    text = text.replace(/([^\n])[ \t]+(?=[a-h]\)\s)/g, '$1\n');
+    text = text.replace(/([^\n \t])[ \t]+(?=[a-h]\)\s)/g, '$1\n');
   }
   return text;
 }

@@ -107,10 +107,55 @@ export function pathsView(app: AtlasApp): PathsView {
   };
 }
 
+/**
+ * A stored lesson's steps, each checked again as it is read: a lesson can arrive in a bundle
+ * someone handed over, and the player (on the desk and the phone) draws what it is given.
+ */
+const bounded = z.number().finite().min(-1e6).max(1e6);
+const text = (max: number) => z.string().max(max);
+const storedStep = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('explain'), text: text(2000) }),
+  z.object({ type: z.literal('choice'), question: text(1000), options: z.array(z.object({ text: text(500), right: z.boolean(), feedback: text(800) })).min(2).max(6), explain: text(1200) }),
+  z.object({ type: z.literal('number'), question: text(1000), answer: text(60), hint: text(600), explain: text(1200) }),
+  z.object({ type: z.literal('order'), question: text(1000), items: z.array(text(500)).min(2).max(8), explain: text(1200) }),
+  z.object({ type: z.literal('truefalse'), statement: text(1000), truth: z.boolean(), explain: text(1200) }),
+  z.object({
+    type: z.literal('explore'),
+    text: text(1400),
+    fn: text(200),
+    ref: text(200).nullable(),
+    params: z.array(z.object({ name: z.string().regex(/^[a-wyzA-Z]$/), min: bounded, max: bounded, step: z.number().finite().positive(), start: bounded })).min(1).max(3),
+    x: z.tuple([bounded, bounded]),
+    y: z.tuple([bounded, bounded]),
+    question: text(1000),
+    answer: text(60),
+    hint: text(600),
+    explain: text(1200),
+  }),
+]);
+
+function storedOk(step: z.infer<typeof storedStep>): boolean {
+  if (step.type !== 'explore') return true;
+  const names = ['x', ...step.params.map((p) => p.name)];
+  return (
+    step.x[1] > step.x[0] &&
+    step.y[1] > step.y[0] &&
+    step.params.every((p) => p.max > p.min && p.step <= p.max - p.min) &&
+    compileExpr(step.fn, names) !== null &&
+    (step.ref === null || compileExpr(step.ref, ['x']) !== null)
+  );
+}
+
 function safeSteps(json: string): LessonStep[] {
   try {
     const v = JSON.parse(json) as unknown;
-    return Array.isArray(v) ? (v as LessonStep[]) : [];
+    if (!Array.isArray(v)) return [];
+    const out: LessonStep[] = [];
+    for (const raw of v.slice(0, 30)) {
+      const step = storedStep.safeParse(raw);
+      if (step.success && storedOk(step.data)) out.push(step.data as LessonStep);
+    }
+    return out;
   } catch {
     return [];
   }

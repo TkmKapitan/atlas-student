@@ -45,6 +45,8 @@ export const asks = (step: LessonStep): boolean => step.type !== 'explain';
 
 /** A number as a student types it: 0.5, .5, 1/2, -3, 2e3, "x = 4". Null when it is not one. */
 export function readNumber(raw: string): number | null {
+  // A number is short; a "number" of thousands of characters is not one.
+  if (raw.length > 60) return null;
   const t = raw.trim().replace(/^[a-z]\s*=\s*/i, '').replace(/,/g, '.').replace(/\s+/g, '');
   const frac = /^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/.exec(t);
   if (frac) {

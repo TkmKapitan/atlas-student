@@ -10,15 +10,31 @@
   Pop $0
 !macroend
 
-; Installed anywhere but the user's own folder (a folder straight on C:\, a second drive), it would inherit
-; "every signed-in account may change this" from the drive — and another account could change the
-; core the student runs. So the folder is the student's, SYSTEM's and the administrators', only.
-!macro customInstall
-  ReadEnvStr $1 USERDOMAIN
-  ReadEnvStr $2 USERNAME
-  nsExec::Exec '"$SYSDIR\icacls.exe" "$INSTDIR" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F "$1\$2":(OI)(CI)F'
-  Pop $0
-!macroend
+; Only a folder inside the student's own profile. Anywhere else (a folder straight on C:\, a second
+; drive, one another account made first) inherits or keeps "other accounts may change this" — and
+; another account could change the core the student runs. Re-writing the folder's permissions can
+; fail quietly or leave another owner in place; a folder that is the student's to begin with cannot.
+; The default, %LOCALAPPDATA%\Programs\ATLAS, is one. Elsewhere, Next stays greyed out.
+Function .onVerifyInstDir
+  Push $R0
+  Push $R1
+  Push $R2
+  StrLen $R0 $PROFILE
+  StrCpy $R1 $INSTDIR $R0
+  StrCmp $R1 $PROFILE 0 atlas_outside
+  ; The next character must start a sub-folder: C:\Users\Al is not inside C:\Users\Alice.
+  StrCpy $R2 $INSTDIR 1 $R0
+  StrCmp $R2 "\" atlas_inside atlas_outside
+  atlas_outside:
+    Pop $R2
+    Pop $R1
+    Pop $R0
+    Abort
+  atlas_inside:
+    Pop $R2
+    Pop $R1
+    Pop $R0
+FunctionEnd
 
 !macro customUnInit
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM atlas-core.exe'

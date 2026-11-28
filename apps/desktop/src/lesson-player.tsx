@@ -290,11 +290,18 @@ function ExploreGraph({ step }: { step: Explore }) {
     return d;
   };
   const ticks = (a: number, b: number): number[] => {
+    // A window from a lesson someone handed over can be anything: only a sane one gets numbers.
+    if (!Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 1e6 || Math.abs(b) > 1e6 || b <= a) return [];
     const span = b - a;
     const unit = span <= 12 ? 1 : span <= 30 ? 5 : span <= 120 ? 10 : 0;
     if (unit === 0) return [];
     const out: number[] = [];
-    for (let t = Math.ceil(a / unit) * unit; t <= b; t += unit) if (t !== 0 && t > a && t < b) out.push(t);
+    const first = Math.ceil(a / unit);
+    for (let k = 0; k <= 130; k++) {
+      const t = (first + k) * unit;
+      if (t >= b) break;
+      if (t !== 0 && t > a) out.push(t);
+    }
     return out;
   };
   const shown = (p: Explore['params'][number], v: number) => {
