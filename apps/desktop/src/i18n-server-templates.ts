@@ -25,6 +25,133 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['no scheduled task called "{key}"', '"{key}" adlı zamanlanmış bir görev yok'],
   ['"{key}" is not defined in this build', '"{key}" bu sürümde tanımlı değil'],
   ['stop {stop} is not being watched', '{stop} durağı izlenmiyor'],
+
+  // concepts.ts — where the student stands on one idea, and the lesson's own check.
+  ['Shown in {course}.', '{course} dersinde daha önce gösterildi.'],
+  ['You answered a question that uses it well on {date}.', 'Bunu kullanan bir soruyu {date} tarihinde iyi yanıtladın.'],
+  ['You passed the check on “{title}”.', '“{title}” sınamasını geçtin.'],
+  ['Your explanation missed something: {feedback}', 'Açıklamanda eksik kalan bir şey var: {feedback}'],
+  ['Without looking, write the definition of {name}. Then compare it with the one above.', 'Bakmadan, {name} kavramının tanımını yaz. Sonra yukarıdakiyle karşılaştır.'],
+  ['Definition {label}', 'Tanım {label}'],
+
+  // study.ts — why these pages, what the check could get, and what the marking said.
+  ['you chose {file}, pages {first}-{last}', '{file} dosyasını seçtin, sayfa {first}-{last}'],
+  ["the lecturer's notes — you read this course from them: {why}", 'hocanın notları — bu dersi onlardan okuyorsun: {why}'],
+  ['the book — you read this course from them: {why}', 'kitap — bu dersi ondan okuyorsun: {why}'],
+  ['your notes — you read this course from them: {why}', 'kendi notların — bu dersi onlardan okuyorsun: {why}'],
+  ['the past papers — you read this course from them: {why}', 'geçmiş sınavlar — bu dersi onlardan okuyorsun: {why}'],
+  ['that document — you read this course from them: {why}', 'o belge — bu dersi ondan okuyorsun: {why}'],
+  ["the book's own sections for this week: {sections}", 'kitabın bu haftaki kendi bölümleri: {sections}'],
+  ["the lecturer's file for week {week}", 'hocanın {week}. hafta dosyası'],
+  [
+    "the lecturer's notes, read in their order: this week's topic begins at {file} p. {page}, and the reading runs to where week {week}'s begins — {parts} parts, {first} to {last}",
+    'hocanın notları, kendi sırasıyla okunur: bu haftaki konu {file} dosyasının {page}. sayfasında başlar; okuma {week}. haftanın başladığı yere kadar sürer — {parts} parça, {first} dosyasından {last} dosyasına',
+  ],
+  [
+    "the lecturer's notes, read in their order: this week's topic begins at {file} p. {page}, and the reading runs to where week {week}'s begins",
+    'hocanın notları, kendi sırasıyla okunur: bu haftaki konu {file} dosyasının {page}. sayfasında başlar; okuma {week}. haftanın başladığı yere kadar sürer',
+  ],
+  [
+    "the lecturer's notes, read in their order: this week's topic begins at {file} p. {page}, and the reading runs to the end of the notes there are so far — {parts} parts, {first} to {last}",
+    'hocanın notları, kendi sırasıyla okunur: bu haftaki konu {file} dosyasının {page}. sayfasında başlar; okuma şu ana kadar yüklenen notların sonuna kadar sürer — {parts} parça, {first} dosyasından {last} dosyasına',
+  ],
+  [
+    "the lecturer's notes, read in their order: this week's topic begins at {file} p. {page}, and the reading runs to the end of the notes there are so far",
+    'hocanın notları, kendi sırasıyla okunur: bu haftaki konu {file} dosyasının {page}. sayfasında başlar; okuma şu ana kadar yüklenen notların sonuna kadar sürer',
+  ],
+  ['{reason} (only the first {pages} pages of this course were searched)', '{reason} (bu dersin yalnızca ilk {pages} sayfası arandı)'],
+  ['{reason} (also searched for what your notes call it: {phrases})', '{reason} (notlarının buna dediği adlar da arandı: {phrases})'],
+  [
+    'you did not pass the last check on this topic — read the pages again first ({pages} page read so far; the check opens after {min} pages or {minutes} minutes)',
+    'bu konudaki son sınamayı geçemedin — önce sayfaları yeniden oku (şimdiye kadar {pages} sayfa okundu; sınama {min} sayfa veya {minutes} dakika sonra açılır)',
+  ],
+  [
+    'you did not pass the last check on this topic — read the pages again first ({pages} pages read so far; the check opens after {min} pages or {minutes} minutes)',
+    'bu konudaki son sınamayı geçemedin — önce sayfaları yeniden oku (şimdiye kadar {pages} sayfa okundu; sınama {min} sayfa veya {minutes} dakika sonra açılır)',
+  ],
+  ['{n} of these you have had before: no new question could be written just now.', 'Bunlardan {n} tanesini daha önce gördün: şu anda yeni soru yazılamadı.'],
+  ['Only {got} of the {wanted} questions could be prepared.', '{wanted} sorudan yalnızca {got} tanesi hazırlanabildi.'],
+  ['no questions could be prepared for this topic: {note}', 'bu konu için soru hazırlanamadı: {note}'],
+  ['Passed with {pct}% — this topic counts as learned.', '%{pct} ile geçtin — bu konu öğrenilmiş sayılır.'],
+  [
+    '{pct}% is below the {need}% this topic needs, so it is not learned yet. Read it again; the check opens once you have.',
+    '%{pct}, bu konunun gerektirdiği %{need} düzeyinin altında; bu yüzden konu henüz öğrenilmiş sayılmaz. Yeniden oku; okuduğunda sınama açılır.',
+  ],
+  // The verdict is the first sentence plus at most one more; the joined forms come first.
+  [
+    '{full} of {outOf} fully right, {pct}% overall. {n} you were sure about were wrong. Being confidently wrong is the state that does the damage in an exam, so those come first.',
+    '{outOf} sorudan {full} tanesi tamamen doğru, genel %{pct}. Emin olduğun {n} soru yanlıştı. Sınavda asıl zarar veren, emin olarak yanlış yapmaktır; bu yüzden önce onlar gelir.',
+  ],
+  [
+    '{full} of {outOf} fully right, {pct}% overall. One you were sure about was wrong — that is the gap worth going back to first, because it is the kind that survives revision.',
+    '{outOf} sorudan {full} tanesi tamamen doğru, genel %{pct}. Emin olduğun bir soru yanlıştı — önce dönülmesi gereken boşluk bu, çünkü tekrarla bile geçmeyen türden.',
+  ],
+  [
+    '{full} of {outOf} fully right, {pct}% overall. The next check will be a rung harder.',
+    '{outOf} sorudan {full} tanesi tamamen doğru, genel %{pct}. Bir sonraki sınama bir basamak daha zor olacak.',
+  ],
+  [
+    '{full} of {outOf} fully right, {pct}% overall. This needs another pass over the reading before harder questions are worth asking.',
+    '{outOf} sorudan {full} tanesi tamamen doğru, genel %{pct}. Daha zor sorular sormadan önce okumayı bir kez daha gözden geçirmek gerekiyor.',
+  ],
+  ['{full} of {outOf} fully right, {pct}% overall.', '{outOf} sorudan {full} tanesi tamamen doğru, genel %{pct}.'],
+
+  // scheduler.ts — the one failure the student must hear about.
+  ['{label} has stopped', '{label} durdu'],
+  ['{summary} It will not run again until it is restarted.', '{summary} Yeniden başlatılana kadar bir daha çalışmayacak.'],
+
+  // notifications.ts — what the inbox and the phone say on their own initiative.
+  ['Starts in {minutes} minutes.', '{minutes} dakika sonra başlıyor.'],
+  ['{n} reviews are due today', 'Bugün {n} tekrar bekliyor'],
+  ['{title} in less than a day', '{title} için bir günden az kaldı'],
+  ['{title} in 1 day', '{title} için 1 gün kaldı'],
+  ['{title} in {days} days', '{title} için {days} gün kaldı'],
+  ['{body} (Not delivered: no longer true by the time it could be sent.)', '{body} (İletilemedi: gönderilebilecek zamana kadar artık geçerli değildi.)'],
+
+  // mission.ts — the day plan: its tasks, its objective lines, and the planner's why.
+  ['Review: {label}', 'Tekrar: {label}'],
+  ['Practise: {label}', 'Alıştırma: {label}'],
+  ['Retrieve {label} from memory without notes', '{label} konusunu notlara bakmadan hafızandan getir'],
+  ['Understand {label} well enough to explain it', '{label} konusunu anlatabilecek kadar iyi kavra'],
+  ['Raise {label} to a reliable standard', '{label} konusunu güvenilir bir düzeye çıkar'],
+  ['Priority {priority} — driven by {factors}.', 'Öncelik {priority} — belirleyici etken: {factors}.'],
+  ['Priority {priority}.', 'Öncelik {priority}.'],
+  ['{n} outcome for today (~{total} min of {capacity}).', 'Bugün için {n} hedef (~{total} dk / {capacity} dk).'],
+  ['{n} outcomes for today (~{total} min of {capacity}).', 'Bugün için {n} hedef (~{total} dk / {capacity} dk).'],
+  ['{n} outcome for today (~{total} min of {capacity}). {rest}', 'Bugün için {n} hedef (~{total} dk / {capacity} dk). {rest}'],
+  ['{n} outcomes for today (~{total} min of {capacity}). {rest}', 'Bugün için {n} hedef (~{total} dk / {capacity} dk). {rest}'],
+  ['{n} repair step first — foundations before new material.', 'Önce {n} onarım adımı — yeni konudan önce temel.'],
+  ['{n} repair steps first — foundations before new material.', 'Önce {n} onarım adımı — yeni konudan önce temel.'],
+  ['{n} carried over from earlier days.', '{n} tanesi önceki günlerden devredildi.'],
+  ['{n} deferred to keep the day achievable.', 'Gün gerçekçi kalsın diye {n} tanesi ertelendi.'],
+  [
+    '{n} task has been postponed {times}+ times and need a decision: reschedule, shrink, or drop.',
+    '{n} görev {times}+ kez ertelendi ve karar bekliyor: yeniden planla, küçült ya da bırak.',
+  ],
+  [
+    '{n} tasks have been postponed {times}+ times and need a decision: reschedule, shrink, or drop.',
+    '{n} görev {times}+ kez ertelendi ve karar bekliyor: yeniden planla, küçült ya da bırak.',
+  ],
+
+  // discovery.ts — what the catalogue read produced.
+  [
+    '{n} courses are listed for this programme. The catalogue says what the programme offers, not what you are taking — tick the ones that are yours.',
+    'Bu program için {n} ders listeleniyor. Katalog, programın sunduğunu söyler; senin aldıklarını değil — sana ait olanları işaretle.',
+  ],
+  ['Added, but its catalogue page could not be read ({reason}).', 'Eklendi, ama katalog sayfası okunamadı ({reason}).'],
+  ['Added. Part of the grading scheme was not understood ({parts}), so check the weights.', 'Eklendi. Notlandırma şemasının bir kısmı anlaşılamadı ({parts}); ağırlıkları kontrol et.'],
+  ['{n} course added, {topics} weekly topics between them.', '{n} ders eklendi; toplam {topics} haftalık konu.'],
+  ['{n} courses added, {topics} weekly topics between them.', '{n} ders eklendi; toplam {topics} haftalık konu.'],
+  ['DEÜ programme {id}', 'DEÜ programı {id}'],
+  ['{n} courses adopted', '{n} ders alındı'],
+
+  // achievements.ts — what was earned, and what the progress screen says about it.
+  ['Earned: {name}', 'Kazanıldı: {name}'],
+  [
+    '{n} of these describe a state rather than an event, and that state is no longer true. Your best still stands, and they can be earned back.',
+    'Bunlardan {n} tanesi bir olaydan çok bir durumu anlatıyor ve o durum artık geçerli değil. En iyi derecen duruyor; bunları yeniden kazanabilirsin.',
+  ],
+  ['{n} earned. Every one marks something you can do rather than time you spent.', '{n} tanesi kazanıldı. Her biri harcadığın zamanı değil, yapabildiğin bir şeyi işaret eder.'],
 ];
 
 const MAX_MESSAGE_LENGTH = 2000;

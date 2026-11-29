@@ -27,7 +27,7 @@ import { FocusMusicCard } from './FocusMusic.tsx';
 import { ConceptPrimer } from './ConceptPrimer.tsx';
 import { MathText } from '../math.tsx';
 import { TopicSummaryPane } from './TopicSummary.tsx';
-import { t } from '../i18n.ts';
+import { t, serverText } from '../i18n.ts';
 
 type Mastery = Awaited<ReturnType<typeof api.mastery>>;
 
@@ -230,7 +230,7 @@ export function Study({
 
       {session?.gate?.state === 'reread' && session.state !== 'done' && (
         <div className="banner danger-banner">
-          <strong>{t('study.not_learned_yet')}</strong> {session.gate.reason ?? t('study.the_last_check_was_not')}{t('study.checkOpensAgain')}
+          <strong>{t('study.not_learned_yet')}</strong> {session.gate.reason !== null ? serverText(session.gate.reason) : t('study.the_last_check_was_not')}{t('study.checkOpensAgain')}
         </div>
       )}
       {session?.gate?.state === 'learned' && session.state === 'reading' && (
@@ -277,7 +277,7 @@ export function Study({
 
       {session?.state === 'checking' && session.checkNote && (
         <div className="banner warn">
-          <span>{session.checkNote}</span>
+          <span>{serverText(session.checkNote)}</span>
         </div>
       )}
 
@@ -417,7 +417,7 @@ function SourcePicker({
           key={source.documentId}
           className={`source-chip${source.current ? ' current' : ''}`}
           disabled={source.current}
-          title={source.why}
+          title={serverText(source.why)}
           onClick={() => void choose(source)}
         >
           <span className="source-role">{source.role ? ROLE_LABEL[source.role] : t('study.document')}</span>
@@ -683,7 +683,7 @@ function ReadingRoom({
                 </Pill>
               )}
               <span className="small" style={{ color: 'var(--dim)' }}>
-                {session.reading.chosenBy === 'student' ? t('study.you_chose_these') : session.reading.why}
+                {session.reading.chosenBy === 'student' ? t('study.you_chose_these') : serverText(session.reading.why)}
               </span>
               {parts.length > 1 && (
                 <div className="reading-parts" style={{ flexBasis: '100%' }}>
@@ -703,7 +703,7 @@ function ReadingRoom({
             </>
           ) : (
             <span className="small">
-              <strong>{t('study.no_reading_found')}</strong> {session.readingNote}
+              <strong>{t('study.no_reading_found')}</strong> {session.readingNote && serverText(session.readingNote)}
             </span>
           )}
           <div className="spacer" />
@@ -758,7 +758,7 @@ function ReadingRoom({
                     {t('study.pp_3', { firstPage: option.firstPage, lastPage: option.lastPage })}
                   </span>
                   <div className="spacer" />
-                  <span className="small" style={{ color: 'var(--dim)' }}>{option.why}</span>
+                  <span className="small" style={{ color: 'var(--dim)' }}>{serverText(option.why)}</span>
                 </button>
               ))
             )}
