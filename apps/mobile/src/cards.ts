@@ -17,6 +17,7 @@ import { scheduleCard, previewCard, type CardStep } from '@atlas/kernel/cards';
 type SraItemState = Parameters<typeof scheduleCard>[0];
 import { deskGet, deskPost } from './link.ts';
 import { newRef } from './store.ts';
+import { t } from '../../desktop/src/i18n.ts';
 
 export interface PhoneCard {
   readonly id: string;
@@ -267,7 +268,7 @@ export function adoptPack(pack: { cards: PhoneCard[]; generatedAt: string; newPe
 
 /** Answers made here go to the desk, in order; then the desk's pack replaces this one. */
 export async function syncCards(): Promise<{ ok: boolean; message: string }> {
-  if (!(await flushDeletes())) return { ok: false, message: 'Away from the desk — deleted cards wait on the phone.' };
+  if (!(await flushDeletes())) return { ok: false, message: t('m_cards.awayDeletesWait') };
   let sent = 0;
   for (const review of [...state.queue]) {
     const result = await deskPost('/api/mobile/cards/review', review);

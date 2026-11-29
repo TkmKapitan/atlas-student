@@ -93,7 +93,7 @@ export function App() {
         },
         {
           key: `${alarm.id}-leave`,
-          title: 'Leave now',
+          title: t('m_app.leaveNow'),
           body: `${alarm.title}: ${alarm.travelMinutes} min on the road, ${alarm.marginMinutes} min spare.`,
           at: alarm.departAt,
         },
@@ -744,7 +744,7 @@ function studyReminders(bundle: Bundle, hour: number | null): PlannedAlarm[] {
   const title = runway.streakDays > 1 ? t('m_app.keepTheRun', { days: runway.streakDays }) : t('m_app.todaysStudy');
   return [
     ...(done ? [] : [{ key: 'study-today', title, body: line, at: at(0) }]),
-    { key: 'study-tomorrow', title: 'Today’s study', body: line, at: at(1) },
+    { key: 'study-tomorrow', title: t('m_app.todaysStudy'), body: line, at: at(1) },
   ];
 }
 

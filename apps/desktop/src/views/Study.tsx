@@ -34,14 +34,14 @@ type Mastery = Awaited<ReturnType<typeof api.mastery>>;
 const DIMENSIONS = ['recall', 'understanding', 'application', 'problem_solving', 'transfer', 'retention'] as const;
 
 const LEVELS = [
-  { value: 'foundational', label: 'Foundational' },
-  { value: 'basic', label: 'Basic' },
-  { value: 'intermediate', label: 'Intermediate' },
-  { value: 'difficult', label: 'Difficult' },
-  { value: 'very_difficult', label: 'Very difficult' },
-  { value: 'exam', label: 'Exam level' },
-  { value: 'extreme', label: 'Extreme' },
-  { value: 'transfer', label: 'Transfer' },
+  { value: 'foundational', labelKey: 'study.level.foundational' },
+  { value: 'basic', labelKey: 'study.level.basic' },
+  { value: 'intermediate', labelKey: 'study.level.intermediate' },
+  { value: 'difficult', labelKey: 'study.level.difficult' },
+  { value: 'very_difficult', labelKey: 'study.level.very_difficult' },
+  { value: 'exam', labelKey: 'study.level.exam' },
+  { value: 'extreme', labelKey: 'study.level.extreme' },
+  { value: 'transfer', labelKey: 'study.level.transfer' },
 ] as const;
 
 /**
@@ -1834,7 +1834,7 @@ function ByHand({
         <label className="field">
           {t('study.difficulty_attempted')}
           <select value={level} onChange={(e) => setLevel(e.target.value)}>
-            {LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+            {LEVELS.map((l) => <option key={l.value} value={l.value}>{t(l.labelKey)}</option>)}
           </select>
         </label>
         <label className="field">

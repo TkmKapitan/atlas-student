@@ -7,7 +7,7 @@ import { CardEditor } from '../card-editor.tsx';
 import { firstPicture, MaskedPicture } from '../card-masks.tsx';
 import { HarvestPanel } from './CardHarvest.tsx';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
-import { t, tp } from '../i18n.ts';
+import { t, tp, type Key } from '../i18n.ts';
 
 /**
  * Flashcards: the decks (a course, its topics), the review, and the cards themselves.
@@ -21,7 +21,8 @@ type Tab = 'decks' | 'browse';
 interface Scope {
   courseId?: string | null;
   nodeId?: string | null;
-  label: string;
+  label?: string;
+  labelKey?: Key;
 }
 
 const RATINGS: { rating: CardRating; label: string; key: string }[] = [
@@ -91,7 +92,7 @@ export function Cards({
         <button className={`btn small${tab === 'decks' ? ' primary' : ''}`} onClick={() => setTab('decks')}>{t('cards.decks')}</button>
         <button className={`btn small${tab === 'browse' ? ' primary' : ''}`} onClick={() => setTab('browse')}>{t('cards.browse')}</button>
         <button className="btn small" onClick={() => setMaking(true)}>{t('cards.new_card')}</button>
-        <button className="btn small primary" disabled={summary.dueNow + summary.newLeft === 0 || decks.length === 0} onClick={() => setReviewing({ label: 'All cards' })}>
+        <button className="btn small primary" disabled={summary.dueNow + summary.newLeft === 0 || decks.length === 0} onClick={() => setReviewing({ labelKey: 'cards.allCards' })}>
           {t('cards.review_all')}
         </button>
       </div>
@@ -315,7 +316,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
     <div className="flash">
       <div className="row" style={{ marginBottom: 10, gap: 8 }}>
         <button className="btn small" onClick={onDone}>{t('cards.decks_2')}</button>
-        <strong>{scope.label}</strong>
+        <strong>{scope.labelKey ? t(scope.labelKey) : scope.label}</strong>
         <div className="spacer" />
         {last && (
           <button className="btn small ghost" title={t('cards.take_the_last_answer_back')} onClick={() => void undo()}>

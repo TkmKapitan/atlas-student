@@ -4,7 +4,7 @@ import { deskGet, deskPost, unreachable } from './link.ts';
 import { connect } from './connection.ts';
 import { lookAlone } from './discover.ts';
 import { MathText } from './math.tsx';
-import { t, tp, serverText } from '../../desktop/src/i18n.ts';
+import { t, tp, serverText, type Key } from '../../desktop/src/i18n.ts';
 
 /**
  * The desk's screens on the phone: the week, the courses, and Discover.
@@ -517,13 +517,13 @@ interface Shown extends Find {
 
 type DiscoverTab = FindKind | 'lessons' | 'puzzles';
 
-const FEEDS: readonly { id: DiscoverTab; label: string; hint: string }[] = [
-  { id: 'reading', label: 'Readings', hint: 'lecture notes, free textbooks, and short articles on your subjects' },
-  { id: 'lessons', label: 'Lessons', hint: 'the lesson for what your class is on — your favourite teacher first' },
-  { id: 'video', label: 'Edutainment', hint: 'what is new from channels that make your subjects interesting' },
-  { id: 'course', label: 'Free courses', hint: 'whole courses, free, for restarting a subject' },
-  { id: 'event', label: 'Campus', hint: 'what your university is announcing' },
-  { id: 'puzzles', label: 'Puzzles', hint: 'Codeforces-style, mathematics only — and the classics' },
+const FEEDS: readonly { id: DiscoverTab; labelKey: Key; hintKey: Key }[] = [
+  { id: 'reading', labelKey: 'm_desk.feed.reading', hintKey: 'm_desk.feedHint.reading' },
+  { id: 'lessons', labelKey: 'm_desk.feed.lessons', hintKey: 'm_desk.feedHint.lessons' },
+  { id: 'video', labelKey: 'm_desk.feed.video', hintKey: 'm_desk.feedHint.video' },
+  { id: 'course', labelKey: 'm_desk.feed.course', hintKey: 'm_desk.feedHint.course' },
+  { id: 'event', labelKey: 'm_desk.feed.event', hintKey: 'm_desk.feedHint.event' },
+  { id: 'puzzles', labelKey: 'm_desk.feed.puzzles', hintKey: 'm_desk.feedHint.puzzles' },
 ];
 
 const PROVIDER_NAME: Readonly<Record<string, string>> = {
@@ -551,6 +551,7 @@ export function DiscoverScreen() {
   const [note, setNote] = useState<string | null>(null);
   const [looking, setLooking] = useState(false);
   const home = state.link.state === 'home';
+  const activeFeed = FEEDS.find((f) => f.id === kind);
 
   const courseTitle = (id: string | null): string | null =>
     id === null ? null : state.discover.plan?.courses.find((c) => c.courseId === id)?.title ?? null;
@@ -618,7 +619,7 @@ export function DiscoverScreen() {
     <div className="segmented">
       {FEEDS.map((f) => (
         <button key={f.id} className={`seg${kind === f.id ? ' active' : ''}`} onClick={() => setKind(f.id)}>
-          {f.label}
+          {t(f.labelKey)}
         </button>
       ))}
     </div>
@@ -629,7 +630,7 @@ export function DiscoverScreen() {
       <>
         <Card title={t('m_desk.discover')}>
           {tabs}
-          <p className="small muted">{FEEDS.find((f) => f.id === kind)?.hint}</p>
+          <p className="small muted">{activeFeed ? t(activeFeed.hintKey) : ''}</p>
         </Card>
         {kind === 'lessons' ? <LessonsPanel /> : <PuzzlesPanel />}
       </>
@@ -647,7 +648,7 @@ export function DiscoverScreen() {
         }
       >
         {tabs}
-        <p className="small muted">{FEEDS.find((f) => f.id === kind)?.hint}</p>
+        <p className="small muted">{activeFeed ? t(activeFeed.hintKey) : ''}</p>
         {data?.lastSweep && <p className="small muted">{t('m_desk.the_desk_last_looked', { at: ago(data.lastSweep.at) })}</p>}
         {state.discover.lastLook && <p className="small muted">{t('m_desk.this_phone_last_looked', { at: ago(state.discover.lastLook.at) })}</p>}
         {!home && (
@@ -929,11 +930,11 @@ interface Puzzles {
 const levelOf = (p: PuzzleItem): string =>
   p.rating != null ? `≈ CF ${p.rating}${p.ratingBasis === 'estimated' ? ' (est.)' : ''}` : '★'.repeat(p.difficulty ?? 0);
 
-const DROP_REASONS: { reason: string; label: string }[] = [
-  { reason: 'too_easy', label: 'Too easy' },
-  { reason: 'too_hard', label: 'Too hard' },
-  { reason: 'programming', label: 'Programming' },
-  { reason: 'not_my_kind', label: 'Not my kind' },
+const DROP_REASONS: { reason: string; labelKey: Key }[] = [
+  { reason: 'too_easy', labelKey: 'm_desk.drop.too_easy' },
+  { reason: 'too_hard', labelKey: 'm_desk.drop.too_hard' },
+  { reason: 'programming', labelKey: 'm_desk.drop.programming' },
+  { reason: 'not_my_kind', labelKey: 'm_desk.drop.not_my_kind' },
 ];
 
 /**
@@ -1063,7 +1064,7 @@ function PuzzlesPanel() {
                 <div className="row wrap">
                   {DROP_REASONS.map((d) => (
                     <button key={d.reason} className="btn small ghost" disabled={working} onClick={() => void act('/api/mobile/puzzles/drop', { id: p.id, reason: d.reason }, () => open(null))}>
-                      {d.label}
+                      {t(d.labelKey)}
                     </button>
                   ))}
                 </div>

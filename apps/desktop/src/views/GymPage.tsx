@@ -13,13 +13,13 @@ import { reflexCorrect, reflexDrill, type ReflexItem } from '@atlas/kernel/refle
 import { api, ApiError, type ComprehensionItemView, type ProblemView, type ReflexSkillView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, type Key } from '../i18n.ts';
 
 type Tab = 'reflex' | 'comprehension' | 'problem';
 
-const TABS: readonly { id: Tab; label?: string; hint?: string }[] = [
-  { id: 'reflex', label: 'Reflexes', hint: 'recognise it in seconds — only what your classes have reached' },
-  { id: 'comprehension', label: 'Fast comprehension', hint: 'read a precise statement once, and know exactly what it says' },
+const TABS: readonly { id: Tab; labelKey?: Key; hintKey?: Key }[] = [
+  { id: 'reflex', labelKey: 'gym.reflexes', hintKey: 'gym.reflexHint' },
+  { id: 'comprehension', labelKey: 'gym.fast_comprehension', hintKey: 'gym.comprehensionHint' },
   { id: 'problem' },
 ];
 
@@ -31,18 +31,19 @@ export function GymPage({
   onStudy: (nodeId: string, taskId: string | null, title: string, mode?: 'read' | 'test') => void;
 }) {
   const [tab, setTab] = useState<Tab>('reflex');
+  const active = TABS.find((x) => x.id === tab);
   return (
     <>
       <div className="page-head">
         <div>
           <h1>{t('gym.gym')}</h1>
-          <div className="page-sub">{tab === 'problem' ? t('gym.stuckHint') : TABS.find((x) => x.id === tab)?.hint}</div>
+          <div className="page-sub">{tab === 'problem' ? t('gym.stuckHint') : active?.hintKey ? t(active.hintKey) : ''}</div>
         </div>
       </div>
       <div className="row wrap" style={{ marginBottom: 16 }}>
         {TABS.map((x) => (
           <button key={x.id} className={`btn sm${tab === x.id ? ' primary' : ' ghost'}`} onClick={() => setTab(x.id)}>
-            {x.id === 'problem' ? t('gym.stuck_on_a_problem') : x.label}
+            {x.id === 'problem' ? t('gym.stuck_on_a_problem') : x.labelKey ? t(x.labelKey) : ''}
           </button>
         ))}
       </div>

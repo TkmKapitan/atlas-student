@@ -8,7 +8,7 @@ import {
   type Mission,
 } from '../api.ts';
 import { Card, Bar, Pill, Empty } from '../ui.tsx';
-import { t as say, tp, serverText } from '../i18n.ts';
+import { t as say, tp, serverText, type Key } from '../i18n.ts';
 
 /**
  * Focus mode (§35, §45).
@@ -178,11 +178,11 @@ export function Focus({
 
 // --- a session in progress ---------------------------------------------------
 
-const OVERRIDES: { kind: string; label?: string }[] = [
+const OVERRIDES: { kind: string; labelKey?: Key }[] = [
   { kind: 'distraction' },
-  { kind: 'stuck', label: 'I am stuck' },
-  { kind: 'interrupted', label: 'Someone interrupted me' },
-  { kind: 'break', label: 'Taking a break' },
+  { kind: 'stuck', labelKey: 'focus.stuck' },
+  { kind: 'interrupted', labelKey: 'focus.interrupted' },
+  { kind: 'break', labelKey: 'focus.break' },
 ];
 
 function Running({
@@ -266,7 +266,7 @@ function Running({
                 })
               }
             >
-              {o.kind === 'distraction' ? say('focus.somethingPulledMeAway') : o.label}
+              {o.kind === 'distraction' ? say('focus.somethingPulledMeAway') : o.labelKey ? say(o.labelKey) : ''}
             </button>
           ))}
         </div>

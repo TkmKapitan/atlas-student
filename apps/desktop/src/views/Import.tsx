@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type Course, type DocumentRole, type DocumentRow, type ImportResult, type ConflictRow } from '../api.ts';
 
-const ROLES: { value: DocumentRole; label: string }[] = [
-  { value: 'book', label: 'The book' },
-  { value: 'lecturer_notes', label: "Lecturer's notes" },
-  { value: 'past_paper', label: 'Past paper' },
-  { value: 'student_notes', label: 'My notes' },
-  { value: 'other', label: 'Other' },
+const ROLES: { value: DocumentRole; labelKey: Key }[] = [
+  { value: 'book', labelKey: 'import.role.book' },
+  { value: 'lecturer_notes', labelKey: 'import.role.lecturer_notes' },
+  { value: 'past_paper', labelKey: 'import.role.past_paper' },
+  { value: 'student_notes', labelKey: 'import.role.student_notes' },
+  { value: 'other', labelKey: 'import.role.other' },
 ];
 import { Card, Pill, Empty } from '../ui.tsx';
 import { PageReview } from './PageReview.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, type Key } from '../i18n.ts';
 
 /**
  * Import a syllabus.
@@ -233,7 +233,7 @@ export function Import({
                     >
                       <option value="">{t('import.what_is_it')}</option>
                       {ROLES.map((r) => (
-                        <option key={r.value} value={r.value}>{r.label}</option>
+                        <option key={r.value} value={r.value}>{t(r.labelKey)}</option>
                       ))}
                     </select>
                     {d.state !== 'failed' && (

@@ -29,7 +29,7 @@ import {
 import { Card, Empty, Pill } from '../ui.tsx';
 import { Lessons } from './Lessons.tsx';
 import { Puzzles } from './Puzzles.tsx';
-import { t, tp, serverText } from '../i18n.ts';
+import { t, tp, serverText, type Key } from '../i18n.ts';
 
 /** A programme row, with the faculty path that tells three identical names apart. */
 interface Programme {
@@ -40,14 +40,14 @@ interface Programme {
 
 type Tab = 'courses' | 'reading' | 'lessons' | 'video' | 'course' | 'event' | 'puzzles';
 
-const TABS: readonly { id: Tab; label: string; hint: string }[] = [
-  { id: 'courses', label: 'My courses', hint: 'read your university’s catalogue and pick your term' },
-  { id: 'reading', label: 'Readings', hint: 'lecture notes, free textbooks, and short articles on your subjects' },
-  { id: 'lessons', label: 'Lessons', hint: 'the lesson for what your class is on — your favourite teacher’s first — and how much of each course every teacher covers' },
-  { id: 'video', label: 'Edutainment', hint: 'what is new from channels that make your subjects interesting' },
-  { id: 'course', label: 'Free courses', hint: 'whole courses, free, for restarting a subject' },
-  { id: 'event', label: 'Campus', hint: 'what your university is announcing' },
-  { id: 'puzzles', label: 'Puzzles', hint: 'new problems in the style of Codeforces 800–1400, mathematics only — and the classics' },
+const TABS: readonly { id: Tab; labelKey: Key; hintKey: Key }[] = [
+  { id: 'courses', labelKey: 'discover.tab.courses', hintKey: 'discover.tabHint.courses' },
+  { id: 'reading', labelKey: 'discover.tab.reading', hintKey: 'discover.tabHint.reading' },
+  { id: 'lessons', labelKey: 'discover.tab.lessons', hintKey: 'discover.tabHint.lessons' },
+  { id: 'video', labelKey: 'discover.tab.video', hintKey: 'discover.tabHint.video' },
+  { id: 'course', labelKey: 'discover.tab.course', hintKey: 'discover.tabHint.course' },
+  { id: 'event', labelKey: 'discover.tab.event', hintKey: 'discover.tabHint.event' },
+  { id: 'puzzles', labelKey: 'discover.tab.puzzles', hintKey: 'discover.tabHint.puzzles' },
 ];
 
 /** Where a find came from, said the way a person would say it. */
@@ -70,25 +70,26 @@ export function Discover({
   refresh: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('courses');
+  const activeTab = TABS.find((x) => x.id === tab);
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>{t('discover.discover')}</h1>
-          <div className="page-sub">{TABS.find((t) => t.id === tab)?.hint}</div>
+          <div className="page-sub">{activeTab ? t(activeTab.hintKey) : ''}</div>
         </div>
       </div>
 
       <div className="row wrap" style={{ marginBottom: 16 }}>
-        {TABS.map((t) => (
+        {TABS.map((x) => (
           <button
-            key={t.id}
-            className={`btn sm${tab === t.id ? ' primary' : ' ghost'}`}
-            aria-current={tab === t.id}
-            onClick={() => setTab(t.id)}
+            key={x.id}
+            className={`btn sm${tab === x.id ? ' primary' : ' ghost'}`}
+            aria-current={tab === x.id}
+            onClick={() => setTab(x.id)}
           >
-            {t.label}
+            {t(x.labelKey)}
           </button>
         ))}
       </div>
@@ -119,6 +120,7 @@ function Feed({
 }) {
   const [feed, setFeed] = useState<FeedView | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const feedTab = TABS.find((x) => x.id === kind);
 
   const load = useCallback(async () => {
     try {
@@ -173,7 +175,7 @@ function Feed({
 
   return (
     <Card
-      title={TABS.find((t) => t.id === kind)?.label ?? t('discover.found')}
+      title={feedTab ? t(feedTab.labelKey) : t('discover.found')}
       action={
         <button className="btn sm" disabled={busy !== null} onClick={() => void sweep()}>
           {busy ?? t('discover.look_now')}

@@ -7,7 +7,7 @@ import { Reader } from '../reader.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft, CardRow } from '../api.ts';
 import { Import } from './Import.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, type Key } from '../i18n.ts';
 
 /**
  * Everything the student has put into ATLAS, in one place, and the one place to add more.
@@ -19,14 +19,17 @@ import { t, tp } from '../i18n.ts';
  * the core turns away a file it already has, whichever way it is sent.
  */
 
-const ROLES: { value: DocumentRole; label: string }[] = [
-  { value: 'lecturer_notes', label: "Lecturer's notes" },
-  { value: 'book', label: 'The book' },
-  { value: 'past_paper', label: 'Past paper' },
-  { value: 'student_notes', label: 'My notes' },
-  { value: 'other', label: 'Other' },
+const ROLES: { value: DocumentRole; labelKey: Key }[] = [
+  { value: 'lecturer_notes', labelKey: 'library.role.lecturer_notes' },
+  { value: 'book', labelKey: 'library.role.book' },
+  { value: 'past_paper', labelKey: 'library.role.past_paper' },
+  { value: 'student_notes', labelKey: 'library.role.student_notes' },
+  { value: 'other', labelKey: 'library.role.other' },
 ];
-const roleLabel = (role: DocumentRole | null | undefined): string => ROLES.find((r) => r.value === role)?.label ?? 'Not said';
+const roleLabel = (role: DocumentRole | null | undefined): string => {
+  const key = ROLES.find((r) => r.value === role)?.labelKey;
+  return key ? t(key) : 'Not said';
+};
 
 type Kind = DocumentRole | 'auto' | 'photos';
 type Tab = 'files' | 'smart' | 'reading';
@@ -383,7 +386,7 @@ function Files({
             <select className="input" style={{ width: 'auto' }} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
               <option value="auto">{t('library.let_atlas_work_it_out')}</option>
               {ROLES.map((r) => (
-                <option key={r.value} value={r.value}>{r.label}</option>
+                <option key={r.value} value={r.value}>{t(r.labelKey)}</option>
               ))}
               <option value="photos">{t('library.photos_of_class_notes_the')}</option>
             </select>
@@ -453,7 +456,7 @@ function Files({
           <select className="input" style={{ width: 'auto' }} value={showRole} onChange={(e) => setShowRole(e.target.value)}>
             <option value="all">{t('library.every_kind')}</option>
             {ROLES.map((r) => (
-              <option key={r.value} value={r.value}>{r.label}</option>
+              <option key={r.value} value={r.value}>{t(r.labelKey)}</option>
             ))}
             <option value="none">{t('library.not_said')}</option>
           </select>
@@ -468,7 +471,7 @@ function Files({
           {[...courses, undefined].map((c) => {
             const docs = documents.filter((d) => d.courseId === (c?.id ?? null));
             if (docs.length === 0 && !c) return null;
-            const counts = ROLES.map((r) => [r.label, docs.filter((d) => d.role === r.value).length] as const).filter(([, n]) => n > 0);
+            const counts = ROLES.map((r) => [t(r.labelKey), docs.filter((d) => d.role === r.value).length] as const).filter(([, n]) => n > 0);
             const photos = docs.filter((d) => d.fromPhotos && !d.role).length;
             return (
               <button key={c?.id ?? 'none'} className={`library-chip${showCourse === (c?.id ?? 'none') ? ' on' : ''}`} onClick={() => setShowCourse(showCourse === (c?.id ?? 'none') ? 'all' : (c?.id ?? 'none'))}>
@@ -527,7 +530,7 @@ function Files({
                           >
                             <option value="">{t('library.not_said')}</option>
                             {ROLES.map((r) => (
-                              <option key={r.value} value={r.value}>{r.label}</option>
+                              <option key={r.value} value={r.value}>{t(r.labelKey)}</option>
                             ))}
                           </select>
                           <select

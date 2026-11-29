@@ -13,6 +13,7 @@
 
 import { deskGet, deskPost, unreachable } from './link.ts';
 import { newRef } from './store.ts';
+import { t } from '../../desktop/src/i18n.ts';
 
 export type Cause = 'strategy' | 'recall_failure' | 'calculation' | 'conceptual' | 'misread_question' | 'time_pressure' | 'careless';
 export type Verdict = 'right' | 'partly' | 'wrong';
@@ -249,7 +250,7 @@ export function syncPractice(refresh = true): Promise<{ ok: boolean; message: st
               ? await deskPost('/api/mobile/recall', { nodeId: entry.nodeId, written: entry.written, writtenAt: entry.writtenAt, clientRef: entry.clientRef })
               : await deskPost(`/api/mobile/grades/${entry.assessmentId}`, entry.points === null ? { clear: true } : { points: entry.points, maxPoints: entry.maxPoints });
       if (!result.ok && !FOR_GOOD.test(result.message)) {
-        return { ok: false, message: unreachable(result.message) ? 'Away from the desk — what you did waits on the phone.' : result.message };
+        return { ok: false, message: unreachable(result.message) ? t('m_practice.awayWorkWaits') : result.message };
       }
       sent++;
       commit({ ...state, queue: state.queue.filter((q) => q.clientRef !== entry.clientRef) });
@@ -262,7 +263,7 @@ export function syncPractice(refresh = true): Promise<{ ok: boolean; message: st
       deskGet<{ courses: Standing[] }>('/api/mobile/grades'),
     ]);
     if (!pack.ok || !pack.value) {
-      return { ok: false, message: unreachable(pack.message) ? 'Away from the desk — showing what it last said.' : pack.message };
+      return { ok: false, message: unreachable(pack.message) ? t('m_practice.awayShowingLast') : pack.message };
     }
     commit({
       ...state,

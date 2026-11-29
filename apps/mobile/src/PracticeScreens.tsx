@@ -6,7 +6,7 @@ import {
 import { deskGet, unreachable } from './link.ts';
 import { Card, ago } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
-import { t, serverText } from '../../desktop/src/i18n.ts';
+import { t, serverText, type Key } from '../../desktop/src/i18n.ts';
 
 /**
  * Practice in the pocket: the open mistakes, a mixed set to work on paper, and the blank page.
@@ -16,14 +16,14 @@ import { t, serverText } from '../../desktop/src/i18n.ts';
  * the phone is home. Sitting a marked paper, and having a variant written, stay on the desk.
  */
 
-const CAUSES: { id: Cause; label: string }[] = [
-  { id: 'strategy', label: 'Wrong method' },
-  { id: 'recall_failure', label: 'Could not recall' },
-  { id: 'calculation', label: 'Slip' },
-  { id: 'conceptual', label: 'Did not understand' },
-  { id: 'misread_question', label: 'Misread' },
-  { id: 'time_pressure', label: 'No time' },
-  { id: 'careless', label: 'Careless' },
+const CAUSES: { id: Cause; labelKey: Key }[] = [
+  { id: 'strategy', labelKey: 'm_practice.cause.strategy' },
+  { id: 'recall_failure', labelKey: 'm_practice.cause.recall_failure' },
+  { id: 'calculation', labelKey: 'm_practice.cause.calculation' },
+  { id: 'conceptual', labelKey: 'm_practice.cause.conceptual' },
+  { id: 'misread_question', labelKey: 'm_practice.cause.misread_question' },
+  { id: 'time_pressure', labelKey: 'm_practice.cause.time_pressure' },
+  { id: 'careless', labelKey: 'm_practice.cause.careless' },
 ];
 
 const VERDICTS: { id: Verdict; label: string }[] = [
@@ -126,7 +126,7 @@ function Mistakes({ mistakes, marked }: { mistakes: PhoneMistake[]; marked: Reco
                 <div className="small muted" style={{ marginTop: 10 }}>{t('m_practice.why_did_it_go_wrong')}</div>
                 <div className="chips">
                   {CAUSES.map((c) => (
-                    <button key={c.id} className={`chip${m.cause === c.id ? ' on' : ''}`} onClick={() => tagCause(m.attemptId, m.cause === c.id ? null : c.id)}>{c.label}</button>
+                    <button key={c.id} className={`chip${m.cause === c.id ? ' on' : ''}`} onClick={() => tagCause(m.attemptId, m.cause === c.id ? null : c.id)}>{t(c.labelKey)}</button>
                   ))}
                 </div>
                 {m.answerKey && (

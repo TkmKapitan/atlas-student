@@ -9,6 +9,7 @@
  */
 
 import { deskPost, unreachable } from './link.ts';
+import { t } from '../../desktop/src/i18n.ts';
 
 export interface QueuedBite {
   kind: 'card' | 'statement' | 'reflex' | 'recap';
@@ -105,14 +106,14 @@ export function syncBites(): Promise<{ ok: boolean; message: string }> {
     for (const entry of [...state.queue]) {
       const result = await deskPost('/api/mobile/bites/answer', entry);
       if (!result.ok && !/not an answered bite/.test(result.message)) {
-        return { ok: false, message: unreachable(result.message) ? 'Away from the desk — your bites wait on the phone.' : result.message };
+        return { ok: false, message: unreachable(result.message) ? t('m_bites.awayBitesWait') : result.message };
       }
       commit({ ...state, queue: state.queue.filter((q) => q.clientRef !== entry.clientRef) });
     }
     for (const entry of [...state.lessons]) {
       const result = await deskPost('/api/mobile/paths/done', entry);
       if (!result.ok && !/not a finished lesson|no such lesson/.test(result.message)) {
-        return { ok: false, message: unreachable(result.message) ? 'Away from the desk — your lessons wait on the phone.' : result.message };
+        return { ok: false, message: unreachable(result.message) ? t('m_bites.awayLessonsWait') : result.message };
       }
       commit({ ...state, lessons: state.lessons.filter((q) => q.clientRef !== entry.clientRef) });
     }

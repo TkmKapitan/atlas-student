@@ -12,15 +12,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type PuzzleDropReason, type PuzzleView, type PuzzlesView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, type Key } from '../i18n.ts';
 
 const STARS = ['', '★', '★★', '★★★'];
 
-const DROP: { reason: PuzzleDropReason; label: string }[] = [
-  { reason: 'too_easy', label: 'Too easy' },
-  { reason: 'too_hard', label: 'Too hard' },
-  { reason: 'programming', label: 'A programming problem' },
-  { reason: 'not_my_kind', label: 'Not my kind' },
+const DROP: { reason: PuzzleDropReason; labelKey: Key }[] = [
+  { reason: 'too_easy', labelKey: 'puzzles.drop.too_easy' },
+  { reason: 'too_hard', labelKey: 'puzzles.drop.too_hard' },
+  { reason: 'programming', labelKey: 'puzzles.drop.programming' },
+  { reason: 'not_my_kind', labelKey: 'puzzles.drop.not_my_kind' },
 ];
 
 /** "≈ CF 1200", or the stars of a classic. */
@@ -276,7 +276,7 @@ function PuzzleCard({
               dropping ? (
                 <>
                   {DROP.map((d) => (
-                    <button key={d.reason} className="btn sm ghost" disabled={busy} onClick={() => void drop(d.reason)}>{d.label}</button>
+                    <button key={d.reason} className="btn sm ghost" disabled={busy} onClick={() => void drop(d.reason)}>{t(d.labelKey)}</button>
                   ))}
                   <button className="btn sm ghost" onClick={() => setDropping(false)}>{t('puzzles.keep_it')}</button>
                 </>

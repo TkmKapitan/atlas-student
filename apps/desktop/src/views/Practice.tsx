@@ -107,13 +107,13 @@ export function Practice({
   // Built per render, not at module load: t() reads the language chosen now, which can change
   // without a reload.
   const CAUSES: { id: MistakeCause; label: string; hint: string }[] = [
-    { id: 'strategy', label: 'Wrong method', hint: 'I did not see which method or theorem it wanted' },
-    { id: 'recall_failure', label: 'Could not recall', hint: 'I knew which one — I could not state the definition, theorem or formula' },
+    { id: 'strategy', label: t('practice.strategyLabel'), hint: t('practice.strategyHint') },
+    { id: 'recall_failure', label: t('practice.recallFailureLabel'), hint: t('practice.recallFailureHint') },
     { id: 'calculation', label: t('practice.calculationLabel'), hint: t('practice.calculationHint') },
     { id: 'conceptual', label: t('practice.conceptualLabel'), hint: t('practice.conceptualHint') },
-    { id: 'misread_question', label: 'Misread it', hint: 'I answered a different question' },
+    { id: 'misread_question', label: t('practice.misreadQuestionLabel'), hint: t('practice.misreadQuestionHint') },
     { id: 'time_pressure', label: t('practice.timePressureLabel'), hint: t('practice.timePressureHint') },
-    { id: 'careless', label: 'Careless', hint: 'I knew it and wrote it wrong' },
+    { id: 'careless', label: t('practice.carelessLabel'), hint: t('practice.carelessHint') },
   ];
   const CAUSE_LABEL: Record<string, string> = {
     ...Object.fromEntries(CAUSES.map((c) => [c.id, c.label])),
@@ -122,7 +122,7 @@ export function Practice({
   };
   /** What to do about each kind of mistake — one line, the thing that actually helps. */
   const ADVICE: Record<MistakeCause, string> = {
-    strategy: 'Mixed sets are the cure: they make you choose the method before anything says which it is.',
+    strategy: t('practice.adviceStrategy'),
     recall_failure: t('practice.adviceRecallFailure'),
     calculation: 'Slow the working down, and check each line against the one before it. A variant will tell you if it was a one-off.',
     conceptual: t('practice.adviceConceptual'),
