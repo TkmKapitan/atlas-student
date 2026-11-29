@@ -1237,7 +1237,7 @@ export function RichEditor({
             ))}
             {linking.query.trim() && !linkOptions.includes(linking.query.trim()) && (
               <button className={`suggest-row new${linking.pick === linkOptions.length ? ' active' : ''}`} onClick={() => chooseLink(linking.query.trim())}>
-                Link to “{linking.query.trim()}” — not written yet
+                {t('richeditor.linkToNew', { query: linking.query.trim() })}
               </button>
             )}
           </div>

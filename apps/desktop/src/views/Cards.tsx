@@ -178,15 +178,20 @@ function StatsPanel({ stats }: { stats: CardStats }) {
           ))}
         </div>
         <div className="card-facts small">
-          <div><strong>{stats.reviewedToday}</strong> answered today{stats.streakDays > 1 ? ` · ${stats.streakDays} days in a row` : ''}</div>
+          <div><strong>{stats.reviewedToday}</strong>{t('cards.answeredToday')}{stats.streakDays > 1 ? t('cards.streakTail', { days: tp('cards.streakDays', stats.streakDays) }) : ''}</div>
           <div>
             {stats.retention.pct === null
               ? <span className="muted">{t('cards.remembered_not_enough_answers_yet')}</span>
               : <><strong>{stats.retention.pct}%</strong> remembered over 30 days <span className="muted">{t('cards.of_about_90_is_the', { remembered: stats.retention.remembered, answers: stats.retention.answers })}</span></>}
           </div>
           <div className="muted">
-            {stats.total} cards · {stats.byState.new ?? 0} new · {(stats.byState.learning ?? 0) + (stats.byState.relearning ?? 0)} being learned · {stats.byState.review ?? 0} learned
-            {(stats.byState.suspended ?? 0) > 0 ? ` · ${stats.byState.suspended} suspended` : ''}
+            {t('cards.stateLine', {
+              total: tp('cards.count', stats.total),
+              fresh: tp('cards.newCount', stats.byState.new ?? 0),
+              learning: tp('cards.learningCount', (stats.byState.learning ?? 0) + (stats.byState.relearning ?? 0)),
+              learned: tp('cards.learnedCount', stats.byState.review ?? 0),
+            })}
+            {(stats.byState.suspended ?? 0) > 0 ? t('cards.suspendedTail', { suspended: tp('cards.suspendedCount', stats.byState.suspended ?? 0) }) : ''}
           </div>
         </div>
       </div>
@@ -363,7 +368,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
                   <Markdown source={current.back} math onOpenNote={() => undefined} onOpenTag={() => undefined} />
                 )}
                 {current.sourceFilename && (
-                  <div className="flash-source">from {current.sourceFilename}{current.sourcePage ? `, p. ${current.sourcePage}` : ''}</div>
+                  <div className="flash-source">{t('cards.fromSource', { filename: current.sourceFilename })}{current.sourcePage ? t('cards.sourcePageTail', { page: current.sourcePage }) : ''}</div>
                 )}
               </div>
             ) : (

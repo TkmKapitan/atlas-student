@@ -223,9 +223,9 @@ function Feed({
               <div className="row wrap small muted">
                 {find.matched.length > 0 ? (
                   <span>
-                    Because your syllabus says{' '}
+                    {t('discover.becauseSyllabusSays')}{' '}
                     <strong>{find.matched.slice(0, 3).map((m) => `“${m}”`).join(', ')}</strong>
-                    {find.courseTitle !== null && ` · ${find.courseTitle}`}
+                    {find.courseTitle !== null && t('discover.syllabusCourseTail', { course: find.courseTitle })}
                   </span>
                 ) : find.provider === 'deu_news' ? (
                   <span>{t('discover.from_your_university_s_own')}</span>
@@ -418,7 +418,7 @@ function Catalogue({
           action={
             found && (
               <button className="btn primary sm" disabled={busy !== null || ticked.size === 0} onClick={() => void adopt()}>
-                Add {ticked.size > 0 ? ticked.size : ''} to my courses
+                {t('discover.addToMyCourses', { n: ticked.size > 0 ? ticked.size : '' })}
               </button>
             )
           }

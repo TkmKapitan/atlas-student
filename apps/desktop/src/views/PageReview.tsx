@@ -112,8 +112,8 @@ export function PageReview({
           <div style={{ minWidth: 0 }}>
             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{progress.filename}</div>
             <div className="small" style={{ color: 'var(--dim)' }}>
-              {progress.pagesDone} of {progress.totalPages} page(s) done
-              {progress.pagesPending > 0 ? ` · ${progress.pagesPending} to go` : ''}
+              {t('pagereview.pagesDone', { done: progress.pagesDone, total: progress.totalPages })}
+              {progress.pagesPending > 0 ? t('pagereview.toGo', { n: progress.pagesPending }) : ''}
             </div>
           </div>
           <div className="spacer" />
@@ -174,9 +174,7 @@ export function PageReview({
 
         {progress.extraction?.extracted && (
           <div className="banner" style={{ marginTop: 12, marginBottom: 0 }}>
-            From the pages that were read reliably: {progress.extraction.topicsCreated} topic(s) and{' '}
-            {progress.extraction.assessmentsCreated} assessment(s) added,{' '}
-            {progress.extraction.appliedFacts} of {progress.extraction.proposedFacts} facts applied.
+            {t('pagereview.extractedLine', { topics: progress.extraction.topicsCreated, assessments: progress.extraction.assessmentsCreated, applied: progress.extraction.appliedFacts, proposed: progress.extraction.proposedFacts })}
             {progress.extraction.extractionNote ? ` ${progress.extraction.extractionNote}` : ''}
           </div>
         )}

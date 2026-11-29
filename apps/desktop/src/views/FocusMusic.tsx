@@ -49,7 +49,7 @@ export function FocusMusicCard({ notify }: { notify: (t: string, danger?: boolea
     <div className="focus-music">
       <div className="row wrap" style={{ gap: 8 }}>
         <span className="small">
-          ♪ Focus music — {view.title}
+          {t('music.focusMusic', { title: view.title })}
           {!view.mine && <span className="muted">{' '}{t('music.this_week_s_suggestion')}</span>}
         </span>
         <div className="spacer" />

@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type PuzzleDropReason, type PuzzleView, type PuzzlesView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 const STARS = ['', '★', '★★', '★★★'];
 
@@ -189,7 +189,7 @@ function PuzzleCard({
         <Pill>{puzzle.sourceLabel}</Pill>
         <Pill>{puzzle.category}</Pill>
         <span>{puzzleLevelLabel(puzzle)}</span>
-        {puzzle.attempts > 0 && <span>{puzzle.attempts} tr{puzzle.attempts === 1 ? 'y' : 'ies'}</span>}
+        {puzzle.attempts > 0 && <span>{tp('puzzles.tries', puzzle.attempts)}</span>}
         {puzzle.state === 'solved' && <Pill tone="ok">{t('puzzles.solved')}</Pill>}
         {puzzle.state === 'revealed' && <Pill>{t('puzzles.shown')}</Pill>}
       </div>

@@ -50,7 +50,7 @@ function ProgrammeCourses({
         <strong>{programme.programmeName ?? t('intake.that_programme')}</strong>
         <div className="spacer" />
         <button className="btn primary sm" disabled={busy || ticked.size === 0} onClick={() => onAdopt(ticked)}>
-          Add {ticked.size > 0 ? ticked.size : ''} to my courses
+          {t('intake.addToMyCourses', { n: ticked.size > 0 ? ticked.size : '' })}
         </button>
       </div>
 

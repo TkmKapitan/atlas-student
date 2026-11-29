@@ -4,7 +4,7 @@ import { deskGet, deskPost, unreachable } from './link.ts';
 import { connect } from './connection.ts';
 import { lookAlone } from './discover.ts';
 import { MathText } from './math.tsx';
-import { t, serverText } from '../../desktop/src/i18n.ts';
+import { t, tp, serverText } from '../../desktop/src/i18n.ts';
 
 /**
  * The desk's screens on the phone: the week, the courses, and Discover.
@@ -456,14 +456,14 @@ export function CoursesScreen() {
             </div>
           )}
           <p className="small muted">
-            {c.topicsSoFar} topic{c.topicsSoFar === 1 ? '' : 's'} taught so far · {c.learned} passed their check · {c.started} practised
-            {c.mastery !== null ? ` · mastery ${Math.round(c.mastery * 100)}%` : ''}
+            {t('m_desk.courseStatsLine', { topics: tp('m_desk.topicsTaught', c.topicsSoFar), learned: c.learned, started: c.started })}
+            {c.mastery !== null ? t('m_desk.masteryTail', { pct: Math.round(c.mastery * 100) }) : ''}
           </p>
           {c.nextClass && (
             <p className="small">
-              Next class {shortDate(c.nextClass.startsAt)} {time(c.nextClass.startsAt)}
-              {c.nextClass.location ? `, ${c.nextClass.location}` : ''}
-              {c.nextTopic ? ` — likely “${c.nextTopic}”` : ''}
+              {t('m_desk.nextClassLine', { date: shortDate(c.nextClass.startsAt), time: time(c.nextClass.startsAt) })}
+              {c.nextClass.location ? t('m_desk.locationTail', { location: c.nextClass.location }) : ''}
+              {c.nextTopic ? t('m_desk.likelyTopicTail', { topic: c.nextTopic }) : ''}
             </p>
           )}
           {c.nextExam && (
@@ -476,7 +476,7 @@ export function CoursesScreen() {
             </p>
           )}
           {c.weakest.length > 0 && (
-            <p className="small muted">Weakest so far: {c.weakest.map((w) => `${w.title} (${Math.round(w.mastery * 100)}%)`).join(' · ')}</p>
+            <p className="small muted">{t('m_desk.weakestSoFar', { items: c.weakest.map((w) => `${w.title} (${Math.round(w.mastery * 100)}%)`).join(' · ') })}</p>
           )}
           <p className="small muted">{c.paceLine}</p>
         </section>
@@ -656,7 +656,7 @@ export function DiscoverScreen() {
           </p>
         )}
         {data && data.coarse.length > 0 && (
-          <p className="small warn-text">No weekly topics for {data.coarse.join(', ')} — matched on the course name alone.</p>
+          <p className="small warn-text">{t('m_desk.coarseCourses', { courses: data.coarse.join(', ') })}</p>
         )}
         {home && <Stale at={at} message={message} />}
         {note && <p className="small">{note}</p>}
@@ -674,7 +674,7 @@ export function DiscoverScreen() {
             {f.courseTitle ? ` · ${f.courseTitle}` : ''}
           </div>
           {f.matched.length > 0 ? (
-            <div className="small">Because your syllabus says {f.matched.slice(0, 3).map((m) => `“${m}”`).join(', ')}</div>
+            <div className="small">{t('m_desk.becauseSyllabus', { topics: f.matched.slice(0, 3).map((m) => `“${m}”`).join(', ') })}</div>
           ) : (
             f.kind !== 'event' && f.author && <div className="small muted">{t('m_desk.new_from_which_covers_your', { author: f.author })}</div>
           )}
@@ -872,8 +872,8 @@ function LessonsPanel() {
           })}
           {home && course.suggestions.map((s) => (
             <div key={s.channelId} className="small lesson-suggestion">
-              Try also: <strong>{s.name}</strong> covers {s.covered}/{s.total}
-              {s.fills.length > 0 ? `, including ${s.fills.slice(0, 2).join(', ')}` : ''}.
+              {t('m_desk.tryAlso')}<strong>{s.name}</strong>{t('m_desk.coversLine', { covered: s.covered, total: s.total })}
+              {s.fills.length > 0 ? t('m_desk.includingFills', { fills: s.fills.slice(0, 2).join(', ') }) : ''}.
               <div className="row">
                 <button className="btn small" onClick={() => void teacher({ channelId: s.channelId, state: 'favourite' }, 'A favourite now.')}>{t('m_desk.make_favourite')}</button>
                 <button className="btn small ghost" onClick={() => void teacher({ channelId: s.channelId, state: 'rejected', scope: 'course', courseId: course.courseId, reason: 'not_my_style' }, 'Not suggested for this course again.')}>

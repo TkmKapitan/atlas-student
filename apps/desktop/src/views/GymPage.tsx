@@ -13,7 +13,7 @@ import { reflexCorrect, reflexDrill, type ReflexItem } from '@atlas/kernel/refle
 import { api, ApiError, type ComprehensionItemView, type ProblemView, type ReflexSkillView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 type Tab = 'reflex' | 'comprehension' | 'problem';
 
@@ -98,10 +98,10 @@ function Reflexes({ notify }: { notify: (text: string, danger?: boolean) => void
               <div>
                 <strong>{s.label}</strong>
                 <div className="small muted">
-                  {s.course} · level {s.level}
-                  {s.accuracy !== null ? ` · ${Math.round(s.accuracy * 100)}% right` : ''}
-                  {s.medianMs !== null ? ` · ${(s.medianMs / 1000).toFixed(1)} s typical` : ''}
-                  {s.answered > 0 ? ` · ${s.answered} answered` : ''}
+                  {t('gym.courseLevel', { course: s.course, level: s.level })}
+                  {s.accuracy !== null ? t('gym.accuracyTail', { pct: Math.round(s.accuracy * 100) }) : ''}
+                  {s.medianMs !== null ? t('gym.typicalTail', { seconds: (s.medianMs / 1000).toFixed(1) }) : ''}
+                  {s.answered > 0 ? t('gym.answeredTail', { answered: tp('gym.answered', s.answered) }) : ''}
                 </div>
               </div>
               <div className="spacer" />
@@ -338,7 +338,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
             ) : (
               <>
                 {phase === 'marked' && <blockquote className="statement"><MathText text={item.statement} /></blockquote>}
-                <p className="small muted">Read in {(readMs / 1000).toFixed(1)} s.{phase === 'answer' ? ' Now, without looking:' : ''}</p>
+                <p className="small muted">{t('gym.readInS', { seconds: (readMs / 1000).toFixed(1) })}{phase === 'answer' ? t('gym.nowWithoutLooking') : ''}</p>
                 {item.questions.map((q, i) => (
                   <div key={i} style={{ marginBottom: 10 }}>
                     <div><strong>{i + 1}.</strong> <MathText question text={q.prompt} /></div>
@@ -347,7 +347,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
                     ) : (
                       result && (
                         <div className="small">
-                          <div className="muted">You: {answers[i] || '—'}</div>
+                          <div className="muted">{t('gym.you', { answer: answers[i] || '—' })}</div>
                           <div>{result.marks[i]?.correct === true ? '✓ ' : result.marks[i]?.correct === false ? '✗ ' : ''}{result.marks[i]?.feedback}</div>
                           {result.marks[i]?.answer && <div className="muted">{t('gym.reference', { answer: result.marks[i]!.answer })}</div>}
                         </div>
@@ -369,8 +369,8 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
       {stats && stats.recent.length > 0 && (
         <Card title={t('gym.lately')}>
           <p className="small muted" style={{ marginTop: 0 }}>
-            Typical reading time {stats.medianReadMs !== null ? `${(stats.medianReadMs / 1000).toFixed(0)} s` : '—'}
-            {stats.meanScore !== null ? ` · average score ${Math.round(stats.meanScore * 100)}%` : ''}
+            {t('gym.typicalReadingTime', { time: stats.medianReadMs !== null ? `${(stats.medianReadMs / 1000).toFixed(0)} s` : '—' })}
+            {stats.meanScore !== null ? t('gym.averageScoreTail', { pct: Math.round(stats.meanScore * 100) }) : ''}
           </p>
           <div className="list small">
             {stats.recent.map((r, i) => (
@@ -453,7 +453,7 @@ function Problem({
             {current.lesson && <a className="btn sm ghost" href={current.lesson.url} target="_blank" rel="noreferrer noopener">{t('gym.lesson', { channel: current.lesson.channel })}</a>}
             {current.topic?.nodeId && <button className="btn sm ghost" onClick={() => onStudy(current.topic!.nodeId!, null, current.topic!.title, 'read')}>{t('gym.the_book_on_this')}</button>}
             {current.exercises.length > 0 && (
-              <span className="small muted">Like it in the book: {current.exercises.map((x) => `${x.label ?? 'exercise'}${x.page ? ` (p. ${x.page})` : ''}`).join(', ')}</span>
+              <span className="small muted">{t('gym.likeInBook', { items: current.exercises.map((x) => `${x.label ?? t('gym.exercise')}${x.page ? t('gym.exercisePage', { page: x.page }) : ''}`).join(', ') })}</span>
             )}
           </div>
           {current.hints.map((h, i) => (

@@ -83,7 +83,7 @@ function PrepareCard({
       <div className="row wrap" style={{ gap: 8 }}>
         {pace.nextClass ? (
           <Pill>
-            next class {when(pace.nextClass.startsAt)}
+            {t('prepare.nextClass', { when: when(pace.nextClass.startsAt) })}
             {pace.nextClass.location ? ` · ${pace.nextClass.location}` : ''}
           </Pill>
         ) : (
@@ -99,7 +99,7 @@ function PrepareCard({
       {next ? (
         <>
           <div className="prepare-topic">
-            <div className="small muted">Most likely next{next.weekNo !== null ? ` · week ${next.weekNo}` : ''}</div>
+            <div className="small muted">{t('prepare.mostLikelyNext')}{next.weekNo !== null ? t('prepare.weekTail', { week: next.weekNo }) : ''}</div>
             <strong>{next.title}</strong>
             <div className="small muted">{next.why}</div>
             {item.keyPoints.length > 0 && (

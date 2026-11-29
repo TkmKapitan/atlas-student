@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type ConceptView } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * Before the question: the ideas it rests on.
@@ -60,9 +60,9 @@ export function ConceptPrimer({
   return (
     <Card title={t('primer.before_the_question_the_ideas')}>
       <p className="small muted" style={{ marginTop: 0 }}>
-        {concepts.length === 1 ? t('primer.this_question_rests_on_one') : `These questions rest on ${concepts.length} ideas`}.{' '}
-        {concepts.length - open.length > 0 && `${concepts.length - open.length} you have already shown you know. `}
-        Say what each of the others means — or say you do not know it, and it is taught first.
+        {concepts.length === 1 ? t('primer.this_question_rests_on_one') : t('primer.restsOnIdeas', { ideas: tp('primer.ideas', concepts.length) })}.{' '}
+        {concepts.length - open.length > 0 && `${tp('primer.alreadyKnown', concepts.length - open.length)} `}
+        {t('primer.sayWhatEachMeans')}
       </p>
       <div className="list">
         {concepts.map((c) => (

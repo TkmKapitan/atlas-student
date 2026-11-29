@@ -430,7 +430,7 @@ export function Courses({
                         checked={!c.attendanceRequired}
                         onChange={(e) => void setAttendance(c, !e.target.checked)}
                       />{' '}
-                      exempt
+                      {say('courses.exempt')}
                     </label>
                     <select
                       className="small"
@@ -439,12 +439,12 @@ export function Courses({
                       onChange={(e) => void setNotesMode(c, e.target.value as 'auto' | 'notes' | 'catalogue')}
                     >
                       <option value="auto">
-                        notes: auto{modes[c.id] ? ` (${modes[c.id]!.mode === 'notes' ? 'yours' : 'catalogue'})` : ''}
+                        {say('courses.notesAuto')}{modes[c.id] ? say('courses.notesAutoTail', { which: modes[c.id]!.mode === 'notes' ? say('courses.yours') : say('courses.catalogue') }) : ''}
                       </option>
                       <option value="notes">{say('courses.i_take_notes')}</option>
                       <option value="catalogue">{say('courses.no_notes_follow_the_catalogue')}</option>
                     </select>
-                    <span className="small muted mono">{c.ects ?? '—'} ECTS</span>
+                    <span className="small muted mono">{say('courses.ects', { ects: c.ects ?? '—' })}</span>
                     <button className="btn sm ghost" disabled={busy}
                             onClick={() => void removeCourse(c.id, c.title)}>{say('courses.remove')}</button>
                   </div>

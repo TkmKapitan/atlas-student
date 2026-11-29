@@ -268,7 +268,7 @@ function InlineView({ node, onOpen }: { node: Inline; onOpen: (title: string) =>
       );
     case 'image':
       // The picture lives on the desk. Saying so is more use than a broken image on a bus.
-      return <span className="missing">[{node.alt || 'clip'} — at the desk]</span>;
+      return <span className="missing">{t('m_read.atTheDesk', { alt: node.alt || t('m_read.clip') })}</span>;
     case 'tag':
       return <span className="tag">#{node.name}</span>;
   }

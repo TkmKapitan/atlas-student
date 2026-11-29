@@ -194,8 +194,7 @@ export function Inbox({
                 {reminders.map((rule) => (
                   <div key={rule.id} className="list-row">
                     <span>
-                      {rule.offsetMinutes} min before{' '}
-                      {rule.entityKind === 'assessment' ? t('inbox.every_exam_2') : t('inbox.every_class_2')}
+                      {t('inbox.reminderLine', { n: rule.offsetMinutes, entity: rule.entityKind === 'assessment' ? t('inbox.every_exam_2') : t('inbox.every_class_2') })}
                       {rule.entityId !== '*' && <span className="small muted">{' '}{t('inbox.one_only')}</span>}
                     </span>
                     <div className="spacer" />

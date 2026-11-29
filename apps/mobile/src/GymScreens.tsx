@@ -4,7 +4,7 @@ import { phone } from './store.ts';
 import { deskBytes, deskPost, unreachable } from './link.ts';
 import { Card, Stale, ago, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
-import { t, serverText } from '../../desktop/src/i18n.ts';
+import { t, tp, serverText } from '../../desktop/src/i18n.ts';
 
 /**
  * The coach and the gym, on the phone.
@@ -154,7 +154,7 @@ function Reflexes() {
       {data?.skills.map((s) => (
         <div key={s.skill} className="lesson">
           <div className="small"><strong>{s.label}</strong></div>
-          <div className="small muted">{s.course} · level {s.level}{s.accuracy !== null ? ` · ${Math.round(s.accuracy * 100)}% right` : ''}</div>
+          <div className="small muted">{t('m_gym.courseLevel', { course: s.course, level: s.level })}{s.accuracy !== null ? t('m_gym.accuracyTail', { pct: Math.round(s.accuracy * 100) }) : ''}</div>
           <button
             className="btn small primary"
             onClick={() => {
@@ -166,7 +166,7 @@ function Reflexes() {
           </button>
         </div>
       ))}
-      {state.drillQueue.length > 0 && <p className="small muted">{state.drillQueue.length} drill{state.drillQueue.length === 1 ? '' : 's'} waiting to go to the desk.</p>}
+      {state.drillQueue.length > 0 && <p className="small muted">{tp('m_gym.drillsWaiting', state.drillQueue.length)}</p>}
       <Stale at={at} message={message} />
     </Card>
   );
@@ -370,7 +370,7 @@ function Problem() {
           {current.note && <p className="small warn-text">{current.note}</p>}
           <p className="small" style={{ whiteSpace: 'pre-wrap' }}><MathText text={current.text} /></p>
           {current.lesson && <a className="find-title" href={current.lesson.url} target="_blank" rel="noreferrer noopener">{t('m_gym.lesson', { channel: current.lesson.channel })}</a>}
-          {current.exercises.length > 0 && <p className="small muted">Like it in the book: {current.exercises.map((x) => `${x.label ?? 'exercise'}${x.page ? ` (p. ${x.page})` : ''}`).join(', ')}</p>}
+          {current.exercises.length > 0 && <p className="small muted">{t('m_gym.likeInBook', { items: current.exercises.map((x) => `${x.label ?? t('m_gym.exercise')}${x.page ? ` (p. ${x.page})` : ''}`).join(', ') })}</p>}
           {current.hints.map((h, i) => <p key={i} className="small"><strong>{t('m_gym.hint', { i: i + 1 })}</strong> <MathText text={h} /></p>)}
           <div className="row">
             <button className="btn small primary" disabled={current.hintsLeft === 0} onClick={() => void deskPost<ProblemView>('/api/mobile/problems/hint', { id: current.id }).then(done)}>

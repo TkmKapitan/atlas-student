@@ -391,8 +391,8 @@ function Now({
         <Card title={t('m_app.the_way_there')}>
           {journey.transfer && (
             <p className="change">
-              Change at <strong>{journey.transfer.label}</strong>
-              {journey.transfer.walkMinutes > 0 && ` — ${journey.transfer.walkMinutes} min walk`}
+              {t('m_app.changeAt')}<strong>{journey.transfer.label}</strong>
+              {journey.transfer.walkMinutes > 0 && t('m_app.walkTail', { minutes: journey.transfer.walkMinutes })}
             </p>
           )}
           <ol className="steps">
@@ -672,7 +672,7 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
             <span className="quest-check">{q.done ? '✓' : ''}</span>
             <span className="quest-body">
               <strong>{q.title}</strong>
-              <span className="small muted">{q.target > 1 ? `${q.progress}/${q.target} · ` : ''}{q.kind === 'step' && !q.done ? t('m_app.at_the_desk_2') : ''}+{q.xp} XP</span>
+              <span className="small muted">{q.target > 1 ? t('m_app.questProgress', { progress: q.progress, target: q.target }) : ''}{q.kind === 'step' && !q.done ? t('m_app.at_the_desk_2') : ''}{t('m_app.xpGain', { xp: q.xp })}</span>
             </span>
           </button>
         );
@@ -760,7 +760,7 @@ function BackgroundSync() {
       <p className="small">
         {t('m_app.with_the_app_closed_the')}
       </p>
-      <p className="small muted">Last time: {line ?? t('m_app.not_yet')}</p>
+      <p className="small muted">{t('m_app.lastTime', { line: line ?? t('m_app.not_yet') })}</p>
       <button
         className="btn"
         disabled={busy}

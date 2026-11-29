@@ -58,7 +58,7 @@ export function PracticeScreen() {
   return (
     <>
       <div className="row" style={{ gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-        <button className={`btn small${tab === 'mistakes' ? ' primary' : ''}`} onClick={() => setTab('mistakes')}>Mistakes{open > 0 ? ` · ${open}` : ''}</button>
+        <button className={`btn small${tab === 'mistakes' ? ' primary' : ''}`} onClick={() => setTab('mistakes')}>{t('m_practice.mistakesTab')}{open > 0 ? t('m_practice.mistakesCountTail', { count: open }) : ''}</button>
         <button className={`btn small${tab === 'paper' ? ' primary' : ''}`} onClick={() => setTab('paper')}>{t('m_practice.on_paper')}</button>
         <button className={`btn small${tab === 'recall' ? ' primary' : ''}`} onClick={() => setTab('recall')}>{t('m_practice.blank_page')}</button>
         <span className="spacer" />
@@ -214,7 +214,7 @@ function OnPaper({ sets, marked }: { sets: { courseId: string; label: string; qu
     const right = tally.filter((v) => v === 'right').length;
     return (
       <Card title={t('m_practice.set_finished')}>
-        <p><strong>{t('m_practice.of', { right: right, tally: tally.length })}</strong> right{tally.includes('partly') ? `, ${tally.filter((v) => v === 'partly').length} partly` : ''}.</p>
+        <p><strong>{t('m_practice.of', { right: right, tally: tally.length })}</strong>{t('m_practice.rightWord')}{tally.includes('partly') ? t('m_practice.partlyTail', { count: tally.filter((v) => v === 'partly').length }) : ''}.</p>
         <p className="small muted">{t('m_practice.the_ones_you_missed_are')}</p>
         <button className="btn wide" onClick={() => setCourseId(null)}>{t('m_practice.back')}</button>
       </Card>

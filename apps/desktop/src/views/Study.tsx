@@ -230,13 +230,12 @@ export function Study({
 
       {session?.gate?.state === 'reread' && session.state !== 'done' && (
         <div className="banner danger-banner">
-          <strong>{t('study.not_learned_yet')}</strong> {session.gate.reason ?? t('study.the_last_check_was_not')} The check opens
-          again once you have read the pages.
+          <strong>{t('study.not_learned_yet')}</strong> {session.gate.reason ?? t('study.the_last_check_was_not')}{t('study.checkOpensAgain')}
         </div>
       )}
       {session?.gate?.state === 'learned' && session.state === 'reading' && (
         <div className="banner">
-          You passed this topic's check{session.gate.scorePct !== null ? ` (${Math.round(session.gate.scorePct * 100)}%)` : ''}. Reading it again is revision.
+          {t('study.passedCheck')}{session.gate.scorePct !== null ? ` (${Math.round(session.gate.scorePct * 100)}%)` : ''}{t('study.readingAgainRevision')}
         </div>
       )}
 
@@ -287,8 +286,8 @@ export function Study({
           <span>
             {session.repeats === session.checks.length
               ? t('study.you_have_had_all_of')
-              : `${session.repeats} of these questions you have had before.`}{' '}
-            New ones are written when the bank has none left.
+              : t('study.repeatsSome', { n: session.repeats })}{' '}
+            {t('study.newOnesWritten')}
           </span>
           <div className="spacer" />
           <button
@@ -1277,7 +1276,7 @@ function TutorPane({
         {elsewhere.length > 0 && (
           <div className="tutor-rest">
             <button className="btn sm ghost" onClick={() => setShowRest(!showRest)}>
-              {showRest ? '▾' : '▸'} Earlier in this topic ({elsewhere.length})
+              {showRest ? '▾' : '▸'}{t('study.earlierInTopic', { n: elsewhere.length })}
             </button>
             {showRest && [...elsewhere].reverse().map(bubble)}
           </div>
@@ -1651,8 +1650,7 @@ function MarkedPaper({
 
         {result?.stage && result.stage.moved !== 'held' && (
           <div className={`banner ${result.stage.moved === 'advanced' ? 'ok' : 'warn'}`} style={{ marginTop: 10 }}>
-            The ladder {result.stage.moved}: next time you will be asked{' '}
-            {result.stage.targetLevel.replace('_', ' ')} questions. {result.stage.reason}
+            {t('study.ladderMoved', { moved: result.stage.moved, level: result.stage.targetLevel.replace('_', ' '), reason: result.stage.reason })}
           </div>
         )}
       </Card>
@@ -1756,9 +1754,7 @@ function MasteryCard({ mastery }: { mastery: Mastery | null }) {
           </div>
 
           <p className="small muted" style={{ marginTop: 14, marginBottom: 0 }}>
-            Backed by <strong>{mastery.effectiveEvidence.toFixed(1)}</strong> effective evidence
-            from {mastery.evidenceCount} attempts. The composite is deliberately capped until
-            there is enough of it — one correct answer can never mean mastery.
+            {t('study.backedBy')}<strong>{mastery.effectiveEvidence.toFixed(1)}</strong>{t('study.effectiveEvidenceAfter', { attempts: mastery.evidenceCount })}
           </p>
         </>
       )}
@@ -1968,7 +1964,7 @@ function LadderCard({ ladder }: { ladder: Ladder }) {
         </div>
         <strong>{ladder.stage.replace('_', ' ')}</strong>
         <Pill tone={falling ? 'warn' : undefined}>
-          asking {ladder.targetLevel.replace('_', ' ')}
+          {t('study.asking', { level: ladder.targetLevel.replace('_', ' ') })}
         </Pill>
       </div>
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type RecallData, type RecallEntry, type RecallTopic } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t as say } from '../i18n.ts';
+import { t as say, tp } from '../i18n.ts';
 
 /**
  * The blank page: a topic read a day or more ago, written out from memory with the notes closed,
@@ -107,8 +107,8 @@ export function RecallCard({
               <div style={{ minWidth: 0 }}>
                 <div><span className="mono small muted">{t.course}</span> {t.title}</div>
                 <div className="small muted">
-                  {t.weekNo !== null ? `Week ${t.weekNo} · ` : ''}last worked on {t.daysSince === 0 ? 'yesterday' : `${t.daysSince} day${t.daysSince === 1 ? '' : 's'} ago`}
-                  {t.lastCoveredPct !== null ? ` · last page had ${t.lastCoveredPct}% of it` : ''}
+                  {t.weekNo !== null ? say('recall.weekTail', { week: t.weekNo }) : ''}{say('recall.lastWorked', { when: t.daysSince === 0 ? say('recall.yesterday') : tp('recall.daysAgo', t.daysSince) })}
+                  {t.lastCoveredPct !== null ? say('recall.lastPageTail', { pct: t.lastCoveredPct }) : ''}
                 </div>
               </div>
               <div className="spacer" />

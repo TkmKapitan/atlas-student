@@ -5,7 +5,7 @@ import { sync } from './link.ts';
 import { Card, Stale, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
 import { mountGraph, courseColours, type GraphHandle } from '../../desktop/src/graph-view.ts';
-import { t } from '../../desktop/src/i18n.ts';
+import { t, tp } from '../../desktop/src/i18n.ts';
 
 /**
  * The desk's other screens, on the phone: Study (ask, be checked), Notes, Prepare, Exams, the
@@ -268,7 +268,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
           {result.gate?.reason && <p className="small">{result.gate.reason}</p>}
           {result.session.checks.map((row) => (
             <div key={row.ord} className="mistake-part">
-              <div className="small muted">Question {row.ord} · {row.score === null ? t('m_more.not_marked') : `${Math.round(row.score * 100)}%`}</div>
+              <div className="small muted">{t('m_more.questionScore', { ord: row.ord, score: row.score === null ? t('m_more.not_marked') : `${Math.round(row.score * 100)}%` })}</div>
               <MathText question text={row.prompt} />
               {row.graderNote && <p className="small"><MathText text={row.graderNote} /></p>}
             </div>
@@ -283,7 +283,7 @@ function CheckQuestion({ row, onAnswer }: { row: CheckRow; onAnswer: (body: Reco
   const [text, setText] = useState(row.responseText ?? '');
   return (
     <section className="card">
-      <div className="small muted">Question {row.ord}{row.answered ? t('m_more.answered') : ''}</div>
+      <div className="small muted">{t('m_more.questionN', { ord: row.ord })}{row.answered ? t('m_more.answered') : ''}</div>
       <div className="paper-prompt"><MathText question text={row.prompt} /></div>
       {row.kind === 'mcq' ? (
         row.options.map((o) => (
@@ -372,7 +372,7 @@ export function PrepareScreen() {
       <Stale at={at} message={message} />
       {(data ?? []).map((item) => (
         <Card key={item.pace.courseId} title={item.pace.code ?? item.pace.title}>
-          {item.pace.nextClass && <p className="small">Next class {dateLine(item.pace.nextClass.startsAt)} {new Date(item.pace.nextClass.startsAt).toLocaleTimeString(UI, { hour: '2-digit', minute: '2-digit' })}{item.pace.nextClass.location ? ` · ${item.pace.nextClass.location}` : ''}</p>}
+          {item.pace.nextClass && <p className="small">{t('m_more.nextClassLine', { date: dateLine(item.pace.nextClass.startsAt), time: new Date(item.pace.nextClass.startsAt).toLocaleTimeString(UI, { hour: '2-digit', minute: '2-digit' }) })}{item.pace.nextClass.location ? t('m_more.locationTail', { location: item.pace.nextClass.location }) : ''}</p>}
           {item.pace.nextTopic && <p><strong>{item.pace.nextTopic.title}</strong><br /><span className="small muted">{item.pace.nextTopic.why}</span></p>}
           {item.keyPoints.length > 0 && <ul className="small">{item.keyPoints.slice(0, 5).map((k) => <li key={k.id}><MathText text={k.text} /></li>)}</ul>}
           {item.materials.slice(0, 4).map((m) => (
@@ -427,7 +427,7 @@ export function ExamsScreen() {
   return (
     <>
       <Stale at={exams.at} message={exams.message} />
-      {undated > 0 && <p className="small warn-text">{undated} exam{undated === 1 ? ' has' : 's have'} no date — tap one to enter it as soon as it is announced.</p>}
+      {undated > 0 && <p className="small warn-text">{tp('m_more.undatedExams', undated)}</p>}
       {message && <p className="small">{message}</p>}
       {list.map((a) => (
         <section key={a.id} className={`card${a.scheduledAt && a.scheduledAt < nowIso ? ' past' : ''}`}>
@@ -454,7 +454,7 @@ export function ExamsScreen() {
           )}
           {readiness[a.id] && (
             <div className="mistake-part">
-              <p><strong>{pct(readiness[a.id]!.overall)}</strong> ready · {readiness[a.id]!.risk} risk{readiness[a.id]!.daysRemaining !== null ? ` · ${readiness[a.id]!.daysRemaining} days` : ''}</p>
+              <p><strong>{pct(readiness[a.id]!.overall)}</strong>{t('m_more.readyRisk', { risk: readiness[a.id]!.risk })}{readiness[a.id]!.daysRemaining !== null ? t('m_more.daysTail', { days: tp('m_more.daysLeft', readiness[a.id]!.daysRemaining!) }) : ''}</p>
               <p className="small">{readiness[a.id]!.summary}</p>
               {readiness[a.id]!.weakest.slice(0, 3).map((w) => <p key={w.label} className="small muted">{t('m_more.weakest', { label: w.label, score: pct(w.score) })}</p>)}
             </div>

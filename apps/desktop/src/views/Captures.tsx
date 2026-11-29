@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type CaptureStateView, type CaptureView, type Course, type CoursePaceView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 const KIND_LABEL: Record<NonNullable<CaptureView['kind']>, string> = {
   notes: 'notes',
@@ -129,7 +129,9 @@ export function Captures({
         {c.proposal && c.proposal.meetings.length > 0 && c.state === 'needs_you' && (
           <div className="capture-proposal">
             <button className="btn sm ghost" onClick={() => setOpen(open === c.id ? null : c.id)}>
-              {open === c.id ? t('captures.hide') : t('captures.show')} the {c.proposal.meetings.length} classes
+              {open === c.id
+                ? t('captures.hideTheClasses', { classes: tp('captures.classes', c.proposal.meetings.length) })
+                : t('captures.showTheClasses', { classes: tp('captures.classes', c.proposal.meetings.length) })}
             </button>
             {open === c.id && (
               <ul className="small">

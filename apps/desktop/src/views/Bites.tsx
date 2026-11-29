@@ -151,7 +151,7 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
         </div>
         {today && (
           <div className="bites-today">
-            <strong>{today.count}</strong>/{today.goal} today · {today.right} right
+            <strong>{today.count}</strong>{t('bites.todayLine', { goal: today.goal, right: today.right })}
           </div>
         )}
       </div>
@@ -295,7 +295,7 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
             </div>
           ) : (
             <div className="bite-verdict">
-              <strong>{result.correct ? t('bites.right') : t('bites.not_quite')} — it is {dealt.statement.truth ? 'true' : 'false'}.</strong>
+              <strong>{t('bites.itIsLine', { verdict: result.correct ? t('bites.right') : t('bites.not_quite'), truth: dealt.statement.truth ? t('bites.trueWord') : t('bites.falseWord') })}</strong>
               {dealt.statement.why && <div><MathText text={dealt.statement.why} /></div>}
             </div>
           )}
@@ -385,7 +385,7 @@ function RunEnd({ log, best, onAgain, empty, pack }: { log: Answered[]; best: nu
           {pack.statements.length === 0
             ? t('bites.true_or_false_statements_are')
             : ''}
-          No cards are due and no reflex is reached yet. Make a few cards, or come back after the next class.
+          {t('bites.noCardsDue')}
         </p>
       </div>
     );
@@ -394,7 +394,7 @@ function RunEnd({ log, best, onAgain, empty, pack }: { log: Answered[]; best: nu
   const missed = log.filter((a) => !a.correct);
   return (
     <div className="bite-card end">
-      <div className="bite-body">{right} of {log.length} right{best >= 3 ? ` · best streak ${best}` : ''}</div>
+      <div className="bite-body">{t('bites.of_right', { right: right, log: log.length })}{best >= 3 ? t('bites.bestStreak', { best: best }) : ''}</div>
       {missed.length > 0 ? (
         <>
           <p className="small muted" style={{ marginBottom: 6 }}>{t('bites.worth_another_look')}</p>

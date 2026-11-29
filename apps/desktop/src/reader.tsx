@@ -1224,7 +1224,7 @@ export function Reader({
       )}
       {pageNotes.length > 0 && (
         <div className="small" style={{ marginTop: 8, color: 'var(--dim)' }}>
-          Notes from this page: {pageNotes.map((n) => n.title).join(', ')}
+          {t('reader.pageNotes', { titles: pageNotes.map((n) => n.title).join(', ') })}
         </div>
       )}
     </div>

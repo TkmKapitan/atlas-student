@@ -369,7 +369,7 @@ function Files({
       <Card title={t('library.add_files')}>
         <div className="row wrap" style={{ gap: 10, marginBottom: 10 }}>
           <label className="small">
-            Course{' '}
+            {t('library.course')}{' '}
             <select className="input" style={{ width: 'auto' }} value={courseFor} onChange={(e) => setCourseFor(e.target.value)}>
               <option value="auto">{t('library.let_atlas_work_it_out')}</option>
               {courses.map((c) => (
@@ -379,7 +379,7 @@ function Files({
             </select>
           </label>
           <label className="small">
-            What it is{' '}
+            {t('library.whatItIs')}{' '}
             <select className="input" style={{ width: 'auto' }} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
               <option value="auto">{t('library.let_atlas_work_it_out')}</option>
               {ROLES.map((r) => (
@@ -459,7 +459,7 @@ function Files({
           </select>
           <label className="small row" style={{ gap: 4 }}>
             <input type="checkbox" checked={problemsOnly} onChange={(e) => setProblemsOnly(e.target.checked)} />
-            Only ones needing a look {problemCount > 0 && <Pill tone="warn">{problemCount}</Pill>}
+            {t('library.onlyNeedingLook')}{problemCount > 0 && <Pill tone="warn">{problemCount}</Pill>}
           </label>
         </div>
 
@@ -508,7 +508,7 @@ function Files({
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <button className="library-name library-open" title={t('library.open_it')} onClick={() => setViewing(d)}>{d.filename}</button>
                             <div className="small muted">
-                              {d.pageCount !== null ? `${d.pageCount} pages · ` : ''}{kb(d.byteSize)} · added {new Date(d.createdAt).toLocaleDateString()}
+                              {d.pageCount !== null ? `${t('library.pages', { n: d.pageCount })} · ` : ''}{kb(d.byteSize)}{t('library.addedTail', { date: new Date(d.createdAt).toLocaleDateString() })}
                               {d.fromPhotos ? t('library.came_in_with_the_class') : ''}
                               {d.state === 'needs_review' ? t('library.scanned_its_pages_are_read') : ''}
                             </div>

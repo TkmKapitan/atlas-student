@@ -8,7 +8,7 @@ import {
   type Dashboard,
 } from '../api.ts';
 import { Card, Bar, Pill, Empty, pct } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * Progress: the gamification surface, kept honest.
@@ -133,7 +133,7 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
                   <div style={{ minWidth: 0 }}>
                     <div>{row.name}</div>
                     <div className="small" style={{ color: 'var(--dim)' }}>
-                      {row.context.replace(':', ' · ')} · {row.trials} trial{row.trials === 1 ? '' : 's'}
+                      {row.context.replace(':', ' · ')} · {tp('progress.trials', row.trials)}
                     </div>
                   </div>
                   <div className="spacer" />

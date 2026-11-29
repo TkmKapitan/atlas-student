@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type CoachView, type GapView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 const KIND: Record<GapView['kind'], { label: string; tone?: 'warn' | 'danger' }> = {
   untested: { label: 'not measured' },
@@ -113,8 +113,8 @@ export function CoachPage({
               <div className="banner ok"><strong>{t('coach.today')}</strong> {r.today}</div>
               {r.encouragement && <p className="small">{r.encouragement}</p>}
               <p className="small muted" style={{ marginBottom: 0 }}>
-                Written {ago(view.review!.at)}
-                {r.byRule ? ' by rule — no model on this computer answered.' : ` by ${view.review!.model ?? 'a local model'}, on this computer.`}
+                {t('coach.written', { ago: ago(view.review!.at) })}
+                {r.byRule ? t('coach.byRule') : t('coach.byModel', { model: view.review!.model ?? t('coach.aLocalModel') })}
               </p>
             </>
           )}
@@ -181,11 +181,11 @@ export function CoachPage({
       {view.gaps.courses.filter((c) => c.taught > 0).map((c) => (
         <Card key={c.courseId} title={`${c.code ? `${c.code} · ` : ''}${c.title}`}>
           <p className="small muted" style={{ marginTop: 0 }}>
-            {c.measured}/{c.taught} taught topics measured. {c.summary}
-            {c.nextExam ? ` Next: ${c.nextExam.title}, ${new Date(c.nextExam.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${c.nextExam.readiness !== null ? `, ready ${Math.round(c.nextExam.readiness * 100)}%` : ''}.` : ''}
+            {t('coach.measuredLine', { measured: c.measured, taught: c.taught, summary: c.summary })}
+            {c.nextExam ? t('coach.nextExam', { title: c.nextExam.title, date: new Date(c.nextExam.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), ready: c.nextExam.readiness !== null ? t('coach.readyTail', { pct: Math.round(c.nextExam.readiness * 100) }) : '' }) : ''}
           </p>
           <details>
-            <summary className="small">{c.gaps.length} gap{c.gaps.length === 1 ? '' : 's'}</summary>
+            <summary className="small">{tp('coach.gaps', c.gaps.length)}</summary>
             <div className="list" style={{ marginTop: 8 }}>{c.gaps.map((g) => <GapRow key={g.topicId} gap={g} onStudy={onStudy} />)}</div>
           </details>
         </Card>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type ExamSession, type ExamQuestion } from '../api.ts';
 import { Card, Pill, Empty, Bar, pct } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * Sitting a paper, and reading it afterwards.
@@ -157,8 +157,8 @@ export function ExamRoom({
           <div>
             <div>{session.courseTitle}</div>
             <div className="small" style={{ color: 'var(--dim)' }}>
-              {session.questions.length} questions · {session.totalPoints} marks
-              {session.rules.timed ? ` · ${session.durationMin} minutes` : t('examroom.untimed')}
+              {t('examroom.summaryLine', { questions: tp('examroom.questions', session.questions.length), marks: tp('examroom.marks', session.totalPoints) })}
+              {session.rules.timed ? t('examroom.timedTail', { minutes: tp('examroom.minutes', session.durationMin) }) : t('examroom.untimed')}
             </div>
           </div>
           <div className="spacer" />
@@ -283,7 +283,7 @@ function LiveQuestion({
   return (
     <Card title={`Question ${question.ord} of ${total}`}>
       <div className="row wrap" style={{ marginBottom: 12 }}>
-        <Pill>{question.points} mark{question.points === 1 ? '' : 's'}</Pill>
+        <Pill>{tp('examroom.marks', question.points)}</Pill>
         <span className="small" style={{ color: 'var(--dim)' }}>{question.topic}</span>
         {question.past && <Pill tone="warn">{t('examroom.asked_before', { past: question.past })}</Pill>}
         <div className="spacer" />
@@ -402,7 +402,7 @@ function Verdict({ session }: { session: ExamSession }) {
               </div>
             ))}
           </div>
-          <p className="small muted">For a paper like this, take them in this order: {analysis.strategy.order.map((o) => `Q${o}`).join(' → ')}.</p>
+          <p className="small muted">{t('examroom.takeInOrder', { order: analysis.strategy.order.map((o) => `Q${o}`).join(' → ') })}</p>
         </>
       )}
 

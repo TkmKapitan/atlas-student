@@ -22,7 +22,7 @@ import {
   type RejectReason,
 } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
-import { t as say } from '../i18n.ts';
+import { t as say, tp } from '../i18n.ts';
 
 const WHY: Record<NonNullable<LessonTopicView['why']>, string> = {
   now: 'this week',
@@ -109,7 +109,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
           {view.favourites.length === 0 && <span className="small muted">{say('lessons.no_favourite_yet_add_the')}</span>}
           {view.favourites.map((f) => (
             <span key={f.channelId} className="pill ok">
-              ★ {f.name} · {f.videos} video{f.videos === 1 ? '' : 's'}
+              ★ {f.name} · {tp('lessons.videos', f.videos)}
               <button
                 className="btn sm ghost"
                 style={{ marginLeft: 6, padding: '0 6px' }}
@@ -150,7 +150,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
 
       {untaught.length > 0 && (
         <p className="small muted">
-          No teaching channel covers {untaught.map((c) => c.title).join(', ')} yet (no weekly topics, or no channel teaches it).{' '}
+          {say('lessons.noChannelCovers', { courses: untaught.map((c) => c.title).join(', ') })}{' '}
           {untaught.map((c) => (
             <button key={c.courseId} className="btn sm ghost" onClick={() => void run('…', () => api.hideLessonCourse(c.courseId, true))}>
               {say('lessons.hide_2', { title: c.title })}
@@ -160,7 +160,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
       )}
       {view.hiddenCourses.length > 0 && (
         <p className="small muted">
-          Hidden from Lessons:{' '}
+          {say('lessons.hiddenFrom')}{' '}
           {view.hiddenCourses.map((c) => (
             <button key={c.courseId} className="btn sm ghost" onClick={() => void run('…', () => api.hideLessonCourse(c.courseId, false))}>
               {say('lessons.show', { title: c.title })}</button>
@@ -169,10 +169,10 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
       )}
       {view.rejected.length > 0 && (
         <p className="small muted">
-          Turned down everywhere:{' '}
+          {say('lessons.turnedDownEverywhere')}{' '}
           {view.rejected.map((r) => (
             <button key={r.channelId} className="btn sm ghost" onClick={() => void run('…', () => api.setTeacher({ channelId: r.channelId, state: 'known' }))}>
-              {r.name}{r.reason ? ` (${r.reason.replace(/_/g, ' ')})` : ''} — bring back
+              {r.name}{r.reason ? ` (${r.reason.replace(/_/g, ' ')})` : ''}{say('lessons.bringBackTail')}
             </button>
           ))}
         </p>
@@ -251,12 +251,12 @@ function CourseLessons({
       <div className="small muted" style={{ marginBottom: 10 }}>
         {course.coverage.length === 0
           ? say('lessons.no_lesson_videos_placed_on')
-          : <>Covers: {course.coverage.map((c, i) => (
+          : <>{say('lessons.coversPrefix')}{course.coverage.map((c, i) => (
               <span key={c.channelId}>
                 {i > 0 ? ' · ' : ''}
                 {c.favourite ? '★ ' : ''}{c.name} <strong>{c.covered}/{c.total}</strong>
               </span>
-            ))} weeks</>}
+            ))}{say('lessons.coversWeeksTail')}</>}
       </div>
 
       {course.now.length > 0 ? (
@@ -277,9 +277,9 @@ function CourseLessons({
             <div key={s.channelId} className="list-row notice">
               <div className="row wrap">
                 <span>
-                  <strong>{s.name}</strong> covers {s.covered}/{s.total} weeks
-                  {s.favouritesCover > 0 ? ` (your favourites: ${s.favouritesCover}/${s.total})` : ''}
-                  {s.fills.length > 0 ? ` — including ${s.fills.slice(0, 3).join(', ')}${s.fills.length > 3 ? '…' : ''}, which your favourites do not.` : '.'}
+                  <strong>{s.name}</strong>{say('lessons.coversWeeks', { covered: s.covered, total: s.total })}
+                  {s.favouritesCover > 0 ? say('lessons.favouritesTail', { covered: s.favouritesCover, total: s.total }) : ''}
+                  {s.fills.length > 0 ? say('lessons.fillsTail', { topics: s.fills.slice(0, 3).join(', '), ellipsis: s.fills.length > 3 ? '…' : '' }) : '.'}
                 </span>
                 <div className="spacer" />
                 <button className="btn sm" disabled={busy !== null} onClick={() => void run('…', () => api.setTeacher({ channelId: s.channelId, state: 'favourite' }), `${s.name} is a favourite now.`)}>
@@ -321,7 +321,7 @@ function CourseLessons({
 
       {course.setAside.length > 0 && (
         <p className="small muted" style={{ marginBottom: 0 }}>
-          Set aside here:{' '}
+          {say('lessons.setAsideHere')}{' '}
           {course.setAside.map((b) => (
             <button
               key={`${b.channelId}|${b.topicId ?? ''}`}
@@ -336,7 +336,7 @@ function CourseLessons({
                 )
               }
             >
-              {b.name} {b.topic ? `for ${b.topic}` : say('lessons.for_this_course')} — bring back
+              {b.name} {b.topic ? say('lessons.forTopic', { topic: b.topic }) : say('lessons.for_this_course')}{say('lessons.bringBackTail')}
             </button>
           ))}
         </p>

@@ -4,7 +4,7 @@ import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
 import { deskBytes, deskPost, unreachable } from './link.ts';
 import { Card, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
-import { t, serverText } from '../../desktop/src/i18n.ts';
+import { t, tp, serverText } from '../../desktop/src/i18n.ts';
 
 /**
  * Flashcards on the phone: review what the pack holds (with or without the desk), and add a card —
@@ -132,7 +132,7 @@ function Review() {
       <div className="row small" style={{ gap: 8, marginBottom: 8 }}>
         <span>{t('m_cards.to_review', { queue: queue.length })}</span>
         {canUndo() && <button className="btn small" title={t('m_cards.take_the_last_answer_back')} onClick={() => undo()}>{t('m_cards.undo')}</button>}
-        {store.queue.length > 0 && <span className="muted">· {store.queue.length} answer{store.queue.length === 1 ? '' : 's'} waiting for the desk</span>}
+        {store.queue.length > 0 && <span className="muted">{t('m_cards.answersWaitingLine', { answers: tp('m_cards.answersWaiting', store.queue.length) })}</span>}
         <span className="spacer" />
         <button className="btn small" disabled={busy} onClick={() => void sync()}>{busy ? '…' : t('m_cards.sync_cards')}</button>
       </div>
@@ -367,7 +367,7 @@ function AddCard({ onAdded }: { onAdded: () => void }) {
         <button className="btn small" disabled={!!busy || !back()} onClick={() => void suggest()}>{t('m_cards.suggest')}</button>
         <button className="btn small" disabled={!!busy || !front} onMouseDown={(e) => e.preventDefault()} onClick={hideSelection}>{t('m_cards.hide_selection')}</button>
         {suggestion && !front && (
-          <button className="btn small" onClick={() => setFront(suggestion)}>Use: {suggestion.slice(0, 60)}{suggestion.length > 60 ? '…' : ''}</button>
+          <button className="btn small" onClick={() => setFront(suggestion)}>{t('m_cards.useSuggestion', { text: suggestion.slice(0, 60) })}{suggestion.length > 60 ? '…' : ''}</button>
         )}
       </div>
 

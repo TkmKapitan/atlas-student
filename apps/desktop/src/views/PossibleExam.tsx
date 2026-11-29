@@ -172,7 +172,7 @@ export function PossibleExam({
               <label className="field">
                 {t('possible.paper')}
                 <select value={assessmentId} onChange={(e) => setAssessmentId(e.target.value)}>
-                  <option value="">the next one{upcoming[0] ? ` (${upcoming[0].title})` : ''}</option>
+                  <option value="">{t('possible.theNextOne')}{upcoming[0] ? ` (${upcoming[0].title})` : ''}</option>
                   {upcoming.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.title}
@@ -197,7 +197,7 @@ export function PossibleExam({
           <BookPracticeCard courseId={courseId} assessmentId={assessmentId || null} notify={notify} onPractice={setPractice} />
 
           {predictions.length === 0 ? (
-            <Card><Empty>No predicted paper for {course?.title ?? t('possible.this_course')} yet.</Empty></Card>
+            <Card><Empty>{t('possible.noPredicted', { course: course?.title ?? t('possible.this_course') })}</Empty></Card>
           ) : (
             predictions.map((p, i) => (
               <PredictionCard
@@ -252,13 +252,13 @@ function PredictionCard({
     <Card title={`${prediction.assessment?.title ?? 'Next paper'} — predicted ${prediction.createdAt.slice(0, 10)}`}>
       <details open={open}>
         <summary className="small" style={{ cursor: 'pointer' }}>
-          {prediction.questions.length} questions · {prediction.durationMin} min
+          {t('possible.questions', { n: prediction.questions.length })} · {prediction.durationMin} min
           {prediction.basis === 'bank' ? t('possible.from_your_own_questions_no') : prediction.model ? ` · ${prediction.model}` : ''}
         </summary>
         {prediction.summary && <p className="small" style={{ whiteSpace: 'pre-wrap' }}>{prediction.summary}</p>}
         {prediction.scope.length > 0 && (
           <p className="small muted">
-            Covers: {prediction.scope.map((t) => `W${t.weekNo ?? '?'} ${t.title.split(/[:.]/)[0]}`).join(' · ')}
+            {t('possible.covers', { topics: prediction.scope.map((s) => `W${s.weekNo ?? '?'} ${s.title.split(/[:.]/)[0]}`).join(' · ') })}
           </p>
         )}
         <div className="list">
@@ -276,7 +276,7 @@ function PredictionCard({
               </div>
               <div className="past-q-prompt"><MathText question text={q.prompt} /></div>
               {q.why && <div className="small muted">{t('possible.why', { why: q.why })}</div>}
-              {q.basedOn.length > 0 && <div className="small muted">Modelled on: {q.basedOn.join(', ')}</div>}
+              {q.basedOn.length > 0 && <div className="small muted">{t('possible.modelledOn', { sources: q.basedOn.join(', ') })}</div>}
               {showAnswers && q.answerKey && <div className="past-q-answer small"><MathText text={q.answerKey} /></div>}
             </div>
           ))}

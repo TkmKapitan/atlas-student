@@ -10,7 +10,7 @@ const ROLES: { value: DocumentRole; label: string }[] = [
 ];
 import { Card, Pill, Empty } from '../ui.tsx';
 import { PageReview } from './PageReview.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * Import a syllabus.
@@ -361,9 +361,8 @@ function ImportSummary({ result }: { result: ImportResult }) {
 
       {ingest.pagesNeedingOcr.length > 0 && (
         <div className="banner warn" style={{ marginBottom: 10 }}>
-          {ingest.pagesNeedingOcr.length} page(s) have no text layer — page{' '}
-          {ingest.pagesNeedingOcr.slice(0, 8).join(', ')}
-          {ingest.pagesNeedingOcr.length > 8 ? '…' : ''}. They are scans and need OCR.
+          {tp('import.pagesNoText', ingest.pagesNeedingOcr.length)}
+          {t('import.scansNeedOcr', { pages: ingest.pagesNeedingOcr.slice(0, 8).join(', '), ellipsis: ingest.pagesNeedingOcr.length > 8 ? '…' : '' })}
         </div>
       )}
 

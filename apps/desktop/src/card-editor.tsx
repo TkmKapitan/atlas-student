@@ -5,7 +5,7 @@ import { api, ApiError, type CardDraft, type CardRow, type Course, type Topic } 
 import { RichEditor } from './rich-editor.tsx';
 import { MathText } from './math.tsx';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
-import { t } from './i18n.ts';
+import { t, tp } from './i18n.ts';
 
 /**
  * Making a card, or changing one.
@@ -226,7 +226,7 @@ export function CardEditor({
                 }} />
                 {t('cardeditor.cover_part_of_the_picture')}
               </label>
-              {masking && <span className="muted">drag a box over what you must recall · click a box to uncover it{masks.length > 0 ? ` · ${masks.length} covered` : ''}</span>}
+              {masking && <span className="muted">{t('cardeditor.dragBox')}{masks.length > 0 ? t('cardeditor.coveredTail', { covered: tp('cardeditor.covered', masks.length) }) : ''}</span>}
             </div>
             {masking && <MaskEditor src={picture} masks={masks} onChange={setMasks} />}
           </div>

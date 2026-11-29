@@ -84,7 +84,7 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
           <h1>{say('paths.paths')}</h1>
           <div className="page-sub">{say('paths.a_ten_minute_lesson_for')}</div>
         </div>
-        <div className="bites-today"><strong>{view.finished}</strong>/{view.ready} finished</div>
+        <div className="bites-today"><strong>{view.finished}</strong>{say('paths.finishedTail', { ready: view.ready })}</div>
       </div>
       <p className="small muted paths-note">{say('paths.warn')}</p>
 
@@ -116,7 +116,7 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
                       {state === 'done' ? '★' : state === 'ready' ? '▶' : writing === t.nodeId ? '…' : '+'}
                     </button>
                     <div className="paths-label">
-                      <div className="small muted">Week {t.weekNo ?? '?'}</div>
+                      <div className="small muted">{say('paths.weekNo', { week: t.weekNo ?? '?' })}</div>
                       <div><MathText text={t.lessonTitle ?? t.title} /></div>
                       <div className="small">
                         {state === 'done' && <span className="paths-stars">{'★'.repeat(t.stars)}<span className="muted">{'★'.repeat(3 - t.stars)}</span></span>}

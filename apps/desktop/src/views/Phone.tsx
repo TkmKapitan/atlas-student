@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type PairedDeviceRow } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * The phone, from the desk's side.
@@ -82,12 +82,12 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
                 <div className="small muted">{t('phone.code')}</div>
                 <div className="pair-code">{offer.code}</div>
                 <p className="small muted">
-                  The phone must be on the same Wi-Fi as this computer. The code works once, and expires at{' '}
-                  {new Date(offer.expiresAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
+                  {t('phone.codeExpires', {
+                    time: new Date(offer.expiresAt).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
                   })}
-                  .
                 </p>
                 <button
                   className="btn"
@@ -105,8 +105,8 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
               <>
                 {!open ? (
                   <p className="small" style={{ marginTop: 0, color: 'var(--warn)' }}>
-                    ATLAS is listening on this computer only, so no phone can reach it. Set{' '}
-                    <code className="mono">{t('phone.atlas_bind_0_0_0')}</code> in <code className="mono">{t('phone.env')}</code> and restart.
+                    {t('phone.listeningLocalBefore')}
+                    <code className="mono">{t('phone.atlas_bind_0_0_0')}</code>{t('phone.listeningLocalIn')}<code className="mono">{t('phone.env')}</code>{t('phone.listeningLocalAfter')}
                   </p>
                 ) : addresses.length === 0 ? (
                   <p className="small" style={{ marginTop: 0, color: 'var(--warn)' }}>
@@ -193,7 +193,7 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
 
           <div className="row small" style={{ marginTop: 12 }}>
             <Pill tone={trips > 0 ? 'ok' : undefined}>
-              {trips} trip{trips === 1 ? '' : 's'} logged from a phone
+              {t('phone.tripsLogged', { trips: tp('phone.trips', trips) })}
             </Pill>
           </div>
         </Card>
@@ -224,8 +224,7 @@ function PhoneSwitch({ fail }: { fail: (e: unknown) => void }) {
         <span>{state.allowed ? t('phone.on_a_paired_phone_can') : t('phone.off_nothing_on_the_network')}</span>
       </label>
       <p className="small muted" style={{ marginBottom: 0 }}>
-        Turn it off on a network that is not your home (a café, the library, campus Wi-Fi); the phone keeps
-        what it has and catches up when you turn it on at home. {state.source === 'environment' ? t('phone.set_by_atlas_allow_lan') : ''}
+        {t('phone.turnOffOnForeign')}{' '}{state.source === 'environment' ? t('phone.set_by_atlas_allow_lan') : ''}
       </p>
     </Card>
   );

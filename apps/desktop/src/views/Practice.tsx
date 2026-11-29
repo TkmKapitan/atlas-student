@@ -194,7 +194,7 @@ export function Practice({
           data && data.fixed > 0 ? (
             <label className="small muted row" style={{ gap: 6 }}>
               <input type="checkbox" checked={showFixed} onChange={(e) => setShowFixed(e.target.checked)} />
-              show the {data.fixed} put right
+              {t('practice.showFixed', { fixed: data.fixed })}
             </label>
           ) : undefined
         }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type WebGraphData } from '../api.ts';
 import { mountGraph, courseColours, type GraphHandle } from '../graph-view.ts';
 import { Pill } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * The web: every course, topic and note, and what connects them — Obsidian's graph view over the
@@ -113,7 +113,7 @@ export function WebMap({
                   <Pill tone={node.state === 'learned' ? 'ok' : node.state === 'started' ? 'warn' : undefined}>
                     {node.state === 'learned' ? 'learned' : node.state === 'started' ? 'started' : t('webmap.not_started')}
                   </Pill>
-                  {node.cards > 0 && <Pill>{node.cards} card{node.cards === 1 ? '' : 's'}</Pill>}
+                  {node.cards > 0 && <Pill>{tp('webmap.cards', node.cards)}</Pill>}
                 </div>
                 <div className="row" style={{ gap: 8, marginTop: 12 }}>
                   <button className="btn sm primary" onClick={() => onStudy(node.id, null, node.label, 'read')}>{t('webmap.study')}</button>

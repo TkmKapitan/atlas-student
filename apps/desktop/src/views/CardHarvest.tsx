@@ -72,7 +72,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div><span className="mono small muted">{t.course}</span> {t.title}</div>
                 <div className="small muted">
-                  Week {t.weekNo ?? '?'} · {t.pending ? (t.lastAt ? say('harvest.new_material_since_the_last') : say('harvest.not_read_yet')) : t.lastOutcome ?? say('harvest.no_material_yet')}
+                  {say('harvest.weekN', { weekNo: t.weekNo ?? '?' })} · {t.pending ? (t.lastAt ? say('harvest.new_material_since_the_last') : say('harvest.not_read_yet')) : t.lastOutcome ?? say('harvest.no_material_yet')}
                   {t.cards > 0 ? ` · ${t.cards} made` : ''}
                 </div>
               </div>

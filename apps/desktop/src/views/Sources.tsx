@@ -315,8 +315,7 @@ export function PracticeRoom({
     return (
       <Card title={t('sources.practice_finished')}>
         <p>
-          {scores.length} of {exercises.length} marked{mean !== null ? ` · average ${pct(mean)}` : ''}. Each one counts as
-          evidence for its topic, and each idea you used correctly is now marked as known.
+          {t('sources.markedOf', { done: scores.length, total: exercises.length })}{mean !== null ? t('sources.averageTail', { pct: pct(mean) }) : ''}{t('sources.eachCounts')}
         </p>
         <button className="btn primary" onClick={onClose}>{t('sources.back')}</button>
       </Card>

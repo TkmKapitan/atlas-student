@@ -75,7 +75,7 @@ export function PathsScreen() {
                   <button disabled={!l} onClick={() => l && setPlaying(l)}>
                     <span className="paths-m-node">{stars > 0 ? '★' : l ? '▶' : '·'}</span>
                     <span className="paths-m-text">
-                      <span className="small muted">Week {t.weekNo ?? '?'}</span>
+                      <span className="small muted">{say('m_paths.weekN', { week: t.weekNo ?? '?' })}</span>
                       <MathText text={l?.title ?? t.title} />
                       <span className="small">{stars > 0 ? '★'.repeat(stars) : l ? `${l.steps.length} steps` : say('m_paths.written_at_the_desk_soon')}</span>
                     </span>

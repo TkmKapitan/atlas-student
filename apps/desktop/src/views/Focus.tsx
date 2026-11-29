@@ -8,7 +8,7 @@ import {
   type Mission,
 } from '../api.ts';
 import { Card, Bar, Pill, Empty } from '../ui.tsx';
-import { t as say } from '../i18n.ts';
+import { t as say, tp } from '../i18n.ts';
 
 /**
  * Focus mode (§35, §45).
@@ -167,7 +167,7 @@ export function Focus({
           disabled={busy || picked.length === 0}
           onClick={start}
         >
-          Start on {picked.length} {picked.length === 1 ? 'thing' : 'things'}
+          {say('focus.startOn', { things: tp('focus.things', picked.length) })}
         </button>
       </Card>
 
