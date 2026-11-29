@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api, type CardMark, type CardMask, type DocumentRow, type NoteRow } from './api.ts';
 import { Card, Pill, Empty } from './ui.tsx';
 import { PdfPage, cropPagePng, findCardSpots, findInDocument, pageAspect, samePlace, scrollParent, type CardSpot, type LinkTarget } from './pdf.tsx';
-import { t } from './i18n.ts';
+import { t, tp } from './i18n.ts';
 
 /**
  * The page reader.
@@ -435,7 +435,7 @@ export function Reader({
     setSpotBusy(null);
     setSpots((s) => (s ? { ...s, list: left } : s));
     setMarksRead((n) => n + 1);
-    notify(left.length === 0 ? `${made} card${made === 1 ? '' : 's'} made — they are in Cards as new cards.` : `${made} made; ${left.length} could not be (they stay in the list).`, left.length > 0);
+    notify(left.length === 0 ? t('reader.cardsMade', { cards: tp('reader.cards', made) }) : `${made} made; ${left.length} could not be (they stay in the list).`, left.length > 0);
   };
   const openMark = useCallback(
     (cardId: string, at: { x: number; y: number }) => {
@@ -1007,7 +1007,7 @@ export function Reader({
           ) : spots ? (
             <>
               <div className="row small" style={{ gap: 8, marginBottom: 6 }}>
-                <strong>{spots.list.length} place{spots.list.length === 1 ? '' : 's'} on {spots.pages} with no card yet</strong>
+                <strong>{t('reader.placesLine', { places: tp('reader.places', spots.list.length), pages: spots.pages })}</strong>
                 <div className="spacer" />
                 <button
                   className="btn small primary"

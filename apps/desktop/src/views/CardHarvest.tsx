@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type HarvestView } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
-import { t as say } from '../i18n.ts';
+import { t as say, tp } from '../i18n.ts';
 
 /**
  * Cards ATLAS makes for you from each week's material: the lecturer's pages, the class photos and
@@ -46,7 +46,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
       action={
         <div className="row" style={{ gap: 8 }}>
           <button className="btn sm primary" disabled={busy !== null || pendingThisWeek === 0} onClick={() => void run('week')}>
-            {busy === 'week' ? say('harvest.reading_this_week') : pendingThisWeek === 0 ? say('harvest.this_week_is_done') : `Make this week’s (${pendingThisWeek} topic${pendingThisWeek === 1 ? '' : 's'})`}
+            {busy === 'week' ? say('harvest.reading_this_week') : pendingThisWeek === 0 ? say('harvest.this_week_is_done') : say('harvest.makeThisWeek', { topics: tp('harvest.topics', pendingThisWeek) })}
           </button>
           <button className="btn sm" disabled={busy !== null || view.pending === 0} onClick={() => void run('all')}>
             {busy === 'all' ? say('harvest.reading') : `Everything waiting (${view.pending})`}
@@ -58,7 +58,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
         {say('harvest.for_every_topic_your_classes')}
       </p>
       <div className="row wrap" style={{ gap: 10 }}>
-        <Pill tone="ok">{view.inDeck} card{view.inDeck === 1 ? '' : 's'} in your deck</Pill>
+        <Pill tone="ok">{tp('harvest.inDeck', view.inDeck)}</Pill>
         <Pill>{say('harvest.of_topics_read', { pending: view.topics.length - view.pending, topics: view.topics.length })}</Pill>
         {view.pending > 0 && <Pill tone="warn">{say('harvest.waiting', { pending: view.pending })}</Pill>}
         {weekLine && <span className="small muted">{say('harvest.this_week', { weekLine: weekLine })}</span>}

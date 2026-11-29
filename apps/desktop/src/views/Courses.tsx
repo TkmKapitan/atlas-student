@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, type CatalogueHitView, type Course, type IntakeResultView, type NotesModeView, type NotesTopicProposal, type Topic } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { Captures } from './Captures.tsx';
-import { t as say } from '../i18n.ts';
+import { t as say, tp } from '../i18n.ts';
 
 /**
  * Adding a course, the way the rest of ATLAS takes things in: say what it is and let it be read.
@@ -611,7 +611,11 @@ function FromNotes({
     setBusy(true);
     try {
       const r = await api.adoptNotesTopics(courseId, rows.filter((x) => x.keep).map((x) => ({ weekNo: x.weekNo, title: x.title.trim() })));
-      notify(`${r.added} topic${r.added === 1 ? '' : 's'} added${r.placed > 0 ? `, ${r.placed} note${r.placed === 1 ? '' : 's'} placed on ${r.added === 1 ? 'it' : 'them'}` : ''}.`);
+      notify(
+        r.placed > 0
+          ? say(r.added === 1 ? 'courses.addedWithNotesIt' : 'courses.addedWithNotesThem', { topics: tp('courses.topicsAdded', r.added), notes: tp('courses.notesPlaced', r.placed) })
+          : `${tp('courses.topicsAdded', r.added)}.`,
+      );
       setRows(null);
       await onAdded();
     } catch (e) {
@@ -641,7 +645,7 @@ function FromNotes({
                 value={row.title}
                 onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
               />
-              <span className="small muted" title={row.from}>{row.date} · {row.photos} photo{row.photos === 1 ? '' : 's'}</span>
+              <span className="small muted" title={row.from}>{row.date} · {tp('courses.photos', row.photos)}</span>
             </div>
           ))}
           <div className="row" style={{ gap: 8, marginTop: 8 }}>

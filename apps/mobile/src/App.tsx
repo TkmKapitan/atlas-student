@@ -16,7 +16,7 @@ import { MapScreen, StudyScreen, NoteEditor, PrepareScreen, ExamsScreen, Possibl
 import type { PhoneNote } from './Read.tsx';
 import { cardStore, dueNow } from './cards.ts';
 import { keepHomeSyncSupplied, homeSyncAvailable, goHomeNow, catchUp } from './home.ts';
-import { setLang, t, useLang, type Key } from '../../desktop/src/i18n.ts';
+import { setLang, t, tp, serverText, useLang, type Key } from '../../desktop/src/i18n.ts';
 
 /**
  * The phone.
@@ -253,7 +253,7 @@ function Snap({ paired }: { paired: boolean }) {
       setMessage({ text: `${result.value.queued} sent. The desk files them by course and week.`, ok: true });
     } else {
       setWaiting(files);
-      setMessage({ text: result.message, ok: false });
+      setMessage({ text: serverText(result.message), ok: false });
     }
   };
 
@@ -427,8 +427,7 @@ function Now({
       {queued > 0 && (
         <Card title={t('m_app.waiting_to_be_sent')}>
           <p className="small">
-            {queued} trip{queued === 1 ? '' : 's'} logged and not yet told to the desk. They go the
-            next time this phone can reach it.
+            {t('m_app.tripsLogged', { trips: tp('m_app.trips', queued) })}
           </p>
         </Card>
       )}
@@ -454,7 +453,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
     setBusy(true);
     setMessage(null);
     const result = await pair(url.trim(), code.trim(), name.trim() || 'Phone');
-    setMessage(result.ok ? 'Paired. Fetching the day…' : result.message);
+    setMessage(result.ok ? 'Paired. Fetching the day…' : serverText(result.message));
     if (result.ok) await sync();
     setBusy(false);
   };
@@ -463,7 +462,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
     if (!state.desk) return;
     setBusy(true);
     const result = await ping(state.desk.url, state.desk.token);
-    setMessage(result.message);
+    setMessage(serverText(result.message));
     setBusy(false);
   };
 
@@ -476,7 +475,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
           </p>
           <p className="small muted">
             {state.lastSync
-              ? `Last talked to the desk ${ago(state.lastSync.at)}: ${state.lastSync.message}`
+              ? `Last talked to the desk ${ago(state.lastSync.at)}: ${serverText(state.lastSync.message)}`
               : t('m_app.not_yet_synced')}
           </p>
           <div className="row">
@@ -606,7 +605,7 @@ function Runway({ runway, go, children }: { runway: Bundle['runway']; go: (scree
           <span>{streak}</span>
         </div>
         {due > 0 ? (
-          <button className="btn primary wide" onClick={() => go('cards')}>Review {due} card{due === 1 ? '' : 's'}</button>
+          <button className="btn primary wide" onClick={() => go('cards')}>{t('m_app.reviewCards', { cards: tp('m_app.cards', due) })}</button>
         ) : steps.length === 0 ? (
           <p>{t('m_app.you_are_caught_up_nothing')}</p>
         ) : null}
@@ -631,7 +630,7 @@ function Runway({ runway, go, children }: { runway: Bundle['runway']; go: (scree
               <div className="row">
                 <strong>{c.code}</strong>
                 <span className="spacer" />
-                <span className="small muted">{c.learned} of {c.taught} week{c.taught === 1 ? '' : 's'} learned</span>
+                <span className="small muted">{t('m_app.weeksLearned', { learned: c.learned, weeks: tp('m_app.weeks', c.taught) })}</span>
               </div>
               <div className="wk-row">
                 {c.weeks.map((w) => <i key={w.weekNo} className={`wk ${w.state}`} title={`Week ${w.weekNo}`} />)}
@@ -643,7 +642,7 @@ function Runway({ runway, go, children }: { runway: Bundle['runway']; go: (scree
             </div>
           ))}
           {runway.undated > 0 && (
-            <p className="small warn-text">{runway.undated} exam{runway.undated === 1 ? ' has' : 's have'} no date. Enter {runway.undated === 1 ? 'it' : t('m_app.each_one')} at the desk (Exams) as soon as it is announced.</p>
+            <p className="small warn-text">{tp('m_app.undatedExams', runway.undated)}</p>
           )}
         </Card>
       )}
@@ -726,8 +725,8 @@ function studyReminders(bundle: Bundle, hour: number | null): PlannedAlarm[] {
     .sort((a, b) => a.nextExam!.daysAway - b.nextExam!.daysAway)[0];
   const left = bundle.quests ? bundle.quests.total - bundle.quests.done : 0;
   const line = [
-    left > 0 ? `${left} quest${left === 1 ? '' : 's'} left` : null,
-    cards > 0 ? `${cards} card${cards === 1 ? '' : 's'} to review` : null,
+    left > 0 ? tp('m_app.questsLeft', left) : null,
+    cards > 0 ? tp('m_app.cardsToReview', cards) : null,
     step ? step.title : null,
     exam ? `${exam.code} ${exam.nextExam!.title} in ${exam.nextExam!.daysAway} d` : null,
   ]

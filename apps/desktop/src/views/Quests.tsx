@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type QuestBoard, type Quest } from '../api.ts';
 import { Icon } from '../icons.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * Today's quests and the boss.
@@ -82,7 +82,7 @@ export function QuestPanel({
           <>
             <div className="boss-top">
               <span className="boss-badge"><Icon name="sword" size={16} />{' '}{t('quests.boss')}</span>
-              <span className="small muted">in {boss.daysAway} day{boss.daysAway === 1 ? '' : 's'}</span>
+              <span className="small muted">{t('quests.inDays', { days: tp('quests.days', boss.daysAway) })}</span>
             </div>
             <div className="boss-name">{boss.course} · {boss.title}</div>
             <div className="boss-hp"><i style={{ width: `${hpPct}%` }} /></div>
@@ -102,7 +102,7 @@ export function QuestPanel({
         )}
         <div className="streak-row">
           <Icon name="flame" size={18} />
-          <span>{board.streakDays > 0 ? `${board.streakDays} day${board.streakDays === 1 ? '' : 's'} in a row` : t('quests.start_a_run_today')}</span>
+          <span>{board.streakDays > 0 ? t('quests.streakLine', { days: tp('quests.days', board.streakDays) }) : t('quests.start_a_run_today')}</span>
         </div>
       </section>
     </div>

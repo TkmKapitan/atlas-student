@@ -4,7 +4,7 @@ import { deskGet, deskPost, unreachable } from './link.ts';
 import { connect } from './connection.ts';
 import { lookAlone } from './discover.ts';
 import { MathText } from './math.tsx';
-import { t } from '../../desktop/src/i18n.ts';
+import { t, serverText } from '../../desktop/src/i18n.ts';
 
 /**
  * The desk's screens on the phone: the week, the courses, and Discover.
@@ -151,7 +151,7 @@ export function CalendarScreen() {
     }
     setConfirming(null);
     const result = await deskPost(`/api/mobile/calendar/events/${eventId}/delete`);
-    setNote(result.ok ? 'Removed.' : `Not removed: ${result.message}`);
+    setNote(result.ok ? 'Removed.' : `Not removed: ${serverText(result.message)}`);
     setOpen(null);
     await load();
   };
@@ -357,7 +357,7 @@ function AddEvent({ defaultDate, defaultStart, onDone }: { defaultDate: string; 
     });
     setBusy(false);
     if (result.ok) onDone(dayOff ? 'Day off added: that day’s classes come off the plan.' : 'Event added: the plan and the journey take it into account.');
-    else setError(result.message);
+    else setError(serverText(result.message));
   };
 
   return (
@@ -592,7 +592,7 @@ export function DiscoverScreen() {
         return;
       }
       if (!unreachable(result.message)) {
-        setNote(result.message);
+        setNote(serverText(result.message));
         return;
       }
     }
@@ -605,7 +605,7 @@ export function DiscoverScreen() {
     setNote(null);
     if (await connect(true)) {
       const result = await deskPost<{ line: string }>('/api/mobile/finds/refresh');
-      setNote(result.ok && result.value ? result.value.line : result.message);
+      setNote(result.ok && result.value ? result.value.line : serverText(result.message));
       await load();
     } else {
       const result = await lookAlone();
@@ -776,13 +776,13 @@ function LessonsPanel() {
 
   const teacher = async (body: Record<string, string>, done: string) => {
     const result = await deskPost('/api/mobile/lessons/teacher', body);
-    setNote(result.ok ? done : result.message);
+    setNote(result.ok ? done : serverText(result.message));
     if (result.ok) await load();
   };
 
   const add = async () => {
     const result = await deskPost('/api/mobile/lessons/favourite', { ref: ref.trim() });
-    setNote(result.ok ? 'Added — it comes first in every course it teaches.' : result.message);
+    setNote(result.ok ? 'Added — it comes first in every course it teaches.' : serverText(result.message));
     if (result.ok) {
       setRef('');
       await load();
@@ -977,7 +977,7 @@ function PuzzlesPanel() {
     const result = await deskPost(path, body);
     setWorking(false);
     if (!result.ok) {
-      setNote(unreachable(result.message) ? 'That needs the desk — try again at home.' : result.message);
+      setNote(unreachable(result.message) ? 'That needs the desk — try again at home.' : serverText(result.message));
       return;
     }
     after?.(result.value);

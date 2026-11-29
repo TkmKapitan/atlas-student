@@ -5,7 +5,7 @@ import { MathText } from '../math.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import { ExamRoom } from './ExamRoom.tsx';
 import { RecallCard } from './Recall.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * Mixed sets and the mistakes notebook.
@@ -158,13 +158,13 @@ export function Practice({
                 <div style={{ minWidth: 0 }}>
                   <div><span className="mono small muted">{c.label}</span> {titleCase(c.title)}</div>
                   <div className="small muted">
-                    {c.ready} question{c.ready === 1 ? '' : 's'} ready from {c.topics} topic{c.topics === 1 ? '' : 's'} over {c.weeks} week{c.weeks === 1 ? '' : 's'}
-                    {c.openMistakes > 0 ? ` · ${c.openMistakes} open mistake${c.openMistakes === 1 ? '' : 's'}` : ''}
+                    {t('practice.readyLine', { questions: tp('practice.questions', c.ready), topics: tp('practice.topics', c.topics), weeks: tp('practice.weeks', c.weeks) })}
+                    {c.openMistakes > 0 ? ` · ${tp('practice.openMistakes', c.openMistakes)}` : ''}
                   </div>
                 </div>
                 <div className="spacer" />
                 <button className="btn sm primary" disabled={busy !== null || c.ready < 2} title={c.ready < 2 ? t('practice.needs_at_least_two_questions') : ''} onClick={() => void start(c.courseId)}>
-                  {busy === c.courseId ? t('practice.building') : `Start ${Math.min(count, c.ready)} question${Math.min(count, c.ready) === 1 ? '' : 's'}`}
+                  {busy === c.courseId ? t('practice.building') : t('practice.startQuestions', { questions: tp('practice.questions', Math.min(count, c.ready)) })}
                 </button>
               </div>
             ))}
@@ -175,10 +175,10 @@ export function Practice({
       {data?.calibration && data.calibration.papers > 0 && (
         <p className="small muted" style={{ margin: '8px 2px 0' }}>
           {Math.abs(data.calibration.gap) <= 7
-            ? `Over your last ${data.calibration.papers} paper${data.calibration.papers === 1 ? '' : 's'} the mark you expected was within ${Math.abs(data.calibration.gap)} points of the mark you got.`
+            ? t('practice.calibrationWithin', { papers: tp('practice.papers', data.calibration.papers), gap: Math.abs(data.calibration.gap) })
             : data.calibration.gap > 0
-              ? `Over your last ${data.calibration.papers} paper${data.calibration.papers === 1 ? '' : 's'} you expected ${data.calibration.gap} points more than you got, on average. What feels known is not all known yet — the blank page below is the cure.`
-              : `Over your last ${data.calibration.papers} paper${data.calibration.papers === 1 ? '' : 's'} you got ${-data.calibration.gap} points more than you expected, on average.`}
+              ? t('practice.calibrationOver', { papers: tp('practice.papers', data.calibration.papers), gap: data.calibration.gap })
+              : t('practice.calibrationUnder', { papers: tp('practice.papers', data.calibration.papers), gap: -data.calibration.gap })}
         </p>
       )}
 

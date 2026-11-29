@@ -15,7 +15,7 @@ import { api, ApiError, type Course, type IntakeResultView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { PageReview } from './PageReview.tsx';
 import { Captures } from './Captures.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * A programme's courses, to tick.
@@ -165,7 +165,7 @@ export function Intake({
       return;
     }
 
-    setBusy(`Taking ${list.length} file${list.length === 1 ? '' : 's'}…`);
+    setBusy(tp('intake.takingFiles', list.length));
     void (async () => {
       try {
         const batch = await api.uploadCaptures(list);
@@ -204,7 +204,7 @@ export function Intake({
     if (programme === null || programme === undefined || address == null || ticked.size === 0) return;
 
     const wanted = programme.courses.filter((c) => ticked.has(c.code));
-    setBusy(`Reading ${wanted.length} course page${wanted.length === 1 ? '' : 's'}…`);
+    setBusy(tp('intake.readingCoursePages', wanted.length));
     try {
       const report = await api.adoptCourses({
         sourceId: programme.sourceId,

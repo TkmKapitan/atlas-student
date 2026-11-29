@@ -29,7 +29,7 @@ import {
 import { Card, Empty, Pill } from '../ui.tsx';
 import { Lessons } from './Lessons.tsx';
 import { Puzzles } from './Puzzles.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /** A programme row, with the faculty path that tells three identical names apart. */
 interface Programme {
@@ -183,15 +183,15 @@ function Feed({
       <p className="small muted" style={{ marginTop: 0 }}>
         {feed?.note}{' '}
         {swept
-          ? `Last looked ${when(swept.at)} — ${swept.fetched} request${swept.fetched === 1 ? '' : 's'}.`
+          ? t('discover.lastLooked', { when: when(swept.at), requests: tp('discover.requests', swept.fetched) })
           : t('discover.it_has_not_run_yet')}
       </p>
 
       {feed !== null && feed.coarse.length > 0 && kind !== 'event' && (
         <div className="banner warn">
-          {feed.coarse.join(', ')} {feed.coarse.length === 1 ? 'has' : 'have'} no weekly topics, so
-          ATLAS can only match on the course name — which is why some of these are only roughly
-          right. Add the topics from <strong>{t('discover.my_courses')}</strong> and this gets much sharper.
+          {tp('discover.coarseNoTopics', feed.coarse.length, { courses: feed.coarse.join(', ') })}
+          <strong>{t('discover.my_courses')}</strong>
+          {t('discover.coarseNoTopicsTail')}
         </div>
       )}
 
@@ -262,9 +262,9 @@ function when(iso: string): string {
   if (minutes < 2) return 'just now';
   if (minutes < 60) return `${minutes} minutes ago`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  if (hours < 24) return tp('discover.hoursAgo', hours);
   const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? '' : 's'} ago`;
+  return tp('discover.daysAgo', days);
 }
 
 // --- the catalogue ----------------------------------------------------------------------
@@ -346,7 +346,7 @@ function Catalogue({
     if (found === null || ticked.size === 0) return;
     const wanted = found.courses.filter((c) => ticked.has(c.code));
 
-    setBusy(`Reading ${wanted.length} course page${wanted.length === 1 ? '' : 's'}…`);
+    setBusy(tp('discover.readingCoursePages', wanted.length));
     try {
       const report = await api.adoptCourses({
         sourceId: found.sourceId,

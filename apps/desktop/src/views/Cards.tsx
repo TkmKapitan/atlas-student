@@ -7,7 +7,7 @@ import { CardEditor } from '../card-editor.tsx';
 import { firstPicture, MaskedPicture } from '../card-masks.tsx';
 import { HarvestPanel } from './CardHarvest.tsx';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * Flashcards: the decks (a course, its topics), the review, and the cards themselves.
@@ -170,7 +170,7 @@ function StatsPanel({ stats }: { stats: CardStats }) {
       <div className="card-stats">
         <div className="forecast" role="img" aria-label={t('cards.cards_due_on_each_of')}>
           {stats.forecast.map((d, i) => (
-            <div key={d.date} className="forecast-day" title={`${d.due} card${d.due === 1 ? '' : 's'} due`}>
+            <div key={d.date} className="forecast-day" title={tp('cards.dueCards', d.due)}>
               <span className="forecast-n">{d.due}</span>
               <span className="forecast-bar"><i style={{ height: `${Math.round((d.due / most) * 100)}%` }} /></span>
               <span className="forecast-label">{weekday(d.date, i)}</span>
@@ -192,7 +192,7 @@ function StatsPanel({ stats }: { stats: CardStats }) {
       </div>
       {stats.leeches.length > 0 && (
         <div className="leeches">
-          <div className="small"><strong>{stats.leeches.length} card{stats.leeches.length === 1 ? ' keeps' : 's keep'} being forgotten.</strong>{' '}
+          <div className="small"><strong>{tp('cards.leeches', stats.leeches.length)}</strong>{' '}
             <span className="muted">{t('cards.the_card_is_the_problem')}</span>
           </div>
           {stats.leeches.slice(0, 5).map((l) => (
@@ -338,7 +338,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
           </Card>
         ) : (
           <Card>
-            <p><strong>{t('cards.done')}</strong> {done > 0 ? `${done} card${done === 1 ? '' : 's'} reviewed.` : t('cards.nothing_is_due_here_right')}</p>
+            <p><strong>{t('cards.done')}</strong> {done > 0 ? tp('cards.reviewed', done) : t('cards.nothing_is_due_here_right')}</p>
             <button className="btn small primary" onClick={onDone}>{t('cards.back_to_the_decks')}</button>
           </Card>
         )
