@@ -5,7 +5,7 @@
   "description": "Packages the ATLAS phone client (apps/mobile/dist) as an Android app. Build folder only.",
   "dependencies": {
     "@capacitor/android": "8.5.2",
-    "@capacitor/cli": "8.5.2",
+    "@capacitor/cli": "8.6.3",
     "@capacitor/core": "8.5.2",
     "@capacitor/local-notifications": "8.3.1"
   }
