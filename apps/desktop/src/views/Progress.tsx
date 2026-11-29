@@ -8,7 +8,7 @@ import {
   type Dashboard,
 } from '../api.ts';
 import { Card, Bar, Pill, Empty, pct } from '../ui.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, serverText } from '../i18n.ts';
 
 /**
  * Progress: the gamification surface, kept honest.
@@ -82,7 +82,7 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
       {achievements && (
         <>
           <Card title={t('progress.earned')}>
-            <p className="small muted" style={{ marginTop: 0 }}>{achievements.note}</p>
+            <p className="small muted" style={{ marginTop: 0 }}>{serverText(achievements.note)}</p>
             {achievements.earned.length === 0 ? (
               <Empty>{t('progress.nothing_yet')}</Empty>
             ) : (

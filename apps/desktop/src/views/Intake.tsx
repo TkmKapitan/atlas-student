@@ -15,7 +15,7 @@ import { api, ApiError, type Course, type IntakeResultView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { PageReview } from './PageReview.tsx';
 import { Captures } from './Captures.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, serverText } from '../i18n.ts';
 
 /**
  * A programme's courses, to tick.
@@ -216,7 +216,7 @@ export function Intake({
           dersKod: c.dersKod,
         })),
       });
-      notify(report.line);
+      notify(serverText(report.line));
       // Read the programme again, so the "added" marks are right without a reload. It is a second
       // request to the same place rather than a guess at what the write did.
       setResult(await api.intakeUrl(address));

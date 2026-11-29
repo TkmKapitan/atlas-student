@@ -2,7 +2,7 @@ import { QuestPanel } from './Quests.tsx';
 import { useEffect, useState } from 'react';
 import { api, ApiError, type Dashboard, type MissionTask, type Runway, type RunwayCourse, type RunwayStep } from '../api.ts';
 import { Card, Stat, Bar, Tier, Pill, Empty, pct, toneForStatus, STATUS_LABEL, titleCase } from '../ui.tsx';
-import { t, tp, dateLocale, type Key } from '../i18n.ts';
+import { t, tp, serverText, dateLocale, type Key } from '../i18n.ts';
 
 /**
  * The dashboard. It has to answer §63's six questions without the student hunting:
@@ -163,7 +163,7 @@ export function Today({
           <div className="list" style={{ marginTop: 10 }}>
             {mission.needsDecision.map((task) => (
               <div key={task.id} className="list-row">
-                <span>{task.title}</span>
+                <span>{serverText(task.title)}</span>
                 <div className="spacer" />
                 <Pill tone="danger">{t('today.decide.postponed', { n: task.carryCount })}</Pill>
                 <button className="btn sm" disabled={busy} onClick={() => void act(() => api.decideTask(task.id, 'again'), t('today.decide.again.done'))}>{t('today.decide.again')}</button>
@@ -429,7 +429,7 @@ function TaskRow({
       <div style={{ minWidth: 0 }}>
         <div className="row" style={{ gap: 8 }}>
           <Tier tier={task.tier} />
-          <h4>{task.title}</h4>
+          <h4>{serverText(task.title)}</h4>
           {task.isRepairStep && <Pill tone="danger">{t('today.task.repair')}</Pill>}
           {task.carryCount > 1 && <Pill tone="warn">{t('today.task.waiting', { n: task.carryCount })}</Pill>}
         </div>

@@ -89,7 +89,7 @@ export function Stale({ at, message }: { at: string | null; message: string | nu
   if (!message) return null;
   return (
     <p className="small warn-text">
-      {unreachable(message) ? t('m_desk.away_from_the_desk') : `The desk said: ${message}.`}
+      {unreachable(message) ? t('m_desk.away_from_the_desk') : `The desk said: ${serverText(message)}.`}
       {at ? ` Showing what it said ${ago(at)}.` : ''}
     </p>
   );

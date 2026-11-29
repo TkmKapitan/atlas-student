@@ -351,8 +351,8 @@ function Now({
   return (
     <>
       {notices.map((notice) => (
-        <Card key={notice.id} title={notice.title}>
-          {notice.body && <p className="small">{notice.body}</p>}
+        <Card key={notice.id} title={serverText(notice.title)}>
+          {notice.body && <p className="small">{serverText(notice.body)}</p>}
           <div className="row spread small">
             <Pill tone={notice.severity === 'urgent' ? 'danger' : notice.severity === 'warning' ? 'warn' : undefined}>
               {notice.severity}
@@ -412,11 +412,11 @@ function Now({
 
       {bundle.mission && (
         <Card title={t('m_app.today_s_study')}>
-          <p className="small">{bundle.mission.headline}</p>
+          <p className="small">{serverText(bundle.mission.headline)}</p>
           <ul className="tasks">
             {bundle.mission.tasks.map((task) => (
               <li key={task.id} className={task.done ? 'done' : undefined}>
-                <span>{task.title}</span>
+                <span>{serverText(task.title)}</span>
                 <span className="muted">{task.minutes}′</span>
               </li>
             ))}

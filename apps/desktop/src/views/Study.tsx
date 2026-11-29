@@ -1607,7 +1607,7 @@ function MarkedPaper({
     <>
       {result?.gate && (
         <div className={`banner${result.gate.passed ? '' : ' danger-banner'}`}>
-          <strong>{result.gate.passed ? t('study.learned') : t('study.not_learned_yet_2')}</strong> {result.gate.reason}
+          <strong>{result.gate.passed ? t('study.learned') : t('study.not_learned_yet_2')}</strong> {serverText(result.gate.reason)}
         </div>
       )}
       <Card title={t('study.how_that_went')}>
@@ -1638,7 +1638,7 @@ function MarkedPaper({
           <button className="btn" onClick={onAgain}>{t('study.study_it_again')}</button>
         </div>
 
-        {session.verdict && <p style={{ marginBottom: 0 }}>{session.verdict}</p>}
+        {session.verdict && <p style={{ marginBottom: 0 }}>{serverText(session.verdict)}</p>}
 
         {result?.repairOpened && (
           <div className="banner danger" style={{ marginTop: 10 }}>

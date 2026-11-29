@@ -6,7 +6,7 @@ import {
 import { deskGet, unreachable } from './link.ts';
 import { Card, ago } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
-import { t } from '../../desktop/src/i18n.ts';
+import { t, serverText } from '../../desktop/src/i18n.ts';
 
 /**
  * Practice in the pocket: the open mistakes, a mixed set to work on paper, and the blank page.
@@ -67,7 +67,7 @@ export function PracticeScreen() {
       <p className="small muted" style={{ marginTop: 0 }}>
         {store.fetchedAt ? `From the desk ${ago(store.fetchedAt)}` : t('m_practice.not_fetched_yet')}
         {store.queue.length > 0 ? ` · ${store.queue.length} waiting for the desk` : ''}
-        {sync.message ? ` · ${sync.message}` : ''}
+        {sync.message ? ` · ${serverText(sync.message)}` : ''}
       </p>
       {!store.pack ? (
         <Card><p>{t('m_practice.open_this_once_at_home')}</p></Card>
@@ -351,7 +351,7 @@ export function ResultsScreen() {
   }
   return (
     <>
-      {sync.message && <p className="small muted">{sync.message}</p>}
+      {sync.message && <p className="small muted">{serverText(sync.message)}</p>}
       {courses.map((c) => (
         <Card key={c.courseId} title={c.code ?? c.title}>
           <p className="small muted" style={{ marginTop: 0 }}>
@@ -453,7 +453,7 @@ export function SearchScreen() {
   return (
     <>
       <input className="input" autoFocus placeholder={t('m_practice.a_word_from_your_notes')} value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)} />
-      {message && <p className="small warn-text">{message}</p>}
+      {message && <p className="small warn-text">{serverText(message)}</p>}
       {hits && hits.length === 0 && <p className="small muted" style={{ marginTop: 10 }}>{t('m_practice.nothing_found_for', { trim: query.trim() })}</p>}
       {(hits ?? []).map((hit) => (
         <section key={`${hit.kind}-${hit.id}-${hit.page ?? ''}`} className="card search-hit">

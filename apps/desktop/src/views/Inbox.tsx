@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type InboxView, type NoticeRow, type QuietHours, type ReminderRow } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t, serverText } from '../i18n.ts';
 
 /** The screens a notification is allowed to send the student to. */
 const DESTINATIONS = new Set([
@@ -117,12 +117,12 @@ export function Inbox({
                 <div key={notice.id} className={`list-row notice${notice.readAt === null ? ' unread' : ''}`}>
                   <div>
                     <div className="row">
-                      <strong>{notice.title}</strong>
+                      <strong>{serverText(notice.title)}</strong>
                       <Pill tone={TONE[notice.severity]}>{notice.kind.replace(/_/g, ' ')}</Pill>
                       <div className="spacer" />
                       <span className="small muted mono">{when(notice.sentAt ?? notice.createdAt)}</span>
                     </div>
-                    {notice.body && <div className="small muted">{notice.body}</div>}
+                    {notice.body && <div className="small muted">{serverText(notice.body)}</div>}
                     <div className="row" style={{ marginTop: 6 }}>
                       {notice.action && DESTINATIONS.has(notice.action.view) && (
                         <button className="btn sm ghost" onClick={() => open(notice)}>

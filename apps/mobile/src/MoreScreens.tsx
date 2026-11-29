@@ -5,7 +5,7 @@ import { sync } from './link.ts';
 import { Card, Stale, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
 import { mountGraph, courseColours, type GraphHandle } from '../../desktop/src/graph-view.ts';
-import { t, tp } from '../../desktop/src/i18n.ts';
+import { t, tp, serverText } from '../../desktop/src/i18n.ts';
 
 /**
  * The desk's other screens, on the phone: Study (ask, be checked), Notes, Prepare, Exams, the
@@ -15,7 +15,7 @@ import { t, tp } from '../../desktop/src/i18n.ts';
  */
 
 const D = '/api/mobile/desk';
-const say = (message: string): string => (unreachable(message) ? 'This needs the desk — it works at home.' : message);
+const say = (message: string): string => (unreachable(message) ? 'This needs the desk — it works at home.' : serverText(message));
 const UI = 'en-GB';
 const dateLine = (iso: string): string => new Date(iso).toLocaleDateString(UI, { weekday: 'short', day: 'numeric', month: 'short' });
 const pct = (n: number): string => `${Math.round(n * 100)}%`;
@@ -217,7 +217,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
         {session?.reading && (
           <p className="small">{t('m_more.reading_pp', { filename: session.reading.filename, firstPage: session.reading.firstPage, lastPage: session.reading.lastPage })}</p>
         )}
-        {session?.gate && <p className={`small ${session.gate.state === 'learned' ? 'ok' : 'warn-text'}`}>{session.gate.state === 'learned' ? `Learned — last check ${session.gate.scorePct ?? ''}%` : `Read it again first${session.gate.reason ? `: ${session.gate.reason}` : ''}`}</p>}
+        {session?.gate && <p className={`small ${session.gate.state === 'learned' ? 'ok' : 'warn-text'}`}>{session.gate.state === 'learned' ? `Learned — last check ${session.gate.scorePct ?? ''}%` : `Read it again first${session.gate.reason ? `: ${serverText(session.gate.reason)}` : ''}`}</p>}
         {busy && <p className="small muted">{busy}</p>}
         {message && <p className="small warn-text">{message}</p>}
       </section>
@@ -256,7 +256,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
 
       {session && session.state === 'checking' && (
         <>
-          {session.checkNote && <p className="small warn">{session.checkNote}</p>}
+          {session.checkNote && <p className="small warn">{serverText(session.checkNote)}</p>}
           {session.checks.map((row) => <CheckQuestion key={row.ord} row={row} onAnswer={(body) => void answer(row, body)} />)}
           <button className="btn primary wide" disabled={!!busy} onClick={() => void submit()}>{t('m_more.hand_it_in')}</button>
         </>
@@ -265,7 +265,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
       {result && (
         <Card title={result.gate?.passed ? t('m_more.passed') : t('m_more.not_yet')}>
           <p><strong>{result.gate ? `${result.gate.scorePct}%` : session?.score !== null && session?.outOf ? `${session.score}/${session.outOf}` : ''}</strong>{result.xpAwarded > 0 ? ` · +${result.xpAwarded} XP` : ''}</p>
-          {result.gate?.reason && <p className="small">{result.gate.reason}</p>}
+          {result.gate?.reason && <p className="small">{serverText(result.gate.reason)}</p>}
           {result.session.checks.map((row) => (
             <div key={row.ord} className="mistake-part">
               <div className="small muted">{t('m_more.questionScore', { ord: row.ord, score: row.score === null ? t('m_more.not_marked') : `${Math.round(row.score * 100)}%` })}</div>
@@ -590,8 +590,8 @@ export function InboxScreen() {
             <span className="spacer" />
             {!n.readAt && <button className="btn small ghost" onClick={() => void read([n.id])}>{t('m_more.read')}</button>}
           </div>
-          <strong>{n.title}</strong>
-          {n.body && <p className="small">{n.body}</p>}
+          <strong>{serverText(n.title)}</strong>
+          {n.body && <p className="small">{serverText(n.body)}</p>}
         </section>
       ))}
     </>

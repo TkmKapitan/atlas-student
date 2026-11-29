@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, type CatalogueHitView, type Course, type IntakeResultView, type NotesModeView, type NotesTopicProposal, type Topic } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { Captures } from './Captures.tsx';
-import { t as say, tp } from '../i18n.ts';
+import { t as say, tp, serverText } from '../i18n.ts';
 
 /**
  * Adding a course, the way the rest of ATLAS takes things in: say what it is and let it be read.
@@ -90,7 +90,7 @@ function AddCourse({
       notify(
         added
           ? `${hit.code} added — ${added.topics} weekly topics, ${added.outcomes} outcomes, ${added.assessments} exam weights.`
-          : report.line,
+          : serverText(report.line),
       );
       setHits((current) =>
         current === null ? null : current.map((h) => (h.code === hit.code ? { ...h, alreadyAdded: true } : h)),

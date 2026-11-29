@@ -29,7 +29,7 @@ import {
 import { Card, Empty, Pill } from '../ui.tsx';
 import { Lessons } from './Lessons.tsx';
 import { Puzzles } from './Puzzles.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, serverText } from '../i18n.ts';
 
 /** A programme row, with the faculty path that tells three identical names apart. */
 interface Programme {
@@ -358,7 +358,7 @@ function Catalogue({
           dersKod: c.dersKod,
         })),
       });
-      notify(report.line);
+      notify(serverText(report.line));
       setTicked(new Set());
       await openProgramme(chosen ?? { id: found.programmeId, name: found.programmeName ?? '', path: null });
       refresh();
@@ -427,7 +427,7 @@ function Catalogue({
             <Empty>{t('discover.pick_a_programme_and_its')}</Empty>
           ) : (
             <>
-              <p className="small muted" style={{ marginTop: 0 }}>{found.note}</p>
+              <p className="small muted" style={{ marginTop: 0 }}>{serverText(found.note)}</p>
 
               {(['fall', 'spring', null] as const).map((semester) => {
                 const rows = bySemester(semester);

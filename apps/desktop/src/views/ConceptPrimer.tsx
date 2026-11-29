@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type ConceptView } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, serverText } from '../i18n.ts';
 
 /**
  * Before the question: the ideas it rests on.
@@ -144,7 +144,7 @@ function ConceptItem({
       <div className="row wrap" style={{ gap: 6 }}>
         <strong>{concept.name}</strong>
         <Pill tone={tone}>{label}</Pill>
-        {(concept.state === 'known' || concept.state === 'taught') && <span className="small muted">{concept.why}</span>}
+        {(concept.state === 'known' || concept.state === 'taught') && <span className="small muted">{serverText(concept.why)}</span>}
       </div>
 
       {concept.state === 'unchecked' && !compare && (
@@ -208,7 +208,7 @@ function ConceptItem({
           )}
           {shown.lesson?.check && (
             <div className="concept-check">
-              <div className="small"><strong>{t('primer.quick_check')}</strong> <MathText text={shown.lesson.check.prompt} /></div>
+              <div className="small"><strong>{t('primer.quick_check')}</strong> <MathText text={serverText(shown.lesson.check.prompt)} /></div>
               {showCheck ? (
                 <>
                   <div className="small past-q-answer"><MathText text={shown.lesson.check.answer} /></div>
@@ -244,7 +244,7 @@ function Definitions({ concept }: { concept: ConceptView }) {
       {concept.definitions.map((d, i) => (
         <div key={i} className="concept-def">
           <div className="small muted">
-            {d.origin === 'notes' ? t('primer.your_lecturer_s_definition_from') : `${d.label ?? 'Definition'} — ${d.filename ?? 'the book'}${d.page ? `, p. ${d.page}` : ''}`}
+            {d.origin === 'notes' ? t('primer.your_lecturer_s_definition_from') : `${d.label ? serverText(d.label) : 'Definition'} — ${d.filename ?? 'the book'}${d.page ? `, p. ${d.page}` : ''}`}
           </div>
           <div className="small" style={{ whiteSpace: 'pre-wrap' }}><MathText text={d.text} /></div>
         </div>

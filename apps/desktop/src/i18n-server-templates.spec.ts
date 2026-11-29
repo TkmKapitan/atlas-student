@@ -152,4 +152,108 @@ describe('serverText with templates', () => {
       '{port}:4317 adresine bağlanılamadı — ATLAS zaten çalışıyor mu?',
     );
   });
+
+  // The sentences the core services build, constructed here the way each service constructs them.
+
+  it('translates where the student stands on an idea (concepts.ts)', () => {
+    setLang('tr');
+    const code = 'MATH 101';
+    expect(serverText(`Shown in ${code}.`)).toBe('MATH 101 dersinde daha önce gösterildi.');
+    const topicTitle = 'Limits: continuity';
+    expect(serverText(`You passed the check on “${topicTitle.split(/[:.]/)[0]}”.`)).toBe('“Limits” sınamasını geçtin.');
+    const submittedAt = '2026-11-20T10:00:00Z';
+    expect(serverText(`You answered a question that uses it well on ${submittedAt.slice(0, 10)}.`)).toBe(
+      'Bunu kullanan bir soruyu 2026-11-20 tarihinde iyi yanıtladın.',
+    );
+  });
+
+  it('translates the book definition label and the fallback check (concepts.ts)', () => {
+    setLang('tr');
+    const label = '2.4';
+    expect(serverText(`Definition ${label}`)).toBe('Tanım 2.4');
+    const name = 'derivative';
+    expect(serverText(`Without looking, write the definition of ${name}. Then compare it with the one above.`)).toBe(
+      'Bakmadan, derivative kavramının tanımını yaz. Sonra yukarıdakiyle karşılaştır.',
+    );
+  });
+
+  it('translates a review task and its objective (mission.ts)', () => {
+    setLang('tr');
+    const label = 'Limits';
+    expect(serverText(`Review: ${label}`)).toBe('Tekrar: Limits');
+    expect(serverText(`Retrieve ${label} from memory without notes`)).toBe('Limits konusunu notlara bakmadan hafızandan getir');
+  });
+
+  it('translates the day summary and the planner why (planner.ts)', () => {
+    setLang('tr');
+    const tasks: number = 3;
+    const total = 80;
+    const capacity = 120;
+    expect(serverText(`${tasks} outcome${tasks === 1 ? '' : 's'} for today (~${total} min of ${capacity}).`)).toBe(
+      'Bugün için 3 hedef (~80 dk / 120 dk).',
+    );
+    const priority = 0.72;
+    const top = ['an approaching exam', 'risk of forgetting'];
+    expect(serverText(`Priority ${priority} — driven by ${top.join(' and ')}.`)).toBe(
+      'Öncelik 0.72 — belirleyici etken: an approaching exam and risk of forgetting.',
+    );
+  });
+
+  it('translates the stopped-task notice (scheduler.ts)', () => {
+    setLang('tr');
+    const label = 'Nightly sweep';
+    expect(serverText(`${label} has stopped`)).toBe('Nightly sweep durdu');
+    const failures = 3;
+    const message = 'connection refused';
+    const summary = `Failed ${failures} times in a row and has stopped. Last error: ${message}. It will not retry on its own.`;
+    expect(serverText(`${summary} It will not run again until it is restarted.`)).toBe(
+      'Failed 3 times in a row and has stopped. Last error: connection refused. It will not retry on its own. Yeniden başlatılana kadar bir daha çalışmayacak.',
+    );
+  });
+
+  it('translates what the inbox says on its own initiative (notifications.ts)', () => {
+    setLang('tr');
+    const minutes = Math.max(1, Math.round(720_000 / 60_000));
+    expect(serverText(`Starts in ${minutes} minutes.`)).toBe('12 dakika sonra başlıyor.');
+    const due = 4;
+    expect(serverText(`${due} reviews are due today`)).toBe('Bugün 4 tekrar bekliyor');
+    const title = 'Calculus Midterm';
+    const days = 3;
+    expect(serverText(`${title} in ${days} days`)).toBe('Calculus Midterm için 3 gün kaldı');
+  });
+
+  it('translates what the catalogue read produced (discovery.ts)', () => {
+    setLang('tr');
+    const courses = 12;
+    const note =
+      `${courses} courses are listed for this programme. The catalogue says what the programme ` +
+      'offers, not what you are taking — tick the ones that are yours.';
+    expect(serverText(note)).toBe(
+      'Bu program için 12 ders listeleniyor. Katalog, programın sunduğunu söyler; senin aldıklarını değil — sana ait olanları işaretle.',
+    );
+    const made: number = 2;
+    const topics = 28;
+    expect(serverText(`${made} course${made === 1 ? '' : 's'} added, ${topics} weekly topics between them.`)).toBe(
+      '2 ders eklendi; toplam 28 haftalık konu.',
+    );
+  });
+
+  it('translates what the progress screen says about what was earned (achievements.ts)', () => {
+    setLang('tr');
+    const earned = 5;
+    expect(serverText(`${earned} earned. Every one marks something you can do rather than time you spent.`)).toBe(
+      '5 tanesi kazanıldı. Her biri harcadığın zamanı değil, yapabildiğin bir şeyi işaret eder.',
+    );
+  });
+
+  it('translates the joined verdict on a marked check (study.ts)', () => {
+    setLang('tr');
+    const full = 4;
+    const outOf = 5;
+    const pct = 80;
+    const parts = [`${full} of ${outOf} fully right, ${pct}% overall.`, 'The next check will be a rung harder.'];
+    expect(serverText(parts.join(' '))).toBe(
+      '5 sorudan 4 tanesi tamamen doğru, genel %80. Bir sonraki sınama bir basamak daha zor olacak.',
+    );
+  });
 });

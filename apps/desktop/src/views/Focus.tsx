@@ -8,7 +8,7 @@ import {
   type Mission,
 } from '../api.ts';
 import { Card, Bar, Pill, Empty } from '../ui.tsx';
-import { t as say, tp } from '../i18n.ts';
+import { t as say, tp, serverText } from '../i18n.ts';
 
 /**
  * Focus mode (§35, §45).
@@ -140,7 +140,7 @@ export function Focus({
                 >
                   <div className="row">
                     <div style={{ minWidth: 0, textAlign: 'left' }}>
-                      <div>{task.title}</div>
+                      <div>{serverText(task.title)}</div>
                       <div className="small" style={{ color: 'var(--dim)' }}>{task.definitionOfDone}</div>
                     </div>
                     <div className="spacer" />
@@ -224,7 +224,7 @@ function Running({
             <div key={t.id} className={`list-row${t.done ? ' done' : ''}`}>
               <span className="check" data-done={t.done}>{t.done ? '✓' : ''}</span>
               <div style={{ minWidth: 0 }}>
-                <div>{t.title}</div>
+                <div>{serverText(t.title)}</div>
                 <div className="small" style={{ color: 'var(--dim)' }}>{t.definitionOfDone}</div>
               </div>
               <div className="spacer" />
