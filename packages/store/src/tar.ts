@@ -71,6 +71,10 @@ export function readTar(archive: Uint8Array): TarEntry[] {
     if (!name) break;
 
     const size = readOctal(head, 124, 12);
+    // parseInt reads "-1000" as -512: the next header would then be this one again, for ever.
+    if (!Number.isSafeInteger(size) || size < 0) {
+      throw new Error(`tar entry "${name}" has an impossible size — archive is corrupt`);
+    }
     if (!verifyChecksum(head)) {
       throw new Error(`tar header checksum mismatch for "${name}" — archive is corrupt`);
     }
