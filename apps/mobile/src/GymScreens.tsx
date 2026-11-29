@@ -265,7 +265,7 @@ function Comprehension() {
     const result = await deskPost<Statement>('/api/mobile/comprehension/next', {});
     setBusy(false);
     if (!result.ok || !result.value) {
-      setNote(unreachable(result.message) ? 'This needs the desk — try at home.' : serverText(result.message));
+      setNote(unreachable(result.message) ? t('m_gym.needsDeskTryAtHome') : serverText(result.message));
       return;
     }
     setItem(result.value);
@@ -345,7 +345,7 @@ function Problem() {
     if (result.ok && result.value) {
       setCurrent(result.value);
       setNote(null);
-    } else setNote(unreachable(result.message) ? 'This needs the desk — try at home.' : serverText(result.message));
+    } else setNote(unreachable(result.message) ? t('m_gym.needsDeskTryAtHome') : serverText(result.message));
   };
 
   const photo = async (file: File) => {

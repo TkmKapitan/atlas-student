@@ -165,8 +165,8 @@ function Viewer({
           }}
           page={page}
           setPage={setPage}
-          onQuote={(quote) => void copy(`> ${quote.replace(/\n+/g, '\n> ')}`, 'Copied — paste it into any note.')}
-          onClip={(assetId) => void copy(`![clip](${api.clipUrl(assetId)})`, 'Clip copied — paste it into any note and it appears as the picture.')}
+          onQuote={(quote) => void copy(`> ${quote.replace(/\n+/g, '\n> ')}`, t('library.copiedPaste'))}
+          onClip={(assetId) => void copy(`![clip](${api.clipUrl(assetId)})`, t('library.clipCopiedPaste'))}
           notify={notify}
           fail={(e) => notify(e instanceof ApiError ? e.message : String(e), true)}
           onCard={(made) =>

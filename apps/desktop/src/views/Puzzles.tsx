@@ -39,7 +39,7 @@ export function Puzzles({ notify }: { notify: (text: string, danger?: boolean) =
     try {
       setView(await api.puzzles());
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not read the puzzles.', true);
+      notify(e instanceof ApiError ? e.message : t('puzzles.couldNotRead'), true);
     }
   }, [notify]);
 
@@ -54,7 +54,7 @@ export function Puzzles({ notify }: { notify: (text: string, danger?: boolean) =
       notify(r.line);
       await load();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not look for new puzzles.', true);
+      notify(e instanceof ApiError ? e.message : t('puzzles.couldNotLook'), true);
     } finally {
       setLooking(false);
     }
@@ -155,7 +155,7 @@ function PuzzleCard({
       await work();
       await reload();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'That did not work.', true);
+      notify(e instanceof ApiError ? e.message : t('puzzles.thatDidNotWork'), true);
     } finally {
       setBusy(false);
     }
@@ -176,7 +176,7 @@ function PuzzleCard({
   const drop = (reason: PuzzleDropReason) =>
     act(async () => {
       const r = await api.dropPuzzle(puzzle.id, reason);
-      notify(reason === 'too_easy' || reason === 'too_hard' ? `Set aside — the next ones come at ≈ ${r.level}.` : 'Set aside.');
+      notify(reason === 'too_easy' || reason === 'too_hard' ? t('puzzles.setAsideLevel', { level: r.level }) : t('puzzles.setAside'));
       onDropped();
     });
 

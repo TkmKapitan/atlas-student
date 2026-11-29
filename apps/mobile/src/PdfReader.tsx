@@ -113,7 +113,7 @@ export function PdfReader({ sessionId, parts }: { sessionId: string; parts: read
     void loadFile(part.documentId).then(async ({ bytes, message }) => {
       if (!live) return;
       if (!bytes) {
-        setStatus(message ? `Could not get the file: ${message}. It opens once the desk is reached, then stays on the phone.` : 'Could not get the file.');
+        setStatus(message ? t('m_pdf.couldNotGetFileWhy', { message }) : t('m_pdf.couldNotGetFile'));
         return;
       }
       try {
@@ -123,7 +123,7 @@ export function PdfReader({ sessionId, parts }: { sessionId: string; parts: read
           setStatus(null);
         }
       } catch (e) {
-        if (live) setStatus(`The file would not open: ${e instanceof Error ? e.message : String(e)}`);
+        if (live) setStatus(t('m_pdf.fileWouldNotOpen', { message: e instanceof Error ? e.message : String(e) }));
       }
     });
     return () => {

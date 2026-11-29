@@ -26,7 +26,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
     setBusy(scope);
     try {
       const { line } = await api.runHarvest(scope);
-      notify(`Cards from your material: ${line}.`);
+      notify(say('harvest.cardsFromMaterial', { line }));
       await load();
       onChanged();
     } catch (e) {

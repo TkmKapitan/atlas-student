@@ -390,7 +390,7 @@ export function Calendar({
                     key={`s-${b.start.toISOString()}`}
                     className="cal-study"
                     style={{ top: top(b.start), height: Math.max(6, top(b.end) - top(b.start)) }}
-                    title={`Free for study: ${clock(b.start)}–${clock(b.end)}`}
+                    title={t('cal.freeForStudyRange', { start: clock(b.start), end: clock(b.end) })}
                   />
                 ))}
 
@@ -490,7 +490,7 @@ function Detail({
             `${block.item.travel.freshness === 'estimated' ? 'an estimate, not live data' : block.item.travel.freshness}.`}
         {block.kind === 'commitment' &&
           (block.item.yieldsTo !== null
-            ? `Clashes with ${block.item.yieldsTo}, which takes attendance — the day is planned around that one. `
+            ? t('cal.clashesWith', { name: block.item.yieldsTo })
             : '') +
             (block.item.online
               ? 'Online, so no journey. '
@@ -500,8 +500,8 @@ function Detail({
             (block.item.origin === 'meeting'
               ? 'A class — change it under Timetable & places.'
               : block.item.origin === 'assessment'
-                ? 'An exam — change its date on Courses.'
-                : 'Your event — Edit to move or delete it.')}
+                ? t('cal.examChangeDate')
+                : t('cal.yourEventEdit'))}
         {block.kind === 'study' && `${Math.round(block.item.minutes)} minutes at ${block.item.place}.`}
       </div>
     </div>

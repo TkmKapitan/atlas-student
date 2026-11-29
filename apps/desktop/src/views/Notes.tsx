@@ -581,7 +581,7 @@ function Editor({
                         await api.linkMention(detail.id, mention.id);
                         onSaved();
                         onReload();
-                        notify(`Linked from “${mention.title}”.`);
+                        notify(t('notes.linkedFrom', { title: mention.title }));
                       } catch (e) {
                         fail(e);
                       }
@@ -622,7 +622,7 @@ function Editor({
               key={name}
               className="tag-chip"
               onClick={() => onOpenTag(name)}
-              title={`Show everything tagged #${name}`}
+              title={t('notes.showTagged', { name })}
             >
               #{name}
             </button>

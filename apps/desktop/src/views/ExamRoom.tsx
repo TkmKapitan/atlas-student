@@ -127,8 +127,8 @@ export function ExamRoom({
       await refresh();
       notify(
         result.pct === null || result.pct === undefined
-          ? 'Handed in. Nothing could be marked automatically — mark your answers below.'
-          : `Handed in. ${pct(result.pct)} over the questions that could be marked.`,
+          ? t('examroom.handedInUnmarked')
+          : t('examroom.handedInPct', { pct: pct(result.pct) }),
       );
     } catch (e) {
       fail(e);
@@ -281,7 +281,7 @@ function LiveQuestion({
   onSubmit: () => Promise<void>;
 }) {
   return (
-    <Card title={`Question ${question.ord} of ${total}`}>
+    <Card title={t('examroom.questionOfTotal', { ord: question.ord, total })}>
       <div className="row wrap" style={{ marginBottom: 12 }}>
         <Pill>{tp('examroom.marks', question.points)}</Pill>
         <span className="small" style={{ color: 'var(--dim)' }}>{question.topic}</span>
@@ -506,7 +506,7 @@ function MarkedQuestion({
 /** Expected against got, said plainly. Within a few points either way is knowing what one knows. */
 function calibrationLine(expected: number, got: number): string {
   const gap = expected - got;
-  const head = `You expected ${expected}% and got ${got}%`;
+  const head = t('examroom.expectedGot', { expected, got });
   if (Math.abs(gap) <= 7) return `${head} — you know what you know. That is worth as much as the mark.`;
   if (gap > 0) {
     return `${head}: ${gap} points less than you thought. What felt known was recognised, not recalled — before the next paper, test yourself with the notes closed rather than rereading.`;

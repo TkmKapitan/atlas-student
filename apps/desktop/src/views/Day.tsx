@@ -139,7 +139,7 @@ async function syncAlarm(
 ): Promise<void> {
   try {
     const alarms = await api.syncAlarms();
-    notify(alarms.length === 0 ? 'Nothing to set an alarm for today.' : `Alarm set for ${clock(alarms[0]!.wakeAt)}.`);
+    notify(alarms.length === 0 ? t('day.nothingToAlarm') : t('day.alarmSetFor', { time: clock(alarms[0]!.wakeAt) }));
     await reload();
   } catch (e) {
     fail(e);

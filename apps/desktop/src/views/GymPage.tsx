@@ -17,10 +17,10 @@ import { t, tp } from '../i18n.ts';
 
 type Tab = 'reflex' | 'comprehension' | 'problem';
 
-const TABS: readonly { id: Tab; label: string; hint: string }[] = [
+const TABS: readonly { id: Tab; label?: string; hint?: string }[] = [
   { id: 'reflex', label: 'Reflexes', hint: 'recognise it in seconds — only what your classes have reached' },
   { id: 'comprehension', label: 'Fast comprehension', hint: 'read a precise statement once, and know exactly what it says' },
-  { id: 'problem', label: 'Stuck on a problem', hint: 'photograph or type it — hints one at a time' },
+  { id: 'problem' },
 ];
 
 export function GymPage({
@@ -36,13 +36,13 @@ export function GymPage({
       <div className="page-head">
         <div>
           <h1>{t('gym.gym')}</h1>
-          <div className="page-sub">{TABS.find((t) => t.id === tab)?.hint}</div>
+          <div className="page-sub">{tab === 'problem' ? t('gym.stuckHint') : TABS.find((x) => x.id === tab)?.hint}</div>
         </div>
       </div>
       <div className="row wrap" style={{ marginBottom: 16 }}>
-        {TABS.map((t) => (
-          <button key={t.id} className={`btn sm${tab === t.id ? ' primary' : ' ghost'}`} onClick={() => setTab(t.id)}>
-            {t.label}
+        {TABS.map((x) => (
+          <button key={x.id} className={`btn sm${tab === x.id ? ' primary' : ' ghost'}`} onClick={() => setTab(x.id)}>
+            {x.id === 'problem' ? t('gym.stuck_on_a_problem') : x.label}
           </button>
         ))}
       </div>
@@ -63,7 +63,7 @@ function Reflexes({ notify }: { notify: (text: string, danger?: boolean) => void
     try {
       setSkills((await api.reflex()).skills);
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not read the drills.', true);
+      notify(e instanceof ApiError ? e.message : t('gym.couldNotReadDrills'), true);
     }
   }, [notify]);
 
@@ -154,7 +154,7 @@ function Drill({
         `${r.right}/${r.total} right, ${(r.meanMs / 1000).toFixed(1)} s each on average.${r.change === 'up' ? ` Up to level ${r.level}!` : r.change === 'down' ? ` Back to level ${r.level} for now.` : ''}`,
       );
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not save the drill.', true);
+      notify(e instanceof ApiError ? e.message : t('gym.couldNotSaveDrill'), true);
     }
   };
 
@@ -287,7 +287,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
       setPhase('read');
       shownAt.current = Date.now();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not find a statement.', true);
+      notify(e instanceof ApiError ? e.message : t('gym.couldNotFindStatement'), true);
     } finally {
       setBusy(false);
     }
@@ -301,7 +301,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
       setPhase('marked');
       await load();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not mark the answers.', true);
+      notify(e instanceof ApiError ? e.message : t('gym.couldNotMarkAnswers'), true);
     } finally {
       setBusy(false);
     }
@@ -414,7 +414,7 @@ function Problem({
       setConfirmSolution(false);
       setRecent((list) => [view, ...list.filter((p) => p.id !== view.id)].slice(0, 10));
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'That did not work.', true);
+      notify(e instanceof ApiError ? e.message : t('gym.thatDidNotWork'), true);
     } finally {
       setBusy(null);
     }

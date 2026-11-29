@@ -70,7 +70,7 @@ export function GradesCard({ notify, stamp }: { notify: (text: string, danger?: 
                 <div className="needs">
                   <span className="small muted">{t('grades.the_remaining_must_average', { weightLeft: c.weightLeft })}</span>
                   {c.needs.map((n) => (
-                    <span key={n.target} className={`need ${n.state}`} title={`To finish the course on ${n.target}`}>
+                    <span key={n.target} className={`need ${n.state}`} title={t('grades.toFinishOn', { target: n.target })}>
                       <b>{n.state === 'secured' ? '✓' : n.state === 'out_of_reach' ? '—' : `${Math.ceil(n.needPct ?? 0)}%`}</b>
                       <i>{t('grades.for', { target: n.target })}</i>
                     </span>
@@ -127,7 +127,7 @@ function ResultLine({
         inputMode="decimal"
         placeholder={t('grades.weight')}
         title={t('grades.what_this_paper_counts_for')}
-        aria-label={`Weight of ${line.title} in per cent`}
+        aria-label={t('grades.weightOf', { title: line.title })}
         value={weight}
         onChange={(e) => setWeight(e.target.value)}
         onBlur={commitWeight}
@@ -138,7 +138,7 @@ function ResultLine({
         className="input sm result-num"
         inputMode="decimal"
         placeholder={t('grades.mark')}
-        aria-label={`Mark for ${line.title}`}
+        aria-label={t('grades.markFor', { title: line.title })}
         value={points}
         onChange={(e) => setPoints(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && dirty && onSave({ points: p, maxPoints: m })}

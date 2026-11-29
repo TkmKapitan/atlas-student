@@ -200,7 +200,7 @@ function Diagram({
         viewBox={`-10 -10 ${width + 20} ${height + 20}`}
         style={{ width: '100%', minWidth: Math.min(width, 1400), height: 'auto' }}
         role="img"
-        aria-label={`Knowledge map with ${graph.nodes.length} topics`}
+        aria-label={t('map.ariaTopics', { n: graph.nodes.length })}
       >
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">

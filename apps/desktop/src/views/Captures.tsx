@@ -192,7 +192,7 @@ export function Captures({
             </select>
           )}
           {(c.state === 'failed' || c.state === 'needs_you') && (
-            <button className="btn sm ghost" onClick={() => void act(() => api.retryCapture(c.id), 'Queued to read again.')}>
+            <button className="btn sm ghost" onClick={() => void act(() => api.retryCapture(c.id), t('captures.queuedToReadAgain'))}>
               {t('captures.read_again')}
             </button>
           )}

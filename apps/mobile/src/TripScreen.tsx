@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Bundle, QueuedTrip } from './store.ts';
 import { phone, newRef } from './store.ts';
 import { sync } from './link.ts';
-import { t } from '../../desktop/src/i18n.ts';
+import { t, type Key } from '../../desktop/src/i18n.ts';
 
 /**
  * A trip, logged as it happens: one tap at each moment.
@@ -42,15 +42,15 @@ interface Live {
 const KEY = 'atlas.phone.trip.live';
 const ORDER: StepKey[] = ['left', 'reached', 'boarded1', 'off1', 'reached2', 'boarded2', 'off2', 'arrived'];
 
-const STEPS: Record<StepKey, { now: string; title: string; hint: string }> = {
-  left: { now: 'I am leaving now', title: 'Left', hint: 'The moment you leave the door — not when you get on the bus.' },
-  reached: { now: 'At the stop now', title: 'At the stop', hint: 'You reached the first stop and are waiting.' },
-  boarded1: { now: 'On the bus now', title: 'On bus 1', hint: 'The first bus, the moment you get on. Pick the stop and the line.' },
-  off1: { now: 'Off the bus now', title: 'Off bus 1', hint: 'Where you got off the first bus.' },
-  reached2: { now: 'At the next stop now', title: 'At stop 2', hint: 'After the walk: you reached the stop of the second bus.' },
-  boarded2: { now: 'On bus 2 now', title: 'On bus 2', hint: 'The second bus, the moment you get on.' },
-  off2: { now: 'Off bus 2 now', title: 'Off bus 2', hint: 'Where you got off the second bus.' },
-  arrived: { now: 'Arrived now', title: 'Arrived', hint: 'At the door of where you were going (the faculty, the class, home) — not the bus stop.' },
+const STEPS: Record<StepKey, { now: Key; title: Key; hint: Key }> = {
+  left: { now: 'm_trip.i_am_leaving_now', title: 'm_trip.leftTitle', hint: 'm_trip.leftHint' },
+  reached: { now: 'm_trip.reachedNow', title: 'm_trip.reachedTitle', hint: 'm_trip.reachedHint' },
+  boarded1: { now: 'm_trip.boarded1Now', title: 'm_trip.boarded1Title', hint: 'm_trip.boarded1Hint' },
+  off1: { now: 'm_trip.off1Now', title: 'm_trip.off1Title', hint: 'm_trip.off1Hint' },
+  reached2: { now: 'm_trip.reached2Now', title: 'm_trip.reached2Title', hint: 'm_trip.reached2Hint' },
+  boarded2: { now: 'm_trip.boarded2Now', title: 'm_trip.boarded2Title', hint: 'm_trip.boarded2Hint' },
+  off2: { now: 'm_trip.off2Now', title: 'm_trip.off2Title', hint: 'm_trip.off2Hint' },
+  arrived: { now: 'm_trip.arrivedNow', title: 'm_trip.arrivedTitle', hint: 'm_trip.arrivedHint' },
 };
 
 const nowMinutes = (): number => {
@@ -236,7 +236,7 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
             return (
               <li key={k} className={`${done ? 'done' : ''}${here ? ' here' : ''}`} onClick={() => !here && setLive({ ...live, step: k })}>
                 <span className="trip-dot" />
-                <span className="trip-what">{STEPS[k].title}{line ? ` · ${line}` : ''}{stopName ? ` · ${stopName}` : ''}</span>
+                <span className="trip-what">{t(STEPS[k].title)}{line ? ` · ${line}` : ''}{stopName ? ` · ${stopName}` : ''}</span>
                 <input
                   className="input trip-time"
                   type="time"
@@ -251,7 +251,7 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
       </section>
 
       <section className="card trip-now">
-        <div className="small muted">{info.hint}</div>
+        <div className="small muted">{t(info.hint)}</div>
 
         {(current === 'boarded1' || current === 'boarded2') && (
           <>
@@ -270,7 +270,7 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
         {current !== 'arrived' ? (
           <>
             <button className="btn primary wide trip-big" onClick={() => advance(current, { times: { [current]: nowMinutes() } })}>
-              {info.now}
+              {t(info.now)}
             </button>
             <div className="row" style={{ gap: 8, marginTop: 8 }}>
               {current === 'off1' ? (
@@ -290,7 +290,7 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
         ) : (
           <>
             {time('arrived') === null && (
-              <button className="btn primary wide trip-big" onClick={() => setLive({ ...live, times: stamp('arrived', nowMinutes()) })}>{info.now}</button>
+              <button className="btn primary wide trip-big" onClick={() => setLive({ ...live, times: stamp('arrived', nowMinutes()) })}>{t(info.now)}</button>
             )}
             <label className="field">
               <span>{t('m_trip.anything_odd')}</span>

@@ -77,7 +77,7 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
     if (!session || breakEnds === 0 || breakEnds > now || announced === breakEnds) return;
     setAnnounced(breakEnds);
     try {
-      if ('Notification' in window && Notification.permission === 'granted') new Notification('ATLAS', { body: 'Break over — back to it.' });
+      if ('Notification' in window && Notification.permission === 'granted') new Notification('ATLAS', { body: t('timeguard.breakOver') });
     } catch {
       /* no notifications here */
     }

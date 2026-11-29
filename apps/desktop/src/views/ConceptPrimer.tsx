@@ -153,7 +153,7 @@ function ConceptItem({
             rows={2}
             value={answer}
             maxLength={2000}
-            placeholder={`What is ${concept.name}? One or two lines, in your own words.`}
+            placeholder={t('primer.whatIsIt', { name: concept.name })}
             onChange={(e) => setAnswer(e.target.value)}
           />
           <div className="row" style={{ gap: 8, marginTop: 4 }}>

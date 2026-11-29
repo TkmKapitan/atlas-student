@@ -73,7 +73,7 @@ export function QuestPanel({
         </div>
         <div className={`chest-row${board.chest.opened ? ' open' : ''}`}>
           <Icon name="chest" size={18} />
-          <span>{board.chest.opened ? `Chest opened — +${board.chest.xp} XP` : `Finish every quest to open the chest · +${board.chest.xp} XP`}</span>
+          <span>{board.chest.opened ? t('quests.chestOpened', { xp: board.chest.xp }) : t('quests.chestLocked', { xp: board.chest.xp })}</span>
         </div>
       </section>
 

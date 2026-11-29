@@ -168,7 +168,7 @@ export function App() {
         if (!live) return;
         const arrived = Object.entries(seen.counts);
         if (phoneSeq.current !== null && seen.seq > phoneSeq.current && arrived.length > 0) {
-          notify(`From your phone: ${arrived.map(([kind, n]) => `${n} ${kind}`).join(', ')}.`);
+          notify(t('app.fromYourPhone', { items: arrived.map(([kind, n]) => `${n} ${kind}`).join(', ') }));
           await refresh();
           await refreshUnread();
           setDataStamp((n) => n + 1);

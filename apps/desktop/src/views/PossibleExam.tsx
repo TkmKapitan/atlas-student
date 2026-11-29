@@ -74,10 +74,10 @@ export function PossibleExam({
     .sort((a, b) => (a.scheduledAt ?? '9999').localeCompare(b.scheduledAt ?? '9999'));
 
   const predict = async () => {
-    setBusy('Reading your past and practice questions and your class notes, and writing the paper…');
+    setBusy(t('possible.writingPaper'));
     try {
       const made = await api.predict({ courseId, assessmentId: assessmentId || null });
-      notify(made.basis === 'ai' ? 'Predicted paper ready.' : 'No AI model was available — assembled from your past and practice questions.');
+      notify(made.basis === 'ai' ? t('possible.paperReady') : t('possible.noAiAssembled'));
       await load();
     } catch (e) {
       fail(e);
@@ -445,7 +445,7 @@ function FreshTypes({ courseId, notify }: { courseId: string; notify: (text: str
             await api.setExamHabits(courseId, next);
             setFresh(next);
           } catch (err) {
-            notify(err instanceof ApiError ? err.message : 'Could not save that.', true);
+            notify(err instanceof ApiError ? err.message : t('possible.couldNotSave'), true);
           }
         }}
       />

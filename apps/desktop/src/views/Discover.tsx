@@ -124,7 +124,7 @@ function Feed({
     try {
       setFeed(await api.finds(kind));
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not read what has been found.', true);
+      notify(e instanceof ApiError ? e.message : t('discover.couldNotReadFinds'), true);
     }
   }, [kind, notify]);
 
@@ -139,7 +139,7 @@ function Feed({
       notify(report.line);
       await load();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not look right now.', true);
+      notify(e instanceof ApiError ? e.message : t('discover.couldNotLook'), true);
     } finally {
       setBusy(null);
     }
@@ -151,12 +151,12 @@ function Feed({
       notify(
         find.courseTitle === null
           ? 'Kept.'
-          : `Kept — it is on ${find.courseTitle} now, with where it came from recorded.`,
+          : t('discover.keptOnCourse', { course: find.courseTitle }),
       );
       await load();
       refresh();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not keep that.', true);
+      notify(e instanceof ApiError ? e.message : t('discover.couldNotKeep'), true);
     }
   };
 
@@ -165,7 +165,7 @@ function Feed({
       await api.hideFind(find.id);
       await load();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not hide that.', true);
+      notify(e instanceof ApiError ? e.message : t('discover.couldNotHide'), true);
     }
   };
 
@@ -290,12 +290,12 @@ function Catalogue({
   const [busy, setBusy] = useState<string | null>(null);
 
   const loadProgrammes = useCallback(async () => {
-    setBusy('Asking the university what it teaches…');
+    setBusy(t('discover.askingUniversity'));
     try {
       const result = await api.programmes();
       setProgrammes(result.programmes);
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not reach the catalogue.', true);
+      notify(e instanceof ApiError ? e.message : t('discover.couldNotReachCatalogue'), true);
     } finally {
       setBusy(null);
     }
@@ -327,7 +327,7 @@ function Catalogue({
       setFound(result);
       setTicked(new Set());
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not read that programme.', true);
+      notify(e instanceof ApiError ? e.message : t('discover.couldNotReadProgramme'), true);
     } finally {
       setBusy(null);
     }
@@ -363,7 +363,7 @@ function Catalogue({
       await openProgramme(chosen ?? { id: found.programmeId, name: found.programmeName ?? '', path: null });
       refresh();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not add those courses.', true);
+      notify(e instanceof ApiError ? e.message : t('discover.couldNotAddCourses'), true);
     } finally {
       setBusy(null);
     }

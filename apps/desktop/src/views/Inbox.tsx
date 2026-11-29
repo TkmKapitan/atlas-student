@@ -55,7 +55,7 @@ export function Inbox({
       setQuiet(rules.quiet);
       refreshCount();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not read the inbox.', true);
+      notify(e instanceof ApiError ? e.message : t('inbox.couldNotReadInbox'), true);
     }
   }, [notify, refreshCount]);
 
@@ -70,7 +70,7 @@ export function Inbox({
       if (done) notify(done);
       await load();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'That did not work.', true);
+      notify(e instanceof ApiError ? e.message : t('inbox.thatDidNotWork'), true);
     } finally {
       setBusy(false);
     }

@@ -19,21 +19,6 @@ import { t, tp } from '../i18n.ts';
  * a variant of it, is answered well on a later day.
  */
 
-const CAUSES: { id: MistakeCause; label: string; hint: string }[] = [
-  { id: 'strategy', label: 'Wrong method', hint: 'I did not see which method or theorem it wanted' },
-  { id: 'recall_failure', label: 'Could not recall', hint: 'I knew which one — I could not state the definition, theorem or formula' },
-  { id: 'calculation', label: 'Slip in the working', hint: 'Right method, an algebra or arithmetic error' },
-  { id: 'conceptual', label: 'Did not understand', hint: 'The idea itself is not clear to me yet' },
-  { id: 'misread_question', label: 'Misread it', hint: 'I answered a different question' },
-  { id: 'time_pressure', label: 'Ran out of time', hint: 'I could have done it with more time' },
-  { id: 'careless', label: 'Careless', hint: 'I knew it and wrote it wrong' },
-];
-const CAUSE_LABEL: Record<string, string> = {
-  ...Object.fromEntries(CAUSES.map((c) => [c.id, c.label])),
-  blank: 'Left blank',
-  untagged: 'No cause given yet',
-};
-
 export function Practice({
   notify, refresh, onStudy,
 }: {
@@ -118,6 +103,33 @@ export function Practice({
       </>
     );
   }
+
+  // Built per render, not at module load: t() reads the language chosen now, which can change
+  // without a reload.
+  const CAUSES: { id: MistakeCause; label: string; hint: string }[] = [
+    { id: 'strategy', label: 'Wrong method', hint: 'I did not see which method or theorem it wanted' },
+    { id: 'recall_failure', label: 'Could not recall', hint: 'I knew which one — I could not state the definition, theorem or formula' },
+    { id: 'calculation', label: t('practice.calculationLabel'), hint: t('practice.calculationHint') },
+    { id: 'conceptual', label: t('practice.conceptualLabel'), hint: t('practice.conceptualHint') },
+    { id: 'misread_question', label: 'Misread it', hint: 'I answered a different question' },
+    { id: 'time_pressure', label: t('practice.timePressureLabel'), hint: t('practice.timePressureHint') },
+    { id: 'careless', label: 'Careless', hint: 'I knew it and wrote it wrong' },
+  ];
+  const CAUSE_LABEL: Record<string, string> = {
+    ...Object.fromEntries(CAUSES.map((c) => [c.id, c.label])),
+    blank: 'Left blank',
+    untagged: t('practice.untagged'),
+  };
+  /** What to do about each kind of mistake — one line, the thing that actually helps. */
+  const ADVICE: Record<MistakeCause, string> = {
+    strategy: 'Mixed sets are the cure: they make you choose the method before anything says which it is.',
+    recall_failure: t('practice.adviceRecallFailure'),
+    calculation: 'Slow the working down, and check each line against the one before it. A variant will tell you if it was a one-off.',
+    conceptual: t('practice.adviceConceptual'),
+    misread_question: t('practice.adviceMisreadQuestion'),
+    time_pressure: 'Reflex drills in Gym, and a timed paper under Exams: speed comes from recognising the type at once.',
+    careless: 'Re-read your last line against the question before handing in.',
+  };
 
   const mistakes = (data?.mistakes ?? []).filter((m) => showFixed || m.status === 'open');
   const causeCounts = Object.entries(data?.byCause ?? {}).sort((a, b) => b[1] - a[1]);
@@ -301,17 +313,6 @@ export function Practice({
     </>
   );
 }
-
-/** What to do about each kind of mistake — one line, the thing that actually helps. */
-const ADVICE: Record<MistakeCause, string> = {
-  strategy: 'Mixed sets are the cure: they make you choose the method before anything says which it is.',
-  recall_failure: 'Make a card of the statement you could not recall — it comes back until it stays.',
-  calculation: 'Slow the working down, and check each line against the one before it. A variant will tell you if it was a one-off.',
-  conceptual: 'Read the topic again and ask the tutor about the step that lost you, then ask for a variant.',
-  misread_question: 'Underline what is given and what is asked before writing anything.',
-  time_pressure: 'Reflex drills in Gym, and a timed paper under Exams: speed comes from recognising the type at once.',
-  careless: 'Re-read your last line against the question before handing in.',
-};
 
 const cut = (text: string, n: number): string => (text.length > n ? `${text.slice(0, n).trimEnd()}…` : text);
 const shortDate = (iso: string): string => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

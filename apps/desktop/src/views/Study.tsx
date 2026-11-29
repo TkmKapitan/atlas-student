@@ -252,7 +252,7 @@ export function Study({
             setBusy(true);
             try {
               setTrial(await api.startTrial(target.nodeId, method.method, target.taskId));
-              notify(`Trying ${method.name}. How it goes will be measured, not assumed.`);
+              notify(t('study.tryingMethod', { name: method.name }));
             } catch (e) {
               notify(e instanceof ApiError ? e.message : String(e), true);
             } finally {
@@ -402,7 +402,7 @@ function SourcePicker({
       notify(
         source.role && source.role !== 'book'
           ? `Reading ${ROLE_LABEL[source.role].toLowerCase()}. Other topics of this course open in them first from now on.`
-          : 'Reading the book again for this topic.',
+          : t('study.readingBookAgain'),
       );
     } catch (e) {
       fail(e);
@@ -1419,7 +1419,7 @@ function CheckRoom({
     <>
       <div ref={topRef} />
       {session.checks.map((check) => (
-        <Card key={check.ord} title={`Question ${check.ord} of ${session.checks.length}`}>
+        <Card key={check.ord} title={t('study.questionOf', { ord: check.ord, total: session.checks.length })}>
           <div className="row wrap" style={{ marginBottom: 8 }}>
             <Pill>{check.level.replace('_', ' ')}</Pill>
             {check.fromBook && <Pill tone="ok">{t('study.from_your_book_p', { page: check.fromBook.page })}</Pill>}
@@ -1567,7 +1567,7 @@ export function BookPage({
   const isPdf = document !== null && /pdf/i.test(document.mime);
 
   const onError = useCallback(
-    (message: string) => notify(`That page would not render: ${message}`, true),
+    (message: string) => notify(t('study.pageWouldNotRender', { message }), true),
     [notify],
   );
 
@@ -1957,7 +1957,7 @@ function LadderCard({ ladder }: { ladder: Ladder }) {
   return (
     <Card title={t('study.difficulty')}>
       <div className="row wrap" style={{ marginBottom: 10 }}>
-        <div className="rungs" aria-label={`Rung ${ladder.rung} of ${ladder.rungs}`}>
+        <div className="rungs" aria-label={t('study.rungOf', { rung: ladder.rung, total: ladder.rungs })}>
           {Array.from({ length: ladder.rungs }, (_, i) => (
             <i key={i} className={i < ladder.rung ? 'on' : ''} />
           ))}

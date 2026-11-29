@@ -166,22 +166,22 @@ function StepView({ step, seed, onAnswered, onNext }: { step: LessonStep; seed: 
           if (v === step.truth) attempt(true, `Right. ${step.explain}`);
           else {
             onAnswered(false);
-            giveUp(`It is ${step.truth ? 'true' : 'false'}. ${step.explain}`);
+            giveUp(t('lp.itIsTruth', { truth: step.truth ? t('lp.trueWord') : t('lp.falseWord'), explain: step.explain }));
           }
         }}
       />
     );
   }
-  if (step.type === 'number') body = <NumberStep solved={solved} tries={tries} onTry={(v) => attempt(numberRight(step.answer, v), numberRight(step.answer, v) ? step.explain || 'Right.' : step.hint || 'Not quite — try again.')} onGiveUp={() => giveUp(`It is ${step.answer}. ${step.explain}`)} />;
+  if (step.type === 'number') body = <NumberStep solved={solved} tries={tries} onTry={(v) => attempt(numberRight(step.answer, v), numberRight(step.answer, v) ? step.explain || t('lp.rightWord') : step.hint || t('lp.notQuiteTryAgain'))} onGiveUp={() => giveUp(t('lp.itIsAnswer', { answer: step.answer, explain: step.explain }))} />;
   if (step.type === 'explore') {
     body = (
       <>
         <ExploreGraph step={step} />
-        <NumberStep solved={solved} tries={tries} onTry={(v) => attempt(numberRight(step.answer, v), numberRight(step.answer, v) ? step.explain || 'Right.' : step.hint || 'Not quite — move the sliders and look again.')} onGiveUp={() => giveUp(`It is ${step.answer}. ${step.explain}`)} />
+        <NumberStep solved={solved} tries={tries} onTry={(v) => attempt(numberRight(step.answer, v), numberRight(step.answer, v) ? step.explain || t('lp.rightWord') : step.hint || t('lp.notQuiteSliders'))} onGiveUp={() => giveUp(t('lp.itIsAnswer', { answer: step.answer, explain: step.explain }))} />
       </>
     );
   }
-  if (step.type === 'order') body = <OrderStep step={step} seed={seed} solved={solved} onTry={(chosen) => attempt(orderRight(step.items, chosen), orderRight(step.items, chosen) ? step.explain || 'Right.' : 'Not in that order — the ones in green are in place.')} />;
+  if (step.type === 'order') body = <OrderStep step={step} seed={seed} solved={solved} onTry={(chosen) => attempt(orderRight(step.items, chosen), orderRight(step.items, chosen) ? step.explain || t('lp.rightWord') : t('lp.notInThatOrder'))} />;
 
   return (
     <div className={`lp-card${said ? ` ${said.tone}` : ''}`}>
@@ -312,7 +312,7 @@ function ExploreGraph({ step }: { step: Explore }) {
   return (
     <div className="lp-explore">
       {step.text && <div className="lp-text"><MathText question text={step.text} /></div>}
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Graph of ${step.fn}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('lp.graphOf', { fn: step.fn })}>
         {ticks(x0, x1).map((t) => <line key={`x${t}`} className="lp-grid" x1={sx(t)} x2={sx(t)} y1={0} y2={H} />)}
         {ticks(y0, y1).map((t) => <line key={`y${t}`} className="lp-grid" x1={0} x2={W} y1={sy(t)} y2={sy(t)} />)}
         {x0 < 0 && x1 > 0 && <line className="lp-axis" x1={sx(0)} x2={sx(0)} y1={0} y2={H} />}

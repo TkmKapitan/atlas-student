@@ -87,7 +87,7 @@ export function App() {
       ...alarms.flatMap((alarm) => [
         {
           key: `${alarm.id}-wake`,
-          title: 'Time to get up',
+          title: t('m_app.timeToGetUp'),
           body: `${alarm.title} at ${clock(alarm.targetAt)} — leave at ${clock(alarm.departAt)}.`,
           at: alarm.wakeAt,
         },
@@ -475,7 +475,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
           </p>
           <p className="small muted">
             {state.lastSync
-              ? `Last talked to the desk ${ago(state.lastSync.at)}: ${serverText(state.lastSync.message)}`
+              ? t('m_app.lastTalked', { at: ago(state.lastSync.at), message: serverText(state.lastSync.message) })
               : t('m_app.not_yet_synced')}
           </p>
           <div className="row">
@@ -535,7 +535,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
             className="btn"
             onClick={() =>
               void askPermission().then((granted) =>
-                setMessage(granted ? 'This phone will ring.' : 'Permission refused.'),
+                setMessage(granted ? t('m_app.phoneWillRing') : t('m_app.permissionRefused')),
               )
             }
           >
@@ -548,7 +548,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
                 {
                   key: 'test',
                   title: 'ATLAS',
-                  body: 'This is what an alarm looks like.',
+                  body: t('m_app.alarmTestBody'),
                   at: new Date(Date.now() + 5000).toISOString(),
                 },
               ])
@@ -678,7 +678,7 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
         );
       })}
       <div className={`chest small${quests.chest.opened ? ' open' : ''}`}>
-        {quests.chest.opened ? `Chest opened · +${quests.chest.xp} XP` : `All done opens the chest · +${quests.chest.xp} XP`}
+        {quests.chest.opened ? t('m_app.chestOpened', { xp: quests.chest.xp }) : t('m_app.chestAllDone', { xp: quests.chest.xp })}
       </div>
       {boss && (
         <div className="boss">
@@ -741,7 +741,7 @@ function studyReminders(bundle: Bundle, hour: number | null): PlannedAlarm[] {
     return d.toISOString();
   };
   const done = runway.today.cards + runway.today.answers + runway.today.readings + runway.today.recalls > 0;
-  const title = runway.streakDays > 1 ? `Keep the ${runway.streakDays}-day run` : 'Today’s study';
+  const title = runway.streakDays > 1 ? t('m_app.keepTheRun', { days: runway.streakDays }) : t('m_app.todaysStudy');
   return [
     ...(done ? [] : [{ key: 'study-today', title, body: line, at: at(0) }]),
     { key: 'study-tomorrow', title: 'Today’s study', body: line, at: at(1) },

@@ -70,8 +70,8 @@ export function PageReview({
       if (!state.more) {
         notify(
           state.extraction?.extracted
-            ? `Read ${state.totalPages} page(s). ${state.extraction.topicsCreated} topic(s) added from the text.`
-            : `Read ${state.totalPages} page(s).`,
+            ? t('pagereview.readSummary', { pages: state.totalPages, topics: state.extraction.topicsCreated })
+            : t('pagereview.readPages', { pages: state.totalPages }),
         );
         await refresh();
       }

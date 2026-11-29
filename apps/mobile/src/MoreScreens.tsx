@@ -15,7 +15,7 @@ import { t, tp, serverText } from '../../desktop/src/i18n.ts';
  */
 
 const D = '/api/mobile/desk';
-const say = (message: string): string => (unreachable(message) ? 'This needs the desk — it works at home.' : serverText(message));
+const say = (message: string): string => (unreachable(message) ? t('m_more.needsDeskWorksAtHome') : serverText(message));
 const UI = 'en-GB';
 const dateLine = (iso: string): string => new Date(iso).toLocaleDateString(UI, { weekday: 'short', day: 'numeric', month: 'short' });
 const pct = (n: number): string => `${Math.round(n * 100)}%`;
@@ -172,7 +172,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
   const ask = async () => {
     if (!session || question.trim().length < 2) return;
     const q = question.trim();
-    setBusy('The tutor is thinking…');
+    setBusy(t('m_more.tutorThinking'));
     const answer = await deskPost<{ answer: string }>(`${D}/study/${session.id}/tutor`, { question: q, history: turns.slice(-4) });
     setBusy(null);
     if (answer.ok && answer.value) {
@@ -217,7 +217,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
         {session?.reading && (
           <p className="small">{t('m_more.reading_pp', { filename: session.reading.filename, firstPage: session.reading.firstPage, lastPage: session.reading.lastPage })}</p>
         )}
-        {session?.gate && <p className={`small ${session.gate.state === 'learned' ? 'ok' : 'warn-text'}`}>{session.gate.state === 'learned' ? `Learned — last check ${session.gate.scorePct ?? ''}%` : `Read it again first${session.gate.reason ? `: ${serverText(session.gate.reason)}` : ''}`}</p>}
+        {session?.gate && <p className={`small ${session.gate.state === 'learned' ? 'ok' : 'warn-text'}`}>{session.gate.state === 'learned' ? t('m_more.gateLearned', { pct: session.gate.scorePct ?? '' }) : session.gate.reason ? t('m_more.gateReadAgainReason', { reason: serverText(session.gate.reason) }) : t('m_more.gateReadAgain')}</p>}
         {busy && <p className="small muted">{busy}</p>}
         {message && <p className="small warn-text">{message}</p>}
       </section>
@@ -407,7 +407,7 @@ export function ExamsScreen() {
   };
   const save = async (id: string, value: string | null) => {
     const result = await deskPost(`${D}/assessments/${id}/date`, { scheduledAt: value ? new Date(value).toISOString() : null });
-    setMessage(result.ok ? 'Saved — the plan is worked out again with it.' : say(result.message));
+    setMessage(result.ok ? t('m_more.savedPlanRebuilt') : say(result.message));
     setEditing(null);
     await exams.load();
   };

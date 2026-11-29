@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type SearchHit } from './api.ts';
 import { MathText } from './math.tsx';
+import { t } from './i18n.ts';
 
 /**
  * Ctrl+K: go anywhere, find anything.
@@ -119,7 +120,7 @@ export function Palette({
         />
         <div className="palette-list" ref={listRef}>
           {rows.length === 0 ? (
-            <div className="palette-empty">{searching ? 'Searching…' : needle.length < 2 ? 'Type two letters or more.' : 'Nothing found for that.'}</div>
+            <div className="palette-empty">{searching ? t('palette.searching') : needle.length < 2 ? t('palette.typeTwoLetters') : t('palette.nothingFound')}</div>
           ) : (
             rows.map((row, i) => (
               <button

@@ -168,7 +168,7 @@ export function CardEditor({
     el.focus();
   };
 
-  const ghost = front.length === 0 ? (suggesting ? 'Writing a question for this…' : suggestion) : null;
+  const ghost = front.length === 0 ? (suggesting ? t('cardeditor.writingQuestion') : suggestion) : null;
 
   return (
     <div className="card-editor-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

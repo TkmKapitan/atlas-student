@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { t } from './i18n.ts';
 
 /**
  * The focus music player — one for the whole application, not one per screen.
@@ -123,10 +124,10 @@ function skip(): void {
   lastProgressAt = Date.now();
   if (skippedInARow > GIVE_UP_AFTER) {
     wanted = false;
-    set({ playing: false, track: 'Nothing in this list can be played here — choose another playlist' });
+    set({ playing: false, track: t('music.nothingPlayable') });
     return;
   }
-  set({ track: 'Skipping a video that cannot be played here…' });
+  set({ track: t('music.skippingUnplayable') });
   window.setTimeout(() => command('nextVideo'), 600);
 }
 

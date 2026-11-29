@@ -52,7 +52,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
     try {
       setView(await api.lessons());
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not read the lessons.', true);
+      notify(e instanceof ApiError ? e.message : say('lessons.couldNotReadLessons'), true);
     }
   }, [notify]);
 
@@ -68,7 +68,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
       else await load();
       if (done) notify(done);
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'That did not work.', true);
+      notify(e instanceof ApiError ? e.message : say('lessons.thatDidNotWork'), true);
     } finally {
       setBusy(null);
     }
@@ -79,7 +79,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
       const next = await api.addFavouriteTeacher(ref.trim());
       setRef('');
       return next;
-    }, 'Added — it comes first in every course it teaches.');
+    }, say('lessons.favouriteAdded'));
 
   const sync = () =>
     run('Reading…', async () => {
@@ -221,7 +221,7 @@ function CourseLessons({
       if (value !== 'got_it' && topic.teachers.length > 1) notify(say('lessons.here_is_another_teacher_s'));
       await reload();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not record that.', true);
+      notify(e instanceof ApiError ? e.message : say('lessons.couldNotRecord'), true);
     }
   };
 
@@ -292,7 +292,7 @@ function CourseLessons({
                       const scope = rejecting.scope;
                       setRejecting(null);
                       void run('…', () => api.setTeacher({ channelId: s.channelId, state: 'rejected', scope, courseId: course.courseId, reason }),
-                        scope === 'course' ? `Not suggested for ${course.title} again.` : 'Not suggested anywhere again.');
+                        scope === 'course' ? say('lessons.notSuggestedForCourse', { title: course.title }) : say('lessons.notSuggestedAnywhere'));
                     }}
                   />
                 ) : (
@@ -312,7 +312,7 @@ function CourseLessons({
             className="btn sm ghost"
             disabled={busy !== null || !keyReady}
             title={keyReady ? say('lessons.ask_youtube_for_full_course') : say('lessons.needs_the_youtube_key')}
-            onClick={() => void run('Looking…', () => api.findTeachers(course.courseId), 'Looked for more teachers.')}
+            onClick={() => void run(say('lessons.looking'), () => api.findTeachers(course.courseId), say('lessons.lookedForMore'))}
           >
             {say('lessons.find_more_teachers')}
           </button>

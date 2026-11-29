@@ -63,27 +63,25 @@ function AddCourse({
           setOutcome(result);
         }
       } catch (e) {
-        fail(e, 'Could not read that link.');
+        fail(e, say('courses.couldNotReadLink'));
       } finally {
         setBusy(null);
       }
       return;
     }
 
-    setBusy(
-      'Searching every course at the university… the first search downloads the list, which takes a few seconds.',
-    );
+    setBusy(say('courses.searchingEveryCourse'));
     try {
       setHits(await api.searchCatalogue(text));
     } catch (e) {
-      fail(e, 'Could not reach the catalogue.');
+      fail(e, say('courses.couldNotReachCatalogue'));
     } finally {
       setBusy(null);
     }
   };
 
   const add = async (hit: CatalogueHitView) => {
-    setBusy(`Adding ${hit.code} with everything the catalogue publishes about it…`);
+    setBusy(say('courses.addingFromCatalogue', { code: hit.code }));
     try {
       const report = await api.addFromCatalogue(hit.ogrBirimKod, hit.dersKod);
       const added = report.adopted[0];
@@ -97,7 +95,7 @@ function AddCourse({
       );
       await onAdded();
     } catch (e) {
-      fail(e, 'Could not add that course.');
+      fail(e, say('courses.couldNotAddCourse'));
     } finally {
       setBusy(null);
     }
@@ -113,11 +111,11 @@ function AddCourse({
       const result = await api.intakeFile(file);
       setOutcome(result);
       if (result.state === 'filed') {
-        notify(`That is ${result.courseTitle ?? 'a course you already have'} — filed there.`);
+        notify(say('courses.thatIsFiledThere', { course: result.courseTitle ?? say('courses.aCourseYouAlreadyHave') }));
         await onAdded();
       }
     } catch (e) {
-      fail(e, 'That could not be read.');
+      fail(e, say('courses.thatCouldNotBeRead'));
     } finally {
       setBusy(null);
     }
@@ -131,7 +129,7 @@ function AddCourse({
       notify(result.state === 'filed' ? `Added ${result.courseTitle ?? 'the course'} and filed the document under it.` : result.reason);
       await onAdded();
     } catch (e) {
-      fail(e, 'That did not work.');
+      fail(e, say('courses.thatDidNotWork'));
     } finally {
       setBusy(null);
     }
@@ -161,8 +159,8 @@ function AddCourse({
             setBusy('refresh');
             void api
               .refreshCatalogue()
-              .then((r) => notify(`Catalogue read again: ${r.programmes} programmes, ${r.courses} courses.`))
-              .catch((e: unknown) => fail(e, 'The catalogue could not be reached.'))
+              .then((r) => notify(say('courses.catalogueReadAgain', { programmes: tp('courses.catalogueProgrammes', r.programmes), courses: tp('courses.catalogueCourses', r.courses) })))
+              .catch((e: unknown) => fail(e, say('courses.catalogueCouldNotBeReached')))
               .finally(() => setBusy(null));
           }}
         >
@@ -263,7 +261,7 @@ function AddCourse({
                 onClick={() => {
                   const documentId = outcome.documentId;
                   if (documentId === null) return;
-                  void followUp('Reading a course out of it…', () => api.courseFromDocument(documentId));
+                  void followUp(say('courses.readingCourseOutOfIt'), () => api.courseFromDocument(documentId));
                 }}
               >
                 {say('courses.make_a_course_out_of')}
@@ -484,7 +482,7 @@ export function Courses({
         </div>
 
         <div className="grid">
-          <Card title={current ? `Topics — ${current.title}` : say('courses.topics')}>
+          <Card title={current ? say('courses.topicsOf', { title: current.title }) : say('courses.topics')}>
             {!current ? <Empty>{say('courses.select_a_course')}</Empty> : (
               <>
                 {topics.length === 0 ? <Empty>{say('courses.no_topics_yet_atlas_cannot')}</Empty> : (
@@ -600,7 +598,7 @@ function FromNotes({
       notify(r.line);
       setRows(r.proposals.map((p) => ({ ...p, keep: true })));
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not read the notes.', true);
+      notify(e instanceof ApiError ? e.message : say('courses.couldNotReadNotes'), true);
     } finally {
       setBusy(false);
     }
@@ -619,7 +617,7 @@ function FromNotes({
       setRows(null);
       await onAdded();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not add them.', true);
+      notify(e instanceof ApiError ? e.message : say('courses.couldNotAddThem'), true);
     } finally {
       setBusy(false);
     }

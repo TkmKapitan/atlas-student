@@ -41,7 +41,7 @@ export function CoachPage({
     try {
       setView(await api.coach());
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not reach the coach.', true);
+      notify(e instanceof ApiError ? e.message : t('coach.couldNotReach'), true);
     }
   }, [notify]);
 
@@ -55,7 +55,7 @@ export function CoachPage({
       await api.coachReview();
       await load();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not write the review.', true);
+      notify(e instanceof ApiError ? e.message : t('coach.couldNotWriteReview'), true);
     } finally {
       setBusy(null);
     }
@@ -68,7 +68,7 @@ export function CoachPage({
       setQuestion('');
       await load();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'The coach could not answer.', true);
+      notify(e instanceof ApiError ? e.message : t('coach.couldNotAnswer'), true);
     } finally {
       setBusy(null);
     }

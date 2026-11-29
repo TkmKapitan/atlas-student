@@ -178,8 +178,8 @@ export function Focus({
 
 // --- a session in progress ---------------------------------------------------
 
-const OVERRIDES: { kind: string; label: string }[] = [
-  { kind: 'distraction', label: 'Something pulled me away' },
+const OVERRIDES: { kind: string; label?: string }[] = [
+  { kind: 'distraction' },
   { kind: 'stuck', label: 'I am stuck' },
   { kind: 'interrupted', label: 'Someone interrupted me' },
   { kind: 'break', label: 'Taking a break' },
@@ -266,7 +266,7 @@ function Running({
                 })
               }
             >
-              {o.label}
+              {o.kind === 'distraction' ? say('focus.somethingPulledMeAway') : o.label}
             </button>
           ))}
         </div>

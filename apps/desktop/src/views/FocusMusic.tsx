@@ -35,7 +35,7 @@ export function FocusMusicCard({ notify }: { notify: (t: string, danger?: boolea
       setView(next);
       setEditing(false);
       setUrl('');
-      notify(value ? 'Your playlist is set.' : 'Back to the weekly suggestion.');
+      notify(value ? t('music.playlistSet') : t('music.backToWeekly'));
       // Already playing: switch to the new list straight away.
       if (now.started) play(next.embedUrl, next.title);
     } catch (e) {

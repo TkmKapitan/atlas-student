@@ -379,7 +379,7 @@ export function Reader({
   const scanSpots = async () => {
     if (!reading) return;
     const pageList = spotPages();
-    setSpotBusy('Looking through the pages…');
+    setSpotBusy(t('reader.lookingThroughPages'));
     try {
       const found = await findCardSpots(reading.id, pageList);
       const fresh = found.filter((s) => !marks.some((m) => m.page === s.page && samePlace(m.rect, s.rect))).slice(0, 300);
@@ -416,7 +416,7 @@ export function Reader({
     let made = 0;
     const left: CardSpot[] = [];
     for (const [i, spot] of spots.list.entries()) {
-      setSpotBusy(`Making card ${i + 1} of ${spots.list.length}…`);
+      setSpotBusy(t('reader.makingCard', { i: i + 1, total: spots.list.length }));
       try {
         const stored = await spotPicture(spot);
         if (!stored) throw new Error('the page could not be drawn');
@@ -486,7 +486,7 @@ export function Reader({
    * and called this again.
    */
   const onPdfError = useCallback(
-    (message: string) => notify(`That page would not render: ${message}`, true),
+    (message: string) => notify(t('reader.pageWouldNotRender', { message }), true),
     [notify],
   );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1020,7 +1020,7 @@ export function Reader({
                     void spotsToCards();
                   }}
                 >
-                  {confirmAll ? `Sure? ${spots.list.length} cards, one model question each` : `Make all ${spots.list.length}`}
+                  {confirmAll ? t('reader.confirmAllCards', { n: spots.list.length }) : t('reader.makeAll', { n: spots.list.length })}
                 </button>
                 <button className="btn small ghost" onClick={() => setSpots(null)}>{t('reader.close')}</button>
               </div>

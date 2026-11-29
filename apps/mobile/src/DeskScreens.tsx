@@ -578,10 +578,10 @@ export function DiscoverScreen() {
   const shown = [...fromPhone, ...fromDesk];
 
   const decide = async (f: Shown, decision: 'saved' | 'hidden') => {
-    const done = decision === 'saved' ? (f.courseTitle ? `Kept — it goes on ${f.courseTitle}.` : 'Kept.') : 'Hidden — it will not be proposed again.';
+    const done = decision === 'saved' ? (f.courseTitle ? t('m_desk.keptGoesOn', { course: f.courseTitle }) : t('m_desk.keptSentence')) : t('m_desk.hiddenNotProposed');
     if (f.fromPhone) {
       phone.decidePhoneFind(f.id, decision);
-      setNote(`${done} The desk hears about it when you are home.`);
+      setNote(t('m_desk.doneToldAtHome', { done }));
       return;
     }
     if (home) {
@@ -782,7 +782,7 @@ function LessonsPanel() {
 
   const add = async () => {
     const result = await deskPost('/api/mobile/lessons/favourite', { ref: ref.trim() });
-    setNote(result.ok ? 'Added — it comes first in every course it teaches.' : serverText(result.message));
+    setNote(result.ok ? t('m_desk.favouriteAdded') : serverText(result.message));
     if (result.ok) {
       setRef('');
       await load();
@@ -876,7 +876,7 @@ function LessonsPanel() {
               {s.fills.length > 0 ? t('m_desk.includingFills', { fills: s.fills.slice(0, 2).join(', ') }) : ''}.
               <div className="row">
                 <button className="btn small" onClick={() => void teacher({ channelId: s.channelId, state: 'favourite' }, 'A favourite now.')}>{t('m_desk.make_favourite')}</button>
-                <button className="btn small ghost" onClick={() => void teacher({ channelId: s.channelId, state: 'rejected', scope: 'course', courseId: course.courseId, reason: 'not_my_style' }, 'Not suggested for this course again.')}>
+                <button className="btn small ghost" onClick={() => void teacher({ channelId: s.channelId, state: 'rejected', scope: 'course', courseId: course.courseId, reason: 'not_my_style' }, t('m_desk.notSuggestedAgain'))}>
                   {t('m_desk.not_for_this_course')}
                 </button>
               </div>
@@ -977,7 +977,7 @@ function PuzzlesPanel() {
     const result = await deskPost(path, body);
     setWorking(false);
     if (!result.ok) {
-      setNote(unreachable(result.message) ? 'That needs the desk — try again at home.' : serverText(result.message));
+      setNote(unreachable(result.message) ? t('m_desk.needsDeskTryAgain') : serverText(result.message));
       return;
     }
     after?.(result.value);

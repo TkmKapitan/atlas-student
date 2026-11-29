@@ -441,7 +441,7 @@ export function SearchScreen() {
         setMessage(null);
       } else {
         setHits(null);
-        setMessage(unreachable(result.message) ? 'Search needs the desk — it works at home.' : result.message);
+        setMessage(unreachable(result.message) ? t('m_practice.searchNeedsDesk') : result.message);
       }
     }, 300);
     return () => {

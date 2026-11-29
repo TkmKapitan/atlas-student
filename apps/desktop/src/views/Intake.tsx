@@ -131,18 +131,18 @@ export function Intake({
       setResult(outcome);
       notify(
         outcome.state === 'filed'
-          ? `Filed under ${outcome.courseTitle ?? 'a course'}.`
+          ? t('intake.filedUnder', { course: outcome.courseTitle ?? t('intake.aCourse') })
           : outcome.state === 'catalogue'
-            ? `That address is a programme — ${outcome.programme?.courses.length ?? 0} courses. Tick yours.`
+            ? t('intake.addressIsProgramme', { courses: tp('intake.programmeCourses', outcome.programme?.courses.length ?? 0) })
             : outcome.state === 'needs_course'
               ? 'Read it — which course is it for?'
               : outcome.state === 'needs_ocr'
-                ? 'That looks like a scan — read it first, below.'
+                ? t('intake.looksLikeScan')
                 : 'Stored. Nothing in it named a course.',
       );
       refresh();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'That could not be read.', true);
+      notify(e instanceof ApiError ? e.message : t('intake.thatCouldNotBeRead'), true);
     } finally {
       setBusy(null);
     }
@@ -172,7 +172,7 @@ export function Intake({
         notify(batch.line);
         setPileKey((k) => k + 1);
       } catch (e) {
-        notify(e instanceof ApiError ? e.message : 'Those could not be taken.', true);
+        notify(e instanceof ApiError ? e.message : t('intake.thoseCouldNotBeTaken'), true);
       } finally {
         setBusy(null);
       }
@@ -222,7 +222,7 @@ export function Intake({
       setResult(await api.intakeUrl(address));
       refresh();
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : 'Could not add those courses.', true);
+      notify(e instanceof ApiError ? e.message : t('intake.couldNotAddCourses'), true);
     } finally {
       setBusy(null);
     }
@@ -310,7 +310,7 @@ export function Intake({
                 // Routing had nothing to search before; now that reading has produced some text,
                 // try the decision again rather than leaving the stale "nothing to search" result
                 // on screen.
-                void run('Working out which course it is…', () => api.intakeReroute(reviewing));
+                void run(t('intake.workingOutCourse'), () => api.intakeReroute(reviewing));
               }}
               notify={notify}
               refresh={async () => refresh()}
@@ -391,7 +391,7 @@ export function Intake({
                         onClick={() => {
                           const documentId = result.documentId;
                           if (documentId === null) return;
-                          void run(`Adding ${match.code} and filing this under it…`, () =>
+                          void run(t('intake.addingAndFiling', { code: match.code }), () =>
                             api.adoptAndFile(documentId, match.ogrBirimKod, match.dersKod),
                           );
                         }}
@@ -413,7 +413,7 @@ export function Intake({
                       onClick={() => {
                         const documentId = result.documentId;
                         if (documentId === null) return;
-                        void run('Reading a course out of it…', () => api.courseFromDocument(documentId));
+                        void run(t('intake.readingCourseOutOfIt'), () => api.courseFromDocument(documentId));
                       }}
                     >
                       {t('intake.it_is_a_course_i')}

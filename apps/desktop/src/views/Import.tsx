@@ -118,7 +118,7 @@ export function Import({
         void (async () => {
           try {
             const imported = await api.syncTimetable();
-            notify(`Imported ${imported.departures} departures. ${imported.note}`);
+            notify(t('import.importedDepartures', { departures: tp('import.departures', imported.departures), note: imported.note }));
             await load();
           } catch (e) {
             fail(e);
