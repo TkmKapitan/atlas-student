@@ -18,6 +18,15 @@ import { normaliseText, type ParsedDocument, type ParsedPage } from './types.ts'
 /** Below this many characters, a page is almost certainly an image rather than text. */
 const MIN_CHARS_PER_PAGE = 24;
 
+/**
+ * A PDF claiming more pages than this is refused outright.
+ *
+ * Page trees may share one page object across thousands of Kids entries, so a few megabytes
+ * can present an unbounded number of valid pages — each one a database row and a step in a
+ * write transaction that would block the desk and the phone for hours.
+ */
+export const MAX_PAGES = 2_000;
+
 interface TextItem {
   str?: string;
   transform?: number[];
@@ -47,6 +56,9 @@ export async function parsePdf(data: Uint8Array): Promise<ParsedDocument> {
   const needsOcr: number[] = [];
 
   try {
+    if (doc.numPages > MAX_PAGES) {
+      throw new Error(`this PDF claims ${doc.numPages} pages; the limit is ${MAX_PAGES}`);
+    }
     for (let pageNo = 1; pageNo <= doc.numPages; pageNo++) {
       const page = await doc.getPage(pageNo);
       try {

@@ -261,7 +261,9 @@ async function seCandidate(app: AtlasApp, source: 'puzzling' | 'math_se', state:
     `https://api.stackexchange.com/2.3/answers/${question.accepted_answer_id}?${new URLSearchParams({ site: where.site, filter: 'withbody' })}`,
   );
   const answer = answers?.items?.[0];
-  const solution = answer?.body ? htmlToText(answer.body) : '';
+  // The answer body has no length check of its own (the question's is in seQuestionFits), so it
+  // is capped before parsing: a body bigger than any real answer is not read whole.
+  const solution = answer?.body ? htmlToText(answer.body.slice(0, 60_000)) : '';
   if (solution.length < 40 || /<img\s/i.test(answer?.body ?? '')) {
     turnAway(app, source, id, 'the accepted answer is a picture or too short to be a solution');
     return 'turned_away';

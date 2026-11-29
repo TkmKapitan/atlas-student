@@ -37,13 +37,17 @@ export const inBand = (rating: number, band: { min: number; max: number } = PUZZ
 
 const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
 
+// Own properties only: "constructor" or "toString" must not find something on Object.prototype.
+const own = (table: Readonly<Record<string, string>>, key: string): string | undefined =>
+  Object.hasOwn(table, key) ? table[key] : undefined;
+
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z0-9]+);/gi, (whole, name: string) => {
     if (name[0] === '#') {
       const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
       return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : '';
     }
-    return ENTITIES[name.toLowerCase()] ?? whole;
+    return own(ENTITIES, name.toLowerCase()) ?? whole;
   });
 }
 
@@ -78,6 +82,15 @@ const SUB: Readonly<Record<string, string>> = {
   r: 'ᵣ', s: 'ₛ', t: 'ₜ', u: 'ᵤ', v: 'ᵥ', x: 'ₓ', '−': '₋',
 };
 
+/** Longer than any formula a card shows; beyond it the rest is left as written. */
+const MAX_TEX = 20_000;
+/** Deeper than any real formula nests; beyond it an argument is kept as written, not recursed into. */
+const MAX_DEPTH = 24;
+/** How far argument() looks for a closing brace, as math-text.ts's matching() does. */
+const GROUP_WINDOW = 400;
+
+const BLACKBOARD: Readonly<Record<string, string>> = { R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ' };
+
 /** The argument of a command: `{…}` with nesting, or one character. */
 function argument(text: string, at: number): { value: string; end: number } | null {
   let i = at;
@@ -85,7 +98,9 @@ function argument(text: string, at: number): { value: string; end: number } | nu
   if (i >= text.length) return null;
   if (text[i] !== '{') return { value: text[i]!, end: i + 1 };
   let depth = 0;
-  for (let j = i; j < text.length; j++) {
+  // A bounded window: a group that never closes must not make every nesting level rescan the
+  // rest of the page, which on a hostile one is quadratic work.
+  for (let j = i; j < text.length && j < i + GROUP_WINDOW; j++) {
     if (text[j] === '{') depth++;
     else if (text[j] === '}' && --depth === 0) return { value: text.slice(i + 1, j), end: j + 1 };
   }
@@ -103,20 +118,28 @@ function script(value: string, table: Readonly<Record<string, string>>, mark: st
  * `\lfloor x \rfloor` → `⌊x⌋`. Anything it does not know loses its backslash and keeps its name.
  */
 export function texToText(tex: string): string {
+  return texToTextAt(tex.length > MAX_TEX ? tex.slice(0, MAX_TEX) : tex, 0);
+}
+
+function texToTextAt(tex: string, depth: number): string {
+  // Past the depth limit the argument is kept as written instead of recursed into, so a page
+  // nested thousands of levels deep costs a bounded amount of work and stack.
+  const sub = (value: string): string => (depth >= MAX_DEPTH ? value : texToTextAt(value, depth + 1));
   let out = '';
   let i = 0;
   const s = tex.replace(/\\(left|right|big|Big|bigg|Bigg)(?![a-zA-Z])/g, '');
   while (i < s.length) {
     const ch = s[i]!;
     if (ch === '\\') {
-      const name = /^[a-zA-Z]+/.exec(s.slice(i + 1))?.[0] ?? s[i + 1] ?? '';
+      // A bounded slice: copying the whole rest of the page at every backslash is quadratic.
+      const name = /^[a-zA-Z]+/.exec(s.slice(i + 1, i + 33))?.[0] ?? s[i + 1] ?? '';
       let next = i + 1 + name.length;
       if (name === 'frac' || name === 'dfrac' || name === 'tfrac' || name === 'binom') {
         const a = argument(s, next);
         const b = a ? argument(s, a.end) : null;
         if (a && b) {
-          const top = texToText(a.value);
-          const bottom = texToText(b.value);
+          const top = sub(a.value);
+          const bottom = sub(b.value);
           const wrap = (x: string) => (/^[\w′.]+$/u.test(x) ? x : `(${x})`);
           out += name === 'binom' ? `C(${top}, ${bottom})` : `${wrap(top)}/${wrap(bottom)}`;
           i = b.end;
@@ -126,7 +149,7 @@ export function texToText(tex: string): string {
       if (name === 'sqrt') {
         const a = argument(s, next);
         if (a) {
-          const inner = texToText(a.value);
+          const inner = sub(a.value);
           out += /^[\w]+$/.test(inner) ? `√${inner}` : `√(${inner})`;
           i = a.end;
           continue;
@@ -135,7 +158,7 @@ export function texToText(tex: string): string {
       if (name === 'pmod') {
         const a = argument(s, next);
         if (a) {
-          out += ` (mod ${texToText(a.value)})`;
+          out += ` (mod ${sub(a.value)})`;
           i = a.end;
           continue;
         }
@@ -143,7 +166,7 @@ export function texToText(tex: string): string {
       if (/^(text|textrm|textit|textbf|mathrm|mathbf|mathit|mathsf|mathtt|operatorname|mbox|boldsymbol|mathbb|mathcal)$/.test(name)) {
         const a = argument(s, next);
         if (a) {
-          out += name === 'mathbb' ? ({ R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ' } as Record<string, string>)[a.value] ?? a.value : texToText(a.value);
+          out += name === 'mathbb' ? own(BLACKBOARD, a.value) ?? a.value : sub(a.value);
           i = a.end;
           continue;
         }
@@ -153,16 +176,16 @@ export function texToText(tex: string): string {
         i = next;
         continue;
       }
-      out += GREEK[name] ?? SYMBOLS[name] ?? name;
+      out += own(GREEK, name) ?? own(SYMBOLS, name) ?? name;
       // A word command eats the space after it in TeX; a symbol keeps the text readable.
-      if (/^[a-zA-Z]+$/.test(name) && (SYMBOLS[name] ?? '').length > 1) out += ' ';
+      if (/^[a-zA-Z]+$/.test(name) && (own(SYMBOLS, name) ?? '').length > 1) out += ' ';
       i = next;
       continue;
     }
     if (ch === '^' || ch === '_') {
       const a = argument(s, i + 1);
       if (a) {
-        out += script(texToText(a.value), ch === '^' ? SUP : SUB, ch);
+        out += script(sub(a.value), ch === '^' ? SUP : SUB, ch);
         i = a.end;
         continue;
       }
@@ -253,6 +276,9 @@ export interface ContestTask {
 /** A task id the feed takes: a Beginner or Regular contest problem. */
 export const ATCODER_TASK = /^(abc|arc)(\d{3})_([a-g])$/;
 
+/** Longer than any task section or editorial; a page that big is not carrying the problem. */
+const MAX_SECTION = 60_000;
+
 /** The English statement of an AtCoder task page, by its sections. */
 export function parseAtcoderTask(html: string): ContestTask | null {
   const title = /<title>([^<]{1,200})<\/title>/.exec(html)?.[1];
@@ -267,7 +293,7 @@ export function parseAtcoderTask(html: string): ContestTask | null {
     // A task page has a dozen sections; a page with thousands of them is not one.
     if (++seen > 40) break;
     const name = m[1]!.trim();
-    if (!sections.has(name)) sections.set(name, m[2]!);
+    if (!sections.has(name)) sections.set(name, m[2]!.slice(0, MAX_SECTION));
   }
   const statement = sections.get('Problem Statement');
   if (!statement) return null;
@@ -308,7 +334,8 @@ export function parseAtcoderEditorial(html: string): string | null {
   const head = html.indexOf('<hr class="mt-1">');
   if (head < 0) return null;
   const end = html.indexOf('<div class="clearfix">', head);
-  const body = htmlToText(html.slice(head, end < 0 ? undefined : end));
+  const stop = Math.min(end < 0 ? html.length : end, head + MAX_SECTION);
+  const body = htmlToText(html.slice(head, stop));
   const text = body.replace(/^(Sample code|Sample Code|Implementation)[^\n]*:?\s*$/gim, '').trim();
   return text.length >= 40 ? text : null;
 }
@@ -371,7 +398,11 @@ export interface SeQuestion {
 
 /** Whether a question can be a puzzle here: an accepted answer, words only, a reasonable length. */
 export function seQuestionFits(q: SeQuestion, minScore: number): boolean {
-  if (!q.accepted_answer_id || q.score < minScore || !q.body) return false;
+  if (!q.accepted_answer_id || q.score < minScore || typeof q.body !== 'string' || !q.body) return false;
+  // The feed is someone else's JSON: a missing tags array or a date Date cannot hold would
+  // throw while the candidate is built, and take the whole refresh down with it.
+  if (typeof q.title !== 'string' || !Array.isArray(q.tags)) return false;
+  if (!Number.isFinite(q.creation_date) || Math.abs(q.creation_date * 1000) > 8.64e15) return false;
   if (q.tags.some((t) => NOT_MATHS.has(t))) return false;
   if (/<img\s/i.test(q.body) || q.body.length > 6000) return false;
   return true;

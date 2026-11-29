@@ -15,12 +15,13 @@
 
 import {
   randomBytes,
+  scrypt,
   scryptSync,
   createCipheriv,
   createDecipheriv,
   timingSafeEqual,
 } from 'node:crypto';
-import { ok, err, atlasError, type Result, type AtlasError } from '@atlas/contracts';
+import { ok, err, isErr, atlasError, type Result, type AtlasError } from '@atlas/contracts';
 
 const MAGIC = Buffer.from('ATLASENC', 'ascii');
 const VERSION = 1;
@@ -87,10 +88,15 @@ export function encryptBundle(
   }
 }
 
-export function decryptBundle(
-  data: Uint8Array,
-  passphrase: string,
-): Result<Uint8Array, AtlasError> {
+interface BundleParts {
+  readonly header: Buffer;
+  readonly salt: Buffer;
+  readonly iv: Buffer;
+  readonly body: Buffer;
+  readonly tag: Buffer;
+}
+
+function splitBundle(data: Uint8Array): Result<BundleParts, AtlasError> {
   if (!isEncryptedBundle(data)) {
     return err(atlasError('validation_failed', 'this file is not an encrypted ATLAS bundle'));
   }
@@ -103,22 +109,80 @@ export function decryptBundle(
     );
   }
 
-  const salt = buf.subarray(MAGIC.length + 1, MAGIC.length + 1 + SALT_BYTES);
-  const iv = buf.subarray(MAGIC.length + 1 + SALT_BYTES, HEADER_BYTES);
-  const header = buf.subarray(0, HEADER_BYTES);
-  const body = buf.subarray(HEADER_BYTES, buf.length - TAG_BYTES);
-  const tag = buf.subarray(buf.length - TAG_BYTES);
+  return ok({
+    header: buf.subarray(0, HEADER_BYTES),
+    salt: buf.subarray(MAGIC.length + 1, MAGIC.length + 1 + SALT_BYTES),
+    iv: buf.subarray(MAGIC.length + 1 + SALT_BYTES, HEADER_BYTES),
+    body: buf.subarray(HEADER_BYTES, buf.length - TAG_BYTES),
+    tag: buf.subarray(buf.length - TAG_BYTES),
+  });
+}
 
-  let key: Buffer | null = null;
+function openWithKey(parts: BundleParts, key: Buffer): Result<Uint8Array, AtlasError> {
   try {
-    key = scryptSync(passphrase.normalize('NFKC'), salt, KEY_BYTES, SCRYPT);
-    const decipher = createDecipheriv('aes-256-gcm', key, iv);
-    decipher.setAAD(header);
-    decipher.setAuthTag(tag);
-    return ok(new Uint8Array(Buffer.concat([decipher.update(body), decipher.final()])));
+    const decipher = createDecipheriv('aes-256-gcm', key, parts.iv);
+    decipher.setAAD(parts.header);
+    decipher.setAuthTag(parts.tag);
+    return ok(new Uint8Array(Buffer.concat([decipher.update(parts.body), decipher.final()])));
   } catch {
     // GCM cannot distinguish a wrong passphrase from a corrupted file — and saying so is more
     // useful than guessing, because the two have completely different remedies.
+    return err(
+      atlasError(
+        'validation_failed',
+        'could not decrypt: either the passphrase is wrong or the file has been altered',
+      ),
+    );
+  }
+}
+
+export function decryptBundle(
+  data: Uint8Array,
+  passphrase: string,
+): Result<Uint8Array, AtlasError> {
+  const parts = splitBundle(data);
+  if (isErr(parts)) return parts;
+
+  let key: Buffer | null = null;
+  try {
+    key = scryptSync(passphrase.normalize('NFKC'), parts.value.salt, KEY_BYTES, SCRYPT);
+    return openWithKey(parts.value, key);
+  } catch {
+    return err(
+      atlasError(
+        'validation_failed',
+        'could not decrypt: either the passphrase is wrong or the file has been altered',
+      ),
+    );
+  } finally {
+    key?.fill(0);
+  }
+}
+
+/**
+ * The same opening, with the key derivation off the event loop.
+ *
+ * scrypt at this cost holds a core for a quarter-second. A sync pull can face a remote full of
+ * files that each demand one derivation, and the core serves the desk and the phone from this
+ * same thread — synchronously, the machine would freeze for the length of the list. The
+ * parameters are the synchronous ones', so a bundle opens identically either way.
+ */
+export async function decryptBundleAsync(
+  data: Uint8Array,
+  passphrase: string,
+): Promise<Result<Uint8Array, AtlasError>> {
+  const parts = splitBundle(data);
+  if (isErr(parts)) return parts;
+
+  let key: Buffer | null = null;
+  try {
+    key = await new Promise<Buffer>((resolve, reject) =>
+      scrypt(passphrase.normalize('NFKC'), parts.value.salt, KEY_BYTES, SCRYPT, (e, derived) =>
+        e ? reject(e) : resolve(derived),
+      ),
+    );
+    return openWithKey(parts.value, key);
+  } catch {
     return err(
       atlasError(
         'validation_failed',

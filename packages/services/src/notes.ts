@@ -43,7 +43,7 @@ import {
   type CoverageReport,
 } from '@atlas/kernel';
 import type { AtlasApp } from './app.ts';
-import { num, txResult } from './util.ts';
+import { num, parseJson, txResult } from './util.ts';
 
 /**
  * What a note is made of, without any opinion about what is missing.
@@ -586,7 +586,7 @@ export function anchorsOf(app: AtlasApp, noteId: string): NoteAnchor[] {
       pageNo: num(row.page_no),
       kind: String(row.kind) as NoteAnchor['kind'],
       quote: row.quote === null ? null : String(row.quote),
-      rect: row.rect_json === null ? null : (JSON.parse(String(row.rect_json)) as NoteAnchor['rect']),
+      rect: parseJson<NoteAnchor['rect']>(row.rect_json, null),
       mediaAssetId: row.media_asset_id === null ? null : String(row.media_asset_id),
     }))
     .sort((a, b) => a.pageNo - b.pageNo);

@@ -137,12 +137,18 @@ const WITH_ARGUMENT = new Set([
 /** Symbol names too likely to be a word or a product of variables to be read without a backslash. */
 const NOT_BARE = new Set(['gets', 'square', 'Box', 'top', 'bot', 'wp', 'colon', 'star', 'ast', 'vert', 'Vert', 'Re', 'Im']);
 
+// Own properties only: a model's "\constructor" must not find Object.prototype.constructor and
+// build a node whose mark or text is a function.
+function own<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
 /** Whether a run of letters with no backslash is still a command: `frac{`, `infty`, `le`. */
 function bareCommand(run: string, next: string): boolean {
   if (run.length < 2) return false;
   if (WITH_ARGUMENT.has(run)) return next === '{' || (run === 'sqrt' && next === '[');
   if (SIZERS.has(run)) return run === 'left' || run === 'right' ? /^[([|.\\{}⟨]$/.test(next) : false;
-  if (run in SYMBOLS) return !NOT_BARE.has(run);
+  if (own(SYMBOLS, run) !== undefined) return !NOT_BARE.has(run);
   return run === 'quad' || run === 'qquad';
 }
 
@@ -518,8 +524,9 @@ function parseCommand(c: Cursor, mode: Mode, out: MathNode[], stop: Stop, depth:
     return;
   }
 
-  if (name in OVER) {
-    push(out, { kind: 'over', mark: OVER[name]!, body: argument(c, mode, depth) });
+  const mark = own(OVER, name);
+  if (mark !== undefined) {
+    push(out, { kind: 'over', mark, body: argument(c, mode, depth) });
     return;
   }
 
@@ -560,7 +567,7 @@ function parseCommand(c: Cursor, mode: Mode, out: MathNode[], stop: Stop, depth:
     else if (!c.done) negated.push({ kind: 'text', text: c.s[c.i++]! });
     const symbol = plain(negated);
     const known: Record<string, string> = { '=': '≠', '∈': '∉', '⊂': '⊄', '⊆': '⊈', '∣': '∤', '≡': '≢', '∼': '≁' };
-    push(out, { kind: 'text', text: known[symbol] ?? `${symbol}̸` });
+    push(out, { kind: 'text', text: own(known, symbol) ?? `${symbol}̸` });
     return;
   }
 
@@ -580,13 +587,15 @@ function parseCommand(c: Cursor, mode: Mode, out: MathNode[], stop: Stop, depth:
     return;
   }
 
-  if (name in SPACES) {
-    push(out, { kind: 'text', text: SPACES[name]! });
+  const space = own(SPACES, name);
+  if (space !== undefined) {
+    push(out, { kind: 'text', text: space });
     return;
   }
 
-  if (name in SYMBOLS) {
-    push(out, { kind: 'text', text: SYMBOLS[name]! });
+  const symbol = own(SYMBOLS, name);
+  if (symbol !== undefined) {
+    push(out, { kind: 'text', text: symbol });
     return;
   }
 
@@ -605,7 +614,7 @@ function parseCommand(c: Cursor, mode: Mode, out: MathNode[], stop: Stop, depth:
 
 function parseEnvironment(c: Cursor, out: MathNode[], depth: number): void {
   const env = (rawGroup(c) ?? '').trim();
-  const matrix = MATRICES[env];
+  const matrix = own(MATRICES, env);
   const lines = LINES.has(env);
   if (env === 'array' || env === 'alignat') rawGroup(c); // the column spec, or the column count
 

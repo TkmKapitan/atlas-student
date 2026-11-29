@@ -29,6 +29,15 @@ const MAX_MEGAPIXELS = 80;
 const MAX_ASSEMBLED_WIDTH = 4000;
 const MAX_ASSEMBLED_PIXELS = 40_000_000;
 
+/**
+ * Ceiling on images collected from one page.
+ *
+ * A real page holds a handful. A content stream of millions of tiny inline images would
+ * otherwise turn a 64 MB file into hundreds of MB of decoded bitmaps before anything is
+ * assembled, so collection stops here and the page reports what it could show.
+ */
+export const MAX_IMAGES_PER_PAGE = 64;
+
 /** How long to wait for pdf.js to hand over a decoded image before giving up on the page. */
 const OBJECT_TIMEOUT_MS = 30_000;
 
@@ -129,6 +138,7 @@ async function collectImages(pdfjs: any, doc: any, page: any): Promise<PlacedIma
     } else if (fn === OPS.transform) {
       ctm = multiply(args as number[], ctm);
     } else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) {
+      if (found.length >= MAX_IMAGES_PER_PAGE) break;
       const raw =
         fn === OPS.paintInlineImageXObject
           ? args[0]
@@ -241,8 +251,12 @@ function assemble(images: readonly PlacedImage[]): Bitmap {
   const scaled: Bitmap[] = [];
   let height = 0;
   for (const image of sorted) {
+    // Project the size and check the budget before allocating. A crafted aspect ratio — a
+    // 100×50000 sliver beside a wide icon — would otherwise commit gigabytes here and only
+    // then discover it does not fit.
+    const scaledHeight = projectedHeight(image.bitmap, width);
+    if ((height + scaledHeight) * width > MAX_ASSEMBLED_PIXELS) break;
     const bitmap = scaleToWidth(image.bitmap, width);
-    if ((height + bitmap.height) * width > MAX_ASSEMBLED_PIXELS) break;
     scaled.push(bitmap);
     height += bitmap.height;
   }
@@ -257,10 +271,17 @@ function assemble(images: readonly PlacedImage[]): Bitmap {
   return { width, height, grey };
 }
 
+/** The height `scaleToWidth` will produce, so the budget check and the allocation agree. */
+function projectedHeight(bitmap: Bitmap, width: number): number {
+  return bitmap.width === width
+    ? bitmap.height
+    : Math.max(1, Math.round((bitmap.height * width) / bitmap.width));
+}
+
 /** Nearest-neighbour, and only ever downward — see `downscale` for why upscaling is refused. */
 function scaleToWidth(bitmap: Bitmap, width: number): Bitmap {
   if (bitmap.width === width) return bitmap;
-  const height = Math.max(1, Math.round((bitmap.height * width) / bitmap.width));
+  const height = projectedHeight(bitmap, width);
   const grey = new Uint8Array(width * height).fill(255);
 
   for (let y = 0; y < height; y++) {

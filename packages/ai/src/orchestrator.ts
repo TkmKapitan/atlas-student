@@ -320,7 +320,9 @@ export class Orchestrator {
       return response;
     }
 
-    const { promptTokens, completionTokens, latencyMs, text } = response.value;
+    const { promptTokens, completionTokens, latencyMs } = response.value;
+    // A hostile endpoint can ignore max_tokens; nothing downstream is handed an unbounded string.
+    const text = response.value.text.slice(0, MAX_TEXT_CHARS);
     const costUsd = BudgetGovernor.estimate(
       promptTokens,
       completionTokens,
@@ -357,38 +359,46 @@ export class Orchestrator {
   }
 
   #validate<T>(schema: z.ZodType<T>, raw: string): Result<T, AtlasError> {
-    const extracted = extractJson(raw);
-    if (extracted === null) {
-      return err(
-        atlasError('schema_violation', 'response contained no JSON object', {
-          details: { preview: raw.slice(0, 200) },
-        }),
-      );
-    }
-
-    let value: unknown;
+    // A crafted answer (nesting deeper than the call stack, a shape that trips the repair walk)
+    // must fail through the Result channel like every other bad answer, never throw past it.
     try {
-      value = JSON.parse(extracted);
+      const extracted = extractJson(raw);
+      if (extracted === null) {
+        return err(
+          atlasError('schema_violation', 'response contained no JSON object', {
+            details: { preview: raw.slice(0, 200) },
+          }),
+        );
+      }
+
+      let value: unknown;
+      try {
+        value = JSON.parse(extracted);
+      } catch (e) {
+        return err(
+          atlasError('schema_violation', `response was not valid JSON: ${(e as Error).message}`, {
+            details: { preview: extracted.slice(0, 200) },
+          }),
+        );
+      }
+
+      // LaTeX whose backslashes a JSON grammar made the model drop is put right before anything reads it.
+      value = repairLatexDeep(value);
+
+      const parsed = schema.safeParse(value);
+      if (!parsed.success) {
+        return err(
+          atlasError('schema_violation', formatIssues(parsed.error), {
+            details: { issues: parsed.error.issues },
+          }),
+        );
+      }
+      return ok(parsed.data);
     } catch (e) {
       return err(
-        atlasError('schema_violation', `response was not valid JSON: ${(e as Error).message}`, {
-          details: { preview: extracted.slice(0, 200) },
-        }),
+        atlasError('schema_violation', `response could not be read: ${(e as Error).message}`),
       );
     }
-
-    // LaTeX whose backslashes a JSON grammar made the model drop is put right before anything reads it.
-    value = repairLatexDeep(value);
-
-    const parsed = schema.safeParse(value);
-    if (!parsed.success) {
-      return err(
-        atlasError('schema_violation', formatIssues(parsed.error), {
-          details: { issues: parsed.error.issues },
-        }),
-      );
-    }
-    return ok(parsed.data);
   }
 
   #record(record: CallRecord): void {
@@ -402,6 +412,9 @@ export class Orchestrator {
 
 /** How long a provider rests after refusing for its allowance (a free cloud tier's per-minute or daily cap). */
 export const RATE_LIMIT_REST_MS = 30 * 60_000;
+
+/** No real completion approaches this; it exists so a hostile answer cannot hand downstream an unbounded string. */
+export const MAX_TEXT_CHARS = 1_000_000;
 
 const CACHE_ROUTE = {
   providerId: 'cache',
@@ -421,8 +434,12 @@ export function extractJson(raw: string): string | null {
   const text = raw.trim();
   if (!text) return null;
 
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced?.[1]?.trim() ?? text;
+  // Two indexOf calls, not a regex: `\s*` beside a lazy `[\s\S]*?` overlaps, so a fence followed
+  // by a long whitespace run (cheap for a hostile model to send) backtracks quadratically and
+  // freezes the event loop. The bracket search below skips any language tag the fence carries.
+  const fenceStart = text.indexOf('```');
+  const fenceEnd = fenceStart === -1 ? -1 : text.indexOf('```', fenceStart + 3);
+  const candidate = (fenceEnd === -1 ? text : text.slice(fenceStart + 3, fenceEnd)).trim();
 
   const start = candidate.search(/[{[]/);
   if (start === -1) return null;

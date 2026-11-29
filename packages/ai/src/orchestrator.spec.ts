@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { z } from 'zod';
 import { instant, type AiTask, type IsoInstant } from '@atlas/contracts';
-import { Orchestrator, MemoryCache, extractJson, type CallRecord } from './orchestrator.ts';
+import { Orchestrator, MemoryCache, extractJson, MAX_TEXT_CHARS, type CallRecord } from './orchestrator.ts';
 import { ProviderRegistry, type ModelEntry } from './registry.ts';
 import { BudgetGovernor } from './budget.ts';
 import { MockProvider } from './providers/mock.ts';
@@ -463,3 +463,41 @@ describe('public work goes to the best measured model', () => {
 function permissiveBudget(): BudgetGovernor {
   return new BudgetGovernor({ monthlyUsd: 50, dailyUsd: 10, perCallUsd: 1 });
 }
+
+describe('hostile answers stay cheap and stay in the Result channel', () => {
+  it('refuses a fence followed by a long whitespace run without backtracking', () => {
+    // The old regex overlapped \s* with a lazy [\s\S]*? and ran quadratically on this input;
+    // whitespace tokenizes densely, so a modest max_tokens can produce it.
+    const started = Date.now();
+    expect(extractJson('```' + ' '.repeat(100_000))).toBeNull();
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('still extracts JSON behind a fence and leading whitespace', () => {
+    expect(extractJson('```json\n' + ' '.repeat(1000) + '{"a":1}\n```')).toBe('{"a":1}');
+    expect(extractJson('```JSON\n{"a":1}\n```')).toBe('{"a":1}');
+  });
+
+  it('caps the text a provider may hand downstream', async () => {
+    const local = new MockProvider({ id: 'local' }).always({ kind: 'reply', text: 'x'.repeat(MAX_TEXT_CHARS + 10) });
+    registry.register(local).addModels(localModel('local'));
+
+    const r = await orchestrator().text('explain_concept', [{ role: 'user', content: 'x' }], {
+      requires: ['text'],
+      sensitivity: ['coursework'],
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.text.length).toBe(MAX_TEXT_CHARS);
+  });
+
+  it('turns nesting deeper than the call stack into a schema_violation, not a throw', async () => {
+    // JSON.parse survives this depth; the old recursive repair walk threw RangeError past #validate.
+    const deep = '{"a":'.repeat(50_000) + '1' + '}'.repeat(50_000);
+    const local = new MockProvider({ id: 'local' }).always({ kind: 'reply', text: deep });
+    registry.register(local).addModels(localModel('local'));
+
+    const r = await orchestrator().run(task());
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.kind).toBe('schema_violation');
+  });
+});

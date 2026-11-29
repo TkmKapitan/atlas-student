@@ -184,6 +184,45 @@ export interface ImportResult {
 }
 
 /**
+ * What a bundle of a term's work may hold. A real bundle is mostly PDFs and photos, which barely
+ * shrink under gzip, and a database, which shrinks a few times over; a decompression bomb shrinks
+ * a thousandfold. So the bundle may inflate to at most `maxRatio` times its compressed size plus
+ * `ratioAllowance`, and never past `maxBytes` — a year of notes and class photos opens, a few
+ * megabytes that would become gigabytes do not. The other limits bound the work the import itself does — entries, rows, and
+ * the distinct column sets it prepares — so a crafted file cannot turn it into an unbounded
+ * allocation or loop. Tests pass smaller limits to exercise each refusal cheaply.
+ */
+export interface BundleLimits {
+  readonly maxBytes: number;
+  readonly maxRatio: number;
+  readonly ratioAllowance: number;
+  readonly maxEntries: number;
+  readonly maxRows: number;
+  readonly maxRowsPerTable: number;
+  readonly maxInsertShapes: number;
+  readonly maxPageCount: number;
+}
+
+export const BUNDLE_LIMITS: BundleLimits = {
+  maxBytes: 2 * 1024 * 1024 * 1024,
+  maxRatio: 20,
+  ratioAllowance: 64 * 1024 * 1024,
+  maxEntries: 100_000,
+  maxRows: 2_000_000,
+  maxRowsPerTable: 1_000_000,
+  maxInsertShapes: 512,
+  maxPageCount: 20_000,
+};
+
+/** How far a bundle of `compressedBytes` may inflate (see BundleLimits). */
+export function inflateCap(compressedBytes: number, limits: BundleLimits): number {
+  return Math.min(limits.maxBytes, compressedBytes * limits.maxRatio + limits.ratioAllowance);
+}
+
+/** A bundle refused for being too big or too varied to be a term's work — reported, not crashed. */
+class ImportRefused extends Error {}
+
+/**
  * Load a bundle into an already-migrated, empty store.
  *
  * Foreign keys are disabled during the load and re-checked afterwards, because a bundle is
@@ -195,6 +234,7 @@ export function importBundle(
   store: Store,
   bundlePath: string,
   options: ExportOptions = {},
+  limits: BundleLimits = BUNDLE_LIMITS,
 ): Result<ImportResult, AtlasError> {
   if (!existsSync(bundlePath)) {
     return err(atlasError('not_found', `bundle not found: ${bundlePath}`));
@@ -226,10 +266,24 @@ export function importBundle(
   let entries: TarEntry[];
   try {
     // A bundle that inflates past this is not a term's work but a decompression bomb.
-    entries = readTar(gunzipSync(raw, { maxOutputLength: 2 * 1024 * 1024 * 1024 }));
+    entries = readTar(gunzipSync(raw, { maxOutputLength: inflateCap(raw.length, limits) }));
   } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') {
+      return err(
+        atlasError(
+          'validation_failed',
+          `${bundlePath} inflates to more than ${Math.round(inflateCap(raw.length, limits) / (1024 * 1024))} MB — that is not a term's work, so it is refused rather than read`,
+        ),
+      );
+    }
     return err(
       atlasError('corrupt_data', `${bundlePath} is not a readable ATLAS bundle`, { cause: e }),
+    );
+  }
+
+  if (entries.length > limits.maxEntries) {
+    return err(
+      atlasError('validation_failed', `${bundlePath} holds ${entries.length} entries — more than a bundle of a term's work should`),
     );
   }
 
@@ -287,6 +341,11 @@ export function importBundle(
   let rowsImported = 0;
   // Column sets are read once from the live schema, not from the bundle, and cached per table.
   const columnCache = new Map<string, ReadonlySet<string>>();
+  const perTable = new Map<string, number>();
+  const shapes = new Set<string>();
+  // A view over the bytes, not a copy: the lines are read one at a time so a large data.jsonl
+  // never becomes one giant string (and then an array of every line) in the heap at once.
+  const bytes = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
 
   try {
     store.db.exec('PRAGMA foreign_keys = OFF');
@@ -295,9 +354,17 @@ export function importBundle(
       // it makes way, so the bundle's events keep their own numbers.
       const derived = derivedTables();
       store.db.run(`DELETE FROM event_log WHERE actor = 'system' AND entity_kind IN (${derived.map(() => '?').join(', ')})`, derived);
-      const text = Buffer.from(data).toString('utf8');
-      for (const line of text.split('\n')) {
+      let lineCount = 0;
+      let cursor = 0;
+      while (cursor < bytes.length) {
+        const nl = bytes.indexOf(0x0a, cursor);
+        const end = nl === -1 ? bytes.length : nl;
+        const line = bytes.toString('utf8', cursor, end);
+        cursor = end + 1;
         if (!line.trim()) continue;
+        if (++lineCount > limits.maxRows) {
+          throw new ImportRefused(`bundle holds more than ${limits.maxRows} rows — too many to be a term's work`);
+        }
 
         const parsed = JSON.parse(line) as unknown;
         if (typeof parsed !== 'object' || parsed === null) continue;
@@ -313,17 +380,36 @@ export function importBundle(
         if (isDeviceSetting(t, r as Record<string, unknown>)) continue;
         if (isAboutNeverExported(t, r as Record<string, unknown>)) continue;
 
+        const tableRows = (perTable.get(t) ?? 0) + 1;
+        if (tableRows > limits.maxRowsPerTable) {
+          throw new ImportRefused(`bundle holds more than ${limits.maxRowsPerTable} rows of ${t} — too many to be a term's work`);
+        }
+        perTable.set(t, tableRows);
+
+        // page_count later sizes the reading sequence page by page, so a bundle may not declare
+        // an impossible one; the anchor schema already caps a page number at this same bound.
+        if (t === 'document') {
+          const pageCount = (r as Record<string, unknown>).page_count;
+          if (pageCount !== null && pageCount !== undefined) {
+            const n = Number(pageCount);
+            if (!Number.isInteger(n) || n < 0 || n > limits.maxPageCount) {
+              throw new ImportRefused(`document.page_count must be a whole number of pages between 0 and ${limits.maxPageCount}`);
+            }
+          }
+        }
+
         let columns = columnCache.get(t);
         if (!columns) {
           columns = columnsOf(store.db, t);
           columnCache.set(t, columns);
         }
 
-        insertRaw(store.db, t, r as Record<string, unknown>, columns);
+        insertRaw(store.db, t, r as Record<string, unknown>, columns, shapes, limits);
         rowsImported++;
       }
     });
   } catch (e) {
+    if (e instanceof ImportRefused) return err(atlasError('validation_failed', e.message));
     return err(atlasError('storage_failure', 'import failed while writing rows', { cause: e }));
   } finally {
     store.db.exec('PRAGMA foreign_keys = ON');
@@ -370,6 +456,8 @@ function insertRaw(
   table: string,
   row: Record<string, unknown>,
   allowedColumns: ReadonlySet<string>,
+  shapes: Set<string>,
+  limits: BundleLimits,
 ): void {
   const keys = Object.keys(row).filter(
     (k) => allowedColumns.has(k) && !DANGEROUS_KEYS.has(k),
@@ -377,6 +465,15 @@ function insertRaw(
   if (keys.length === 0) return;
 
   const sql = `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`;
+  // Every distinct column set becomes a permanent prepared statement in the handle's cache. A
+  // real export writes one shape per table; a bundle that varies them row by row would grow that
+  // cache without bound, so the number of distinct shapes is capped.
+  if (!shapes.has(sql)) {
+    if (shapes.size >= limits.maxInsertShapes) {
+      throw new ImportRefused('bundle varies its column sets too widely to be a real export');
+    }
+    shapes.add(sql);
+  }
   db.run(
     sql,
     keys.map((k) => deserialiseValue(row[k])),

@@ -294,6 +294,20 @@ describe('where a note came from', () => {
     expect(anchor.mediaAssetId).toBe(assetId);
   });
 
+  it('shows an anchor whose stored rectangle is not JSON as having no rectangle, instead of throwing', () => {
+    // rect_json is exported and an import does not check that it is JSON; a crafted bundle can
+    // leave "x" here. Reading the note must degrade to no rectangle, not break the note screen.
+    const note = make('The diagram');
+    app.store.db.run(
+      `INSERT INTO note_anchor (id, note_id, document_id, page_no, kind, rect_json, created_at, updated_at, version)
+       VALUES ('a-bad', ?, ?, 5, 'clip', 'x', ?, ?, 1)`,
+      [note.id, documentId, app.now, app.now],
+    );
+    const anchors = anchorsOf(app, note.id);
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0]!.rect).toBeNull();
+  });
+
   it('lists the notes taken from a page, which is what the reader shows in the margin', () => {
     const a = make('First thought');
     const b = make('Second thought');

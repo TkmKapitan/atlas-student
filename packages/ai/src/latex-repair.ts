@@ -60,13 +60,26 @@ export function repairLatex(text: string): string {
   return text.replace(/(\$\$?)([^$]+?)\1/g, (_m, fence: string, math: string) => `${fence}${repairMath(math)}${fence}`);
 }
 
+/** JSON.parse survives far deeper nesting than the call stack does; past this, leave the value as it is. */
+const MAX_DEPTH = 64;
+
 /** The same, through every string of a parsed JSON value. */
-export function repairLatexDeep<T>(value: T): T {
+export function repairLatexDeep<T>(value: T, depth = 0): T {
   if (typeof value === 'string') return repairLatex(value) as T;
-  if (Array.isArray(value)) return value.map((v) => repairLatexDeep(v)) as T;
+  if (depth >= MAX_DEPTH) return value;
+  if (Array.isArray(value)) return value.map((v) => repairLatexDeep(v, depth + 1)) as T;
   if (value !== null && typeof value === 'object') {
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = repairLatexDeep(v);
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      // defineProperty, not assignment: a "__proto__" key from JSON.parse must become an own
+      // property, not invoke the prototype setter.
+      Object.defineProperty(out, k, {
+        value: repairLatexDeep(v, depth + 1),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
     return out as T;
   }
   return value;

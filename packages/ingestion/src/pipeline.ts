@@ -19,6 +19,7 @@ import {
 } from '@atlas/contracts';
 import { studentContext, type Store } from '@atlas/store';
 import { parseDocument, type ParsedDocument } from './parse.ts';
+import { MAX_PAGES } from './parsers/pdf.ts';
 import { chunkPages, type Chunk } from './chunker.ts';
 
 export interface IngestInput {
@@ -108,6 +109,13 @@ export async function ingestFile(
   }
 
   const doc = parsed.value;
+  // Backstop for every format, not just PDF: one row per page in a single transaction is an
+  // unbounded write, so a document past the page limit is refused before any of it is stored.
+  if (doc.pages.length > MAX_PAGES) {
+    return err(
+      atlasError('validation_failed', `this document has ${doc.pages.length} pages; the limit is ${MAX_PAGES}`),
+    );
+  }
   const chunks = chunkPages(doc.pages.map((p) => ({ pageNo: p.pageNo, text: p.text })));
   const characters = doc.pages.reduce((a, p) => a + p.text.length, 0);
 

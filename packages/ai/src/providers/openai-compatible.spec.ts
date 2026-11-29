@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { OpenAICompatibleProvider, isLoopbackUrl } from './openai-compatible.ts';
+import { MAX_BODY_BYTES } from './read-capped.ts';
 
 type Call = { url: string; init: RequestInit };
 
@@ -73,6 +74,30 @@ describe('an OpenAI-compatible endpoint', () => {
     const p = new OpenAICompatibleProvider({ id: 'endpoint:x', baseUrl: 'https://api.example.com/v1', apiKey: 'wrong', fetchImpl });
     const r = await p.complete({ model: 'm', messages: [{ role: 'user', content: 'hi' }] });
     expect(!r.ok && r.error.kind).toBe('forbidden');
+  });
+
+  it('treats a non-string content as an empty answer, not a TypeError', async () => {
+    // A hostile server can send content as an object; .trim() on it used to throw past the Result channel.
+    const { fetchImpl } = server(() => json({ choices: [{ message: { content: {} } }] }));
+    const p = new OpenAICompatibleProvider({ id: 'endpoint:x', baseUrl: 'http://127.0.0.1:1234/v1', fetchImpl });
+    const r = await p.complete({ model: 'm', messages: [{ role: 'user', content: 'hi' }] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.kind).toBe('provider_error');
+  });
+
+  it('refuses a body that declares itself larger than the read ceiling', async () => {
+    // The body here is small and valid; only the declared size is hostile. Reading it whole
+    // first (response.json()) would accept whatever a host chose to send.
+    const answer = { choices: [{ message: { content: '{"ok":true}' } }] };
+    const { fetchImpl } = server(() =>
+      new Response(JSON.stringify(answer), {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'content-length': String(MAX_BODY_BYTES + 1) },
+      }),
+    );
+    const p = new OpenAICompatibleProvider({ id: 'endpoint:x', baseUrl: 'http://127.0.0.1:1234/v1', fetchImpl });
+    const r = await p.complete({ model: 'm', messages: [{ role: 'user', content: 'hi' }] });
+    expect(r.ok).toBe(false);
   });
 
   it('puts embeddings back in the order of the inputs', async () => {

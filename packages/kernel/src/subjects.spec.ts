@@ -83,6 +83,12 @@ describe('what to search for', () => {
     // A week that is only a holiday is not a subject.
     expect(searchTerms({ courseTitle: '', topicTitles: ['Ara sınav', 'Tatil'] })).toEqual([]);
   });
+
+  it('keeps a word that is only a key on Object.prototype as itself', () => {
+    // "constructor" is an ordinary word in a computing syllabus; it must not become a query
+    // made of Object.prototype.constructor's source.
+    expect(searchTerms({ courseTitle: '', topicTitles: ['constructor'] })).toEqual(['constructor']);
+  });
 });
 
 describe('scoring what came back', () => {

@@ -49,26 +49,60 @@ export function resolveGit(env: NodeJS.ProcessEnv = process.env, platform: NodeJ
 const git = (): string => (gitExe ??= resolveGit());
 
 /**
- * What a sync repository may hold: the README, sealed batches and sealed files — plain files, no
- * links, no submodules, nothing else. Anything more did not come from ATLAS, and the tree is not
- * written out.
+ * Ceilings on what an untrusted remote may hand over, refused before anything is read into
+ * memory or written to disk. The per-file ceiling sits above the 95 MB blob limit with room
+ * for a batch's own overhead; the tree ceilings bound what a checkout may cost in total,
+ * because many mid-sized files exhaust a disk as surely as one huge one.
  */
-export function unexpectedEntries(lsTree: string): string[] {
+export const MAX_REMOTE_FILE_BYTES = 128 * 1024 * 1024;
+// A student's sync gathers about a hundred batches a day and never sheds them: years of them must
+// still fit. These bound a hostile listing, not a real one.
+export const MAX_TREE_ENTRIES = 1_000_000;
+export const MAX_TREE_BYTES = 20 * 1024 * 1024 * 1024;
+
+/**
+ * What a sync repository may hold: the README, sealed batches and sealed files — plain files, no
+ * links, no submodules, nothing else, and nothing oversized. Anything more did not come from
+ * ATLAS, and the tree is not written out.
+ */
+/** The ceilings a listing is held to; tests pass small ones so they need not build a huge listing. */
+export interface TreeLimits {
+  readonly entries: number;
+  readonly bytes: number;
+}
+
+export function unexpectedEntries(
+  lsTree: string,
+  limits: TreeLimits = { entries: MAX_TREE_ENTRIES, bytes: MAX_TREE_BYTES },
+): string[] {
   const bad: string[] = [];
+  let entries = 0;
+  let totalBytes = 0;
   for (const line of lsTree.split('\n')) {
     if (line.trim() === '') continue;
-    const m = /^(\d{6}) (\w+) [0-9a-f]+\t(.+)$/.exec(line);
+    entries++;
+    // `ls-tree -l` puts the blob's size between the hash and the tab; without -l there is none.
+    const m = /^(\d{6}) (\w+) [0-9a-f]+(?: +(\d+|-))?\t(.+)$/.exec(line);
     if (!m) {
       bad.push(line.slice(0, 120));
       continue;
     }
-    const [, mode, type, path] = m as unknown as [string, string, string, string];
+    const [, mode, type, size, path] = m as unknown as [string, string, string, string | undefined, string];
+    const bytes = size === undefined || size === '-' ? 0 : Number(size);
+    totalBytes += bytes;
     const fine =
       (mode === '100644' || mode === '100755') &&
       type === 'blob' &&
+      bytes <= MAX_REMOTE_FILE_BYTES &&
       (path === 'README.md' || /^(batches|files)\/[A-Za-z0-9._-]{1,200}$/.test(path)) &&
       !/\.(exe|com|bat|cmd|ps1|dll|scr|lnk|vbs|js)$/i.test(path);
     if (!fine) bad.push(path);
+  }
+  if (entries > limits.entries) {
+    bad.push(`the tree holds ${entries} files, more than the ${limits.entries} a sync repository should`);
+  }
+  if (totalBytes > limits.bytes) {
+    bad.push(`the tree holds ${totalBytes} bytes, more than the ${limits.bytes} a sync repository should`);
   }
   return bad;
 }
@@ -162,6 +196,11 @@ export class FolderRemote implements Remote {
     const path = safeJoin(this.#root, file);
     if (!path) return err(atlasError('validation_failed', `unsafe remote filename: ${file.slice(0, 64)}`));
     try {
+      // Sized before it is read: a multi-gigabyte file planted on a shared remote must not
+      // become a multi-gigabyte allocation in the core.
+      if (statSync(path).size > MAX_REMOTE_FILE_BYTES) {
+        return err(atlasError('validation_failed', `${file} is too large to take from ${this.name}`));
+      }
       return ok(readFileSync(path));
     } catch (e) {
       return err(atlasError('not_found', `${file} not found on ${this.name}`, { cause: e }));
@@ -260,6 +299,9 @@ export class GitRemote implements Remote {
       // ten minutes as a black rectangle that steals focus — which reads as something being
       // wrong with the machine, and is the sort of thing that gets a program uninstalled.
       windowsHide: true,
+      // A large repository's listing must not overflow execFileSync's 1 MB default and break
+      // every refresh from then on; the tree's own ceilings are checked in `#checkTree`.
+      maxBuffer: 16 * 1024 * 1024,
     }).trim();
   }
 
@@ -337,7 +379,8 @@ export class GitRemote implements Remote {
 
   /** Refuse a remote tree holding anything ATLAS never writes, before any of it reaches the disk. */
   #checkTree(ref: string): void {
-    const bad = unexpectedEntries(this.#git(['ls-tree', '-r', ref]));
+    // -l so the sizes are checked too: names and types alone let a tree of huge files through.
+    const bad = unexpectedEntries(this.#git(['ls-tree', '-r', '-l', ref]));
     if (bad.length > 0) {
       throw new Error(`the sync repository holds files ATLAS never writes, so nothing was taken from it: ${bad.slice(0, 5).join(', ')}`);
     }

@@ -12,6 +12,7 @@
  */
 
 import { isLoopbackUrl } from './openai-compatible.ts';
+import { readJsonCapped, readTextCapped } from './read-capped.ts';
 import {
   ok,
   err,
@@ -141,7 +142,9 @@ export class OllamaProvider implements Provider {
 
     const data = res.value;
     return ok({
-      text: data.message?.content ?? '',
+      // typeof, not just ??: a hostile server can send content as an object, and the
+      // orchestrator's raw.trim() would throw on it.
+      text: typeof data.message?.content === 'string' ? data.message.content : '',
       promptTokens: data.prompt_eval_count ?? 0,
       completionTokens: data.eval_count ?? 0,
       latencyMs: Date.now() - started,
@@ -201,7 +204,7 @@ export class OllamaProvider implements Provider {
       });
 
       if (!response.ok) {
-        const text = await response.text().catch(() => '');
+        const text = await readTextCapped(response);
         return err(
           atlasError(
             response.status === 404 ? 'not_found' : 'provider_error',
@@ -215,7 +218,7 @@ export class OllamaProvider implements Provider {
         );
       }
 
-      return ok((await response.json()) as T);
+      return ok((await readJsonCapped(response)) as T);
     } catch (e) {
       const aborted = e instanceof Error && e.name === 'AbortError';
       return err(

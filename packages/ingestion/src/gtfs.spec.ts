@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { splitCsvLine, gtfsMinute, gtfsDate, readFilteredFeed } from './gtfs.ts';
+import { splitCsvLine, gtfsMinute, gtfsDate, readFilteredFeed, MAX_KEPT_ROWS } from './gtfs.ts';
 
 describe('reading a CSV line', () => {
   it('keeps a field that contains a comma together', () => {
@@ -184,5 +184,89 @@ describe('filtering a feed to the stops that matter', () => {
     const feed = await readFilteredFeed({ ...paths, stopTimes: reordered }, ['90002']);
     expect(feed.departures).toHaveLength(1);
     expect(feed.departures[0]!.departureMinute).toBe(7 * 60 + 23);
+  });
+});
+
+describe('a feed built to exhaust memory', () => {
+  const STOP_HEADER = 'trip_id,arrival_time,departure_time,stop_id,stop_sequence,timepoint';
+  const TRIP_HEADER = 'route_id,service_id,trip_id,direction_id';
+  const ROUTE_HEADER = 'route_id,route_short_name,route_long_name';
+  const CAL_HEADER = 'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date';
+
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'atlas-gtfs-hostile-'));
+  });
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const write = (name: string, text: string): string => {
+    const path = join(dir, name);
+    writeFileSync(path, text, 'utf8');
+    return path;
+  };
+  const emptyRest = () => ({
+    trips: write('trips_empty.txt', TRIP_HEADER),
+    routes: write('routes_empty.txt', ROUTE_HEADER),
+    calendar: write('calendar_empty.txt', CAL_HEADER),
+  });
+
+  it('refuses a feed with more matching departures than the cap', async () => {
+    // Stop ids are public, so repeated matching rows are cheap to produce; without the cap
+    // every one of them is retained and later inserted, one by one, in a single transaction.
+    const row = 'T,07:00:00,07:00:00,90002,1,0\n';
+    const stopTimes = write('stop_times_many.txt', STOP_HEADER + '\n' + row.repeat(MAX_KEPT_ROWS + 1));
+    await expect(readFilteredFeed({ stopTimes, ...emptyRest() }, ['90002'])).rejects.toThrow(/departures/);
+  });
+
+  it('dedups distinct service ids in one pass, not quadratically', async () => {
+    // The old keep-first filter compared every pair: 20,000 distinct ids is ~200 million
+    // comparisons, seconds of frozen event loop. A Set keeps the first in linear time.
+    const n = 20_000;
+    const stopRows: string[] = [];
+    const tripRows: string[] = [];
+    const calRows: string[] = [];
+    for (let i = 0; i < n; i++) {
+      stopRows.push(`T${i},07:00:00,07:00:00,90002,1,0`);
+      tripRows.push(`R1,S${i},T${i},1`);
+      calRows.push(`S${i},1,1,1,1,1,0,0,20260624,20260828`);
+    }
+    const paths = {
+      stopTimes: write('stop_times_services.txt', STOP_HEADER + '\n' + stopRows.join('\n')),
+      trips: write('trips_services.txt', TRIP_HEADER + '\n' + tripRows.join('\n')),
+      routes: write('routes_services.txt', ROUTE_HEADER + '\nR1,101,KONAK'),
+      calendar: write('calendar_services.txt', CAL_HEADER + '\n' + calRows.join('\n')),
+    };
+
+    const start = performance.now();
+    const feed = await readFilteredFeed(paths, ['90002']);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(feed.departures).toHaveLength(n);
+    expect(feed.services).toHaveLength(n);
+  });
+
+  it('refuses a file whose one line runs to megabytes', async () => {
+    // readline buffers a whole line before yielding it, so without a bound on the byte stream
+    // a 512 MB file with no newline becomes one ~1 GB string.
+    const stopTimes = write('stop_times_long.txt', STOP_HEADER + '\n' + 'a'.repeat(2 * 1024 * 1024));
+    await expect(readFilteredFeed({ stopTimes, ...emptyRest() }, ['90002'])).rejects.toThrow(/line/);
+  });
+
+  it('keeps the first of a repeated service id, and the window across all of them', async () => {
+    const paths = {
+      stopTimes: write('stop_times_dup.txt', STOP_HEADER + '\nT1,07:00:00,07:00:00,90002,1,0'),
+      trips: write('trips_dup.txt', TRIP_HEADER + '\nR1,WEEKDAY,T1,1'),
+      routes: write('routes_dup.txt', ROUTE_HEADER + '\nR1,101,KONAK'),
+      calendar: write(
+        'calendar_dup.txt',
+        CAL_HEADER + '\nWEEKDAY,1,1,1,1,1,0,0,20260624,20260828\nWEEKDAY,0,0,0,0,0,1,1,20260101,20261231',
+      ),
+    };
+    const feed = await readFilteredFeed(paths, ['90002']);
+    expect(feed.services).toHaveLength(1);
+    expect(feed.services[0]!.startDate).toBe('20260624');
+    expect(feed.validFrom).toBe('20260101');
+    expect(feed.validUntil).toBe('20261231');
   });
 });

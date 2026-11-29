@@ -397,7 +397,9 @@ function cleanPhrase(raw: string): string | null {
     if (folded.length < 2 || STOPWORDS.has(folded)) continue;
     // A bare number is a chapter marker, never a subject.
     if (/^\d+$/.test(folded)) continue;
-    kept.push(GLOSSARY[folded] ?? word);
+    // Own properties only: a topic like "constructor" must not find Object.prototype.constructor
+    // and send a function's source to a catalogue as a query term.
+    kept.push(Object.hasOwn(GLOSSARY, folded) ? GLOSSARY[folded]! : word);
   }
 
   if (kept.length === 0 || kept.length > MAX_PHRASE_WORDS) return null;

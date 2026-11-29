@@ -8,6 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { isFreeModel, OpenRouterProvider } from './openrouter.ts';
+import { MAX_BODY_BYTES } from './read-capped.ts';
 
 const freeModel = {
   id: 'meta-llama/llama-3.3-70b-instruct:free',
@@ -61,6 +62,10 @@ describe('what counts as free', () => {
     expect(isFreeModel({ id: 'x', pricing: {} })).toBe(false);
   });
 
+  it('rejects a null pricing rather than throwing on Object.keys(null)', () => {
+    expect(isFreeModel({ id: 'x', pricing: null as unknown as Record<string, string> })).toBe(false);
+  });
+
   it('does not go by the name', () => {
     // `:free` is a convention, not a promise. Pricing decides.
     expect(isFreeModel({ id: 'vendor/model:free', pricing: { prompt: '0.001', completion: '0' } })).toBe(false);
@@ -91,6 +96,13 @@ describe('the catalogue', () => {
 
     expect(listed.ok && listed.value[0]?.capabilities).toContain('vision');
     expect(listed.ok && listed.value[0]?.roles).toContain('vision_ocr');
+  });
+
+  it('skips a catalogue entry whose pricing is null instead of throwing', async () => {
+    const provider = make({ '/models': { data: [{ id: 'x:free', pricing: null }, freeModel] } });
+    const listed = await provider.listModels();
+    expect(listed.ok).toBe(true);
+    if (listed.ok) expect(listed.value.map((m) => m.model)).toEqual([freeModel.id]);
   });
 
   it('reports itself down when nothing is free today', async () => {
@@ -134,6 +146,34 @@ describe('dispatch', () => {
     // provider hands out is zero by construction.
     const listed = await provider.listModels();
     expect(listed.ok && listed.value.every((m) => m.costInPerMTok === 0 && m.costOutPerMTok === 0)).toBe(true);
+  });
+
+  it('treats a non-string content as an empty answer, not a TypeError', async () => {
+    const provider = make({
+      '/models': { data: [freeModel] },
+      '/chat/completions': { choices: [{ message: { content: {} } }], usage: { cost: 0 } },
+    });
+    const result = await provider.complete({ model: freeModel.id, messages: [{ role: 'user', content: 'hi' }] });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.kind).toBe('provider_error');
+  });
+
+  it('refuses a body that declares itself larger than the read ceiling', async () => {
+    const provider = new OpenRouterProvider({
+      apiKey: 'sk-or-test',
+      fetchImpl: (async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.includes('/models')) {
+          return new Response(JSON.stringify({ data: [freeModel] }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return new Response(JSON.stringify(answer), {
+          status: 200,
+          headers: { 'content-type': 'application/json', 'content-length': String(MAX_BODY_BYTES + 1) },
+        });
+      }) as unknown as typeof fetch,
+    });
+    const result = await provider.complete({ model: freeModel.id, messages: [{ role: 'user', content: 'hi' }] });
+    expect(result.ok).toBe(false);
   });
 
   it('refuses a paid model even when asked for one directly', async () => {

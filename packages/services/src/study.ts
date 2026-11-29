@@ -1491,6 +1491,13 @@ interface NotesPage {
 const PLAN_TTL_MS = 5 * 60_000;
 /** Pages beyond which a week's reading is cut at the end of its own file. */
 const PLAN_MAX_PAGES = 45;
+/**
+ * The most pages one document may contribute to the notes-as-one-book. `page_count` comes from the
+ * document table, which an imported bundle can write; the anchor schema already caps a page number
+ * at 20 000, so a declared count beyond that is not a real document and must not be materialised
+ * one object per page.
+ */
+const MAX_NOTE_PAGES = 20_000;
 const planCache = new Map<string, { at: number; signature: string; seq: readonly NotesPage[]; starts: ReadonlyMap<number, number> }>();
 
 /**
@@ -1510,7 +1517,7 @@ function notesSequence(app: AtlasApp, courseId: string): NotesPage[] {
       a.filename.localeCompare(b.filename, 'tr', { numeric: true }) ||
       a.created_at.localeCompare(b.created_at),
   );
-  return docs.flatMap((d) => Array.from({ length: num(d.page_count) }, (_, i) => ({ documentId: d.id, filename: d.filename, page: i + 1 })));
+  return docs.flatMap((d) => Array.from({ length: Math.min(num(d.page_count), MAX_NOTE_PAGES) }, (_, i) => ({ documentId: d.id, filename: d.filename, page: i + 1 })));
 }
 
 /**

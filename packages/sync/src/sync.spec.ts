@@ -3,11 +3,12 @@ import { mkdtempSync, rmSync, readdirSync, readFileSync, writeFileSync, mkdirSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { instant, isErr } from '@atlas/contracts';
-import { Store, studentContext } from '@atlas/store';
-import { sync, deviceId, buildBatch, encodeBatch, decodeBatch, pickWinner } from './engine.ts';
+import { Store, studentContext, SCHEMA_VERSION } from '@atlas/store';
+import { sync, deviceId, buildBatch, encodeBatch, decodeBatch, pickWinner, applyBatch, MAX_DECODE_FAILURES_PER_RUN } from './engine.ts';
 import { FolderRemote, GitRemote, type Remote } from './remote.ts';
 import { execFileSync } from 'node:child_process';
-import { parseBatchName, batchFileName } from './batch.ts';
+import { randomBytes } from 'node:crypto';
+import { parseBatchName, batchFileName, BATCH_FORMAT, type Batch } from './batch.ts';
 
 const PASS = 'a-long-shared-passphrase';
 const CTX = studentContext(instant('2026-09-04T09:00:00.000Z'));
@@ -254,7 +255,7 @@ describe('the remote is never trusted', () => {
 });
 
 describe('batch encoding', () => {
-  it('round-trips through encryption and compression', () => {
+  it('round-trips through encryption and compression', async () => {
     addCourse(laptop, 'Calculus I', 'MATH101');
     const batch = buildBatch(laptop, deviceId(laptop), 0, 1000);
     expect(batch).not.toBeNull();
@@ -263,7 +264,7 @@ describe('batch encoding', () => {
     expect(encoded.ok).toBe(true);
     if (!encoded.ok) return;
 
-    const decoded = decodeBatch(encoded.value, PASS);
+    const decoded = await decodeBatch(encoded.value, PASS);
     expect(decoded.ok).toBe(true);
     if (decoded.ok) {
       expect(decoded.value.events.length).toBe(batch!.events.length);
@@ -271,7 +272,7 @@ describe('batch encoding', () => {
     }
   });
 
-  it('rejects a tampered batch rather than merging it', () => {
+  it('rejects a tampered batch rather than merging it', async () => {
     addCourse(laptop, 'Calculus I', 'MATH101');
     const batch = buildBatch(laptop, deviceId(laptop), 0, 1000)!;
     const encoded = encodeBatch(batch, PASS);
@@ -281,7 +282,7 @@ describe('batch encoding', () => {
     const at = Math.floor(bytes.length / 2);
     bytes.writeUInt8(bytes.readUInt8(at) ^ 0xff, at);
 
-    expect(decodeBatch(new Uint8Array(bytes), PASS).ok).toBe(false);
+    expect((await decodeBatch(new Uint8Array(bytes), PASS)).ok).toBe(false);
   });
 
   it('splits a long history into bounded batches', async () => {
@@ -315,6 +316,99 @@ describe('what does not travel', () => {
     // api_key_ref names a local env var; syncing it would point the other device at nothing.
     expect(desktop.repo('provider_config').count()).toBe(0);
     expect(desktop.repo('course').count()).toBe(1);
+  });
+
+  it('never puts a settings row on the wire', () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    const device = deviceId(laptop);
+    laptop.db.run(
+      `INSERT INTO event_log (id, actor, event_kind, entity_kind, entity_id, payload_json, occurred_at, device_id)
+       VALUES ('setting-event', 'student', 'setting.updated', 'setting', 'network.phone', '{}', ?, ?)`,
+      [CTX.now, device],
+    );
+    const batch = buildBatch(laptop, device, 0, 1000);
+    expect(batch).not.toBeNull();
+    expect(batch!.rows.some((r) => r.table === 'setting')).toBe(false);
+  });
+});
+
+describe('a batch from a compromised peer', () => {
+  const crafted = (rows: Batch['rows'], events: Batch['events'] = []): Batch => ({
+    format: BATCH_FORMAT,
+    deviceId: 'otherdevice',
+    createdAt: '2026-09-04T09:00:00.000Z',
+    fromSeq: 1,
+    toSeq: 1,
+    schemaVersion: SCHEMA_VERSION,
+    events,
+    rows,
+    blobHashes: [],
+  });
+
+  it('rolls back a merge whose rows reference missing parents — nothing stays behind', () => {
+    const batch = crafted(
+      [{
+        table: 'course',
+        row: {
+          id: 'orphan-course', term_id: 'no-such-term', title: 'Orphan', code: 'ORPH101',
+          created_at: '2026-09-04T09:00:00.000Z', updated_at: '2026-09-04T09:00:00.000Z',
+        },
+      }],
+      [{
+        id: 'orphan-event', seq: 1, actor: 'student', eventKind: 'course.created',
+        entityKind: 'course', entityId: 'orphan-course', payload: {},
+        occurredAt: '2026-09-04T09:00:00.000Z', deviceId: 'otherdevice',
+      }],
+    );
+    const r = applyBatch(desktop, batch, 'test-remote');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.kind).toBe('corrupt_data');
+    // A returned error must mean nothing was written — otherwise the same bad batch is
+    // re-merged on every sync tick, forever.
+    expect(desktop.db.get('SELECT id FROM course WHERE id = ?', ['orphan-course'])).toBeUndefined();
+    expect(desktop.db.get('SELECT id FROM event_log WHERE id = ?', ['orphan-event'])).toBeUndefined();
+  });
+
+  it('skips a settings row instead of aborting the whole batch', () => {
+    const before = deviceId(desktop);
+    const batch = crafted([
+      { table: 'setting', row: { key: 'device_id', value_json: '"planted"', scope: 'device', updated_at: '2030-01-01T00:00:00.000Z' } },
+      { table: 'course', row: { id: 'fine-course', title: 'Fine', code: 'FINE101', created_at: '2026-09-04T09:00:00.000Z', updated_at: '2026-09-04T09:00:00.000Z' } },
+    ]);
+    const r = applyBatch(desktop, batch, 'test-remote');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.rowsApplied).toBe(1); // the course, not the setting
+    expect(deviceId(desktop)).toBe(before);
+    expect(desktop.repo('course').findById('fine-course')).toBeDefined();
+  });
+});
+
+describe('a remote full of garbage', () => {
+  it('bounds how many unreadable batches one run will try', async () => {
+    for (let i = 0; i < MAX_DECODE_FAILURES_PER_RUN + 8; i++) {
+      writeFileSync(join(remoteDir, batchFileName('evildevice', 1, i + 1)), `not a bundle ${i}`);
+    }
+    const r = await sync(desktop, remote(), { passphrase: PASS });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.warnings.filter((w) => w.startsWith('could not open')).length).toBe(MAX_DECODE_FAILURES_PER_RUN);
+      expect(r.value.warnings.join(' ')).toMatch(/left for a later run/);
+    }
+  });
+
+  it('does not pay for the same unreadable batch twice', async () => {
+    // Well-named, magic header, garbage body: exactly what forces a key derivation.
+    const garbage = Buffer.concat([Buffer.from('ATLASENC'), Buffer.from([1]), randomBytes(80)]);
+    writeFileSync(join(remoteDir, batchFileName('evildevice', 1, 1)), garbage);
+
+    const first = await sync(desktop, remote(), { passphrase: PASS });
+    expect(first.ok).toBe(true);
+    if (first.ok) expect(first.value.warnings.join(' ')).toMatch(/could not open/);
+
+    const second = await sync(desktop, remote(), { passphrase: PASS });
+    expect(second.ok).toBe(true);
+    // Refused from the failure cache, without another scrypt derivation.
+    if (second.ok) expect(second.value.warnings.join(' ')).toMatch(/already failed/);
   });
 });
 

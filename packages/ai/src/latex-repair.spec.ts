@@ -21,4 +21,24 @@ describe('LaTeX that lost its backslashes', () => {
   it('goes through every string of a parsed answer', () => {
     expect(repairLatexDeep({ cards: [{ back: '$alpha$', n: 1 }] })).toEqual({ cards: [{ back: '$\\alpha$', n: 1 }] });
   });
+
+  it('survives nesting deeper than the call stack', () => {
+    // JSON.parse survives ~100k depth; the unbounded recursive walk threw RangeError on it.
+    let deep: unknown = '$alpha$';
+    for (let i = 0; i < 50_000; i++) deep = { a: deep };
+    const started = Date.now();
+    expect(() => repairLatexDeep(deep)).not.toThrow();
+    expect(Date.now() - started).toBeLessThan(1000);
+    // Shallow strings are still repaired as before.
+    expect(repairLatexDeep({ a: { b: '$phi$' } })).toEqual({ a: { b: '$\\phi$' } });
+  });
+
+  it('keeps a "__proto__" key as an own property instead of invoking the prototype setter', () => {
+    const parsed = JSON.parse('{"__proto__": {"polluted": "yes"}, "back": "$alpha$"}') as Record<string, unknown>;
+    const out = repairLatexDeep(parsed);
+    expect(Object.prototype.hasOwnProperty.call(out, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(out.back).toBe('$\\alpha$');
+  });
 });

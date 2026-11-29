@@ -33,6 +33,32 @@ describe('LaTeX as text', () => {
   it('converts only the mathematics in running text', () => {
     expect(mathInText('If $x^2 = 4$ then \\(x = \\pm 2\\).')).toBe('If x² = 4 then x = ± 2.');
   });
+
+  it('keeps a prototype name as itself, not as a function from Object.prototype', () => {
+    expect(texToText('\\constructor')).toBe('constructor');
+    expect(texToText('\\toString')).toBe('toString');
+    expect(texToText('\\mathbb{constructor}')).toBe('constructor');
+    expect(htmlToText('<p>&constructor; &amp;</p>')).toBe('&constructor; &');
+  });
+});
+
+describe('a hostile page costs bounded work', () => {
+  it('does not recurse without limit through nested fractions', () => {
+    // 20 000 levels of \frac{…}{1}: once a stack overflow or minutes of quadratic rescanning.
+    const deep = '\\frac{'.repeat(20_000) + '1' + '}{1}'.repeat(20_000);
+    let text = '';
+    expect(() => (text = mathInText(`$$${deep}$$`))).not.toThrow();
+    expect(text.length).toBeLessThanOrEqual(deep.length);
+  });
+
+  it('caps how much mathematics one region can hold', () => {
+    expect(texToText('x'.repeat(30_000))).toHaveLength(20_000);
+  });
+
+  it('does not copy the rest of the page at every backslash', () => {
+    // Past the input cap only the first 20 000 characters are read: 10 000 '\a' pairs.
+    expect(texToText('\\a'.repeat(200_000))).toBe('a'.repeat(10_000));
+  });
 });
 
 describe('a page as text', () => {
@@ -144,5 +170,12 @@ describe('Stack Exchange', () => {
     expect(seQuestionFits(q({ score: 3 }), 10)).toBe(false);
     expect(seQuestionFits(q({ tags: ['mathematics', 'lateral-thinking'] }), 10)).toBe(false);
     expect(seQuestionFits(q({ body: '<p>see</p><img src="x.png">' }), 10)).toBe(false);
+  });
+  it('turns away an item whose tags or date are broken, instead of throwing later', () => {
+    expect(seQuestionFits(q({ creation_date: 1_700_000_000 }), 10)).toBe(true);
+    expect(seQuestionFits(q({ creation_date: 1e30 }), 10)).toBe(false);
+    expect(seQuestionFits(q({ creation_date: NaN }), 10)).toBe(false);
+    { const { tags: _gone, ...noTags } = q({}); expect(seQuestionFits(noTags as SeQuestion, 10)).toBe(false); }
+    { const { title: _gone, ...noTitle } = q({}); expect(seQuestionFits(noTitle as SeQuestion, 10)).toBe(false); }
   });
 });

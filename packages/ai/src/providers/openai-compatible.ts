@@ -37,6 +37,7 @@ import {
   type ModelRole,
 } from '@atlas/contracts';
 import { isIP } from 'node:net';
+import { readJsonCapped } from './read-capped.ts';
 
 export interface OpenAICompatibleOptions {
   /** Stable id for the registry, e.g. `endpoint:lm-studio`. */
@@ -183,7 +184,10 @@ export class OpenAICompatibleProvider implements Provider {
       };
       const choice = answer.choices?.[0];
       const message = choice?.message;
-      const text = (message?.content ?? '').trim() || (message?.reasoning_content ?? message?.reasoning ?? '').trim();
+      // typeof, not just ??: a hostile server can send content as an object, and .trim() on it throws.
+      const content = message?.content;
+      const reasoning = message?.reasoning_content ?? message?.reasoning;
+      const text = (typeof content === 'string' ? content : '').trim() || (typeof reasoning === 'string' ? reasoning : '').trim();
       if (text.length === 0) return err(atlasError('provider_error', 'the server returned an empty answer', { retryable: true }));
       return ok({
         text,
@@ -223,8 +227,7 @@ export class OpenAICompatibleProvider implements Provider {
       if (response.status === 401 || response.status === 403) return err(atlasError('forbidden', 'the server rejected the API key'));
       if (response.status === 429) return err(atlasError('provider_rate_limited', 'the server is rate limiting; try again later', { retryable: true }));
       if (!response.ok) {
-        const detail = await response
-          .json()
+        const detail = await readJsonCapped(response)
           .then((raw: unknown) => {
             const b = raw as { error?: { message?: string } | string };
             return typeof b.error === 'string' ? b.error : b.error?.message ?? '';
@@ -233,7 +236,7 @@ export class OpenAICompatibleProvider implements Provider {
         const kind = response.status === 400 || response.status === 422 ? 'validation_failed' : 'provider_error';
         return err(atlasError(kind, `the server answered ${response.status}${detail ? `: ${String(detail).slice(0, 300)}` : ''}`, { retryable: response.status >= 500 }));
       }
-      return ok(await response.json());
+      return ok(await readJsonCapped(response));
     } catch (e) {
       const aborted = e instanceof DOMException && e.name === 'AbortError';
       return err(

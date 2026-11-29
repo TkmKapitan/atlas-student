@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { OllamaProvider, describeModel } from './ollama.ts';
+import { MAX_BODY_BYTES } from './read-capped.ts';
 
 /** A fetch stub that records requests and replays scripted responses. */
 function stubFetch(handler: (url: string, init?: RequestInit) => unknown | Promise<unknown>) {
@@ -11,9 +12,9 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown | Promi
     const result = await handler(u, init);
     if (result instanceof Error) throw result;
     if (typeof result === 'number') {
-      return { ok: false, status: result, text: async () => 'error body' } as Response;
+      return new Response('error body', { status: result });
     }
-    return { ok: true, status: 200, json: async () => result } as Response;
+    return new Response(JSON.stringify(result), { status: 200, headers: { 'content-type': 'application/json' } });
   }) as unknown as typeof fetch;
   return { impl, calls };
 }
@@ -104,6 +105,30 @@ describe('Ollama transport', () => {
     });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.retryable).toBe(true);
+  });
+
+  it('hands the orchestrator a string even when content arrives as an object', async () => {
+    // Passing content through unchecked made raw.trim() in the orchestrator throw.
+    const { impl } = stubFetch(() => ({ message: { content: {} } }));
+    const r = await new OllamaProvider({ fetchImpl: impl }).complete({
+      model: 'qwen3:8b',
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.text).toBe('');
+  });
+
+  it('refuses a body that declares itself larger than the read ceiling', async () => {
+    const impl = (async () =>
+      new Response(JSON.stringify({ message: { content: 'hello' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'content-length': String(MAX_BODY_BYTES + 1) },
+      })) as unknown as typeof fetch;
+    const r = await new OllamaProvider({ fetchImpl: impl }).complete({
+      model: 'qwen3:8b',
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(r.ok).toBe(false);
   });
 
   it('validates embedding counts rather than trusting the response', async () => {

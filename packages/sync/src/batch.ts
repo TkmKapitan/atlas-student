@@ -37,6 +37,10 @@ export const NON_SYNCED_TABLES: ReadonlySet<string> = new Set([
   'paired_device',
   // The phone tickets this machine has already taken: meaningless anywhere else.
   'seal_nonce',
+  // Settings belong to the device — its id, its pairing offer, its switches — and the table
+  // is keyed by `key`, not `id`. The import guard refuses a device's own settings for the
+  // same reason; a peer's settings row must not abort the merge either.
+  'setting',
 ]);
 
 export const syncEventSchema = z.object({

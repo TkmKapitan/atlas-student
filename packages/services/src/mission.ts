@@ -44,7 +44,7 @@ import { activeTerm } from './setup.ts';
 import { classPace } from './pace.ts';
 import { dayCapacity } from './travel.ts';
 import { measureCompletion, paceCalibration } from './focus.ts';
-import { num, txResult, groupBy } from './util.ts';
+import { num, parseJson, txResult, groupBy } from './util.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -613,7 +613,7 @@ export function readMission(app: AtlasApp, missionId: string): MissionView {
     .map((link) => {
       const task = app.store.repo('study_task').findById(String(link.task_id));
       if (!task) return null;
-      const why = JSON.parse(String(task.rationale_json ?? '{}')) as { summary?: string };
+      const why = parseJson<{ summary?: string } | null>(task.rationale_json, null) ?? {};
       return {
         id: String(task.id),
         taskId: String(task.id),
@@ -650,7 +650,7 @@ export function readMission(app: AtlasApp, missionId: string): MissionView {
       reason: 'postponed five or more times — reschedule, shrink, or drop it',
     }));
 
-  const rationale = JSON.parse(String(mission?.rationale_json ?? '{}')) as { summary?: string };
+  const rationale = parseJson<{ summary?: string } | null>(mission?.rationale_json, null) ?? {};
 
   return {
     date: String(mission?.mission_date ?? app.today) as CalendarDate,

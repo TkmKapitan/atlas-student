@@ -20,6 +20,7 @@ afterEach(() => {
   app?.close();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 /** Shaped like AtCoder's pages; the words are this test's own. */
@@ -122,6 +123,26 @@ describe('finding puzzles', () => {
     await refreshPuzzles(app);
     expect(model).not.toHaveBeenCalled();
     expect(app.store.db.get<{ reason: string }>(`SELECT reason FROM puzzle_item WHERE external_id = 'abc997_c'`)?.reason).toContain('editorial');
+  });
+
+  it('turns away a feed item whose date or tags are broken instead of failing the run', async () => {
+    const broken = {
+      question_id: 9, title: 't', body: '<p>words</p>', tags: ['mathematics'], score: 50, accepted_answer_id: 7,
+      link: 'https://puzzling.stackexchange.com/questions/9/t', creation_date: 1e30,
+    };
+    const { tags: _gone, ...noTags } = { ...broken, question_id: 10 };
+    network({
+      kenkoooo: 'null',
+      'search/advanced': JSON.stringify({ items: [broken, noTags], has_more: false }),
+      '/answers/': JSON.stringify({ items: [{ body: `<p>${'word '.repeat(20)}</p>`, score: 5 }] }),
+    });
+    // Fake timers so the pauses between fetches cost nothing.
+    vi.useFakeTimers();
+    const pending = refreshPuzzles(app);
+    await vi.advanceTimersByTimeAsync(20_000);
+    const run = await pending;
+    expect(run.ok).toBe(true);
+    expect(run.ok && run.value.added).toBe(0);
   });
 
   it('does not reach out at all while enough new puzzles are waiting', async () => {

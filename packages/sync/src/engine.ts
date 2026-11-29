@@ -11,6 +11,7 @@
  * design exists to avoid.
  */
 
+import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import {
   ok,
@@ -26,13 +27,13 @@ import {
 import {
   type Store,
   encryptBundle,
-  decryptBundle,
   isEncryptedBundle,
   systemContext,
   columnsOf,
   DATA_CLASS,
   SCHEMA_VERSION,
 } from '@atlas/store';
+import { decryptBundleAsync } from '@atlas/store/crypto';
 import {
   batchSchema,
   batchFileName,
@@ -144,7 +145,14 @@ function writeState(
 function syncableTables(store: Store): string[] {
   return store.db
     .tableNames()
-    .filter((t) => t !== 'sqlite_sequence' && DATA_CLASS[t] && !NON_SYNCED_TABLES.has(t));
+    .filter(
+      (t) =>
+        t !== 'sqlite_sequence' &&
+        DATA_CLASS[t] &&
+        !NON_SYNCED_TABLES.has(t) &&
+        // The merge looks rows up by id; a table keyed some other way cannot travel.
+        columnsOf(store.db, t).has('id'),
+    );
 }
 
 export function buildBatch(
@@ -249,12 +257,22 @@ export interface ApplyResult {
   readonly conflicts: number;
 }
 
+/** Carries the violations out of the transaction so the rollback happens before the error. */
+class ReferentialViolation extends Error {
+  readonly violations: Record<string, unknown>[];
+  constructor(violations: Record<string, unknown>[]) {
+    super('merged data has referential violations');
+    this.violations = violations;
+  }
+}
+
 /**
  * Merge a batch from another device.
  *
- * Runs with foreign keys off and re-checks at the end, for the same reason import does: a batch
- * arrives in event order, not dependency order, and a topological sort over 80 tables would be
- * a second thing to get wrong.
+ * Runs with foreign keys off and re-checks before the commit, for the same reason import does:
+ * a batch arrives in event order, not dependency order, and a topological sort over 80 tables
+ * would be a second thing to get wrong. Rows, events and the check share one transaction, so a
+ * batch that fails the check leaves nothing behind to be re-merged on every later sync.
  */
 export function applyBatch(store: Store, batch: Batch, remoteName: string): Result<ApplyResult, AtlasError> {
   if (batch.schemaVersion > SCHEMA_VERSION) {
@@ -271,6 +289,7 @@ export function applyBatch(store: Store, batch: Batch, remoteName: string): Resu
   const columnCache = new Map<string, ReadonlySet<string>>();
   let rowsApplied = 0;
   let conflicts = 0;
+  let eventsApplied = 0;
 
   try {
     store.db.exec('PRAGMA foreign_keys = OFF');
@@ -320,22 +339,23 @@ export function applyBatch(store: Store, batch: Batch, remoteName: string): Resu
           }
         }
       }
+
+      eventsApplied = appendEvents(store, batch);
+
+      const violations = store.db.all<Record<string, unknown>>('PRAGMA foreign_key_check');
+      if (violations.length > 0) throw new ReferentialViolation(violations);
     });
   } catch (e) {
+    if (e instanceof ReferentialViolation) {
+      return err(
+        atlasError('corrupt_data', `merged data has ${e.violations.length} referential violation(s)`, {
+          details: { sample: e.violations.slice(0, 5) },
+        }),
+      );
+    }
     return err(atlasError('storage_failure', 'could not merge the incoming batch', { cause: e }));
   } finally {
     store.db.exec('PRAGMA foreign_keys = ON');
-  }
-
-  const eventsApplied = appendEvents(store, batch);
-
-  const violations = store.db.all<Record<string, unknown>>('PRAGMA foreign_key_check');
-  if (violations.length > 0) {
-    return err(
-      atlasError('corrupt_data', `merged data has ${violations.length} referential violation(s)`, {
-        details: { sample: violations.slice(0, 5) },
-      }),
-    );
   }
 
   return ok({ rowsApplied, eventsApplied, conflicts });
@@ -531,6 +551,8 @@ export async function sync(
     .filter((r) => r.deviceId !== device)
     .sort((a, b) => a.fromSeq - b.fromSeq);
 
+  let decodeFailures = 0;
+
   for (const ref of refs) {
     const state = readState(store, remote.name, ref.deviceId);
     if (state && ref.toSeq <= state.pulled_seq) continue; // already merged
@@ -541,9 +563,21 @@ export async function sync(
       continue;
     }
 
-    const decoded = decodeBatch(raw.value, options.passphrase);
+    // Contents that already failed are refused without another derivation, and spend none of
+    // the run's budget — otherwise a remote full of garbage could starve the real batches.
+    if (openFailedBefore(raw.value, options.passphrase)) {
+      warnings.push(`could not open ${ref.file}: it already failed to open`);
+      continue;
+    }
+
+    const decoded = await decodeBatch(raw.value, options.passphrase);
     if (isErr(decoded)) {
       warnings.push(`could not open ${ref.file}: ${decoded.error.message}`);
+      decodeFailures++;
+      if (decodeFailures >= MAX_DECODE_FAILURES_PER_RUN) {
+        warnings.push(`too many unreadable batches on ${remote.name}; the rest were left for a later run`);
+        break;
+      }
       continue;
     }
 
@@ -624,25 +658,64 @@ export function encodeBatch(batch: Batch, passphrase: string): Result<Uint8Array
   return encryptBundle(gzipSync(json, { level: 9 }), passphrase);
 }
 
-export function decodeBatch(data: Uint8Array, passphrase: string): Result<Batch, AtlasError> {
+/**
+ * Contents that already failed to open, under the passphrase that failed on them.
+ *
+ * A hostile remote can list thousands of well-named files full of garbage. Each one costs a
+ * full scrypt derivation, and without this the same files would cost it again on every sync
+ * tick, forever. Keyed by content so a rewritten file is tried again, and bounded so the
+ * memory the cache itself uses stays small.
+ */
+const failedOpens = new Map<string, true>();
+const MAX_FAILED_OPENS = 4096;
+
+const openCacheKey = (data: Uint8Array, passphrase: string): string =>
+  createHash('sha256').update(passphrase.normalize('NFKC')).update(data).digest('hex');
+
+/** Whether these exact contents already failed to open under this passphrase. */
+export function openFailedBefore(data: Uint8Array, passphrase: string): boolean {
+  return failedOpens.has(openCacheKey(data, passphrase));
+}
+
+function rememberFailedOpen(key: string): void {
+  failedOpens.set(key, true);
+  if (failedOpens.size > MAX_FAILED_OPENS) {
+    const oldest = failedOpens.keys().next().value;
+    if (oldest !== undefined) failedOpens.delete(oldest);
+  }
+}
+
+/** Fresh failures one run will pay for; each can cost a key derivation, so the count is bounded. */
+export const MAX_DECODE_FAILURES_PER_RUN = 16;
+
+export async function decodeBatch(data: Uint8Array, passphrase: string): Promise<Result<Batch, AtlasError>> {
+  const cacheKey = openCacheKey(data, passphrase);
+  if (failedOpens.has(cacheKey)) {
+    return err(atlasError('validation_failed', 'batch already failed to open and was not tried again'));
+  }
+  const fail = (e: AtlasError): Result<Batch, AtlasError> => {
+    rememberFailedOpen(cacheKey);
+    return err(e);
+  };
+
   if (!isEncryptedBundle(data)) {
     // Refused rather than parsed: an unencrypted batch on a shared remote means either a bug
     // or someone else's file, and neither should be merged into a student's history.
-    return err(atlasError('validation_failed', 'batch is not encrypted — refusing to merge it'));
+    return fail(atlasError('validation_failed', 'batch is not encrypted — refusing to merge it'));
   }
-  const decrypted = decryptBundle(data, passphrase);
-  if (isErr(decrypted)) return decrypted;
+  const decrypted = await decryptBundleAsync(data, passphrase);
+  if (isErr(decrypted)) return fail(decrypted.error);
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(Buffer.from(gunzipSync(decrypted.value, { maxOutputLength: 256 * 1024 * 1024 })).toString('utf8'));
   } catch (e) {
-    return err(atlasError('corrupt_data', 'batch is not readable', { cause: e }));
+    return fail(atlasError('corrupt_data', 'batch is not readable', { cause: e }));
   }
 
   const validated = batchSchema.safeParse(parsed);
   if (!validated.success) {
-    return err(
+    return fail(
       atlasError('schema_violation', 'batch does not match the expected shape', {
         details: { issues: validated.error.issues.slice(0, 5) },
       }),

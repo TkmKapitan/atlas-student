@@ -29,6 +29,7 @@ import {
   openStudy,
   studyHistory,
   readingOptions,
+  readingPlanFor,
 } from './study.ts';
 
 const START = instant('2026-10-20T09:00:00.000Z');
@@ -875,5 +876,34 @@ describe('the week in a lecturer\'s file name', () => {
     expect(weekOfFile('hafta_4_notlar.pdf')).toBe(4);
     expect(weekOfFile('MATH201_mid_2030.pdf')).toBeNull();
     expect(weekOfFile('course-01012030.pdf')).toBeNull();
+  });
+});
+
+describe('a page count an imported bundle declared', () => {
+  it('does not materialise more pages than a real document can have', () => {
+    // The second file claims 25 000 pages but carries two. The notes-as-one-book must stop at the
+    // bound a real document can reach (the anchor schema's 20 000), not allocate one object per
+    // claimed page — a crafted bundle could otherwise claim billions and exhaust the heap.
+    const body = (s: string) => `${s}\nThe method is shown on worked examples with every step written out in full for the class, and each example ends with a short remark on what to watch for.`;
+    const ctx = systemContext(app.now);
+    const mkNotes = (filename: string, pages: string[], declared: number): string => {
+      const made = app.store.repo('document').insert(ctx, {
+        course_id: courseId, filename, mime: 'application/pdf', byte_size: 1000,
+        blob_hash: `hash-${filename}`, page_count: declared, ingest_state: 'parsed', role: 'lecturer_notes',
+      } as never);
+      if (isErr(made)) throw new Error(made.error.message);
+      const id = String(made.value.id);
+      pages.forEach((text, i) => app.store.repo('document_page').insert(ctx, { document_id: id, page_no: i + 1, text_layer: text } as never));
+      return id;
+    };
+    mkNotes('week01.pdf', [body('Vectors and Matrices'), body('Dot Product of two vectors')], 2);
+    const w2 = mkNotes('week02.pdf', [body('Matrix Algebra'), body('Matrix Operations and products')], 25_000);
+    const t1 = addTopic(app, courseId, { title: 'Vectors and Matrices; Dot Product', weekNo: 1 });
+    const t2 = addTopic(app, courseId, { title: 'Matrix Algebra; Matrix Operations', weekNo: 2 });
+    if (isErr(t1) || isErr(t2)) throw new Error('topics not added');
+
+    // The last week reads to the end of the notes there are — which is the clamped count, not 25 000.
+    const plan = readingPlanFor(app, courseId, t2.value.nodeId);
+    expect(plan?.parts.map((p) => [p.documentId, p.firstPage, p.lastPage])).toEqual([[w2, 1, 20_000]]);
   });
 });

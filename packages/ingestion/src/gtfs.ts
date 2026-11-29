@@ -18,8 +18,26 @@
 
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { createGunzip } from 'node:zlib';
+
+/**
+ * Ceiling on what one feed may retain, per collection.
+ *
+ * The filter exists to keep a few thousand departures. A feed matching far more than that is
+ * either broken or built to exhaust memory — stop ids are public, so repeated matching rows
+ * are cheap to produce — and is refused rather than half-imported.
+ */
+// A busy interchange watched across weekday, Saturday and Sunday timetables keeps tens of thousands of
+// departures; this bounds a hostile feed (about 50 MB at most), not a real one.
+export const MAX_KEPT_ROWS = 500_000;
+
+/** GTFS rows are under a kilobyte; a megabyte without a newline is not a timetable. */
+const MAX_LINE_BYTES = 1_048_576;
+
+const refuse = (what: string): never => {
+  throw new Error(`this GTFS feed has more than ${MAX_KEPT_ROWS} ${what} — refusing it rather than exhausting memory`);
+};
 
 /** A departure from one of the stops asked about. */
 export interface GtfsDeparture {
@@ -119,6 +137,37 @@ function headerIndex(line: string): Map<string, number> {
 }
 
 /**
+ * Refuse a line that runs past the cap.
+ *
+ * `readline` buffers a whole line before yielding it, so a 512 MB file with no newline becomes
+ * one ~1 GB string no matter what the consumer does. The check has to sit on the byte stream,
+ * upstream of the line reader. Newlines are found with `indexOf` rather than a byte loop so a
+ * legitimate 84 MB feed pays almost nothing for the guard.
+ */
+function limitLineLength(input: Readable): Readable {
+  let run = 0;
+  const guard = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      let i = 0;
+      for (;;) {
+        const nl = chunk.indexOf('\n', i);
+        const end = nl === -1 ? chunk.length : nl;
+        run += end - i;
+        if (run > MAX_LINE_BYTES) {
+          callback(new Error(`a GTFS line exceeds ${MAX_LINE_BYTES} bytes — refusing the feed`));
+          return;
+        }
+        if (nl === -1) break;
+        run = 0;
+        i = nl + 1;
+      }
+      callback(null, chunk);
+    },
+  });
+  return input.pipe(guard);
+}
+
+/**
  * Read one GTFS text file line by line.
  *
  * `onRow` gets the header map and the split cells. Returning `false` stops the scan early — used
@@ -136,7 +185,7 @@ async function scan(
         : createReadStream(source, { encoding: 'utf8' })
       : source;
 
-  const lines = createInterface({ input: stream, crlfDelay: Infinity });
+  const lines = createInterface({ input: limitLineLength(stream), crlfDelay: Infinity });
   let index: Map<string, number> | null = null;
   let count = 0;
 
@@ -189,6 +238,7 @@ export async function readFilteredFeed(
     const minute = gtfsMinute(cells[index.get('departure_time') ?? 2] ?? '');
     if (minute === null) return;
 
+    if (departures.length >= MAX_KEPT_ROWS) refuse('departures for the watched stops');
     const tripId = cells[index.get('trip_id') ?? 0] ?? '';
     tripIds.add(tripId);
     departures.push({
@@ -207,6 +257,7 @@ export async function readFilteredFeed(
     const tripId = cells[index.get('trip_id') ?? 2] ?? '';
     if (!tripIds.has(tripId)) return;
 
+    if (trips.length >= MAX_KEPT_ROWS) refuse('trips');
     const routeId = cells[index.get('route_id') ?? 0] ?? '';
     const serviceId = cells[index.get('service_id') ?? 1] ?? '';
     routeIds.add(routeId);
@@ -223,6 +274,7 @@ export async function readFilteredFeed(
   await scan(paths.routes, (cells, index) => {
     const routeId = cells[index.get('route_id') ?? 0] ?? '';
     if (!routeIds.has(routeId)) return;
+    if (routes.length >= MAX_KEPT_ROWS) refuse('routes');
     routes.push({
       routeId,
       shortName: cells[index.get('route_short_name') ?? 1] ?? '',
@@ -231,6 +283,7 @@ export async function readFilteredFeed(
   });
 
   const services: GtfsService[] = [];
+  const seenServices = new Set<string>();
   let validFrom: string | null = null;
   let validUntil: string | null = null;
 
@@ -247,6 +300,12 @@ export async function readFilteredFeed(
     if (validFrom === null || startDate < validFrom) validFrom = startDate;
     if (validUntil === null || endDate > validUntil) validUntil = endDate;
 
+    // A feed can list the same service_id twice (the İzmir one does); keep the first. A Set
+    // here rather than a filter over the whole array at the end: that filter was quadratic,
+    // and a calendar of a hundred thousand distinct ids froze the event loop for minutes.
+    if (seenServices.has(serviceId)) return;
+    if (services.length >= MAX_KEPT_ROWS) refuse('services');
+    seenServices.add(serviceId);
     services.push({
       serviceId,
       days: [
@@ -269,8 +328,7 @@ export async function readFilteredFeed(
     ),
     trips,
     routes,
-    // A feed can list the same service_id twice (the İzmir one does); keep the first.
-    services: services.filter((s, i, all) => all.findIndex((o) => o.serviceId === s.serviceId) === i),
+    services,
     scannedRows,
     validFrom,
     validUntil,

@@ -41,6 +41,7 @@ import {
   type ModelDescriptor,
   type ModelRole,
 } from '@atlas/contracts';
+import { readJsonCapped } from './read-capped.ts';
 
 export interface OpenRouterOptions {
   readonly apiKey: string;
@@ -84,7 +85,8 @@ interface OpenRouterModel {
  */
 export function isFreeModel(model: OpenRouterModel): boolean {
   const pricing = model.pricing;
-  if (pricing === undefined || Object.keys(pricing).length === 0) return false;
+  // typeof as well: a catalogue can carry `pricing: null`, and Object.keys(null) throws.
+  if (typeof pricing !== 'object' || pricing === null || Object.keys(pricing).length === 0) return false;
 
   for (const value of Object.values(pricing)) {
     if (value === undefined || value === null || value === '') continue;
@@ -287,7 +289,10 @@ export class OpenRouterProvider implements Provider {
      * the wrong field is still an answer.
      */
     const message = answer.choices?.[0]?.message;
-    const text = (message?.content ?? '').trim() || (message?.reasoning ?? '').trim();
+    // typeof, not just ??: a hostile server can send content as an object, and .trim() on it throws.
+    const content = message?.content;
+    const reasoning = message?.reasoning;
+    const text = (typeof content === 'string' ? content : '').trim() || (typeof reasoning === 'string' ? reasoning : '').trim();
     if (text.length === 0) {
       return err(
         atlasError('provider_error', 'OpenRouter returned an empty answer', { retryable: true }),
@@ -345,7 +350,7 @@ export class OpenRouterProvider implements Provider {
   /** What OpenRouter said went wrong, when it says anything. */
   async #reason(response: Response): Promise<string> {
     try {
-      const body = (await response.json()) as { error?: { message?: string } };
+      const body = (await readJsonCapped(response)) as { error?: { message?: string } };
       return body.error?.message ?? '';
     } catch {
       return '';
@@ -409,7 +414,7 @@ export class OpenRouterProvider implements Provider {
         );
       }
 
-      return ok(await response.json());
+      return ok(await readJsonCapped(response));
     } catch (e) {
       const aborted = e instanceof DOMException && e.name === 'AbortError';
       return err(

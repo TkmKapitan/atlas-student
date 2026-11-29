@@ -76,3 +76,12 @@ describe('a fraction whose name was lost', () => {
     expect(brokenMath('Solve $\\frac{dy}{dx} = -\\frac{x}{y}$ on $(-3,3)$.')).toBe(false);
   });
 });
+
+describe('a name that lives on Object.prototype', () => {
+  it('stays a word; it never becomes a node whose mark or delimiter is a function', () => {
+    expect(plain('$\\constructor{x}$')).toBe('constructorx');
+    expect(plain('$\\toString x$')).toBe('toString x');
+    expect(plain('$constructor$')).toBe('constructor');
+    expect(plain('$\\begin{constructor}x\\end{constructor}$')).toBe('x');
+  });
+});

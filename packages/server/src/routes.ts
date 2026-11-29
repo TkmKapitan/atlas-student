@@ -626,6 +626,8 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
     if (studentEventCount(app.store) > 0) {
       return send(reply, err(atlasError('conflict', 'this folder already has work in it — a bundle is brought in only on a fresh start')));
     }
+    // A real bundle (a year of PDFs and photos) can be large; how far it may inflate is bounded by
+    // its own compressed size (inflateCap in store/export.ts), so a small bomb cannot become gigabytes.
     const part = await request.file({ limits: { fileSize: 2 * 1024 * 1024 * 1024, files: 1, fields: 2, fieldSize: 1024 } });
     if (!part) return send(reply, err(atlasError('validation_failed', 'choose the bundle file')));
     const field = part.fields.passphrase as { value?: unknown } | undefined;
