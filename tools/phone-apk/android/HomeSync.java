@@ -10,6 +10,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -51,6 +52,10 @@ public final class HomeSync {
     private static final String SEALED_TYPE = "application/x-atlas-sealed";
     private static final int CONNECT_MS = 3000;
     private static final int READ_MS = 30000;
+    /** The seal is checked after the bytes arrive, so the bytes themselves need a limit. */
+    private static final int MAX_REPLY_BYTES = 32 * 1024 * 1024;
+    /** READ_MS is per read; a trickling reply must not hold the job forever either. */
+    private static final long READ_TOTAL_MS = 60_000;
     /** A run is not repeated sooner than this, however many times the network says hello. */
     private static final long QUIET_MS = 60_000;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -268,7 +273,7 @@ public final class HomeSync {
             answer.status = http.getResponseCode();
             answer.reached = true;
             InputStream in = answer.status >= 400 ? http.getErrorStream() : http.getInputStream();
-            byte[] bytes = in == null ? new byte[0] : readAll(in);
+            byte[] bytes = in == null ? new byte[0] : readAll(in, MAX_REPLY_BYTES);
             String type = http.getContentType();
             if (type != null && type.startsWith(SEALED_TYPE)) {
                 byte[] plain = unseal(keys.key, bytes, "atlas-reply|" + nonce + "|" + answer.status);
@@ -362,11 +367,18 @@ public final class HomeSync {
         return Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
     }
 
-    private static byte[] readAll(InputStream in) throws Exception {
+    private static byte[] readAll(InputStream in, int maxBytes) throws IOException {
+        long start = System.currentTimeMillis();
         try (InputStream input = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[16384];
             int n;
-            while ((n = input.read(buffer)) > 0) out.write(buffer, 0, n);
+            int total = 0;
+            while ((n = input.read(buffer)) > 0) {
+                total += n;
+                if (total > maxBytes) throw new IOException("reply too large");
+                if (System.currentTimeMillis() - start > READ_TOTAL_MS) throw new IOException("reply took too long");
+                out.write(buffer, 0, n);
+            }
             return out.toByteArray();
         }
     }

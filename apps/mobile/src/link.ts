@@ -13,9 +13,15 @@
 
 import { phone, type Bundle, type PairedDesk, type QueuedTrip } from './store.ts';
 import { canSeal, hmacHex, linkKeys, newNonce, openReply, sealRequest, sha256Hex, startPairing, SEAL_HEADER, SEALED_TYPE } from './seal.ts';
+import { readCapped } from './read-capped.ts';
 
 /** Long enough for a slow home network, short enough that a dead desk is not a hung screen. */
 const TIMEOUT_MS = 8000;
+
+/** The seal is checked after the bytes arrive, so the bytes themselves need a limit (see read-capped.ts). */
+const MAX_REPLY_BYTES = 32 * 1024 * 1024;
+/** The PDF route brings whole files back; large, but not without end. */
+const MAX_LARGE_REPLY_BYTES = 200 * 1024 * 1024;
 
 export interface Outcome<T> {
   readonly ok: boolean;
@@ -42,6 +48,8 @@ export interface CallInit {
   /** A photo's file name, sealed inside the ticket. */
   readonly name?: string;
   readonly timeoutMs?: number;
+  /** The most of a reply kept in memory; past it the call fails like a network error. */
+  readonly maxBytes?: number;
 }
 
 /** The last search for a moved desk. Searching is a sweep of the network; once in a while is enough. */
@@ -117,7 +125,7 @@ async function callOnce<T>(desk: { url: string; token?: string }, path: string, 
       ...(body !== undefined ? { body } : {}),
     });
 
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const bytes = await readCapped(response, init.maxBytes ?? MAX_REPLY_BYTES);
     const sealedAnswer = (response.headers.get('content-type') ?? '').startsWith(SEALED_TYPE);
     let text: string;
     if (open && sealedAnswer) {
@@ -403,7 +411,7 @@ export async function deskBytes<T>(path: string, bytes: Uint8Array<ArrayBuffer>,
 export async function deskGetLarge<T>(path: string): Promise<Outcome<T>> {
   const desk = phone.get().desk;
   if (!desk) return { ok: false, value: null, message: 'not paired with a desk yet' };
-  return call<T>(desk, path, { method: 'GET', timeoutMs: 180_000 });
+  return call<T>(desk, path, { method: 'GET', timeoutMs: 180_000, maxBytes: MAX_LARGE_REPLY_BYTES });
 }
 
 export async function deskPost<T>(path: string, body: unknown = {}): Promise<Outcome<T>> {
