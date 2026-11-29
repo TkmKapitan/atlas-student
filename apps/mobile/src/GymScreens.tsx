@@ -4,7 +4,7 @@ import { phone } from './store.ts';
 import { deskBytes, deskPost, unreachable } from './link.ts';
 import { Card, Stale, ago, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
-import { t } from '../../desktop/src/i18n.ts';
+import { t, serverText } from '../../desktop/src/i18n.ts';
 
 /**
  * The coach and the gym, on the phone.
@@ -52,7 +52,7 @@ export function CoachScreen() {
     if (result.ok) {
       setQuestion('');
       await load();
-    } else setNote(result.message);
+    } else setNote(serverText(result.message));
   };
 
   if (!data) return <Card><p className="muted">{busy ? t('m_gym.loading') : t('m_gym.open_this_at_home_once_2')}</p><Stale at={at} message={message} /></Card>;
@@ -265,7 +265,7 @@ function Comprehension() {
     const result = await deskPost<Statement>('/api/mobile/comprehension/next', {});
     setBusy(false);
     if (!result.ok || !result.value) {
-      setNote(unreachable(result.message) ? 'This needs the desk — try at home.' : result.message);
+      setNote(unreachable(result.message) ? 'This needs the desk — try at home.' : serverText(result.message));
       return;
     }
     setItem(result.value);
@@ -283,7 +283,7 @@ function Comprehension() {
     if (result.ok && result.value) {
       setMarks(result.value.marks);
       setPhase('marked');
-    } else setNote(result.message);
+    } else setNote(serverText(result.message));
   };
 
   return (
@@ -345,7 +345,7 @@ function Problem() {
     if (result.ok && result.value) {
       setCurrent(result.value);
       setNote(null);
-    } else setNote(unreachable(result.message) ? 'This needs the desk — try at home.' : result.message);
+    } else setNote(unreachable(result.message) ? 'This needs the desk — try at home.' : serverText(result.message));
   };
 
   const photo = async (file: File) => {

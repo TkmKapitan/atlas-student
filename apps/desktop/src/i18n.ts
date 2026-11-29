@@ -245,6 +245,14 @@ const EN = {
   'today.done.recalls.one': '{n} page from memory',
   'today.done.recalls.many': '{n} pages from memory',
 
+  // --- library ----------------------------------------------------------------------------
+  'library.storing.one': 'Storing {n} file…',
+  'library.storing.many': 'Storing {n} files…',
+  'library.count.one': '{n} file',
+  'library.count.many': '{n} files',
+  'library.classPhotos.one': '{n} class photo',
+  'library.classPhotos.many': '{n} class photos',
+
   // --- data safety ------------------------------------------------------------------------
   'data.title': 'Data safety',
   'data.sub': 'Where your work lives, and how to get it back.',
@@ -597,6 +605,13 @@ const TR: Partial<Record<Key, string>> = {
   'today.done.readings.many': '{n} okuma',
   'today.done.recalls.one': 'hatırdan {n} sayfa',
   'today.done.recalls.many': 'hatırdan {n} sayfa',
+
+  'library.storing.one': '{n} dosya kaydediliyor…',
+  'library.storing.many': '{n} dosya kaydediliyor…',
+  'library.count.one': '{n} dosya',
+  'library.count.many': '{n} dosya',
+  'library.classPhotos.one': '{n} sınıf fotoğrafı',
+  'library.classPhotos.many': '{n} sınıf fotoğrafı',
 
   'data.title': 'Veri güvenliği',
   'data.sub': 'Çalışmaların nerede duruyor ve nasıl geri alınır.',

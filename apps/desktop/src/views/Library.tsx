@@ -7,7 +7,7 @@ import { Reader } from '../reader.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft, CardRow } from '../api.ts';
 import { Import } from './Import.tsx';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * Everything the student has put into ATLAS, in one place, and the one place to add more.
@@ -310,7 +310,7 @@ function Files({
     const roleToSet = kind !== 'auto' && kind !== 'photos' ? kind : null;
     try {
       if (kind === 'photos') {
-        setBusy(`Storing ${list.length} file${list.length === 1 ? '' : 's'}…`);
+        setBusy(tp('library.storing', list.length));
         const batch = await api.uploadCaptures(list);
         for (const f of batch.files) {
           if (f.outcome === 'queued' && f.captureId && courseFor !== 'auto' && courseFor !== 'none') {
@@ -474,9 +474,9 @@ function Files({
               <button key={c?.id ?? 'none'} className={`library-chip${showCourse === (c?.id ?? 'none') ? ' on' : ''}`} onClick={() => setShowCourse(showCourse === (c?.id ?? 'none') ? 'all' : (c?.id ?? 'none'))}>
                 <strong>{c?.code ?? c?.title ?? t('library.no_course_2')}</strong>
                 {c?.code && <span className="library-chip-title">{titleCase(c.title)}</span>}
-                <span>{docs.length === 0 ? t('library.nothing_yet') : `${docs.length} file${docs.length === 1 ? '' : 's'}`}</span>
+                <span>{docs.length === 0 ? t('library.nothing_yet') : tp('library.count', docs.length)}</span>
                 {counts.length > 0 && <span className="muted">{counts.map(([l, n]) => `${n} ${l.toLowerCase()}`).join(' · ')}</span>}
-                {photos > 0 && <span className="muted">{photos} class photo{photos === 1 ? '' : 's'}</span>}
+                {photos > 0 && <span className="muted">{tp('library.classPhotos', photos)}</span>}
               </button>
             );
           })}

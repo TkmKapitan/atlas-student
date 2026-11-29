@@ -18,6 +18,46 @@ describe('a formula a model wrote, read without running code', () => {
     expect(at('1/x', { x: 0 })).toBe(Infinity);
   });
 
+  it('groups powers from the right', () => {
+    expect(at('2^3^2', {})).toBe(512);
+  });
+
+  it('keeps minus outside the power unless parentheses say otherwise', () => {
+    expect(at('-2^2', {})).toBe(-4);
+    expect(at('(-2)^2', {})).toBe(4);
+  });
+
+  it('reads a function name in capitals', () => {
+    expect(at('SIN(0)', {})).toBe(0);
+  });
+
+  it('reads ln as base e and log as base 10', () => {
+    expect(at('ln(e)', {})).toBeCloseTo(1);
+    expect(at('log(100)', {})).toBeCloseTo(2);
+  });
+
+  it('multiplies a decimal by the letter beside it', () => {
+    expect(at('0.5x', { x: 4 })).toBe(2);
+  });
+
+  it('refuses a malformed number', () => {
+    expect(compileExpr('1..2', [])).toBeNull();
+  });
+
+  it('accepts exactly 200 characters and refuses 201', () => {
+    const ok = 'x' + ' '.repeat(199);
+    expect(ok.length).toBe(200);
+    expect(at(ok, { x: 7 })).toBe(7);
+    const tooLong = 'x' + ' '.repeat(200);
+    expect(tooLong.length).toBe(201);
+    expect(compileExpr(tooLong, ['x'])).toBeNull();
+  });
+
+  it('refuses an unknown variable', () => {
+    expect(compileExpr('y + 1', ['x'])).toBeNull();
+    expect(compileExpr('xy', ['x'])).toBeNull();
+  });
+
   it('refuses anything that is not arithmetic', () => {
     for (const bad of ['alert(1)', 'x; y', 'constructor', 'toString', 'valueOf', 'hasOwnProperty(x)', 'constructor(x)', 'x.y', '__proto__', 'process', 'a[0]', '`x`', 'x =1', '', 'y + 1', '(((x', 'x)']) {
       expect(compileExpr(bad, ['x', 'a']), bad).toBeNull();

@@ -4,7 +4,7 @@ import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
 import { deskBytes, deskPost, unreachable } from './link.ts';
 import { Card, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
-import { t } from '../../desktop/src/i18n.ts';
+import { t, serverText } from '../../desktop/src/i18n.ts';
 
 /**
  * Flashcards on the phone: review what the pack holds (with or without the desk), and add a card —
@@ -102,7 +102,7 @@ function Review() {
     setBusy(true);
     const result = await editCard(current.id, editing.front.trim(), editing.back === null ? null : editing.back.trim());
     setBusy(false);
-    setMessage(result.ok ? result.message : unreachable(result.message) ? 'Editing needs the desk. Try again at home.' : result.message);
+    setMessage(result.ok ? serverText(result.message) : unreachable(result.message) ? 'Editing needs the desk. Try again at home.' : serverText(result.message));
     if (result.ok) setEditing(null);
   };
 
@@ -123,7 +123,7 @@ function Review() {
   const sync = async () => {
     setBusy(true);
     const result = await syncCards();
-    setMessage(result.ok ? result.message : unreachable(result.message) ? 'Away from the desk — the answers wait on the phone.' : result.message);
+    setMessage(result.ok ? serverText(result.message) : unreachable(result.message) ? 'Away from the desk — the answers wait on the phone.' : serverText(result.message));
     setBusy(false);
   };
 
@@ -287,7 +287,7 @@ function AddCard({ onAdded }: { onAdded: () => void }) {
 
   const back = (): string => [backText.trim(), picture ? `![image](${picture.url})` : ''].filter(Boolean).join('\n\n');
 
-  const say = (m: string) => setMessage(unreachable(m) ? 'Cards are added when the desk can be reached.' : m);
+  const say = (m: string) => setMessage(unreachable(m) ? 'Cards are added when the desk can be reached.' : serverText(m));
 
   const takePhoto = async (file: File) => {
     setBusy('Sending the picture…');
