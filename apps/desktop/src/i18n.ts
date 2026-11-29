@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { SCREENS_EN, SCREENS_TR } from './i18n-screens.ts';
 import { SERVER_TR } from './i18n-server.ts';
+import { SERVER_TR_TEMPLATES, matchTemplate } from './i18n-server-templates.ts';
 
 /**
  * English and Turkish, chosen by the student.
@@ -1373,9 +1374,40 @@ export function t(key: Key, vars?: Record<string, string | number>): string {
   return vars ? text.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m)) : text;
 }
 
+/** A template's Turkish with its slots filled; values go in as plain text and are never re-read as slots. */
+function fillTemplate(tr: string, values: Record<string, string>): string {
+  let out = '';
+  let i = 0;
+  while (i < tr.length) {
+    const open = tr.indexOf('{', i);
+    if (open === -1) {
+      out += tr.slice(i);
+      break;
+    }
+    const close = tr.indexOf('}', open + 1);
+    if (close === -1) {
+      out += tr.slice(i);
+      break;
+    }
+    // Own values only: a slot called "constructor" must not find something on Object.prototype.
+    const name = tr.slice(open + 1, close);
+    const value = Object.hasOwn(values, name) ? values[name] : undefined;
+    out += tr.slice(i, open) + (value === undefined ? tr.slice(open, close + 1) : value);
+    i = close + 1;
+  }
+  return out;
+}
+
 /** A sentence from the core, in the current language when it is one the window knows. */
 export function serverText(message: string): string {
-  return current === 'tr' ? (SERVER_TR.get(message) ?? message) : message;
+  if (current !== 'tr') return message;
+  const known = SERVER_TR.get(message);
+  if (known !== undefined) return known;
+  for (const [en, tr] of SERVER_TR_TEMPLATES) {
+    const values = matchTemplate(en, message);
+    if (values !== null) return fillTemplate(tr, values);
+  }
+  return message;
 }
 
 /** A count with its noun: `base.one` for one, `base.many` otherwise; `{n}` is the count. */
