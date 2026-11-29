@@ -82,7 +82,7 @@ export function CardEditor({
       // No suggestion is fine: the student writes the front.
       setSuggestion(null);
       if (!(e instanceof ApiError) || e.status >= 500) notify(e instanceof Error ? e.message : String(e), true);
-      else if (/picture could not be read/.test(e.message)) notify(t('cardeditor.the_picture_could_not_be'));
+      else if (/picture could not be read/.test(e.raw)) notify(t('cardeditor.the_picture_could_not_be'));
     } finally {
       setSuggesting(false);
     }
