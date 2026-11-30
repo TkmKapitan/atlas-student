@@ -37,7 +37,7 @@ import {
   type ModelRole,
 } from '@atlas/contracts';
 import { isIP } from 'node:net';
-import { readJsonCapped } from './read-capped.ts';
+import { readJsonCapped, readJsonObjectCapped } from './read-capped.ts';
 import { tokenCount } from './usage.ts';
 
 export interface OpenAICompatibleOptions {
@@ -127,7 +127,9 @@ export class OpenAICompatibleProvider implements Provider {
     let ids: string[] = [];
     if (response.ok) {
       const data = (response.value as { data?: { id?: unknown }[] }).data;
-      ids = Array.isArray(data) ? data.map((m) => (typeof m.id === 'string' ? m.id : '')).filter((id) => id.length > 0) : [];
+      ids = Array.isArray(data)
+        ? data.map((m) => (m !== null && typeof m === 'object' && typeof m.id === 'string' ? m.id : '')).filter((id) => id.length > 0)
+        : [];
     } else if (this.#only.length === 0) {
       return response;
     }
@@ -248,7 +250,7 @@ export class OpenAICompatibleProvider implements Provider {
         const kind = response.status === 400 || response.status === 422 ? 'validation_failed' : 'provider_error';
         return err(atlasError(kind, `the server answered ${response.status}${detail ? `: ${String(detail).slice(0, 300)}` : ''}`, { retryable: response.status >= 500 }));
       }
-      return ok(await readJsonCapped(response));
+      return ok(await readJsonObjectCapped(response));
     } catch (e) {
       const aborted = e instanceof DOMException && e.name === 'AbortError';
       return err(

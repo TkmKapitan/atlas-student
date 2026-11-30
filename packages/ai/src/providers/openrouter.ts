@@ -41,7 +41,7 @@ import {
   type ModelDescriptor,
   type ModelRole,
 } from '@atlas/contracts';
-import { readJsonCapped } from './read-capped.ts';
+import { readJsonCapped, readJsonObjectCapped } from './read-capped.ts';
 import { tokenCount } from './usage.ts';
 
 export interface OpenRouterOptions {
@@ -101,8 +101,11 @@ export function isFreeModel(model: OpenRouterModel): boolean {
 /** What the model can be asked to do, from what OpenRouter says it accepts. */
 function capabilitiesOf(model: OpenRouterModel): Capability[] {
   const out: Capability[] = ['text', 'structured'];
-  const modalities = model.architecture?.input_modalities ?? [];
-  const modality = model.architecture?.modality ?? '';
+  // A catalogue is untrusted: a list that is not a list, or text that is not text, means nothing.
+  const listed: unknown = model.architecture?.input_modalities;
+  const modalities = Array.isArray(listed) ? listed : [];
+  const named: unknown = model.architecture?.modality;
+  const modality = typeof named === 'string' ? named : '';
   if (modalities.includes('image') || modality.includes('image')) out.push('vision');
   if ((model.context_length ?? 0) >= 60_000) out.push('long_context');
   return out;
@@ -430,7 +433,7 @@ export class OpenRouterProvider implements Provider {
         );
       }
 
-      return ok(await readJsonCapped(response));
+      return ok(await readJsonObjectCapped(response));
     } catch (e) {
       const aborted = e instanceof DOMException && e.name === 'AbortError';
       return err(

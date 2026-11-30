@@ -236,6 +236,12 @@ describe('dispatch', () => {
     expect(provider.stoppedReason).toContain('not a usable number');
   });
 
+  it('answers an error, not a throw, when the reply is not a JSON object', async () => {
+    const provider = make({ '/models': { data: [freeModel] }, '/chat/completions': null });
+    const result = await provider.complete({ model: freeModel.id, messages: [{ role: 'user', content: 'hi' }] });
+    expect(result.ok).toBe(false);
+  });
+
   it('reads a cost of null, an empty string or a list as unusable, not as free', async () => {
     for (const cost of [null, '', []]) {
       const provider = make({

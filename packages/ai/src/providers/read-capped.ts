@@ -52,6 +52,17 @@ export async function readJsonCapped(response: Response, maxBytes = MAX_BODY_BYT
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
+/**
+ * The same, for an answer that must be a JSON object (or array): a reply of `null`, a number or a
+ * string is refused here, so it cannot reach code that reads fields from it and throw there —
+ * past the Result the caller returns, and past the fallback to the next model.
+ */
+export async function readJsonObjectCapped(response: Response, maxBytes = MAX_BODY_BYTES): Promise<object> {
+  const value = await readJsonCapped(response, maxBytes);
+  if (value === null || typeof value !== 'object') throw new Error('the server sent a reply that is not a JSON object');
+  return value;
+}
+
 /** An error-detail body under the same ceiling; '' when it cannot be read. */
 export async function readTextCapped(response: Response, maxBytes = MAX_BODY_BYTES): Promise<string> {
   try {

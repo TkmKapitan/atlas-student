@@ -12,7 +12,7 @@
  */
 
 import { isLoopbackUrl } from './openai-compatible.ts';
-import { readJsonCapped, readTextCapped } from './read-capped.ts';
+import { readJsonObjectCapped, readTextCapped } from './read-capped.ts';
 import { tokenCount } from './usage.ts';
 import {
   ok,
@@ -229,7 +229,7 @@ export class OllamaProvider implements Provider {
         );
       }
 
-      return ok((await readJsonCapped(response)) as T);
+      return ok((await readJsonObjectCapped(response)) as T);
     } catch (e) {
       const aborted = e instanceof Error && e.name === 'AbortError';
       return err(
