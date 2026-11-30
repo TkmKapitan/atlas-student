@@ -33,6 +33,8 @@ import {
   writeLesson,
   documentFile,
   phoneTripShelf,
+  feynmanTopics,
+  teachBack,
   setPhoneTrip,
   phoneTripUntil,
 } from '@atlas/services';
@@ -88,6 +90,10 @@ export function registerLearnRoutes(server: FastifyInstance, app: AtlasApp, send
    * read offline). Base64 inside the sealed reply, like everything else the phone gets; PDFs only,
    * and not past a size a phone can hold and decrypt in one piece.
    */
+  /** Teach it back (Feynman): the topics there are to explain, and the AI listening to an explanation. */
+  server.get('/api/feynman/topics', async () => ({ topics: feynmanTopics(app) }));
+  server.post('/api/feynman', async (request, reply) => send(reply, await teachBack(app, request.body ?? {})));
+
   /** Every PDF of the current courses, listed for the phone to keep before a trip; and the trip's end. */
   server.get('/api/mobile/trip', async () => ({ until: phoneTripUntil(app), courses: phoneTripShelf(app) }));
 
