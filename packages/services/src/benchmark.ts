@@ -306,6 +306,8 @@ function gpuMemoryUsedGb(): number | null {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
+      // A driver that hangs must not hold the core's thread (this runs on it).
+      timeout: 5000,
     }).trim();
     const mb = Number(out.split('\n')[0]);
     return Number.isFinite(mb) ? mb / 1024 : null;

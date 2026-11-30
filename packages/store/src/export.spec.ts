@@ -60,6 +60,28 @@ const docRow = (pageCount: unknown) =>
   JSON.stringify({ t: 'document', r: { id: 'd1', filename: 'x.pdf', mime: 'application/pdf', byte_size: 1, blob_hash: 'h'.repeat(64), page_count: pageCount, ingest_state: 'parsed', created_at: '2030-01-01T00:00:00.000Z', updated_at: '2030-01-01T00:00:00.000Z', version: 1 } });
 
 describe('importing a bundle of a term\'s work', () => {
+  it('leaves nothing behind when it refuses a bundle whose rows do not hold together', () => {
+    const target = open(fresh());
+    const orphan = JSON.parse(docRow(3)) as { t: string; r: Record<string, unknown> };
+    orphan.r.course_id = 'no-such-course';
+    const r = importBundle(target, writeBundle([noteRow('n1'), JSON.stringify(orphan)]), { allowPlaintext: true });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.kind).toBe('corrupt_data');
+    expect(target.db.get<{ n: number }>('SELECT count(*) AS n FROM note')?.n).toBe(0);
+    expect(target.db.get<{ n: number }>('SELECT count(*) AS n FROM document')?.n).toBe(0);
+    target.close();
+  });
+
+  it('refuses a JSON column that is not JSON, rather than keep a row every later read would choke on', () => {
+    const target = open(fresh());
+    const bad = JSON.stringify({ t: 'event_log', r: { id: 'e1', actor: 'student', event_kind: 'note.created', entity_kind: 'note', entity_id: 'x', payload_json: 'not json', occurred_at: '2030-01-01T00:00:00.000Z' } });
+    const r = importBundle(target, writeBundle([bad]), { allowPlaintext: true });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.message).toMatch(/not JSON/);
+    expect(target.db.get<{ n: number }>("SELECT count(*) AS n FROM event_log WHERE id = 'e1'")?.n).toBe(0);
+    target.close();
+  });
+
   it('takes a small honest bundle unchanged', () => {
     const target = open(fresh());
     const path = writeBundle([noteRow('n1')]);

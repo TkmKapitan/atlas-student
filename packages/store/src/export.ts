@@ -222,6 +222,20 @@ export function inflateCap(compressedBytes: number, limits: BundleLimits): numbe
 /** A bundle refused for being too big or too varied to be a term's work — reported, not crashed. */
 class ImportRefused extends Error {}
 
+const STRICT_JSON: readonly (readonly [string, string])[] = [
+  ['event_log', 'payload_json'],
+  ['entity_version', 'snapshot_json'],
+];
+
+/** Rows that do not hold together (a reference to nothing, a JSON column that is not JSON). */
+class ImportCorrupt extends Error {
+  readonly sample: readonly Record<string, unknown>[];
+  constructor(message: string, sample: readonly Record<string, unknown>[]) {
+    super(message);
+    this.sample = sample;
+  }
+}
+
 /**
  * Load a bundle into an already-migrated, empty store.
  *
@@ -408,21 +422,30 @@ export function importBundle(
         insertRaw(store.db, t, r as Record<string, unknown>, columns, shapes, limits);
         rowsImported++;
       }
+
+      // Checked before the rows are committed: a refusal here rolls every one of them back, so a
+      // refused bundle leaves the folder as fresh as it was and the import can be tried again.
+      const violations = store.db.all<Record<string, unknown>>('PRAGMA foreign_key_check');
+      if (violations.length > 0) {
+        throw new ImportCorrupt(`imported data has ${violations.length} referential integrity violation(s)`, violations.slice(0, 5));
+      }
+      // The two JSON columns read without a guard (the audit feed, a note's history): one that is not
+      // JSON would make every later read throw. Other JSON columns are read with a fallback, and a
+      // real backup with an odd old value there must still open. Names are fixed here, never the bundle's.
+      for (const [table, column] of STRICT_JSON) {
+        if (!columnCache.get(table)?.has(column)) continue;
+        const bad = store.db.get<{ n: number }>(
+          `SELECT count(*) AS n FROM "${table}" WHERE "${column}" IS NOT NULL AND json_valid("${column}") = 0`,
+        );
+        if ((bad?.n ?? 0) > 0) throw new ImportCorrupt(`imported ${table}.${column} holds text that is not JSON`, []);
+      }
     });
   } catch (e) {
     if (e instanceof ImportRefused) return err(atlasError('validation_failed', e.message));
+    if (e instanceof ImportCorrupt) return err(atlasError('corrupt_data', e.message, { details: { sample: e.sample } }));
     return err(atlasError('storage_failure', 'import failed while writing rows', { cause: e }));
   } finally {
     store.db.exec('PRAGMA foreign_keys = ON');
-  }
-
-  const violations = store.db.all<Record<string, unknown>>('PRAGMA foreign_key_check');
-  if (violations.length > 0) {
-    return err(
-      atlasError('corrupt_data', `imported data has ${violations.length} referential integrity violation(s)`, {
-        details: { sample: violations.slice(0, 5) },
-      }),
-    );
   }
 
   let blobsImported = 0;
