@@ -62,6 +62,13 @@ import { num, parseJson, txResult } from './util.ts';
  */
 const NEAREST_STOP_RADIUS_KM = 1.5;
 
+/**
+ * İzmir publishes about eleven thousand stops. Past this many rows the file is hostile or
+ * broken, and inserting them all in one synchronous transaction would freeze the core for
+ * everyone — refused up front, the same way the GTFS reader refuses an oversized feed.
+ */
+export const MAX_STOP_ROWS = 50_000;
+
 // --- the stop catalogue ------------------------------------------------------
 
 export interface TransitStop {
@@ -99,6 +106,11 @@ export function importStops(
 ): Result<StopImportResult, AtlasError> {
   const lines = csv.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length < 2) return err(atlasError('validation_failed', 'the stop file is empty'));
+  if (lines.length - 1 > MAX_STOP_ROWS) {
+    return err(
+      atlasError('validation_failed', `the stop file has more than ${MAX_STOP_ROWS} rows — refusing it rather than freezing the core`),
+    );
+  }
 
   const header = lines[0]!.split(';').map((h) => h.trim().toUpperCase());
   const at = (name: string): number => header.indexOf(name);

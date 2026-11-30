@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from './pdf-worker.ts?worker&url';
+import { cappedPageScale } from './pdf-scale.ts';
 import { t } from './i18n.ts';
 
 /**
@@ -105,7 +106,8 @@ export async function renderPagePng(documentId: string, pageNo: number, width = 
   const doc = await openDocument(documentId);
   const page = await doc.getPage(Math.min(Math.max(1, pageNo), doc.numPages));
   const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: width / base.width });
+  // A crafted sliver of a page must not ask for a canvas of hundreds of megabytes (see pdf-scale.ts).
+  const viewport = page.getViewport({ scale: cappedPageScale(base.width, base.height, width) });
   const canvas = document.createElement('canvas');
   canvas.width = Math.floor(viewport.width);
   canvas.height = Math.floor(viewport.height);
@@ -247,7 +249,8 @@ export async function cropPagePng(documentId: string, pageNo: number, rect: Page
   const doc = await openDocument(documentId);
   const page = await doc.getPage(Math.min(Math.max(1, pageNo), doc.numPages));
   const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: width / base.width });
+  // The same pixel budget as the reader: a clip of a crafted tall page is still a tall canvas.
+  const viewport = page.getViewport({ scale: cappedPageScale(base.width, base.height, width) });
   const canvas = document.createElement('canvas');
   canvas.width = Math.floor(viewport.width);
   canvas.height = Math.floor(viewport.height);

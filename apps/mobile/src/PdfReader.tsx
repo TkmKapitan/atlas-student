@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from '../../desktop/src/pdf-worker.ts?worker&url';
+import { pixelBudgetRatio } from '../../desktop/src/pdf-scale.ts';
 import { deskGetLarge, deskPost } from './link.ts';
 import { t } from '../../desktop/src/i18n.ts';
 
@@ -140,7 +141,9 @@ export function PdfReader({ sessionId, parts }: { sessionId: string; parts: read
       if (!live || !canvas.current) return;
       const width = (canvas.current.parentElement?.clientWidth ?? window.innerWidth) * zoom;
       const base = p.getViewport({ scale: 1 });
-      const ratio = window.devicePixelRatio || 1;
+      // The desk reader's pixel budget: a crafted tall page at a high pixel density must not
+      // run the phone's graphics memory out (see the desktop's pdf-scale.ts).
+      const ratio = Math.min(window.devicePixelRatio || 1, pixelBudgetRatio(width, (base.height * width) / base.width));
       const viewport = p.getViewport({ scale: (width / base.width) * ratio });
       const c = canvas.current;
       c.width = Math.floor(viewport.width);

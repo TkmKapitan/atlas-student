@@ -13,6 +13,7 @@
 
 import { isLoopbackUrl } from './openai-compatible.ts';
 import { readJsonCapped, readTextCapped } from './read-capped.ts';
+import { tokenCount } from './usage.ts';
 import {
   ok,
   err,
@@ -101,7 +102,13 @@ export class OllamaProvider implements Provider {
   async listModels(): Promise<Result<readonly ModelDescriptor[], AtlasError>> {
     const res = await this.#request<{ models?: OllamaTag[] }>('GET', '/api/tags');
     if (!res.ok) return res;
-    const models = (res.value.models ?? []).map((t) => describeModel(this.id, t, this.local));
+    // A broken or hostile server can answer with models as an object, or entries without a
+    // name; .map and describeModel would throw on either, past the Result channel.
+    const tags = res.value?.models;
+    if (!Array.isArray(tags)) {
+      return err(atlasError('provider_error', 'Ollama returned a model list that is not a list'));
+    }
+    const models = tags.filter((t) => typeof t?.name === 'string').map((t) => describeModel(this.id, t, this.local));
     return ok(models);
   }
 
@@ -145,8 +152,8 @@ export class OllamaProvider implements Provider {
       // typeof, not just ??: a hostile server can send content as an object, and the
       // orchestrator's raw.trim() would throw on it.
       text: typeof data.message?.content === 'string' ? data.message.content : '',
-      promptTokens: data.prompt_eval_count ?? 0,
-      completionTokens: data.eval_count ?? 0,
+      promptTokens: tokenCount(data.prompt_eval_count),
+      completionTokens: tokenCount(data.eval_count),
       latencyMs: Date.now() - started,
       model: data.model ?? req.model,
       finishReason: data.done_reason === 'length' ? 'length' : 'stop',
@@ -162,13 +169,17 @@ export class OllamaProvider implements Provider {
     });
     if (!res.ok) return res;
 
-    const vectors = res.value.embeddings ?? [];
-    if (vectors.length !== req.inputs.length) {
+    const vectors = res.value?.embeddings;
+    if (!Array.isArray(vectors) || vectors.length !== req.inputs.length) {
       return err(
         atlasError('provider_error', 'Ollama returned a different number of embeddings than inputs', {
-          details: { expected: req.inputs.length, actual: vectors.length },
+          details: { expected: req.inputs.length, actual: Array.isArray(vectors) ? vectors.length : 0 },
         }),
       );
+    }
+    // String elements used to pass the count check and yield a bogus dimension.
+    if (vectors.some((v) => !Array.isArray(v) || v.length === 0 || v.some((x) => typeof x !== 'number' || !Number.isFinite(x)))) {
+      return err(atlasError('provider_error', 'Ollama returned an embedding that is not a list of numbers'));
     }
     return ok({
       vectors,
@@ -285,7 +296,8 @@ export function describeModel(provider: string, tag: OllamaTag, local = true): M
 }
 
 function parseParams(text: string | undefined): number | undefined {
-  if (!text) return undefined;
+  // typeof too: a hostile tags reply can carry parameter_size as a number, and .match throws.
+  if (!text || typeof text !== 'string') return undefined;
   const m = text.match(/(\d+(?:\.\d+)?)\s*b/i);
   return m ? Number(m[1]) : undefined;
 }

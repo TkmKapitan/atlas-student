@@ -58,7 +58,10 @@ function header(entry: TarEntry): Uint8Array {
 
 // --- reading ----------------------------------------------------------------
 
-export function readTar(archive: Uint8Array): TarEntry[] {
+/** The entry cap was reached while parsing — refused before the whole archive was materialised. */
+export class TarEntryLimitError extends Error {}
+
+export function readTar(archive: Uint8Array, maxEntries = Infinity): TarEntry[] {
   const buf = Buffer.from(archive.buffer, archive.byteOffset, archive.byteLength);
   const entries: TarEntry[] = [];
   let offset = 0;
@@ -85,6 +88,12 @@ export function readTar(archive: Uint8Array): TarEntry[] {
       throw new Error(`tar entry "${name}" is truncated — archive is incomplete`);
     }
 
+    // The cap is enforced here, during the parse: millions of zero-size entries fit inside
+    // any byte cap, and materialising them all first would spend the memory the cap exists
+    // to save.
+    if (entries.length >= maxEntries) {
+      throw new TarEntryLimitError(`tar holds more than ${maxEntries} entries — refused before reading them all`);
+    }
     entries.push({ name, data: new Uint8Array(buf.subarray(start, end)) });
     offset = start + Math.ceil(size / BLOCK) * BLOCK;
   }

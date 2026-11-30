@@ -79,13 +79,19 @@ export interface ResponseCache {
   set(key: string, value: string): void;
 }
 
+/** Ceiling on total cached characters (~32 MB as JS strings). A dense OCR page is a few tens of kilobytes, so this holds hundreds of real answers. */
+export const MAX_CACHE_CHARS = 16_000_000;
+
 /** Simple bounded in-memory cache. Regenerating the same explanation twice costs nothing. */
 export class MemoryCache implements ResponseCache {
   #map = new Map<string, string>();
+  #chars = 0;
   readonly #max: number;
+  readonly #maxChars: number;
 
-  constructor(max = 500) {
+  constructor(max = 500, maxChars = MAX_CACHE_CHARS) {
     this.#max = max;
+    this.#maxChars = maxChars;
   }
   get(key: string): string | undefined {
     const v = this.#map.get(key);
@@ -96,11 +102,23 @@ export class MemoryCache implements ResponseCache {
     return v;
   }
   set(key: string, value: string): void {
-    if (this.#map.size >= this.#max) {
+    // A value larger than the whole ceiling would evict everything and still not fit.
+    if (value.length > this.#maxChars) return;
+    const held = this.#map.get(key);
+    if (held !== undefined) {
+      this.#chars -= held.length;
+      this.#map.delete(key);
+    }
+    // Evict by total characters too, not just entry count: a hostile model can answer every
+    // cacheable task with a MAX_TEXT_CHARS reply, and 500 of those are a gigabyte of heap.
+    while (this.#map.size >= this.#max || this.#chars + value.length > this.#maxChars) {
       const oldest = this.#map.keys().next().value;
-      if (oldest !== undefined) this.#map.delete(oldest);
+      if (oldest === undefined) break;
+      this.#chars -= this.#map.get(oldest)!.length;
+      this.#map.delete(oldest);
     }
     this.#map.set(key, value);
+    this.#chars += value.length;
   }
   get size(): number {
     return this.#map.size;

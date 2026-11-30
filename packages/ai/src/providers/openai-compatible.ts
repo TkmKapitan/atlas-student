@@ -38,6 +38,7 @@ import {
 } from '@atlas/contracts';
 import { isIP } from 'node:net';
 import { readJsonCapped } from './read-capped.ts';
+import { tokenCount } from './usage.ts';
 
 export interface OpenAICompatibleOptions {
   /** Stable id for the registry, e.g. `endpoint:lm-studio`. */
@@ -192,8 +193,8 @@ export class OpenAICompatibleProvider implements Provider {
       return ok({
         text,
         model: answer.model ?? req.model,
-        promptTokens: answer.usage?.prompt_tokens ?? 0,
-        completionTokens: answer.usage?.completion_tokens ?? 0,
+        promptTokens: tokenCount(answer.usage?.prompt_tokens),
+        completionTokens: tokenCount(answer.usage?.completion_tokens),
         latencyMs: Date.now() - started,
         finishReason: choice?.finish_reason === 'length' ? 'length' : 'stop',
       });
@@ -204,10 +205,21 @@ export class OpenAICompatibleProvider implements Provider {
     const started = Date.now();
     const response = await this.#request('/embeddings', { method: 'POST', body: JSON.stringify({ model: req.model, input: [...req.inputs] }) });
     if (!response.ok) return response;
-    const data = (response.value as { data?: { embedding?: number[]; index?: number }[] }).data ?? [];
-    const vectors = [...data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map((d) => d.embedding ?? []);
-    if (vectors.length !== req.inputs.length || vectors.some((v) => v.length === 0)) {
+    const data = (response.value as { data?: { embedding?: number[]; index?: number }[] } | null)?.data;
+    // [...data] throws when data is a non-array truthy value, and a null entry throws in the
+    // sort; a hostile reply must fail through Result like every other bad answer.
+    if (!Array.isArray(data)) {
+      return err(atlasError('provider_error', 'the server returned an embeddings reply that is not a list', { retryable: false }));
+    }
+    const vectors = data
+      .filter((d) => d !== null && typeof d === 'object')
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .map((d) => d.embedding ?? []);
+    if (vectors.length !== req.inputs.length || vectors.some((v) => !Array.isArray(v) || v.length === 0)) {
       return err(atlasError('provider_error', 'the server returned a different number of embeddings than inputs', { retryable: false }));
+    }
+    if (vectors.some((v) => v.some((x) => typeof x !== 'number' || !Number.isFinite(x)))) {
+      return err(atlasError('provider_error', 'the server returned an embedding that is not a list of numbers', { retryable: false }));
     }
     return ok({ vectors, dimensions: vectors[0]?.length ?? 0, model: req.model, latencyMs: Date.now() - started });
   }

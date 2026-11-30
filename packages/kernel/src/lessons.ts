@@ -68,7 +68,15 @@ export function parseChannelRef(raw: string): { channelId: string } | { handle: 
   if (!YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) return null;
   const [first, second] = url.pathname.split('/').filter(Boolean);
   if (first === 'channel' && second && CHANNEL_ID.test(second)) return { channelId: second };
-  if (first && HANDLE.test(decodeURIComponent(first))) return { handle: decodeURIComponent(first) };
+  if (first) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(first);
+    } catch {
+      return null; // a malformed percent escape is not a handle
+    }
+    if (HANDLE.test(decoded)) return { handle: decoded };
+  }
   return null;
 }
 

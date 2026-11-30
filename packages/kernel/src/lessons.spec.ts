@@ -136,4 +136,11 @@ describe('naming a channel', () => {
     expect(parseChannelRef('javascript:alert(1)')).toBeNull();
     expect(parseChannelRef('')).toBeNull();
   });
+
+  it('refuses a malformed percent escape rather than throwing', () => {
+    // The URL parses; decoding its path does not. The throw used to escape as a 500.
+    expect(parseChannelRef('https://youtube.com/%')).toBeNull();
+    expect(parseChannelRef('https://youtube.com/@%zz')).toBeNull();
+    expect(parseChannelRef('https://youtube.com/%40ProfessorLeonard')).toEqual({ handle: '@ProfessorLeonard' });
+  });
 });

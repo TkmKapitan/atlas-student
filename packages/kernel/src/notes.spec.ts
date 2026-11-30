@@ -300,3 +300,16 @@ describe('turning a mention into a link', () => {
     expect(linkFirstMention('about something else', 'Chain Rule')).toBeNull();
   });
 });
+
+describe('a body built to make link rewriting quadratic', () => {
+  it('walks twenty thousand masked links and code spans at once', () => {
+    // Every mention is already a link, and every link sits beside a code span: the old scan
+    // checked each occurrence against every masked interval from the start — O(n²).
+    const links = '[[aaa]]'.repeat(28_000);
+    const coded = '`c`[[aaa]]'.repeat(20_000);
+    const t = performance.now();
+    expect(linkFirstMention(links, 'aaa')).toBeNull();
+    expect(rewriteLinks(coded, 'aaa', 'Bbb')).toBe('`c`[[Bbb]]'.repeat(20_000));
+    expect(performance.now() - t).toBeLessThan(1000);
+  });
+});

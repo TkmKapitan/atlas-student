@@ -42,6 +42,7 @@ import {
   type ModelRole,
 } from '@atlas/contracts';
 import { readJsonCapped } from './read-capped.ts';
+import { tokenCount } from './usage.ts';
 
 export interface OpenRouterOptions {
   readonly apiKey: string;
@@ -272,8 +273,17 @@ export class OpenRouterProvider implements Provider {
     };
 
     // Third gate, and the one that latches. OpenRouter reports what the call actually cost.
-    const cost = Number(answer.usage?.cost ?? 0);
-    if (Number.isFinite(cost) && cost > 0) {
+    // A cost that is present but not a finite non-negative number is not a zero: the latch
+    // fails closed on an unreadable bill rather than letting it through.
+    const rawCost = answer.usage?.cost;
+    const cost = Number(rawCost ?? 0);
+    if (rawCost !== undefined && !(Number.isFinite(cost) && cost >= 0)) {
+      this.#stopped =
+        `a call to ${answer.model ?? req.model} reported a cost that is not a usable number — ` +
+        'OpenRouter is switched off for the rest of this session';
+      return err(atlasError('budget_exceeded', this.#stopped));
+    }
+    if (cost > 0) {
       this.#stopped =
         `a call to ${answer.model ?? req.model} was charged $${cost}, which should not happen on the free tier — ` +
         'OpenRouter is switched off for the rest of this session';
@@ -302,8 +312,8 @@ export class OpenRouterProvider implements Provider {
     return ok({
       text,
       model: answer.model ?? req.model,
-      promptTokens: answer.usage?.prompt_tokens ?? 0,
-      completionTokens: answer.usage?.completion_tokens ?? 0,
+      promptTokens: tokenCount(answer.usage?.prompt_tokens),
+      completionTokens: tokenCount(answer.usage?.completion_tokens),
       latencyMs: Date.now() - started,
       finishReason: 'stop',
     });

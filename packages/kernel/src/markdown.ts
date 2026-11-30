@@ -200,10 +200,6 @@ const RULES: readonly Rule[] = [
     make: (m) => ({ kind: 'text', text: m[1] ?? '' }),
   },
 
-  // Code spans before everything else: what is inside one is not markup. This is what stops a
-  // note *about* Markdown from being mangled by the renderer displaying it.
-  { pattern: /(`+)([\s\S]*?)\1/y, make: (m) => ({ kind: 'code', text: (m[2] ?? '').trim() }), closer: '`' },
-
   {
     pattern: /!\[([^\]\n]*)\]\(\s*([^)\s]+)(?:\s+"[^"\n]*")?\s*\)/y,
     make: (m) => {
@@ -329,6 +325,58 @@ const SPECIAL = /[\\`![*_~=#h+{]/;
  */
 const MAX_INLINE = 4_000;
 
+/**
+ * A code span starting at `at`, read by measuring the opening backtick run and finding the
+ * closing one with indexOf — the way contracts/markup.ts reads tags. The obvious expression,
+ * /(`+)([\s\S]*?)\1/, nests a greedy opener, a lazy body and a backreference: a paragraph of a
+ * few thousand backticks tries every opener length against every body offset, and held the core
+ * for seconds on every save and search.
+ *
+ * The reading is the expression's: the longest opener any later run can close wins, a closing
+ * run may be longer than the opener (its first backticks close the span), and an opener no later
+ * run can close closes itself with half its backticks and an empty body.
+ */
+function codeSpanAt(source: string, at: number): { end: number; text: string } | null {
+  let open = 1;
+  while (source[at + open] === '`') open += 1;
+
+  let widest = 0;
+  let widestAt = -1;
+  let close = -1;
+  let scan = at + open;
+  for (;;) {
+    const q = source.indexOf('`', scan);
+    if (q === -1) break;
+    let run = 1;
+    while (source[q + run] === '`') run += 1;
+    if (run >= open) {
+      close = q; // the whole opener is closed here; no longer opener is possible
+      break;
+    }
+    if (run > widest) {
+      widest = run;
+      widestAt = q;
+    }
+    scan = q + run;
+  }
+
+  let k: number;
+  let p: number;
+  if (close !== -1) {
+    k = open;
+    p = close;
+  } else if (widest > (open >> 1)) {
+    k = widest;
+    p = widestAt;
+  } else if (open >= 2) {
+    k = open >> 1;
+    p = at + k;
+  } else {
+    return null;
+  }
+  return { end: p + k, text: source.slice(at + k, p).trim() };
+}
+
 export function parseInline(source: string): Inline[] {
   if (source.length > MAX_INLINE) return [{ kind: 'text', text: source }];
   const out: Inline[] = [];
@@ -357,6 +405,21 @@ export function parseInline(source: string): Inline[] {
     if (!SPECIAL.test(char)) {
       text += char;
       i += 1;
+      continue;
+    }
+
+    // Code spans before everything else: what is inside one is not markup. This is what stops a
+    // note *about* Markdown from being mangled by the renderer displaying it.
+    if (char === '`') {
+      const span = codeSpanAt(source, i);
+      if (span !== null) {
+        flush();
+        out.push({ kind: 'code', text: span.text });
+        i = span.end;
+      } else {
+        text += char;
+        i += 1;
+      }
       continue;
     }
 

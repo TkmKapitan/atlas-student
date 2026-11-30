@@ -106,4 +106,53 @@ describe('an OpenAI-compatible endpoint', () => {
     const r = await p.embed({ model: 'e', inputs: ['a', 'b'] });
     expect(r.ok && r.value.vectors).toEqual([[1, 1], [2, 2]]);
   });
+
+  it('passes a lying token count on as NaN so the budget fails closed, never as zero', async () => {
+    // usage: { prompt_tokens: "x" } used to reach the governor as a string, making every
+    // later budget check NaN — and every NaN comparison false, i.e. unlimited cloud spend.
+    const { fetchImpl } = server(() => json({ choices: [{ message: { content: 'ok' } }], usage: { prompt_tokens: 'x', completion_tokens: {} } }));
+    const p = new OpenAICompatibleProvider({ id: 'endpoint:x', baseUrl: 'https://api.example.com/v1', apiKey: 'k', fetchImpl });
+    const r = await p.complete({ model: 'm', messages: [{ role: 'user', content: 'hi' }] });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(Number.isNaN(r.value.promptTokens)).toBe(true);
+      expect(Number.isNaN(r.value.completionTokens)).toBe(true);
+    }
+  });
+
+  it('still counts a missing usage block as zero', async () => {
+    const { fetchImpl } = server(() => json({ choices: [{ message: { content: 'ok' } }] }));
+    const p = new OpenAICompatibleProvider({ id: 'endpoint:x', baseUrl: 'http://127.0.0.1:1234/v1', fetchImpl });
+    const r = await p.complete({ model: 'm', messages: [{ role: 'user', content: 'hi' }] });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.promptTokens).toBe(0);
+      expect(r.value.completionTokens).toBe(0);
+    }
+  });
+
+  it('refuses an embeddings reply that is not a list, instead of throwing', async () => {
+    // [...data] on a non-array truthy value used to throw past the Result channel.
+    const { fetchImpl } = server(() => json({ data: 5 }));
+    const p = new OpenAICompatibleProvider({ id: 'endpoint:x', baseUrl: 'http://127.0.0.1:1/v1', fetchImpl });
+    const r = await p.embed({ model: 'e', inputs: ['a'] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.kind).toBe('provider_error');
+  });
+
+  it('refuses a null embedding entry instead of throwing', async () => {
+    const { fetchImpl } = server(() => json({ data: [null] }));
+    const p = new OpenAICompatibleProvider({ id: 'endpoint:x', baseUrl: 'http://127.0.0.1:1/v1', fetchImpl });
+    const r = await p.embed({ model: 'e', inputs: ['a'] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.kind).toBe('provider_error');
+  });
+
+  it('refuses an embedding that is not a list of numbers', async () => {
+    const { fetchImpl } = server(() => json({ data: [{ embedding: 'ab' }] }));
+    const p = new OpenAICompatibleProvider({ id: 'endpoint:x', baseUrl: 'http://127.0.0.1:1/v1', fetchImpl });
+    const r = await p.embed({ model: 'e', inputs: ['a'] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.kind).toBe('provider_error');
+  });
 });

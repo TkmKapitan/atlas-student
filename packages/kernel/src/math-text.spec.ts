@@ -85,3 +85,15 @@ describe('a name that lives on Object.prototype', () => {
     expect(plain('$\\begin{constructor}x\\end{constructor}$')).toBe('x');
   });
 });
+
+describe('a text built to make delimiter scanning quadratic', () => {
+  it('reads twenty thousand unclosed openers at once', () => {
+    // Each unclosed \( used to scan the whole remainder for a \) that is not there.
+    const t = performance.now();
+    parseMathText('\\('.repeat(10_000));
+    parseMathText('\\['.repeat(10_000));
+    expect(performance.now() - t).toBeLessThan(1000);
+    expect(plain('\\(x\\)')).toBe('x');
+    expect(plain('\\[x\\]')).toBe('x');
+  });
+});

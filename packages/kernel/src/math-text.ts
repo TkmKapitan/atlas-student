@@ -715,10 +715,23 @@ export function parseMathText(input: string): MathNode[] {
     if (end > plainStart) pushAll(out, parseSeq(new Cursor(text.slice(plainStart, end)), 'text', {}, 0));
   };
 
+  // Where \) and \] were looked for and never found. No backslash escapes them, so a tail with
+  // no closer has none for any later opener either; scanning it again for each of ten thousand
+  // unclosed \( openers was quadratic.
+  const deadTail = new Map<string, number>();
+
   while (i < text.length) {
     const opener = OPENERS.find(([open]) => text.startsWith(open, i));
     // A dollar sign before a number with no pair ("costs $5") is money, not mathematics.
-    const end = opener ? closing(text, i + opener[0].length, opener[1]) : -1;
+    let end = -1;
+    if (opener) {
+      const from = i + opener[0].length;
+      const dead = deadTail.get(opener[1]);
+      if (dead === undefined || from < dead) {
+        end = closing(text, from, opener[1]);
+        if (end === -1 && (opener[1] === '\\)' || opener[1] === '\\]')) deadTail.set(opener[1], from);
+      }
+    }
     const inner = opener && end !== -1 ? text.slice(i + opener[0].length, end) : '';
     // "$x \ge 2$" is mathematics; "costs $5 and $6" is money: TeX's own habit, no space just inside the pair.
     const paired = opener !== undefined && end !== -1 && inner.length > 0 && (opener[0] !== '$' || !/^\s|\s$/.test(inner));

@@ -123,6 +123,23 @@ export function parseTags(body: string): string[] {
 }
 
 /**
+ * Whether an offset falls inside one of the masked intervals, walking them with a cursor.
+ *
+ * The intervals and the offsets both arrive in document order, so each interval is visited once.
+ * Scanning the whole array for every match was quadratic: a body of twenty thousand links held
+ * the core for seconds on a rename or a link-mention.
+ */
+function maskWalker(masked: readonly [number, number][]): (at: number) => boolean {
+  const spans = [...masked].sort((a, b) => a[0] - b[0]);
+  let cursor = 0;
+  return (at) => {
+    while (cursor < spans.length && (spans[cursor]?.[1] ?? 0) <= at) cursor += 1;
+    const span = spans[cursor];
+    return span !== undefined && at >= span[0] && at < span[1];
+  };
+}
+
+/**
  * Point every link to one note at its new name.
  *
  * A rename that leaves `[[Limitler]]` behind everywhere breaks the student's own graph: the note
@@ -140,9 +157,10 @@ export function rewriteLinks(body: string, fromSlug: string, toTitle: string): s
     if (block.index === undefined) continue;
     masked.push([block.index, block.index + block[0].length]);
   }
+  const inCode = maskWalker(masked);
 
   return body.replace(LINK_PATTERN, (whole, target: string, alias: string | undefined, offset: number) => {
-    if (masked.some(([from, to]) => offset >= from && offset < to)) return whole;
+    if (inCode(offset)) return whole;
     if (noteSlug(target.trim()) !== fromSlug) return whole;
     return alias === undefined ? `[[${toTitle}]]` : `[[${toTitle}|${alias}]]`;
   });
@@ -367,6 +385,7 @@ export function linkFirstMention(body: string, title: string): string | null {
     masked.push([link.index, link.index + link[0].length]);
   }
 
+  const inMask = maskWalker(masked);
   const needle = title.toLocaleLowerCase('tr');
   const haystack = body.toLocaleLowerCase('tr');
   const letter = /[\p{L}\p{N}]/u;
@@ -376,7 +395,7 @@ export function linkFirstMention(body: string, title: string): string | null {
     if (at < 0) return null;
     from = at + 1;
 
-    if (masked.some(([start, end]) => at >= start && at < end)) continue;
+    if (inMask(at)) continue;
     if (letter.test(at === 0 ? '' : (body[at - 1] ?? ''))) continue;
     if (letter.test(body[at + needle.length] ?? '')) continue;
 

@@ -312,3 +312,26 @@ describe('pass 8: tables, size and depth', () => {
     expect(big.length).toBeGreaterThan(0);
   });
 });
+
+describe('pass 9: code spans without a backreference', () => {
+  it('reads fifty paragraphs of four thousand backticks at once', () => {
+    // A line of backticks is not a fence (the info string contains backticks), so each one is a
+    // paragraph the inline rules read. The old backreference rule tried every opener length
+    // against every body offset — cubic, and a note like this held the core for minutes.
+    const t = performance.now();
+    const blocks = parseMarkdown(('`'.repeat(4000) + '\n\n').repeat(50));
+    expect(performance.now() - t).toBeLessThan(1000);
+    expect(blocks.length).toBeGreaterThan(0);
+  });
+
+  it('reads code spans exactly as the backreference rule did', () => {
+    expect(parseInline('write `**bold**` like that')[1]).toEqual({ kind: 'code', text: '**bold**' });
+    expect(parseInline('``a``')).toEqual([{ kind: 'code', text: 'a' }]);
+    // A longer closing run closes the span with its first backticks; the rest is text.
+    expect(parseInline('`a``')).toEqual([{ kind: 'code', text: 'a' }, { kind: 'text', text: '`' }]);
+    // An opener nothing else can close closes itself with half its backticks and an empty body.
+    expect(parseInline('``')).toEqual([{ kind: 'code', text: '' }]);
+    expect(parseInline('```')).toEqual([{ kind: 'code', text: '' }, { kind: 'text', text: '`' }]);
+    expect(parseInline('a ` b')).toEqual([{ kind: 'text', text: 'a ` b' }]);
+  });
+});

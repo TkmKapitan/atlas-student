@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { z } from 'zod';
-import { instant, type AiTask, type IsoInstant } from '@atlas/contracts';
+import { ok, err, atlasError, instant, type AiTask, type IsoInstant, type Provider } from '@atlas/contracts';
 import { Orchestrator, MemoryCache, extractJson, MAX_TEXT_CHARS, type CallRecord } from './orchestrator.ts';
 import { ProviderRegistry, type ModelEntry } from './registry.ts';
 import { BudgetGovernor } from './budget.ts';
@@ -297,6 +297,32 @@ describe('budget governance', () => {
     expect(budget.check(0.005, NOW, false).allowed).toBe(true);
   });
 
+  it('halts cloud spending after one reply with unusable usage, instead of disabling the cap', async () => {
+    // A hostile endpoint answers once with prompt_tokens: "x"; the provider passes that on as
+    // NaN. The governor must count it as the budget spent — recording NaN used to make every
+    // later comparison false, i.e. unlimited cloud calls for the whole 30-day window.
+    const lying: Provider = {
+      id: 'cloud',
+      local: false,
+      capabilities: new Set(['text', 'structured', 'long_context']),
+      listModels: async () => ok([]),
+      health: async () => ({ status: 'up' as const, models: ['cloud-model'], checkedAt: NOW }),
+      complete: async () =>
+        ok({ text: JSON.stringify(VALID), model: 'cloud-model', promptTokens: NaN, completionTokens: NaN, latencyMs: 1, finishReason: 'stop' as const }),
+      embed: async () => err(atlasError('unsupported', 'no embeddings')),
+    };
+    registry.register(lying).addModels(cloudModel('cloud'));
+    const budget = permissiveBudget();
+    const o = orchestrator(budget);
+    const hints = { requires: ['structured'], sensitivity: ['coursework'], preferLocal: false } as const;
+
+    const first = await o.run(task({ hints }));
+    expect(first.ok).toBe(true);
+    const second = await o.run(task({ hints }));
+    expect(second.ok).toBe(false);
+    expect(budget.check(0.001, NOW, false).allowed).toBe(false);
+  });
+
   it('exhausts the daily budget before the monthly one', () => {
     const budget = new BudgetGovernor({ monthlyUsd: 100, dailyUsd: 1, perCallUsd: 10 });
     budget.record({
@@ -335,6 +361,33 @@ describe('response cache', () => {
     expect(cache.get('a')).toBe('1');
     expect(cache.get('b')).toBeUndefined();
     expect(cache.get('c')).toBe('3');
+  });
+
+  it('evicts by total cached characters, not just entry count', () => {
+    // 500 answers of MAX_TEXT_CHARS each would be a gigabyte of heap; the ceiling is on bytes too.
+    const cache = new MemoryCache(500, 100);
+    cache.set('a', 'x'.repeat(60));
+    cache.set('b', 'y'.repeat(60)); // 120 > 100: the oldest must go
+    expect(cache.get('a')).toBeUndefined();
+    expect(cache.get('b')).toBe('y'.repeat(60));
+    expect(cache.size).toBe(1);
+  });
+
+  it('does not cache a value larger than the whole ceiling, and keeps what already fit', () => {
+    const cache = new MemoryCache(500, 100);
+    cache.set('a', 'small');
+    cache.set('huge', 'x'.repeat(101));
+    expect(cache.get('huge')).toBeUndefined();
+    expect(cache.get('a')).toBe('small');
+  });
+
+  it('replacing a key accounts for its old size', () => {
+    const cache = new MemoryCache(500, 100);
+    cache.set('a', 'x'.repeat(60));
+    cache.set('a', 'y'.repeat(60));
+    cache.set('b', 'z'.repeat(40)); // 60 + 40 fits only if the replacement was counted once
+    expect(cache.get('a')).toBe('y'.repeat(60));
+    expect(cache.get('b')).toBe('z'.repeat(40));
   });
 });
 

@@ -19,6 +19,23 @@ Function .onVerifyInstDir
   Push $R0
   Push $R1
   Push $R2
+  Push $R3
+  ; A ".." would let C:\Users\Alice\..\..\ProgramData pass the prefix check below while Windows
+  ; puts the program outside the profile; a "/" is a second way to write a separator. The folder
+  ; does not exist yet, so it cannot be resolved on disk (GetFullPathName would come back empty):
+  ; refuse both outright, character by character, since NSIS has no substring search built in.
+  StrLen $R1 $INSTDIR
+  StrCpy $R2 0
+  atlas_scan:
+    IntCmp $R2 $R1 atlas_prefix atlas_char atlas_prefix
+    atlas_char:
+      StrCpy $R3 $INSTDIR 1 $R2
+      StrCmp $R3 "/" atlas_outside
+      StrCpy $R3 $INSTDIR 3 $R2
+      StrCmp $R3 "\.." atlas_outside
+      IntOp $R2 $R2 + 1
+      Goto atlas_scan
+  atlas_prefix:
   StrLen $R0 $PROFILE
   StrCpy $R1 $INSTDIR $R0
   StrCmp $R1 $PROFILE 0 atlas_outside
@@ -26,11 +43,13 @@ Function .onVerifyInstDir
   StrCpy $R2 $INSTDIR 1 $R0
   StrCmp $R2 "\" atlas_inside atlas_outside
   atlas_outside:
+    Pop $R3
     Pop $R2
     Pop $R1
     Pop $R0
     Abort
   atlas_inside:
+    Pop $R3
     Pop $R2
     Pop $R1
     Pop $R0

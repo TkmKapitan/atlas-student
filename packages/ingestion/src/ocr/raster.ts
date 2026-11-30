@@ -41,6 +41,16 @@ export const MAX_IMAGES_PER_PAGE = 64;
 /** How long to wait for pdf.js to hand over a decoded image before giving up on the page. */
 const OBJECT_TIMEOUT_MS = 30_000;
 
+/**
+ * Total wait for one page's images together.
+ *
+ * The per-object timeout is a wait, not work, and the objects are resolved one after another:
+ * a page of 64 dangling image references would otherwise spend half an hour per page in pure
+ * waiting, with the document locked the whole time. One shared deadline keeps the worst page
+ * to a minute.
+ */
+const PAGE_OBJECT_BUDGET_MS = 60_000;
+
 export interface RasterPage {
   readonly pageNo: number;
   readonly bitmap: Bitmap | null;
@@ -87,7 +97,7 @@ export async function rasterisePdfPages(
     for (const pageNo of wanted) {
       const page = await doc.getPage(pageNo);
       try {
-        const images = await collectImages(pdfjs, doc, page);
+        const images = await collectImages(pdfjs, doc, page, Date.now() + PAGE_OBJECT_BUDGET_MS);
         if (images.length === 0) {
           out.push({
             pageNo,
@@ -116,7 +126,7 @@ export async function rasterisePdfPages(
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- pdf.js ships no types for the operator list. */
 
-async function collectImages(pdfjs: any, doc: any, page: any): Promise<PlacedImage[]> {
+async function collectImages(pdfjs: any, doc: any, page: any, deadline: number): Promise<PlacedImage[]> {
   const ops = await page.getOperatorList();
   const OPS = pdfjs.OPS;
 
@@ -139,10 +149,16 @@ async function collectImages(pdfjs: any, doc: any, page: any): Promise<PlacedIma
       ctm = multiply(args as number[], ctm);
     } else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) {
       if (found.length >= MAX_IMAGES_PER_PAGE) break;
-      const raw =
-        fn === OPS.paintInlineImageXObject
-          ? args[0]
-          : await resolveObject(doc, page, String(args[0]));
+      let raw: unknown;
+      if (fn === OPS.paintInlineImageXObject) {
+        raw = args[0];
+      } else {
+        // Each wait draws from the page's shared budget, so a page of objects that never
+        // arrive costs one budget in total, not one timeout per object.
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) throw new Error('the page took too long to hand over its images');
+        raw = await resolveObject(doc, page, String(args[0]), Math.min(OBJECT_TIMEOUT_MS, remaining));
+      }
       const bitmap = raw ? toBitmap(raw) : null;
       if (bitmap) found.push(place(bitmap, ctm));
     }
@@ -158,11 +174,11 @@ async function collectImages(pdfjs: any, doc: any, page: any): Promise<PlacedIma
  * the callback form is the only way to read them. It never fires for an object that failed to
  * decode, hence the timeout — a study session must not hang on one bad page.
  */
-function resolveObject(doc: any, page: any, name: string): Promise<any> {
+function resolveObject(doc: any, page: any, name: string, waitMs: number): Promise<any> {
   const objs = page.objs?.has?.(name) === false && doc.commonObjs?.has?.(name) ? doc.commonObjs : page.objs;
 
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), OBJECT_TIMEOUT_MS);
+    const timer = setTimeout(() => resolve(null), waitMs);
     try {
       objs.get(name, (value: unknown) => {
         clearTimeout(timer);

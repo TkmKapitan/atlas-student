@@ -190,6 +190,8 @@ export function normaliseDeskUrl(raw: string): string {
 
 const DESK_PORT = '4317';
 const HELLO_TIMEOUT_MS = 1500;
+/** A hello is a few hundred bytes. This one goes to strangers, so its reply is capped like every other (see read-capped.ts). */
+const HELLO_MAX_BYTES = 64 * 1024;
 const SCAN_WORKERS = 24;
 
 /** Ask one address whether it is an ATLAS desk; its proofs if so. */
@@ -197,7 +199,8 @@ async function hello(base: string, nonce: string, signal: AbortSignal): Promise<
   try {
     const response = await fetch(`${base}/api/pair/hello?nonce=${nonce}`, { signal });
     if (!response.ok) return null;
-    const body = (await response.json()) as { atlas?: unknown; proofs?: unknown };
+    const bytes = await readCapped(response, HELLO_MAX_BYTES);
+    const body = JSON.parse(new TextDecoder().decode(bytes)) as { atlas?: unknown; proofs?: unknown };
     return body.atlas === 1 && Array.isArray(body.proofs) ? body.proofs.map(String) : null;
   } catch {
     return null;

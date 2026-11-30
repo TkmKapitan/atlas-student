@@ -40,28 +40,46 @@ function nativeHttp(): NativeHttp | null {
 /** Whether this phone can look on its own: the packaged app can; the desk's page in a browser cannot. */
 export const canLookAlone = (): boolean => nativeHttp() !== null;
 
+/**
+ * The native readTimeout restarts with every byte that arrives, so a host that trickles bytes
+ * has no total deadline. The whole request gets one of its own, and a reply that outlives it
+ * is dropped like any other failure — the sweep moves on rather than waiting forever.
+ */
+const TOTAL_TIMEOUT_MS = 20_000;
+
 /** One request for the sweep, through the app's native HTTP, to an allowed host only. */
-async function phoneGet(url: string): Promise<string | null> {
+export async function phoneGet(url: string): Promise<string | null> {
   if (fetchable(url) === null) return null;
   const http = nativeHttp();
   if (!http) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const res = await http.request({
-      url,
-      method: 'GET',
-      headers: { accept: 'application/json, application/xml, text/xml, */*' },
-      responseType: 'text',
-      connectTimeout: FETCH_TIMEOUT_MS,
-      readTimeout: FETCH_TIMEOUT_MS,
-      // A redirect is a host nobody allowed.
-      disableRedirects: true,
-    });
+    const res = await Promise.race([
+      http.request({
+        url,
+        method: 'GET',
+        headers: { accept: 'application/json, application/xml, text/xml, */*' },
+        responseType: 'text',
+        connectTimeout: FETCH_TIMEOUT_MS,
+        readTimeout: FETCH_TIMEOUT_MS,
+        // A redirect is a host nobody allowed.
+        disableRedirects: true,
+      }),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), TOTAL_TIMEOUT_MS);
+      }),
+    ]);
+    if (res === null) return null;
     if (res.status < 200 || res.status >= 300) return null;
     if (res.url && fetchable(res.url) === null) return null;
+    // The native door hands over the whole body at once; past the kernel's cap it is dropped,
+    // not parsed — the same rule the desk's streaming read enforces.
     const text = typeof res.data === 'string' ? res.data : JSON.stringify(res.data ?? null);
     return text.length > MAX_BODY_BYTES ? null : text;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

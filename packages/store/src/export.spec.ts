@@ -111,6 +111,22 @@ describe('importing a bundle of a term\'s work', () => {
     target.close();
   });
 
+  it('refuses a many-entry bundle while parsing, as a validation failure rather than corrupt data', () => {
+    // The cap must reach readTar itself: a crafted archive of tiny zero-size entries is
+    // refused before they are all materialised in memory, not after.
+    const target = open(fresh());
+    const filler = Array.from({ length: 100 }, (_, i) => ({ name: `f${i}`, data: new Uint8Array(0) }));
+    const path = join(fresh(), 'many.atlasbundle');
+    writeFileSync(path, gzipSync(createTar(filler)));
+    const r = importBundle(target, path, { allowPlaintext: true }, { ...BUNDLE_LIMITS, maxEntries: 5 });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.kind).toBe('validation_failed');
+      expect(r.error.message).toMatch(/entries/);
+    }
+    target.close();
+  });
+
   it('refuses a bundle with more rows than a term\'s work should hold', () => {
     const target = open(fresh());
     const path = writeBundle([noteRow('n1'), noteRow('n2')]);

@@ -30,7 +30,7 @@ import { Db } from './db.ts';
 import { columnsOf } from './repository.ts';
 import { DATA_CLASS, isExported, NEVER_EXPORTED } from './schema/data-class.ts';
 import { SCHEMA_VERSION } from './schema/migrate.ts';
-import { createTar, readTar, type TarEntry } from './tar.ts';
+import { createTar, readTar, TarEntryLimitError, type TarEntry } from './tar.ts';
 import { encryptBundle, decryptBundle, isEncryptedBundle } from './crypto.ts';
 
 export const BUNDLE_FORMAT = 1;
@@ -265,8 +265,10 @@ export function importBundle(
 
   let entries: TarEntry[];
   try {
-    // A bundle that inflates past this is not a term's work but a decompression bomb.
-    entries = readTar(gunzipSync(raw, { maxOutputLength: inflateCap(raw.length, limits) }));
+    // A bundle that inflates past this is not a term's work but a decompression bomb. The
+    // entry cap goes into the parse itself, so a crafted archive of millions of tiny entries
+    // is refused before they are all materialised in memory.
+    entries = readTar(gunzipSync(raw, { maxOutputLength: inflateCap(raw.length, limits) }), limits.maxEntries);
   } catch (e) {
     if ((e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') {
       return err(
@@ -276,14 +278,13 @@ export function importBundle(
         ),
       );
     }
+    if (e instanceof TarEntryLimitError) {
+      return err(
+        atlasError('validation_failed', `${bundlePath} holds more than ${limits.maxEntries} entries — more than a bundle of a term's work should`),
+      );
+    }
     return err(
       atlasError('corrupt_data', `${bundlePath} is not a readable ATLAS bundle`, { cause: e }),
-    );
-  }
-
-  if (entries.length > limits.maxEntries) {
-    return err(
-      atlasError('validation_failed', `${bundlePath} holds ${entries.length} entries — more than a bundle of a term's work should`),
     );
   }
 

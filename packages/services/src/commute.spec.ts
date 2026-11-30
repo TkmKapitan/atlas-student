@@ -17,6 +17,7 @@ import { setHome } from './home.ts';
 import { dayView } from './travel.ts';
 import {
   importStops,
+  MAX_STOP_ROWS,
   nearestStops,
   stopCount,
   recordObservation,
@@ -161,6 +162,15 @@ describe('the operator stop catalogue', () => {
   it('rejects a file that is not the file it says it is', () => {
     expect(isErr(importStops(app, 'a,b,c\n1,2,3'))).toBe(true);
     expect(isErr(importStops(app, ''))).toBe(true);
+  });
+
+  it('refuses a file with more rows than any operator publishes, before inserting any', () => {
+    // Minimal rows are cheap to produce; without the cap they would all be inserted, each with
+    // an event-log row, in one synchronous transaction — the core frozen for everyone.
+    const rows = Array.from({ length: MAX_STOP_ROWS + 1 }, (_, i) => `${i};Durak;39;27`);
+    const r = importStops(app, ['DURAK_ID;DURAK_ADI;ENLEM;BOYLAM', ...rows].join('\n'));
+    expect(isErr(r)).toBe(true);
+    expect(stopCount(app)).toBe(0);
   });
 
   it('finds the nearest stops in order, and none from the other end of the province', () => {

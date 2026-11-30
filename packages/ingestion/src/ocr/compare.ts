@@ -133,27 +133,42 @@ export function compareReadings(first: string, second: string): Agreement {
 
   // score[i][j] = best alignment of a[0..i) against b[0..j). Cells outside the band are
   // unreachable rather than merely expensive, which is what keeps the recurrence honest.
-  const width = b.length + 1;
+  // Only the band is stored — row i holds columns i-BAND .. i+BAND+1 — because a hostile
+  // reply of half a million short lines would otherwise ask for gigabytes of matrix here,
+  // and the orchestrator's character cap does not bound the line count.
+  const width = 2 * ALIGNMENT_BAND + 2;
   const score = new Float64Array((a.length + 1) * width).fill(Number.NEGATIVE_INFINITY);
   const from = new Uint8Array((a.length + 1) * width); // 0 diagonal, 1 up (a gap), 2 left (b gap)
 
-  score[0] = 0;
+  // Cell (i, j) lives at column j - i + BAND of row i. Outside the stored band a cell is
+  // unreachable, exactly as it was in the full matrix.
+  const cellScore = (i: number, j: number): number => {
+    const c = j - i + ALIGNMENT_BAND;
+    return c >= 0 && c < width ? score[i * width + c]! : Number.NEGATIVE_INFINITY;
+  };
+  const cellFrom = (i: number, j: number): number => {
+    const c = j - i + ALIGNMENT_BAND;
+    return c >= 0 && c < width ? from[i * width + c]! : 0;
+  };
+
+  score[ALIGNMENT_BAND] = 0; // cell (0, 0)
   for (let i = 1; i <= a.length && i <= ALIGNMENT_BAND; i++) {
-    score[i * width] = -GAP_PENALTY * i;
-    from[i * width] = 1;
+    score[i * width + (ALIGNMENT_BAND - i)] = -GAP_PENALTY * i;
+    from[i * width + (ALIGNMENT_BAND - i)] = 1;
   }
   for (let j = 1; j <= b.length && j <= ALIGNMENT_BAND; j++) {
-    score[j] = -GAP_PENALTY * j;
-    from[j] = 2;
+    score[j + ALIGNMENT_BAND] = -GAP_PENALTY * j;
+    from[j + ALIGNMENT_BAND] = 2;
   }
 
   for (let i = 1; i <= a.length; i++) {
     const lo = Math.max(1, i - ALIGNMENT_BAND);
     const hi = Math.min(b.length, i + ALIGNMENT_BAND);
+    const row = i * width;
     for (let j = lo; j <= hi; j++) {
-      const match = score[(i - 1) * width + (j - 1)]! + jaccard(keysA[i - 1]!, keysB[j - 1]!);
-      const skipA = score[(i - 1) * width + j]! - GAP_PENALTY;
-      const skipB = score[i * width + (j - 1)]! - GAP_PENALTY;
+      const match = cellScore(i - 1, j - 1) + jaccard(keysA[i - 1]!, keysB[j - 1]!);
+      const skipA = cellScore(i - 1, j) - GAP_PENALTY;
+      const skipB = cellScore(i, j - 1) - GAP_PENALTY;
 
       let best = match;
       let dir = 0;
@@ -165,8 +180,8 @@ export function compareReadings(first: string, second: string): Agreement {
         best = skipB;
         dir = 2;
       }
-      score[i * width + j] = best;
-      from[i * width + j] = dir;
+      score[row + (j - i + ALIGNMENT_BAND)] = best;
+      from[row + (j - i + ALIGNMENT_BAND)] = dir;
     }
   }
 
@@ -178,7 +193,9 @@ export function compareReadings(first: string, second: string): Agreement {
   let j = b.length;
 
   while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && Number.isFinite(score[i * width + j]) && from[i * width + j] === 0) {
+    const cell = cellScore(i, j);
+    const dir = cellFrom(i, j);
+    if (i > 0 && j > 0 && Number.isFinite(cell) && dir === 0) {
       const exact = similarity(a[i - 1]!, b[j - 1]!);
       const numbersDiffer = numbersIn(a[i - 1]!) !== numbersIn(b[j - 1]!);
       lines.push({
@@ -189,7 +206,7 @@ export function compareReadings(first: string, second: string): Agreement {
       });
       i--;
       j--;
-    } else if (i > 0 && (j === 0 || from[i * width + j] === 1 || !Number.isFinite(score[i * width + j]))) {
+    } else if (i > 0 && (j === 0 || dir === 1 || !Number.isFinite(cell))) {
       lines.push({ text: a[i - 1]!, alternative: null, agreement: 0, numbersDiffer: false });
       i--;
     } else {

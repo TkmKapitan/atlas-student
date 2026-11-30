@@ -101,6 +101,22 @@ export class BudgetGovernor {
         reason: 'cloud spending is disabled (monthly budget is $0) — enable it in settings',
       };
     }
+    // A cost that is not a finite non-negative number is a lying endpoint, not a free call.
+    // Refuse it: NaN would make every comparison below false and silently disable the caps.
+    if (!Number.isFinite(estimateUsd) || estimateUsd < 0) {
+      return {
+        ...base,
+        allowed: false,
+        reason: 'the cost estimate is not a usable number — refused rather than guessed',
+      };
+    }
+    if (!Number.isFinite(daily) || !Number.isFinite(monthly)) {
+      return {
+        ...base,
+        allowed: false,
+        reason: 'a recorded call reported an unusable cost — cloud spending is halted until it leaves the window',
+      };
+    }
     if (estimateUsd > this.#limits.perCallUsd) {
       return {
         ...base,
@@ -122,14 +138,17 @@ export class BudgetGovernor {
   }
 
   record(spend: Spend): void {
-    this.#history.push(spend);
+    // An unusable cost counts as the whole budget spent, so every later cloud check fails
+    // closed — never as zero (a free call) and never as NaN (which disables the caps).
+    this.#history.push(Number.isFinite(spend.usd) && spend.usd >= 0 ? spend : { ...spend, usd: Infinity });
   }
 
   spentSince(now: IsoInstant, windowMs: number): number {
     const cutoff = epochMs(now) - windowMs;
     return this.#history
       .filter((s) => epochMs(s.at) >= cutoff)
-      .reduce((a, s) => a + s.usd, 0);
+      // Hydrated rows may carry an unusable cost too; the same fail-closed rule applies.
+      .reduce((a, s) => a + (Number.isFinite(s.usd) && s.usd >= 0 ? s.usd : Infinity), 0);
   }
 
   /** Usage summary for the settings screen — cloud cost *and* local volume. */

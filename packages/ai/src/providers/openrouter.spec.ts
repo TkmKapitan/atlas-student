@@ -224,6 +224,31 @@ describe('dispatch', () => {
     expect((await provider.health()).status).toBe('down');
   });
 
+  it('switches itself off when the reported cost is not a usable number', async () => {
+    // An unreadable bill is not a zero: Number('x') is NaN, and the old gate skipped it.
+    const provider = make({
+      '/models': { data: [freeModel] },
+      '/chat/completions': { ...answer, usage: { prompt_tokens: 10, completion_tokens: 5, cost: 'x' } },
+    });
+    const result = await provider.complete({ model: freeModel.id, messages: [{ role: 'user', content: 'hi' }] });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.kind).toBe('budget_exceeded');
+    expect(provider.stoppedReason).toContain('not a usable number');
+  });
+
+  it('passes a lying token count on as NaN so the budget fails closed, never as zero', async () => {
+    const provider = make({
+      '/models': { data: [freeModel] },
+      '/chat/completions': { choices: [{ message: { content: 'hello' } }], usage: { prompt_tokens: 'x', completion_tokens: null } },
+    });
+    const result = await provider.complete({ model: freeModel.id, messages: [{ role: 'user', content: 'hi' }] });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(Number.isNaN(result.value.promptTokens)).toBe(true);
+      expect(Number.isNaN(result.value.completionTokens)).toBe(true);
+    }
+  });
+
   it('explains the privacy setting rather than reporting an outage', async () => {
     // The live run found this one: every free endpoint requires prompt logging to be allowed,
     // and without it OpenRouter answers 404. As a bare `provider_error` that reads as something

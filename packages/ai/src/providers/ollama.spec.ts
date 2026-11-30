@@ -150,6 +150,60 @@ describe('Ollama transport', () => {
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.value.dimensions).toBe(4);
   });
+
+  it('passes a lying token count on as NaN so the budget fails closed, never as zero', async () => {
+    // Matters when OLLAMA_BASE_URL is non-loopback: the provider is then treated as cloud.
+    const { impl } = stubFetch(() => ({ message: { content: 'ok' }, prompt_eval_count: 'x', eval_count: {} }));
+    const r = await new OllamaProvider({ fetchImpl: impl }).complete({
+      model: 'qwen3:8b',
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(Number.isNaN(r.value.promptTokens)).toBe(true);
+      expect(Number.isNaN(r.value.completionTokens)).toBe(true);
+    }
+  });
+
+  it('refuses a tags reply whose models field is not a list, instead of throwing', async () => {
+    // ({}).map used to throw inside listModels, rejecting health() and the whole AI task.
+    const { impl } = stubFetch(() => ({ models: {} }));
+    const p = new OllamaProvider({ fetchImpl: impl });
+    const listed = await p.listModels();
+    expect(listed.ok).toBe(false);
+    if (!listed.ok) expect(listed.error.kind).toBe('provider_error');
+    expect((await p.health()).status).toBe('down');
+  });
+
+  it('skips model entries without a string name instead of throwing', async () => {
+    const { impl } = stubFetch(() => ({
+      models: [{ name: 'qwen3:8b' }, { size: 123 }, null, { name: 'm', details: { parameter_size: 7 } }],
+    }));
+    const listed = await new OllamaProvider({ fetchImpl: impl }).listModels();
+    expect(listed.ok && listed.value.map((m) => m.model)).toEqual(['qwen3:8b', 'm']);
+  });
+
+  it('refuses embeddings whose elements are not numbers', async () => {
+    // String elements used to pass the count check and yield a bogus dimension.
+    const { impl } = stubFetch(() => ({ embeddings: [['a', 'b']] }));
+    const r = await new OllamaProvider({ fetchImpl: impl }).embed({
+      model: 'nomic-embed-text',
+      inputs: ['x'],
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.kind).toBe('provider_error');
+  });
+
+  it('refuses an embeddings field that is not a list', async () => {
+    // 'ab'.length === 2 used to satisfy the count check for two inputs.
+    const { impl } = stubFetch(() => ({ embeddings: 'ab' }));
+    const r = await new OllamaProvider({ fetchImpl: impl }).embed({
+      model: 'nomic-embed-text',
+      inputs: ['x', 'y'],
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.message).toMatch(/different number of embeddings/);
+  });
 });
 
 describe('model role inference', () => {
