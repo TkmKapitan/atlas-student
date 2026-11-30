@@ -479,8 +479,13 @@ function mitLectures(app: AtlasApp, courseId: string): CatalogueVideo[] {
         WHERE deleted_at IS NULL AND state <> 'hidden' AND provider = 'mit_video' AND course_id = ?`,
       [courseId],
     )
+    // Shown as a lesson link, so only MIT's own site or the video's YouTube page — a find stored
+    // from a tampered feed (or a phone's import) cannot make it a link to anywhere else.
+    .filter((r) => MIT_LINK.test(r.url))
     .map((r) => ({ videoId: r.external_id, channelId: 'mit-ocw-web', title: r.title, context: '', seconds: null, published: null, url: r.url }));
 }
+
+const MIT_LINK = /^https:\/\/(ocw\.mit\.edu|www\.youtube\.com|youtu\.be)\//;
 
 export function lessonsView(app: AtlasApp): LessonsView {
   ensureCurated(app);

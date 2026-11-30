@@ -158,7 +158,8 @@ export function videosForNextClasses(app: AtlasApp): { courseId: string; videos:
       .slice(0, 1)
       .map((v) => ({
         videoId: v.videoId,
-        url: v.url,
+        // Built from the id just checked, never passed through: a stored find's link is untrusted.
+        url: `https://www.youtube.com/watch?v=${v.videoId}`,
         title: v.title,
         channel: v.channel,
         why: v.favourite ? 'the lesson on this topic, from your favourite teacher' : 'the lesson on this topic',
