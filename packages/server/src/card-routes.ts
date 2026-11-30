@@ -88,7 +88,11 @@ export function registerCardRoutes(server: FastifyInstance, app: AtlasApp, send:
     });
   }
 
-  server.get('/api/mobile/cards/pack', async () => phoneCardPack(app));
+  // ?days=N before a trip (1–14); three days otherwise.
+  server.get('/api/mobile/cards/pack', async (request) => {
+    const days = Number((request.query as { days?: unknown }).days);
+    return phoneCardPack(app, Number.isInteger(days) ? days : undefined);
+  });
 
   /** A card taken out of the deck on the phone (to the desk's trash, recoverable). */
   server.post('/api/mobile/cards/delete', async (request, reply) => {

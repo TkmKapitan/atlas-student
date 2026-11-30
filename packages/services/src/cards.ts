@@ -726,6 +726,58 @@ export function tidyFront(raw: string): string {
 // --- the phone's pack ---------------------------------------------------------------------------
 
 const PACK_DAYS = 3;
+const MAX_PACK_DAYS = 14;
+
+/** When the phone's current trip ends (an instant), kept on the desk. */
+const TRIP_KEY = 'phone.trip_until';
+
+/**
+ * The phone is going away for `days` days (0 ends a trip). Until then every card pack — the
+ * window's and the phone's background job's — covers the rest of the trip, so a sync at home the
+ * morning of departure does not shrink the pack back to three days.
+ */
+export function setPhoneTrip(app: AtlasApp, days: number): { until: string | null; days: number } {
+  const span = Number.isInteger(days) ? Math.min(Math.max(days, 0), MAX_PACK_DAYS) : 0;
+  if (span === 0) {
+    app.store.db.run('DELETE FROM setting WHERE key = ?', [TRIP_KEY]);
+    return { until: null, days: 0 };
+  }
+  const until = instant(epochMs(app.now) + span * DAY_MS);
+  app.store.db.run(
+    `INSERT INTO setting (key, value_json, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+    [TRIP_KEY, JSON.stringify(until), app.now],
+  );
+  return { until, days: span };
+}
+
+/** Days left of the phone's trip (counting the day it ends), or null when none is under way. */
+export function tripDaysLeft(app: AtlasApp): number | null {
+  const row = app.store.db.get<{ value_json: string }>('SELECT value_json FROM setting WHERE key = ?', [TRIP_KEY]);
+  if (!row) return null;
+  let until: unknown;
+  try {
+    until = JSON.parse(row.value_json);
+  } catch {
+    return null;
+  }
+  if (typeof until !== 'string') return null;
+  const left = Date.parse(until) - epochMs(app.now);
+  if (!Number.isFinite(left) || left <= 0) return null;
+  return Math.min(Math.ceil(left / DAY_MS) + 1, MAX_PACK_DAYS);
+}
+
+/** When the current trip ends, or null. */
+export function phoneTripUntil(app: AtlasApp): string | null {
+  const row = app.store.db.get<{ value_json: string }>('SELECT value_json FROM setting WHERE key = ?', [TRIP_KEY]);
+  if (!row || tripDaysLeft(app) === null) return null;
+  try {
+    const until: unknown = JSON.parse(row.value_json);
+    return typeof until === 'string' ? until : null;
+  } catch {
+    return null;
+  }
+}
 const PACK_IMAGE_BYTES = 3_500_000;
 
 export interface PackCard {
@@ -753,18 +805,22 @@ export interface PackCard {
  * so a review on the bus needs nothing from the desk. The phone schedules them with the same kernel
  * and sends its answers back; the desk schedules again from those answers, in their order.
  */
-export function phoneCardPack(app: AtlasApp): { cards: PackCard[]; generatedAt: string; newPerDay: number } {
-  const horizon = instant(epochMs(app.now) + PACK_DAYS * DAY_MS);
+export function phoneCardPack(app: AtlasApp, days?: number): { cards: PackCard[]; generatedAt: string; newPerDay: number; days: number } {
+  // Three days, or until the end of a trip the phone announced (whichever is longer); a phone may
+  // also ask for a number of days outright. Never more than a fortnight's worth.
+  const wanted = days !== undefined && Number.isInteger(days) ? days : Math.max(PACK_DAYS, tripDaysLeft(app) ?? 0);
+  const span = Math.min(Math.max(wanted, 1), MAX_PACK_DAYS);
+  const horizon = instant(epochMs(app.now) + span * DAY_MS);
   const rows = app.store.db.all<CardRow>(
     `${VIEW_SQL} AND ((c.state IN ('learning','review','relearning') AND c.due_at <= ?) OR c.state = 'new')
-      ORDER BY CASE c.state WHEN 'new' THEN 1 ELSE 0 END, c.due_at, c.created_at LIMIT 400`,
-    [horizon],
+      ORDER BY CASE c.state WHEN 'new' THEN 1 ELSE 0 END, c.due_at, c.created_at LIMIT ?`,
+    [horizon, Math.max(400, 140 * span)],
   );
   let fresh = 0;
   let budget = PACK_IMAGE_BYTES;
   const cards: PackCard[] = [];
   for (const r of rows) {
-    if (String(r.state) === 'new' && fresh++ >= NEW_CARDS_PER_DAY * PACK_DAYS) continue;
+    if (String(r.state) === 'new' && fresh++ >= NEW_CARDS_PER_DAY * span) continue;
     let back = String(r.back);
     for (const m of [...back.matchAll(CLIP_URL)]) {
       const bytes = clipImage(app, m[1] ?? '');
@@ -789,5 +845,5 @@ export function phoneCardPack(app: AtlasApp): { cards: PackCard[]; generatedAt: 
       masks: masksOf(r.masks_json),
     });
   }
-  return { cards, generatedAt: app.now, newPerDay: NEW_CARDS_PER_DAY };
+  return { cards, generatedAt: app.now, newPerDay: NEW_CARDS_PER_DAY, days: span };
 }

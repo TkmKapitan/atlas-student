@@ -32,6 +32,9 @@ import {
   finishLesson,
   writeLesson,
   documentFile,
+  phoneTripShelf,
+  setPhoneTrip,
+  phoneTripUntil,
 } from '@atlas/services';
 import { sealedCaller } from './link-seal.ts';
 
@@ -85,6 +88,17 @@ export function registerLearnRoutes(server: FastifyInstance, app: AtlasApp, send
    * read offline). Base64 inside the sealed reply, like everything else the phone gets; PDFs only,
    * and not past a size a phone can hold and decrypt in one piece.
    */
+  /** Every PDF of the current courses, listed for the phone to keep before a trip; and the trip's end. */
+  server.get('/api/mobile/trip', async () => ({ until: phoneTripUntil(app), courses: phoneTripShelf(app) }));
+
+  /** The phone is leaving for some days (0 ends the trip): card packs cover them until then. */
+  server.post('/api/mobile/trip', async (request, reply) => {
+    const body = z.object({ days: z.number().int().min(0).max(14) }).safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'validation_failed', message: 'days must be 0 to 14' });
+    const trip = setPhoneTrip(app, body.data.days);
+    return { ...trip, courses: phoneTripShelf(app) };
+  });
+
   server.get('/api/mobile/documents/:id/file', async (request, reply) => {
     const params = idParam.safeParse(request.params);
     if (!params.success) return badId(reply);

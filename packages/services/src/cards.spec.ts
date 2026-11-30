@@ -3,7 +3,7 @@ import { isErr, instant, calendarDate, type Clock } from '@atlas/contracts';
 import { ProviderRegistry } from '@atlas/ai';
 import { AtlasApp } from './app.ts';
 import { ensureProfile, createInstitution, createTerm, createCourse } from './setup.ts';
-import { createCard, reviewQueue, reviewCard, cardDecks, phoneCardPack, updateCard, listCards, tidyFront, undoReview, cardStats, cardMarks } from './cards.ts';
+import { createCard, reviewQueue, reviewCard, cardDecks, phoneCardPack, updateCard, listCards, tidyFront, undoReview, cardStats, cardMarks, setPhoneTrip, tripDaysLeft } from './cards.ts';
 import { importDocument } from './documents.ts';
 import { makePdf } from '@atlas/ingestion';
 
@@ -67,6 +67,21 @@ describe('flashcards', () => {
     expect(reviewQueue(app, {}).cards.map((c) => c.id)).toEqual([a.value.id]);
     expect(listCards(app, { q: 'exact' }).map((c) => c.id)).toEqual([a.value.id]);
     expect(phoneCardPack(app).cards.map((c) => c.id)).toEqual([a.value.id]);
+  });
+
+  it('packs the whole of a trip the phone announced, then three days again once it is over', () => {
+    expect(phoneCardPack(app).days).toBe(3);
+    setPhoneTrip(app, 10);
+    expect(tripDaysLeft(app)).toBe(11);
+    expect(phoneCardPack(app).days).toBe(11);
+    expect(phoneCardPack(app, 5).days).toBe(5);
+    now = '2026-11-25T09:00:00.000Z';
+    expect(tripDaysLeft(app)).toBeNull();
+    expect(phoneCardPack(app).days).toBe(3);
+    setPhoneTrip(app, 40);
+    expect(phoneCardPack(app).days).toBe(14);
+    setPhoneTrip(app, 0);
+    expect(phoneCardPack(app).days).toBe(3);
   });
 
   it('takes the last answer back: the schedule returns and the review is withdrawn', () => {

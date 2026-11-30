@@ -131,6 +131,59 @@ export interface PhoneCourse {
 
 const short = (title: string): string => (title.split(/[:.]/)[0] ?? title).trim().slice(0, 80);
 
+/** One PDF the phone can carry away: enough to fetch it and list it under its course. */
+export interface TripFile {
+  readonly id: string;
+  readonly filename: string;
+  readonly pages: number | null;
+  readonly bytes: number;
+  readonly role: string | null;
+}
+
+export interface TripCourse {
+  readonly courseId: string;
+  readonly label: string;
+  readonly files: readonly TripFile[];
+}
+
+/** The largest file the phone takes in one sealed reply (as the file route itself allows). */
+export const TRIP_FILE_LIMIT = 40 * 1024 * 1024;
+
+/**
+ * Every PDF of the student's current courses, for the phone to keep before a trip — notes, slides
+ * and books then open with no desk at all. Listed here, not sent: the phone fetches each file over
+ * the same sealed route a study session's reading uses, and skips the ones it already holds.
+ * The lecturer's notes come first, so a phone short of room has the most useful files.
+ */
+export function phoneTripShelf(app: AtlasApp): TripCourse[] {
+  const courses = app.store
+    .repo('course')
+    .findAll({ orderBy: [{ column: 'code' }, { column: 'title' }] })
+    .filter((c) => num(c.archived) !== 1);
+  const out: TripCourse[] = [];
+  for (const course of courses) {
+    const rows = app.store.db.all<Record<string, unknown>>(
+      `SELECT id, filename, page_count, byte_size, role FROM document
+        WHERE course_id = ? AND deleted_at IS NULL AND lower(mime) = 'application/pdf' AND byte_size <= ?
+        ORDER BY CASE role WHEN 'lecturer_notes' THEN 0 WHEN 'slides' THEN 1 WHEN 'book' THEN 2 ELSE 3 END, filename`,
+      [String(course.id), TRIP_FILE_LIMIT],
+    );
+    if (rows.length === 0) continue;
+    out.push({
+      courseId: String(course.id),
+      label: course.code ? String(course.code) : String(course.title),
+      files: rows.map((r) => ({
+        id: String(r.id),
+        filename: String(r.filename),
+        pages: r.page_count === null || r.page_count === undefined ? null : num(r.page_count),
+        bytes: num(r.byte_size),
+        role: r.role === null || r.role === undefined ? null : String(r.role),
+      })),
+    });
+  }
+  return out;
+}
+
 export function phoneCourses(app: AtlasApp): PhoneCourse[] {
   const pace = new Map(classPace(app).map((p) => [p.courseId, p]));
   return app.store

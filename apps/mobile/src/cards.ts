@@ -82,10 +82,121 @@ const listeners = new Set<() => void>();
 
 const IMAGE = /!\[[^\]\n]*\]\(data:image\/png;base64,[A-Za-z0-9+/=]+\)/g;
 
+// --- pictures: kept in IndexedDB, not in localStorage -----------------------------------------------
+//
+// A trip's pack carries every picture card's picture, inlined; together they can pass what the
+// WebView's localStorage holds, and the pack would then be saved without them. So the list saved
+// there carries a short mark ("atlas-pic:<key>") and the picture itself goes to IndexedDB; on start
+// the marks are turned back into pictures in memory.
+
+const PIC_DB = 'atlas-pics';
+const PIC_STORE = 'pics';
+const PIC_MARK = /atlas-pic:([0-9a-z]+)/g;
+const INLINE = /data:image\/png;base64,[A-Za-z0-9+/=]+/g;
+
+/** A short, stable name for a picture (FNV-1a over its text, with its length). */
+function picKey(dataUrl: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < dataUrl.length; i++) {
+    h ^= dataUrl.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36) + dataUrl.length.toString(36);
+}
+
+function openPics(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(PIC_DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(PIC_STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('storage refused'));
+  });
+}
+
+/** The card list with its pictures swapped for marks, and the pictures by mark. */
+function splitPictures(cards: readonly PhoneCard[]): { cards: PhoneCard[]; pics: Map<string, string> } {
+  const pics = new Map<string, string>();
+  const slim = cards.map((c) => {
+    if (!c.back.includes('data:image/png;base64,')) return c;
+    return {
+      ...c,
+      back: c.back.replace(INLINE, (url) => {
+        const key = picKey(url);
+        pics.set(key, url);
+        return `atlas-pic:${key}`;
+      }),
+    };
+  });
+  return { cards: slim, pics };
+}
+
+/** Keeps the pictures in IndexedDB and lets go of the ones no card uses any more. */
+async function storePictures(pics: Map<string, string>, keep: ReadonlySet<string>): Promise<void> {
+  try {
+    const db = await openPics();
+    const tx = db.transaction(PIC_STORE, 'readwrite');
+    const store = tx.objectStore(PIC_STORE);
+    for (const [key, url] of pics) store.put(url, key);
+    const keys = await new Promise<IDBValidKey[]>((resolve) => {
+      const r = store.getAllKeys();
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => resolve([]);
+    });
+    for (const k of keys) if (!pics.has(String(k)) && !keep.has(String(k))) store.delete(k);
+  } catch {
+    /* the pictures show at home */
+  }
+}
+
+/** On start: the marks in the saved list become the pictures again. */
+async function restorePictures(): Promise<void> {
+  const keys = new Set<string>();
+  for (const c of state.cards) for (const m of c.back.matchAll(PIC_MARK)) keys.add(m[1]!);
+  if (keys.size === 0) return;
+  try {
+    const db = await openPics();
+    const store = db.transaction(PIC_STORE).objectStore(PIC_STORE);
+    const found = new Map<string, string>();
+    await Promise.all(
+      [...keys].map(
+        (k) =>
+          new Promise<void>((resolve) => {
+            const r = store.get(k);
+            r.onsuccess = () => {
+              if (typeof r.result === 'string') found.set(k, r.result);
+              resolve();
+            };
+            r.onerror = () => resolve();
+          }),
+      ),
+    );
+    // A picture the store lost shows as a note, never as the mark's raw text.
+    const WHOLE = /!\[[^\]\n]*\]\(atlas-pic:([0-9a-z]+)\)/g;
+    state = {
+      ...state,
+      cards: state.cards.map((c) =>
+        c.back.includes('atlas-pic:')
+          ? { ...c, back: c.back.replace(WHOLE, (m, k: string) => { const url = found.get(k); return url ? m.replace(`atlas-pic:${k}`, url) : '*(picture — at the desk)*'; }) }
+          : c,
+      ),
+    };
+    listeners.forEach((l) => l());
+  } catch {
+    /* the pictures show at home */
+  }
+}
+
+void restorePictures();
+
 function commit(next: CardStore): void {
   state = next;
+  const { cards: slimCards, pics } = splitPictures(next.cards);
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(KEY, JSON.stringify({ ...next, cards: slimCards }));
+    // Every picture a card still names stays, including ones not yet turned back from their mark.
+    const keep = new Set<string>();
+    for (const c of slimCards) for (const m of c.back.matchAll(PIC_MARK)) keep.add(m[1]!);
+    void storePictures(pics, keep);
   } catch {
     // Too big for the phone's store: keep the cards, drop their pictures (they show at home).
     const slim = { ...next, cards: next.cards.map((c) => ({ ...c, back: c.back.replace(IMAGE, '*(picture — at the desk)*') })) };

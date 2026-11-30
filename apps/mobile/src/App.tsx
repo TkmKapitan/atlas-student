@@ -1,4 +1,5 @@
 import { TripScreen } from './TripScreen.tsx';
+import { AwayScreen } from './AwayScreen.tsx';
 import { MenuFab, useClosedGroups } from './menu.tsx';
 import { cameraAvailable, takePhoto } from './camera.ts';
 import { PlayScreen } from './PlayScreen.tsx';
@@ -29,7 +30,7 @@ import { setLang, t, tp, serverText, useLang, type Key } from '../../desktop/src
  * that answer stated plainly at the top — a plan from four days ago and a plan from four minutes
  * ago must not look the same, because one of them is worth acting on.
  */
-type Screen = 'now' | 'cards' | 'practice' | 'results' | 'search' | 'study' | 'prepare' | 'exams' | 'possible' | 'progress' | 'inbox' | 'map' | 'calendar' | 'courses' | 'coach' | 'gym' | 'discover' | 'snap' | 'trip' | 'read' | 'desk' | 'bites' | 'paths' | 'play';
+type Screen = 'now' | 'cards' | 'practice' | 'results' | 'search' | 'study' | 'prepare' | 'exams' | 'possible' | 'progress' | 'inbox' | 'map' | 'calendar' | 'courses' | 'coach' | 'gym' | 'discover' | 'snap' | 'trip' | 'read' | 'desk' | 'bites' | 'paths' | 'play' | 'away';
 
 function PairFirst() {
   return (
@@ -118,6 +119,7 @@ export function App() {
           <Now bundle={state.bundle} queued={state.queue.length} dismissed={state.readQueue} go={setScreen} />
         )}
         {screen === 'cards' && <CardsScreen />}
+        {screen === 'away' && <AwayScreen />}
         {screen === 'practice' && (state.desk ? <PracticeScreen /> : <PairFirst />)}
         {screen === 'results' && (state.desk ? <ResultsScreen /> : <PairFirst />)}
         {screen === 'search' && (state.desk ? <SearchScreen /> : <PairFirst />)}
@@ -208,6 +210,7 @@ const SCREENS: readonly (readonly [Screen, string, string])[] = [
   ['calendar', 'Calendar', 'My day'],
   ['trip', 'Trip', 'My day'],
   ['snap', 'Snap', 'My day'],
+  ['away', 'Away (trip)', 'My day'],
   ['study', 'Study', 'Learn'],
   ['play', 'Play', 'Learn'],
   ['cards', 'Cards', 'Learn'],
