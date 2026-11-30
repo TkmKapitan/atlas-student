@@ -25,6 +25,8 @@ kuruludur.
   etkileşimli dersler ve eksiklerini gösteren bir koç.
 - **Seninle gelir.** Ev ağın üzerinden bilgisayarına uçtan uca şifreli bir bağlantıyla eşleşen bir
   Android uygulaması: günün planı, kartlar ve okuma otobüste; yolculuklar anında kaydedilir.
+  Birkaç günlüğüne mi gidiyorsun? Evde tek dokunuşla bütün ders PDF’leri, seyahatin tamamı için
+  kartlar ve pratik telefona alınır; bilgisayar olmadan çalışmaya devam edersin.
 
 ## Gizlilik
 

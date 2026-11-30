@@ -24,6 +24,8 @@ universities and cities can be added.
   lessons, and a coach that says where the gaps are.
 - **Goes with you.** An Android app paired to your computer over your home network with an
   end-to-end sealed link: the day's plan, cards and reading on the bus; trips logged as they happen.
+  Going away for a few days? One tap at home keeps every course PDF, the cards for the whole trip
+  and practice on the phone, so you keep studying with no computer at all.
 
 ## Privacy
 
