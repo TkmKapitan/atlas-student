@@ -136,8 +136,14 @@ function number(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/**
+ * A real course has fourteen-odd weeks and a few dozen outcomes; a fetched page is untrusted, and
+ * every entry becomes rows in one transaction. Past this a list is cut, not followed.
+ */
+const MAX_LIST = 200;
+
 function array(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
+  return Array.isArray(value) ? value.slice(0, MAX_LIST) : [];
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -328,11 +334,11 @@ export function parseCourse(json: string): CatalogueCourseDetail | null {
     instructorEmail: null,
     objective: text(content.dersinAmaci, 'en'),
     outcomes,
-    prerequisites: readPrerequisites(content.dersinOnkosulu),
+    prerequisites: readPrerequisites(content.dersinOnkosulu).slice(0, MAX_LIST),
     weeks,
     resources,
-    assessments: grading.assessments,
-    unparsedGrading: grading.unparsed,
+    assessments: grading.assessments.slice(0, MAX_LIST),
+    unparsedGrading: grading.unparsed.slice(0, MAX_LIST),
   };
 }
 

@@ -410,6 +410,28 @@ describe('a remote full of garbage', () => {
     // Refused from the failure cache, without another scrypt derivation.
     if (second.ok) expect(second.value.warnings.join(' ')).toMatch(/already failed/);
   });
+
+  it('does not even read an unreadable batch again while it is unchanged', async () => {
+    const garbage = Buffer.concat([Buffer.from('ATLASENC'), Buffer.from([1]), randomBytes(80)]);
+    writeFileSync(join(remoteDir, batchFileName('evildevice', 1, 1)), garbage);
+    const base = remote();
+    let reads = 0;
+    const counting = {
+      name: base.name,
+      list: () => base.list(),
+      get: (file: string) => {
+        reads++;
+        return base.get(file);
+      },
+      put: (file: string, data: Uint8Array) => base.put(file, data),
+      stamp: (file: string) => base.stamp(file),
+    };
+    await sync(desktop, counting, { passphrase: PASS });
+    const afterFirst = reads;
+    const second = await sync(desktop, counting, { passphrase: PASS });
+    expect(reads).toBe(afterFirst);
+    if (second.ok) expect(second.value.warnings.join(' ')).toMatch(/already failed/);
+  });
 });
 
 describe('the original files', () => {

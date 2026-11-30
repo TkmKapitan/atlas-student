@@ -236,6 +236,18 @@ describe('dispatch', () => {
     expect(provider.stoppedReason).toContain('not a usable number');
   });
 
+  it('reads a cost of null, an empty string or a list as unusable, not as free', async () => {
+    for (const cost of [null, '', []]) {
+      const provider = make({
+        '/models': { data: [freeModel] },
+        '/chat/completions': { ...answer, usage: { prompt_tokens: 10, completion_tokens: 5, cost } },
+      });
+      const result = await provider.complete({ model: freeModel.id, messages: [{ role: 'user', content: 'hi' }] });
+      expect(result.ok, JSON.stringify(cost)).toBe(false);
+      expect(provider.stoppedReason).toContain('not a usable number');
+    }
+  });
+
   it('passes a lying token count on as NaN so the budget fails closed, never as zero', async () => {
     const provider = make({
       '/models': { data: [freeModel] },

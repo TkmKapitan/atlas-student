@@ -9,8 +9,9 @@
  * stick or an S3 bucket without any of them being a security decision.
  */
 
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync, existsSync, rmSync, statSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
+import { open } from 'node:fs/promises';
 import { delimiter, isAbsolute } from 'node:path';
 
 /*
@@ -120,10 +121,23 @@ export function unexpectedEntries(
 const GIT_ENV = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: '' };
 export const HIDDEN_STDIO: ['inherit', 'pipe', 'pipe'] = ['inherit', 'pipe', 'pipe'];
 
-/** git, asynchronously, with its helpers' consoles hidden too. */
-export function gitAsync(cwd: string, args: readonly string[]): Promise<string> {
+/**
+ * How long one git call may take. A remote that accepts the connection and then stalls would
+ * otherwise hold the start-up pull, or every later sync tick ("already syncing"), for ever —
+ * and the backups would stop without a word. A push may carry a term's files, so it gets longer.
+ */
+export const GIT_TIMEOUT_MS = 3 * 60_000;
+export const GIT_PUSH_TIMEOUT_MS = 15 * 60_000;
+
+/** git, asynchronously, with its helpers' consoles hidden too; killed when it outlives its time. */
+export function gitAsync(cwd: string, args: readonly string[], timeoutMs = args[0] === 'push' ? GIT_PUSH_TIMEOUT_MS : GIT_TIMEOUT_MS): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(git(), [...args], { cwd, env: { ...process.env, ...GIT_ENV }, windowsHide: true, stdio: HIDDEN_STDIO });
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error(`git ${args[0]} took longer than ${Math.round(timeoutMs / 60_000)} min and was stopped`));
+    }, timeoutMs);
+    child.on('close', () => clearTimeout(timer));
     let out = '';
     let errText = '';
     child.stdout.on('data', (chunk: Buffer) => {
@@ -144,6 +158,8 @@ export interface Remote {
   /** Filenames currently present. */
   list(): Promise<Result<string[], AtlasError>>;
   get(file: string): Promise<Result<Uint8Array, AtlasError>>;
+  /** A cheap mark that changes when the file does (size and time), if the transport can give one. */
+  stamp?(file: string): Promise<string | null>;
   put(file: string, data: Uint8Array): Promise<Result<true, AtlasError>>;
   /** Called after a push so a transport with its own commit step can finish. */
   publish?(message: string): Promise<Result<true, AtlasError>>;
@@ -198,12 +214,39 @@ export class FolderRemote implements Remote {
     try {
       // Sized before it is read: a multi-gigabyte file planted on a shared remote must not
       // become a multi-gigabyte allocation in the core.
-      if (statSync(path).size > MAX_REMOTE_FILE_BYTES) {
-        return err(atlasError('validation_failed', `${file} is too large to take from ${this.name}`));
+      // Sized and read through one handle, so the file measured is the file read, and read
+      // without holding the core's thread.
+      const handle = await open(path, 'r');
+      try {
+        const size = (await handle.stat()).size;
+        if (size > MAX_REMOTE_FILE_BYTES) {
+          return err(atlasError('validation_failed', `${file} is too large to take from ${this.name}`));
+        }
+        const data = Buffer.alloc(size);
+        let at = 0;
+        while (at < size) {
+          const { bytesRead } = await handle.read(data, at, size - at, at);
+          if (bytesRead === 0) break;
+          at += bytesRead;
+        }
+        return ok(at === size ? data : data.subarray(0, at));
+      } finally {
+        await handle.close();
       }
-      return ok(readFileSync(path));
     } catch (e) {
       return err(atlasError('not_found', `${file} not found on ${this.name}`, { cause: e }));
+    }
+  }
+
+  /** Size and change time of a file, read without opening it: enough to know it is unchanged. */
+  async stamp(file: string): Promise<string | null> {
+    const path = safeJoin(this.#root, file);
+    if (!path) return null;
+    try {
+      const s = statSync(path);
+      return `${s.size}:${s.mtimeMs}`;
+    } catch {
+      return null;
     }
   }
 
@@ -290,6 +333,7 @@ export class GitRemote implements Remote {
     return execFileSync(git(), args, {
       cwd: this.#workDir,
       encoding: 'utf8',
+      timeout: args[0] === 'push' ? GIT_PUSH_TIMEOUT_MS : GIT_TIMEOUT_MS,
       // stdin inherited so git's own helpers share a hidden console (see HIDDEN_STDIO).
       stdio: HIDDEN_STDIO,
       // Never let git stop and wait for a password inside an automated sync.
@@ -313,6 +357,7 @@ export class GitRemote implements Remote {
           // Cloned without writing anything out: the tree is checked first (see `#checkTree`).
           execFileSync(git(), ['clone', '--no-checkout', '--depth', '50', '-b', this.#branch, '--', this.#url, '.'], {
             cwd: this.#workDir,
+            timeout: GIT_PUSH_TIMEOUT_MS,
             stdio: HIDDEN_STDIO,
             env: { ...process.env, ...GIT_ENV },
             windowsHide: true,
@@ -403,6 +448,10 @@ export class GitRemote implements Remote {
 
   async get(file: string): Promise<Result<Uint8Array, AtlasError>> {
     return new FolderRemote(this.#dataDir, this.name).get(file);
+  }
+
+  async stamp(file: string): Promise<string | null> {
+    return new FolderRemote(this.#dataDir, this.name).stamp(file);
   }
 
   async put(file: string, data: Uint8Array): Promise<Result<true, AtlasError>> {

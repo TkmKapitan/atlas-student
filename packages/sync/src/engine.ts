@@ -552,12 +552,27 @@ export async function sync(
     .sort((a, b) => a.fromSeq - b.fromSeq);
 
   let decodeFailures = 0;
+  let bytesRead = 0;
 
   for (const ref of refs) {
     const state = readState(store, remote.name, ref.deviceId);
     if (state && ref.toSeq <= state.pulled_seq) continue; // already merged
 
+    // Unchanged since it last failed to open: not read again (reading and hashing a planted
+    // file costs the core as much as opening it did).
+    const stamp = remote.stamp ? await remote.stamp(ref.file) : null;
+    const stampKey = stamp === null ? null : stampCacheKey(remote.name, ref.file, stamp, options.passphrase);
+    if (stampKey !== null && failedOpens.has(stampKey)) {
+      warnings.push(`could not open ${ref.file}: it already failed to open`);
+      continue;
+    }
+    if (bytesRead >= MAX_PULL_BYTES_PER_RUN) {
+      warnings.push(`${remote.name} has more to read than one run takes; the rest were left for a later run`);
+      break;
+    }
+
     const raw = await remote.get(ref.file);
+    if (!isErr(raw)) bytesRead += raw.value.length;
     if (isErr(raw)) {
       warnings.push(`could not read ${ref.file}: ${raw.error.message}`);
       continue;
@@ -572,6 +587,7 @@ export async function sync(
 
     const decoded = await decodeBatch(raw.value, options.passphrase);
     if (isErr(decoded)) {
+      if (stampKey !== null) rememberFailedOpen(stampKey);
       warnings.push(`could not open ${ref.file}: ${decoded.error.message}`);
       decodeFailures++;
       if (decodeFailures >= MAX_DECODE_FAILURES_PER_RUN) {
@@ -671,6 +687,16 @@ const MAX_FAILED_OPENS = 4096;
 
 const openCacheKey = (data: Uint8Array, passphrase: string): string =>
   createHash('sha256').update(passphrase.normalize('NFKC')).update(data).digest('hex');
+
+/** The same, for a file known by its name and stamp (size and change time) rather than its bytes. */
+const stampCacheKey = (remote: string, file: string, stamp: string, passphrase: string): string =>
+  'stamp:' + createHash('sha256').update(passphrase.normalize('NFKC')).update(`\0${remote}\0${file}\0${stamp}`).digest('hex');
+
+/**
+ * Bytes one pull reads. A real pull reads a few megabytes of batches; a first pull on a new device
+ * a few hundred. Past this the run stops and the next one goes on from where it left off.
+ */
+export const MAX_PULL_BYTES_PER_RUN = 1024 * 1024 * 1024;
 
 /** Whether these exact contents already failed to open under this passphrase. */
 export function openFailedBefore(data: Uint8Array, passphrase: string): boolean {

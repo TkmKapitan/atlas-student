@@ -275,8 +275,14 @@ export class OpenRouterProvider implements Provider {
     // Third gate, and the one that latches. OpenRouter reports what the call actually cost.
     // A cost that is present but not a finite non-negative number is not a zero: the latch
     // fails closed on an unreadable bill rather than letting it through.
-    const rawCost = answer.usage?.cost;
-    const cost = Number(rawCost ?? 0);
+    // Only a number, or a string that reads as one: Number(null), Number('') and Number([]) are 0,
+    // which would let an unreadable bill through as free.
+    const rawCost: unknown = answer.usage?.cost;
+    const cost =
+      rawCost === undefined ? 0
+      : typeof rawCost === 'number' ? rawCost
+      : typeof rawCost === 'string' && rawCost.trim() !== '' ? Number(rawCost)
+      : NaN;
     if (rawCost !== undefined && !(Number.isFinite(cost) && cost >= 0)) {
       this.#stopped =
         `a call to ${answer.model ?? req.model} reported a cost that is not a usable number — ` +

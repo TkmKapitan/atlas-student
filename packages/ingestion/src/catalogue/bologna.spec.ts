@@ -288,6 +288,13 @@ describe('a course', () => {
     expect(detail?.prerequisites).toEqual(['MAT 1011']);
   });
 
+  it('cuts a hostile page\'s lists before anything is written from them', () => {
+    const payload = JSON.parse(COURSE) as { data: { dersIcerik: { dersIcerigi: unknown[] } } };
+    const week = payload.data.dersIcerik.dersIcerigi[0];
+    payload.data.dersIcerik.dersIcerigi = Array.from({ length: 5000 }, () => week);
+    expect(parseCourse(JSON.stringify(payload))?.weeks.length).toBe(200);
+  });
+
   it('returns nothing rather than a blank course for an error body', () => {
     expect(parseCourse('{"responseMessage":"eksik"}')).toBeNull();
   });
