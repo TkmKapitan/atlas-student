@@ -101,20 +101,21 @@ function keyOf(store: Store, row: Row): string | null {
   return row.api_key_ref ? store.secrets.get(row.api_key_ref.replace(/^secret:/, '')) : null;
 }
 
-function build(id: string, kind: EndpointKind, baseUrl: string, apiKey: string | null, models: readonly string[]) {
-  if (kind === 'openrouter') return new OpenRouterProvider({ id, apiKey: apiKey ?? '' });
+function build(id: string, kind: EndpointKind, baseUrl: string, apiKey: string | null, models: readonly string[], allowPaid = false) {
+  if (kind === 'openrouter') return new OpenRouterProvider({ id, apiKey: apiKey ?? '', allowPaid });
   return new OpenAICompatibleProvider({ id, baseUrl, apiKey, models });
 }
 
 /** Every endpoint the student added, registered with the AI layer. Called once, as the app opens. */
-export function registerEndpoints(store: Store, registry: ProviderRegistry): void {
+export function registerEndpoints(store: Store, registry: ProviderRegistry, options: { allowPaid?: boolean } = {}): void {
   for (const row of rows(store)) {
     if (!row.enabled) continue;
     const view = viewOf(store, row);
     if (!view) continue;
     const key = keyOf(store, row);
     if (view.kind === 'openrouter' && !key) continue;
-    const provider = build(view.id, view.kind, view.baseUrl, key, view.models);
+    // Paid OpenRouter models only when the student set a spending limit above zero (ai-spend.ts).
+    const provider = build(view.id, view.kind, view.baseUrl, key, view.models, options.allowPaid ?? false);
     registry.register(provider, { priority: provider.local ? 10 : 5 });
   }
 }

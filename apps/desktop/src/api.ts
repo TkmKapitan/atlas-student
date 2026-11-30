@@ -19,6 +19,34 @@ export interface Session {
   startupBackup: string | null;
 }
 
+/** A topic the class has reached, to teach back. */
+export interface FeynmanTopicView {
+  nodeId: string;
+  title: string;
+  course: string;
+  weekNo: number | null;
+}
+
+/** What the AI heard in an explanation: a child's questions, a tutor's gaps, ways to simplify. */
+export interface FeynmanFeedbackView {
+  topic: string;
+  course: string | null;
+  sourced: boolean;
+  childQuestions: string[];
+  gaps: { what: string; kind: 'skipped' | 'unclear' | 'wrong' | 'jargon'; reread: string }[];
+  simplify: string[];
+  verdict: 'clear' | 'almost' | 'not_yet';
+  encouragement: string;
+}
+
+/** The month's limit for cloud models, in lira, and what was spent over thirty days. */
+export interface SpendLimitView {
+  monthlyTry: number;
+  usdTry: number;
+  spentUsd: number;
+  spentTry: number;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly kind: string;
@@ -2467,6 +2495,11 @@ export const api = {
   prepare: () => get<PrepareItemView[]>('/api/prepare'),
   nodeMaterials: (nodeId: string) => get<NodeMaterialsView>(`/api/nodes/${encodeURIComponent(nodeId)}/materials`),
   youtubeKey: () => get<{ set: boolean; source: 'saved' | 'environment' | null }>('/api/youtube-key'),
+  spendLimit: () => get<SpendLimitView>('/api/ai/spend-limit'),
+  feynmanTopics: () => get<{ topics: FeynmanTopicView[] }>('/api/feynman/topics'),
+  teachBack: (nodeId: string, explanation: string, previous: string | null, lang: 'en' | 'tr') =>
+    post<FeynmanFeedbackView>('/api/feynman', { nodeId, explanation, lang, ...(previous ? { previous } : {}) }),
+  setSpendLimit: (monthlyTry: number, usdTry: number) => post<SpendLimitView>('/api/ai/spend-limit', { monthlyTry, usdTry }),
   setYoutubeKey: (key: string) => post<{ set: boolean; source: 'saved' | 'environment' | null }>('/api/youtube-key', { key }),
   removeYoutubeKey: () => del<{ set: boolean; source: 'saved' | 'environment' | null }>('/api/youtube-key'),
   /** An exported bundle into this (empty) folder. The passphrase goes first: fields after the file are not read. */

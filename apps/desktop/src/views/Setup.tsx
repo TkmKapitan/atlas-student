@@ -1,3 +1,4 @@
+import { AiKeyGuide } from './AiKeys.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
@@ -664,7 +665,24 @@ export function Setup({
                     )}
                   </div>
                 ))}
+                {/* NVIDIA's hosted models speak the OpenAI shape: the same form, filled in. */}
+                <div className="setup-option">
+                  <button
+                    className="btn small"
+                    onClick={() => {
+                      setForm('openai_compatible');
+                      setTried(null);
+                      setEndpointName('NVIDIA');
+                      setAddress('https://integrate.api.nvidia.com/v1');
+                      setModelNames('');
+                    }}
+                  >
+                    {t('setup.ai.nvidia')}
+                  </button>
+                </div>
               </div>
+
+              <AiKeyGuide />
 
               {embedded && choice?.declined && (
                 <div className="banner" style={{ marginTop: 12 }}>

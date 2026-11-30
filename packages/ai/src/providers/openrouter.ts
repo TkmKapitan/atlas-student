@@ -84,6 +84,13 @@ interface OpenRouterModel {
  * free per token but charges per request is not free. An unparseable price is treated as
  * non-zero — an unknown price is exactly the case where guessing costs money.
  */
+/** A price per token from the catalogue as a price per million tokens; an unreadable one as dear. */
+function perMillion(value: string | undefined): number {
+  const price = Number(value ?? '');
+  // Unreadable is not free: priced high enough that any limit refuses it.
+  return Number.isFinite(price) && price >= 0 ? price * 1_000_000 : 1_000_000;
+}
+
 export function isFreeModel(model: OpenRouterModel): boolean {
   const pricing = model.pricing;
   // typeof as well: a catalogue can carry `pricing: null`, and Object.keys(null) throws.
@@ -198,9 +205,10 @@ export class OpenRouterProvider implements Provider {
         capabilities: capabilitiesOf(model),
         contextTokens: model.context_length ?? 8192,
         local: false,
-        // Zero by construction: nothing that is not zero reaches this map.
-        costInPerMTok: 0,
-        costOutPerMTok: 0,
+        // Zero for a free model; with paid models allowed, the catalogue's price per token as a
+        // price per million, so the budget governor can refuse a call before it is sent.
+        costInPerMTok: this.#allowPaid ? perMillion(model.pricing?.prompt) : 0,
+        costOutPerMTok: this.#allowPaid ? perMillion(model.pricing?.completion) : 0,
       });
     }
 
@@ -220,7 +228,9 @@ export class OpenRouterProvider implements Provider {
       return err(
         atlasError(
           'data_policy_blocked',
-          `${req.model} is not on OpenRouter's free tier, and ATLAS is configured to use only free models`,
+          this.#allowPaid
+            ? `${req.model} is not in OpenRouter's catalogue`
+            : `${req.model} is not on OpenRouter's free tier, and ATLAS is configured to use only free models`,
           { details: { model: req.model, provider: this.id } },
         ),
       );
@@ -292,7 +302,7 @@ export class OpenRouterProvider implements Provider {
         'OpenRouter is switched off for the rest of this session';
       return err(atlasError('budget_exceeded', this.#stopped));
     }
-    if (cost > 0) {
+    if (cost > 0 && !this.#allowPaid) {
       this.#stopped =
         `a call to ${answer.model ?? req.model} was charged $${cost}, which should not happen on the free tier — ` +
         'OpenRouter is switched off for the rest of this session';

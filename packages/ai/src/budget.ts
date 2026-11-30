@@ -48,7 +48,7 @@ export interface BudgetVerdict {
 const DAY_MS = 86_400_000;
 
 export class BudgetGovernor {
-  readonly #limits: BudgetLimits;
+  #limits: BudgetLimits;
   #history: Spend[] = [];
 
   constructor(limits: Partial<BudgetLimits> = {}) {
@@ -57,6 +57,11 @@ export class BudgetGovernor {
 
   get limits(): BudgetLimits {
     return this.#limits;
+  }
+
+  /** New limits from now on (the spending so far still counts against them). */
+  setLimits(limits: Partial<BudgetLimits>): void {
+    this.#limits = { ...this.#limits, ...limits };
   }
 
   /** Estimated cost of a call, in USD, from token counts and per-MTok pricing. */

@@ -23,6 +23,7 @@ import { Discover } from './views/Discover.tsx';
 import { Intake } from './views/Intake.tsx';
 import { Library } from './views/Library.tsx';
 import { Cards } from './views/Cards.tsx';
+import { Feynman } from './views/Feynman.tsx';
 import { Practice } from './views/Practice.tsx';
 import { Prepare } from './views/Prepare.tsx';
 import { PossibleExam } from './views/PossibleExam.tsx';
@@ -31,11 +32,12 @@ import { CoachPage } from './views/CoachPage.tsx';
 import { MusicDock } from './music.tsx';
 import { Palette, type PaletteChoice } from './palette.tsx';
 import { YoutubeKeyCard } from './views/YoutubeKey.tsx';
+import { SpendLimitCard } from './views/AiKeys.tsx';
 
 export type View =
   | 'today' | 'day' | 'focus' | 'courses' | 'map' | 'import'
   | 'notes' | 'study' | 'exams' | 'progress' | 'phone' | 'data' | 'inbox' | 'discover' | 'intake' | 'library' | 'cards' | 'practice'
-  | 'prepare' | 'possible' | 'calendar' | 'coach' | 'gym' | 'bites' | 'paths' | 'play' | 'ai';
+  | 'prepare' | 'possible' | 'calendar' | 'coach' | 'gym' | 'bites' | 'paths' | 'play' | 'ai' | 'feynman';
 
 /** Opened as `/#calendar`: the calendar alone, in a window of its own. */
 const STANDALONE_CALENDAR = window.location.hash === '#calendar';
@@ -273,6 +275,7 @@ export function App() {
         { id: 'study', label: t('nav.study') },
         { id: 'play', label: t('nav.play') },
         { id: 'cards', label: t('nav.cards'), count: cardsDue },
+        { id: 'feynman', label: t('nav.feynman') },
         { id: 'practice', label: t('nav.practice'), count: mistakesOpen },
         { id: 'notes', label: t('nav.notes') },
         { id: 'prepare', label: t('nav.prepare') },
@@ -432,9 +435,11 @@ export function App() {
           />
         )}
         {view === 'data' && <Data session={session} notify={notify} />}
+        {view === 'feynman' && <Feynman notify={notify} />}
         {view === 'ai' && (
           <>
             <Setup start="ai" embedded onDone={() => setView('today')} notify={notify} />
+            <SpendLimitCard notify={notify} />
             <YoutubeKeyCard notify={notify} />
           </>
         )}

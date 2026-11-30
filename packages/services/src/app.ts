@@ -20,6 +20,7 @@ import {
 } from '@atlas/contracts';
 import { Store, openAtlas, type OpenOptions, type BackupInfo } from '@atlas/store';
 import { registerEndpoints } from './ai-endpoints.ts';
+import { applySpendLimit } from './ai-spend.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -148,7 +149,10 @@ export class AtlasApp {
       },
     });
 
-    return ok(new AtlasApp(store, clock, registry, ai, backup, warnings));
+    const app = new AtlasApp(store, clock, registry, ai, backup, warnings);
+    // The spending limit the student set on the AI screen (none set: free models only).
+    if (!options.noProviders && !options.registry) applySpendLimit(app);
+    return ok(app);
   }
 
   get now(): IsoInstant {

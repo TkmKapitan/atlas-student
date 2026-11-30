@@ -26,6 +26,9 @@ import {
   setYoutubeKey,
   loadYoutubeKey,
   addEndpoint,
+  spendLimit,
+  setSpendLimit,
+  applySpendLimit,
   removeEndpoint,
   testEndpoint,
   setAiDeclined,
@@ -305,8 +308,15 @@ export function registerDocumentRoutes(
   server.post('/api/ai/endpoints', async (request, reply) => {
     const parsed = endpointBody.safeParse(request.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: 'validation_failed', message: 'not an endpoint' });
-    return send(reply, await addEndpoint(app, parsed.data));
+    const added = await addEndpoint(app, parsed.data);
+    // A new OpenRouter key follows the spending limit already set (paid models only above zero).
+    if (added.ok) applySpendLimit(app);
+    return send(reply, added);
   });
+
+  /** The month's spending limit for cloud models, in lira (0: free models only). */
+  server.get('/api/ai/spend-limit', async () => spendLimit(app));
+  server.post('/api/ai/spend-limit', async (request, reply) => send(reply, setSpendLimit(app, request.body ?? {})));
   server.delete('/api/ai/endpoints/:id', async (request, reply) => {
     const id = String((request.params as { id?: string }).id ?? '');
     if (!/^(endpoint:[0-9a-f]{8}|openrouter)$/.test(id)) return reply.code(400).send({ error: 'validation_failed', message: 'not an endpoint id' });
