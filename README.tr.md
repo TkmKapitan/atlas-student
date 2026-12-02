@@ -30,6 +30,8 @@ kuruludur.
   Birkaç günlüğüne mi gidiyorsun? Evde tek dokunuşla bütün ders PDF’leri, seyahatin tamamı için
   kartlar ve pratik telefona alınır; bilgisayar olmadan çalışmaya devam edersin.
 
+**Nasıl kullanılır:** [kullanım kılavuzu](docs/KILAVUZ.md) ([English](docs/GUIDE.md)).
+
 ## Gizlilik
 
 - **Her şey senin bilgisayarında kalır.** ATLAS'ın bir sunucusu ve hesabı yoktur.

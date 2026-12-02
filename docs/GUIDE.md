@@ -1,0 +1,115 @@
+# ATLAS user guide
+
+ATLAS is a study system that knows your term, plans the day and helps you learn. Everything stays on
+your own computer; there is no account and no ATLAS server. This guide covers everything briefly,
+from installing to the phone and backups. [Türkçe](KILAVUZ.md)
+
+## 1. Installing
+
+1. Download **ATLAS-Setup** from the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
+   page and run it. (The zip runs without installing; unzip it into your own user folder, such as
+   Documents — not a folder every account can change.)
+2. On first start the **setup wizard** takes four steps:
+   - **Language** — Türkçe or English; change it any time at the bottom of the menu.
+   - **Your department** — pick your university and programme. The term dates are read from the
+     academic calendar and shown as "not checked yet" until you confirm them.
+   - **Your courses** — tick this term's courses. Open "Other semesters" for courses repeated from
+     earlier or later years; add one that is not listed by its name or code.
+   - **Your AI** — connect a model, or go on without one (section 6).
+3. Coming from another computer? Use **"Moving from another computer? Bring your work"** on the first
+   screen to restore your backup (section 9).
+
+## 2. Every day: Today
+
+**Today** is where ATLAS opens:
+
+- **Do this now** — the single next step (cards to review, a week to start, a reading left halfway)
+  and what follows it.
+- **Today's quests** — small goals for the day, each worth XP.
+- **Your courses** — each course's weeks as coloured boxes: learned, started, not yet.
+- **Exams**, **weakest topics** and **improvement** — what is coming and where the gaps are.
+
+**Day** shows the timetable, the journey and when to leave; **Calendar** shows the week. Click empty
+space to add an event or a day off.
+
+## 3. Studying
+
+- **Study** — open a topic and its pages (the lecturer's notes, the book, your own notes) come side
+  by side. After reading, the **check** is a short test; pass it and the topic is learned.
+- **Cards** — spaced repetition. Space turns a card, 1–4 rates how well you remembered. Make a card
+  while reading by selecting a sentence or clipping part of a page; ATLAS also makes cards from your
+  notes by itself.
+- **Teach it back** — the Feynman technique: explain the topic as if to a child who knows nothing of
+  it. The AI asks the plain questions a child would, shows where you got stuck and what to reread,
+  and then you explain again, simpler, with an everyday comparison.
+- **Practice** — questions in your lecturer's style, and the marks you lost, tried again.
+- **Play** — short interactive lessons (Paths), quick recall (Bites) and reflex drills (Gym).
+- **Prepare** — what the next class most likely covers, and what to look at first.
+- **Coach** — the week's review and the biggest gaps.
+- **Exams** and **Possible exam** — dates and weights, readiness, and a mock paper built from your
+  lecturer's past questions.
+
+Everything an AI made carries a "may be wrong" note: your own sources come first.
+
+## 4. Adding documents and photos
+
+Add lecture notes, books, slides and photos of the board from **Library** or **Courses**. ATLAS reads
+which course and week they belong to; an exam date it finds goes in the calendar, unconfirmed until
+you say so. Scanned pages are transcribed by a local vision model.
+
+## 5. The phone
+
+1. Install **ATLAS-phone.apk** on the phone.
+2. On the computer open **Phone** and press **Show a pairing code**: an address and a code appear.
+3. On the phone open **Desk** from the menu and enter them. Phone and computer must be on the same Wi-Fi.
+
+The link is sealed end to end. The phone has the day's plan, cards, reading, practice, the calendar
+and trip logging. Going away for a few days? Tap **Away (trip)** at home: every course PDF, cards for
+the whole trip and practice go onto the phone, so you study without the computer; your answers go
+back to the desk when you are home.
+
+## 6. AI
+
+ATLAS works best with a model on your own computer: install [Ollama](https://ollama.com) and download
+a model; ATLAS finds it by itself. For the cloud, press **NVIDIA** or **OpenRouter** on the **AI**
+screen; it shows step by step how to get a free key.
+
+- Your key is kept encrypted on your computer and never shown again.
+- The **monthly spending limit** starts at 0: free models only, and nothing is ever charged. Raise it
+  and paid models open; every request is priced before it is sent, and one that would pass the
+  month's limit is not sent.
+- Your name, timetable or study history never go to the cloud; only coursework does.
+- You can also go on without AI; some features then work by rule or stay off.
+
+## 7. Your data
+
+On the **Data** screen:
+
+- Your data folder is **encrypted**; its key is held by your Windows account.
+- Set a **recovery password**. Moved to another computer or Windows user, the folder opens with it
+  (ATLAS asks when it starts).
+- **A copy outside this computer** — choose a folder on OneDrive, Google Drive or a USB stick and a
+  backup password. ATLAS puts an encrypted copy there at once and then every week, keeping the newest
+  three. With no copy, or none for a month, your inbox reminds you.
+- **Updates** — once a week ATLAS looks for a newer version (this can be turned off). When there is
+  one, the download link appears here; install the new Setup over this one and your data stays.
+
+## 8. Troubleshooting
+
+- **"The ATLAS core is not running"** — wait a moment and try again. If it goes on, another program
+  or a second copy of ATLAS may be using port 4317.
+- **"This data folder is locked to another computer"** — type your recovery password. Without one,
+  only the computer that made the folder can open it; restore from a backup instead.
+- **The data cannot be opened** — ATLAS offers the newest backup; restoring keeps a copy of the
+  current database first.
+
+## 9. Moving to a new computer
+
+1. Install ATLAS on the new computer.
+2. On the setup wizard's first screen open **"Moving from another computer? Bring your work"**.
+3. Pick the newest `atlas-….atlasbundle` in your backup folder (`ATLAS Backups`) and type the backup password.
+
+## Privacy
+
+Every place ATLAS connects to, what for and when, is listed in [SECURITY.md](SECURITY.md#what-atlas-connects-to).
+Not an official DEÜ application.

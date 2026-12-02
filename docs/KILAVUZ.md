@@ -1,0 +1,117 @@
+# ATLAS kullanım kılavuzu
+
+ATLAS, dönemini bilen, günü planlayan ve öğrenmene yardım eden bir çalışma sistemi. Her şey kendi
+bilgisayarında durur; hesap ya da ATLAS sunucusu yoktur. Bu kılavuz kurulumdan günlük kullanıma,
+telefondan yedeklere kadar her şeyi kısaca anlatır. [English](GUIDE.md)
+
+## 1. Kurulum
+
+1. [Releases](https://github.com/TkmKapitan/atlas-student/releases) sayfasından **ATLAS-Setup**
+   dosyasını indir ve çalıştır. (Zip sürümü kurulumsuz çalışır; onu kendi kullanıcı klasörüne,
+   örneğin Belgeler'e aç — herkesin değiştirebildiği bir klasöre değil.)
+2. İlk açılışta **kurulum sihirbazı** dört adımda biter:
+   - **Dil** — Türkçe ya da English. Sonra menünün altından her zaman değiştirebilirsin.
+   - **Bölümün** — üniversiteni ve programını seç. Dönem tarihleri akademik takvimden okunur ve sen
+     onaylayana kadar "henüz kontrol edilmedi" olarak gösterilir.
+   - **Derslerin** — bu dönem aldığın dersleri işaretle. Alttan ya da üstten aldıkların için
+     "Diğer yarıyıllar"ı aç; listede olmayanı adıyla ya da koduyla ekleyebilirsin.
+   - **Yapay zekân** — bir model bağla ya da onsuz devam et (aşağıda 6. bölüm).
+3. Başka bir bilgisayardan geliyorsan ilk ekrandaki **"Başka bir bilgisayardan mı geliyorsun?
+   Çalışmanı getir"** bağlantısıyla yedeğini geri yükle (9. bölüm).
+
+## 2. Her gün: Bugün
+
+**Bugün** ekranı açılınca ilk gördüğün yerdir:
+
+- **Şimdi bunu yap** — sıradaki tek adım (kart tekrarı, bir haftaya başlama, yarım kalan okuma)
+  ve ardından gelenler.
+- **Bugünün görevleri** — gün için küçük hedefler; her biri XP kazandırır.
+- **Derslerin** — her dersin haftaları renkli kutular olarak: öğrenildi, başlandı, henüz değil.
+- **Sınavlar**, **en zayıf konular** ve **gelişim** — neyin yaklaştığı ve nerede eksik olduğun.
+
+**Gün** ekranı ders programını, yol süresini ve ne zaman çıkman gerektiğini; **Takvim** haftayı
+gösterir. Boş bir yere tıklayarak etkinlik ya da boş gün ekleyebilirsin.
+
+## 3. Çalışmak
+
+- **Çalış** — bir konuyu açınca okunacak sayfalar (hocanın notları, kitap, kendi notların) yan
+  yana gelir. Okuduktan sonra **kontrol** kısa bir sınamadır; geçince konu "öğrenildi" olur.
+- **Kartlar** — aralıklı tekrar. Boşluk kartı çevirir, 1–4 ne kadar hatırladığını puanlar. Okurken
+  bir cümleyi seçip ya da sayfadan bir parçayı kırparak kart yapabilirsin; ATLAS notlarından
+  kendisi de kart çıkarır.
+- **Öğreterek öğren** — Feynman tekniği: konuyu hiç bilmeyen bir çocuğa anlatır gibi yaz. Yapay
+  zekâ bir çocuk gibi sade sorular sorar, bir öğretmen gibi takıldığın ve yeniden okuman gereken
+  yerleri gösterir; sonra daha sade, günlük hayattan bir benzetmeyle yeniden anlatırsın.
+- **Alıştırma** — hocanın tarzında sorular ve kaybettiğin puanların tekrarı.
+- **Oyna** — kısa etkileşimli dersler (Patikalar), hızlı hatırlama (Lokmalar) ve refleks
+  alıştırmaları (Antrenman).
+- **Hazırlan** — bir sonraki derste büyük olasılıkla ne işleneceği ve önceden bakılacaklar.
+- **Koç** — haftanın değerlendirmesi ve en büyük eksikler.
+- **Sınavlar** ve **Olası sınav** — sınav tarihleri ve ağırlıkları, hazırlık durumu ve hocanın
+  geçmiş sorularına göre kurulan bir deneme sınavı.
+
+Yapay zekânın ürettiği her şeyin yanında "yanılabilir" notu vardır: önce kendi kaynakların gelir.
+
+## 4. Belge ve fotoğraf eklemek
+
+Ders notlarını, kitapları, slaytları ve tahta fotoğraflarını **Kitaplık** ya da **Dersler**
+ekranından ekle. ATLAS hangi derse ve haftaya ait olduklarını okur; içinde sınav tarihi geçerse
+takvime ekler ama sen onaylayana kadar onaysız bırakır. Taranmış sayfalar yerel bir görme modeliyle
+yazıya dökülür.
+
+## 5. Telefon
+
+1. Telefona **ATLAS-phone.apk** dosyasını kur.
+2. Bilgisayarda **Telefon** ekranını aç ve **Eşleştirme kodu göster**'e bas; bir adres ve kod görünür.
+3. Telefonda menüden **Masa**'yı aç, adresi ve kodu gir. Telefon ve bilgisayar aynı Wi-Fi'da olmalı.
+
+Bağlantı uçtan uca şifrelidir. Telefonda günün planı, kartlar, okuma, alıştırma, takvim ve
+yolculuk kaydı vardır. Birkaç günlüğüne uzaklaşacaksan evdeyken **Seyahat paketi**'ne dokun: bütün
+ders PDF'leri, seyahat boyunca yetecek kartlar ve alıştırmalar telefona alınır; bilgisayarsız
+çalışırsın, cevapların eve dönünce masaya gider.
+
+## 6. Yapay zekâ
+
+ATLAS en iyi kendi bilgisayarında çalışan bir modelle çalışır: [Ollama](https://ollama.com)'yı kur,
+bir model indir; ATLAS onu kendisi bulur. Bulut için **Yapay zekâ** ekranında **NVIDIA** ya da
+**OpenRouter** düğmesine bas; ekran ücretsiz anahtarın nasıl alınacağını adım adım gösterir.
+
+- Anahtarın bilgisayarında şifreli saklanır ve bir daha gösterilmez.
+- **Aylık harcama sınırı** 0 TL ile başlar: bu durumda yalnızca ücretsiz modeller kullanılır ve hiç
+  ücret çıkmaz. Sınırı yükseltirsen ücretli modeller açılır; her istek gönderilmeden fiyatlanır ve
+  ayın sınırını aşacak istek gönderilmez.
+- Buluta adın, ders programın ya da çalışma geçmişin hiçbir zaman gönderilmez; yalnızca ders içeriği.
+- Yapay zekâ olmadan da devam edebilirsin; bazı özellikler o zaman kuralla çalışır ya da kapalı kalır.
+
+## 7. Verilerin
+
+**Veri güvenliği** ekranında:
+
+- Veri klasörün **şifrelidir**; anahtarını Windows hesabın tutar.
+- Bir **kurtarma parolası** belirle. Verileri başka bir bilgisayara ya da Windows kullanıcısına
+  taşıdığında klasör bu parolayla açılır (ATLAS açılışta sorar).
+- **Bu bilgisayarın dışında bir kopya** — OneDrive, Google Drive ya da bir USB bellekte bir klasör ve
+  bir yedek parolası seç. ATLAS oraya hemen, sonra her hafta şifreli bir kopya koyar ve en yeni üçünü
+  saklar. Hiç kopya yoksa ya da bir aydır alınmadıysa gelen kutun hatırlatır.
+- **Güncellemeler** — haftada bir yeni ATLAS çıkıp çıkmadığına bakılır (kapatılabilir). Yeni sürüm
+  varsa indirme bağlantısı burada görünür; yeni Setup'ı bunun üzerine kurarsın, verilerin yerinde kalır.
+
+## 8. Sorun çözme
+
+- **"ATLAS çekirdeği çalışmıyor"** — biraz bekleyip yeniden dene. Sürerse 4317 portunu başka bir
+  program ya da ATLAS'ın ikinci bir kopyası kullanıyor olabilir.
+- **"Bu veri klasörü başka bir bilgisayara kilitli"** — kurtarma parolanı yaz. Kurtarma parolası
+  belirlemediysen klasörü yalnızca oluşturulduğu bilgisayar açabilir; yedekten geri yükle.
+- **Veri açılamıyor** — ATLAS en yeni yedeği geri yüklemeyi önerir; geri yükleme önce mevcut
+  veritabanının bir kopyasını saklar.
+
+## 9. Yeni bir bilgisayara geçmek
+
+1. Yeni bilgisayara ATLAS'ı kur.
+2. Kurulum sihirbazının ilk ekranında **"Başka bir bilgisayardan mı geliyorsun? Çalışmanı getir"**i aç.
+3. Yedek klasöründeki (`ATLAS Backups`) en yeni `atlas-….atlasbundle` dosyasını seç ve yedek parolanı yaz.
+
+## Gizlilik
+
+ATLAS'ın bağlandığı her yer, ne için ve ne zaman bağlandığı [SECURITY.md](SECURITY.md#what-atlas-connects-to)
+dosyasında listelenir. Resmî bir DEÜ uygulaması değildir.

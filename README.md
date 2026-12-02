@@ -29,6 +29,8 @@ universities and cities can be added.
   Going away for a few days? One tap at home keeps every course PDF, the cards for the whole trip
   and practice on the phone, so you keep studying with no computer at all.
 
+**How to use it:** the [user guide](docs/GUIDE.md) ([Türkçe](docs/KILAVUZ.md)).
+
 ## Privacy
 
 - **Everything stays on your computer.** There is no ATLAS server and no account.
