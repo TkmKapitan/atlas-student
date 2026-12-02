@@ -513,4 +513,12 @@ export const SERVER_TR: ReadonlyMap<string, string> = new Map([
   ['ahead of the syllabus', 'müfredatın önünde'],
   ['not determinable', 'belirlenemiyor'],
   ['1 topic from past weeks below threshold.', 'Geçmiş haftalardan 1 konu eşiğin altında.'],
+  ['Novice', 'Acemi'],
+  ['Apprentice', 'Çırak'],
+  ['Student', 'Öğrenci'],
+  ['Scholar', 'Bilgin'],
+  ['Adept', 'Usta adayı'],
+  ['Expert', 'Uzman'],
+  ['Master', 'Usta'],
+  ['Grandmaster', 'Büyük usta'],
 ]);

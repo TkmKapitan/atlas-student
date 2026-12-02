@@ -61,7 +61,7 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
           <div className="row wrap" style={{ gap: 20, marginBottom: 10 }}>
             <div>
               <div className="stat">{level.level}</div>
-              <div className="stat-sub">{level.title}</div>
+              <div className="stat-sub">{serverText(level.title)}</div>
             </div>
             <div>
               <div className="stat" style={{ fontSize: 22 }}>{level.xpTotal}</div>

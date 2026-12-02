@@ -11,7 +11,7 @@ import {
   type TermProposalView,
 } from '../api.ts';
 import { Pill } from '../ui.tsx';
-import { setLang, t, useLang, type Lang } from '../i18n.ts';
+import { setLang, t, useLang, serverText, type Lang } from '../i18n.ts';
 
 /**
  * First-run wizard: four screens, and as little typing as the university allows.
@@ -440,7 +440,7 @@ export function Setup({
                     <Pill tone="warn">{t('common.unverified')}</Pill>
                   </div>
                   <div className="small" style={{ marginTop: 6 }}>
-                    {proposal.name} · {t('setup.dept.termClasses')}: {proposal.startsOn} → {proposal.classesEnd} · {t('setup.dept.termExams')}: {proposal.examsStart} →{' '}
+                    {serverText(proposal.name)} · {t('setup.dept.termClasses')}: {proposal.startsOn} → {proposal.classesEnd} · {t('setup.dept.termExams')}: {proposal.examsStart} →{' '}
                     {proposal.examsEnd}
                   </div>
                   <div className="small dim" style={{ marginTop: 4 }}>

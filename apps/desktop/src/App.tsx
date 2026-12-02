@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { api, connect, ApiError, type Session, type Dashboard, type TermSourceView } from './api.ts';
 import { Icon } from './icons.tsx';
 import { Setup } from './views/Setup.tsx';
-import { setLang, t, useLang } from './i18n.ts';
+import { setLang, t, useLang, serverText } from './i18n.ts';
 import { setTheme, useTheme, type ThemeChoice } from './theme.ts';
 import { Today } from './views/Today.tsx';
 import { Courses } from './views/Courses.tsx';
@@ -375,7 +375,7 @@ export function App() {
         </div>
 
         <div className="sidebar-foot">
-          <div className="level-chip"><span className="level-n">{dashboard.level.level}</span><span>{dashboard.level.title}</span></div>
+          <div className="level-chip"><span className="level-n">{dashboard.level.level}</span><span>{serverText(dashboard.level.title)}</span></div>
           <div style={{ margin: '6px 0' }}>
             <div className="bar"><i style={{ width: `${xpPct(dashboard)}%` }} /></div>
           </div>

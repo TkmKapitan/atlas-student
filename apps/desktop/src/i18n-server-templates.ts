@@ -264,6 +264,8 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['{n} topics from past weeks below threshold.', 'Geçmiş haftalardan {n} konu eşiğin altında.'],
   ['Only {pct}% of expected topics have any evidence.', 'Beklenen konuların yalnızca %{pct} kadarında kanıt var.'],
   ['Term has not started yet (starts in {n} days).', 'Dönem henüz başlamadı ({n} gün sonra başlıyor).'],
+  ['Fall {year}', 'Güz {year}'],
+  ['Spring {year}', 'Bahar {year}'],
 ];
 
 const MAX_MESSAGE_LENGTH = 2000;
