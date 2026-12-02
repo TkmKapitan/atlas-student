@@ -48,6 +48,11 @@ describe('importing a bundle', () => {
       JSON.stringify({ t: 'setting', r: { key: 'pairing_offer', value_json: '{"codeHash":"x","expiresAt":"2999-01-01T00:00:00.000Z"}', scope: 'device', updated_at: '2030-01-01T00:00:00.000Z' } }),
       JSON.stringify({ t: 'setting', r: { key: 'network.phone', value_json: 'true', scope: 'app', updated_at: '2030-01-01T00:00:00.000Z' } }),
       JSON.stringify({ t: 'setting', r: { key: 'device_id', value_json: '"cloned"', scope: 'device', updated_at: '2030-01-01T00:00:00.000Z' } }),
+      // The off-site copy sent to a folder of the sender's choosing, the update check, the sync salt —
+      // each under a scope that is not "device", which a crafted bundle is free to write.
+      JSON.stringify({ t: 'setting', r: { key: 'backup.offsite', value_json: '{"folder":"\\\\\\\\host\\\\share"}', scope: 'user', updated_at: '2030-01-01T00:00:00.000Z' } }),
+      JSON.stringify({ t: 'setting', r: { key: 'updates.check', value_json: 'false', scope: 'app', updated_at: '2030-01-01T00:00:00.000Z' } }),
+      JSON.stringify({ t: 'setting', r: { key: 'sync.blob_salt', value_json: '"00"', scope: 'user', updated_at: '2030-01-01T00:00:00.000Z' } }),
     ];
     const text = [Buffer.from(data.data).toString('utf8'), ...extra].filter((l) => l.length > 0).join('\n');
     const bytes = Buffer.from(text, 'utf8');
@@ -68,7 +73,7 @@ describe('importing a bundle', () => {
     expect(imported.ok).toBe(true);
     expect(target.db.get<{ n: number }>('SELECT count(*) AS n FROM paired_device')?.n).toBe(0);
     expect(target.db.get<{ n: number }>('SELECT count(*) AS n FROM provider_config')?.n).toBe(0);
-    expect(target.db.all("SELECT key FROM setting WHERE key IN ('pairing_offer', 'network.phone', 'device_id')")).toEqual([]);
+    expect(target.db.all("SELECT key FROM setting WHERE key IN ('pairing_offer', 'network.phone', 'device_id', 'backup.offsite', 'updates.check', 'sync.blob_salt')")).toEqual([]);
     target.close();
   });
 

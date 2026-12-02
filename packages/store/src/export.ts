@@ -90,8 +90,15 @@ export function studentEventCount(store: Store): number {
 const isAboutNeverExported = (table: string, row: Record<string, unknown>): boolean =>
   (table === 'entity_version' || table === 'event_log') && NEVER_EXPORTED.has(String(row.entity_kind));
 
+/**
+ * This computer's own settings, named as well as scoped: a crafted bundle chooses its rows' scope,
+ * so the keys a device writes are refused by name too — the pairing offer, the phone switch, the
+ * sync identity and salt, the off-site backup folder, the update check, the AI decision.
+ */
+const DEVICE_KEYS = new Set(['pairing_offer', 'network.phone', 'device_id', 'ai.declined', 'backup.offsite', 'updates.check', 'sync.blob_salt']);
+
 const isDeviceSetting = (table: string, row: Record<string, unknown>): boolean =>
-  table === 'setting' && (row.scope === 'device' || ['pairing_offer', 'network.phone', 'device_id', 'ai.declined'].includes(String(row.key)));
+  table === 'setting' && (row.scope === 'device' || DEVICE_KEYS.has(String(row.key)));
 
 export function exportBundle(
   store: Store,
