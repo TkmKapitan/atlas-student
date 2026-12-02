@@ -2273,10 +2273,12 @@ export const api = {
   },
   intakeUrl: (url: string) => post<IntakeResultView>('/api/intake/url', { url }),
   /** Many photos, PDFs or a zip at once: stored now, read and filed in the background. */
-  uploadCaptures: async (files: File[], as?: 'timetable') => {
+  /** `cloud`: for a timetable only, the student's yes for this one picture to a cloud model reading it. */
+  uploadCaptures: async (files: File[], as?: 'timetable', cloud = false) => {
     const form = new FormData();
     for (const file of files) form.append('file', file, file.name);
-    const response = await sendRaw(as === 'timetable' ? '/api/captures?as=timetable' : '/api/captures', {
+    const path = as === 'timetable' ? (cloud ? '/api/captures?as=timetable&cloud=1' : '/api/captures?as=timetable') : '/api/captures';
+    const response = await sendRaw(path, {
       method: 'POST',
       headers: {},
       body: form,
@@ -2629,4 +2631,92 @@ export const api = {
   setQuietHours: (body: QuietHours) => put<QuietHours>('/api/reminders/quiet', body),
 
   health: () => get<{ ok: boolean; events: number; dataState: string; backups: number }>('/api/health'),
+
+  // --- sharing with a friend: one file out, one file in ---------------------------------------
+
+  shareCatalog: (courseId?: string) => get<ShareCatalogView>(`/api/share/catalog${courseId ? `?courseId=${encodeURIComponent(courseId)}` : ''}`),
+  exportShare: async (body: ShareExportBody): Promise<{ blob: Blob; filename: string; items: number }> => {
+    const response = await sendRaw('/api/share/export', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!response.ok) {
+      const err = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+      throw new ApiError(response.status, err.error ?? 'error', err.message ?? 'the file could not be made');
+    }
+    const named = /filename="([A-Za-z0-9._-]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1];
+    return { blob: await response.blob(), filename: named ?? 'ATLAS.atlas', items: Number(response.headers.get('x-atlas-share-items') ?? 0) };
+  },
+  openShare: (file: File) => {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return upload<SharePreviewView>('/api/share/open', form);
+  },
+  acceptShare: (body: { pendingId: string; courses: Record<string, ShareCourseChoice>; skip: number[]; lang: 'tr' | 'en' }) =>
+    post<ShareReceiptView>('/api/share/accept', body),
+  closeShare: (pendingId: string) => post<{ ok: true }>('/api/share/close', { pendingId }),
+  shareHistory: () => get<ShareLogView[]>('/api/share/history'),
 };
+
+export interface ShareCatalogView {
+  courses: { id: string; label: string }[];
+  documents: { id: string; filename: string; role: string | null; pages: number | null; bytes: number; courseId: string | null }[];
+  photos: { id: string; filename: string; weekNo: number | null; kind: string | null; bytes: number; courseId: string | null }[];
+  notes: { id: string; title: string; topic: string | null; courseId: string | null; updatedAt: string }[];
+  cards: { id: string; front: string; topic: string | null; courseId: string | null }[];
+  lessons: { nodeId: string; title: string; topic: string | null; courseId: string | null; steps: number }[];
+  meetings: { id: string; courseId: string; weekday: number; start: number; end: number; kind: string; room: string | null; online: boolean }[];
+}
+
+export interface ShareExportBody {
+  from: string;
+  message: string;
+  documents: { id: string; pages: { from: number; to: number } | null }[];
+  photos: string[];
+  notes: string[];
+  cards: string[];
+  lessons: string[];
+  meetings: string[];
+}
+
+export type ShareItemType = 'document' | 'photo' | 'note' | 'card' | 'lesson' | 'meeting';
+export type ShareCourseChoice = { to: 'existing'; courseId: string } | { to: 'new' } | { to: 'none' };
+
+export interface SharePreviewView {
+  pendingId: string;
+  from: string;
+  message: string;
+  createdAt: string;
+  openedBefore: string | null;
+  courses: { key: string; code: string | null; title: string; topics: number; items: number; suggestion: ShareCourseChoice; suggestionLabel: string | null }[];
+  items: {
+    index: number;
+    type: ShareItemType;
+    label: string;
+    course: string | null;
+    weekNo: number | null;
+    pages: { from: number; to: number; of: number } | null;
+    weekday: number | null;
+    start: number | null;
+    end: number | null;
+    bytes: number | null;
+    have: boolean;
+    problem: string | null;
+  }[];
+  bytes: number;
+}
+
+export interface ShareReceiptView {
+  added: Record<ShareItemType, number>;
+  already: number;
+  coursesMade: number;
+  topicsMade: number;
+  skipped: { label: string; why: string }[];
+}
+
+export interface ShareLogView {
+  id: string;
+  direction: 'in' | 'out';
+  sender: string | null;
+  message: string | null;
+  madeAt: string;
+  at: string;
+  summary: { added?: Partial<Record<ShareItemType, number>>; counts?: Partial<Record<ShareItemType, number>>; courses?: string[]; filename?: string } | null;
+}

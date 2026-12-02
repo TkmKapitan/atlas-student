@@ -23,6 +23,7 @@ import {
   atlasError,
   type Result,
   type AtlasError,
+  type DataSensitivity,
 } from '@atlas/contracts';
 import { studentContext, systemContext } from '@atlas/store';
 import {
@@ -128,6 +129,8 @@ export interface RunOcrInput {
    * model to pull weekly topics and exam weights out of it costs a minute and invents structure.
    */
   readonly extract?: boolean;
+  /** Data classes the student agreed may go to a cloud model for this document (see RouteHints). */
+  readonly consented?: readonly DataSensitivity[];
 }
 
 export async function runOcr(
@@ -175,6 +178,7 @@ async function read(app: AtlasApp, input: RunOcrInput): Promise<Result<OcrProgre
     data: original.value,
     pageNumbers: batch,
     isPdf: isPdf(original.value),
+    ...(input.consented && input.consented.length > 0 ? { consented: input.consented } : {}),
   });
   if (isErr(transcribed)) return transcribed;
 

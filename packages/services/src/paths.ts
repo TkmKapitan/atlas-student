@@ -150,6 +150,11 @@ function storedOk(step: z.infer<typeof storedStep>): boolean {
   );
 }
 
+/** Steps that came from outside — a friend's shared lesson — kept only where each would be stored here. */
+export function lessonStepsFrom(raw: unknown): LessonStep[] {
+  return Array.isArray(raw) ? safeSteps(JSON.stringify(raw.slice(0, 30))) : [];
+}
+
 function safeSteps(json: string): LessonStep[] {
   try {
     const v = JSON.parse(json) as unknown;

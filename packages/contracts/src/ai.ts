@@ -197,6 +197,12 @@ export interface RouteHints {
   readonly preferLocal?: boolean;
   readonly estimatedTokens?: number;
   readonly deadline?: IsoInstant;
+  /**
+   * Data classes in `sensitivity` the student agreed, for this one payload, may go to a cloud
+   * model. Asked each time and never remembered; only `personal_identity` and
+   * `schedule_location` can be agreed to this way, and only for work the student started.
+   */
+  readonly consented?: readonly DataSensitivity[];
 }
 
 export interface Route {

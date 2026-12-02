@@ -290,6 +290,12 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['Fall {year}', 'Güz {year}'],
   ['Spring {year}', 'Bahar {year}'],
   ['ATLAS {v} is out', 'ATLAS {v} çıktı'],
+  ['"{name}": this PDF cannot be cut into pages (it may be locked); share it whole instead', '“{name}”: bu PDF sayfalara bölünemiyor (kilitli olabilir); tamamını paylaş.'],
+  ['"{name}": this PDF has {n} pages', '“{name}”: bu PDF {n} sayfa.'],
+  ['"{name}" is not a kind of file that can be shared', '“{name}” paylaşılabilen bir dosya türü değil.'],
+  ['only a PDF can be cut into pages — "{name}" is shared whole or not at all', 'Yalnızca PDF sayfalara bölünebilir; “{name}” ya tamamen paylaşılır ya hiç.'],
+  ['"{name}" could not be read to take its hidden details out, so it is not shared', '“{name}” gizli bilgileri silinmek üzere okunamadı, bu yüzden paylaşılmadı.'],
+  ['the note "{name}" is too long to share', '“{name}” notu paylaşmak için fazla uzun.'],
 ];
 
 const MAX_MESSAGE_LENGTH = 2000;

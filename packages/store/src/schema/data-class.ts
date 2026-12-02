@@ -123,6 +123,7 @@ export const DATA_CLASS: Readonly<Record<string, DataClass>> = {
   daily_quest: 'identity',
   card_harvest: 'identity',
   topic_summary: 'derived',
+  share_log: 'material',
   bite_item: 'identity',
   bite_log: 'identity',
   lesson_path: 'identity',

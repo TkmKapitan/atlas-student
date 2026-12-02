@@ -8,6 +8,7 @@ import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft, CardRow } from '../api.ts';
 import { Import } from './Import.tsx';
 import { t, tp, serverText, type Key } from '../i18n.ts';
+import { shareThis } from '../share-handoff.ts';
 
 /**
  * Everything the student has put into ATLAS, in one place, and the one place to add more.
@@ -548,6 +549,11 @@ function Files({
                           {d.state === 'failed' && <Pill tone="danger">{t('library.failed')}</Pill>}
                           {d.state !== 'failed' && (
                             <button className="btn sm" onClick={() => setViewing(d)}>{t('library.open')}</button>
+                          )}
+                          {d.state !== 'failed' && (
+                            <button className="btn sm ghost" title={t('share.thisFile')} onClick={() => shareThis({ ...(d.courseId ? { courseId: d.courseId } : {}), documents: [d.id] })}>
+                              {t('share.button')}
+                            </button>
                           )}
                           <button
                             className={`btn sm ${removing === d.id ? 'danger' : 'ghost'}`}

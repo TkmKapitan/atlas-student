@@ -98,6 +98,7 @@ import { registerDiscoveryRoutes } from './discovery-routes.ts';
 import { registerIntakeRoutes } from './intake-routes.ts';
 import { registerStudyRoutes } from './study-routes.ts';
 import { registerCaptureRoutes } from './capture-routes.ts';
+import { registerShareRoutes } from './share-routes.ts';
 import { registerPrepareRoutes } from './prepare-routes.ts';
 import { registerSourcesRoutes } from './sources-routes.ts';
 import { registerLessonRoutes } from './lessons-routes.ts';
@@ -231,6 +232,7 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
   registerPhoneActivity(server);
   registerMobileMirror(server);
   registerCaptureRoutes(server, app, send);
+  registerShareRoutes(server, app, send);
   registerPrepareRoutes(server, app, send);
   registerSourcesRoutes(server, app, send);
   registerIntakeRoutes(server, app, send);

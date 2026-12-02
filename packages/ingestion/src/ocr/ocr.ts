@@ -27,6 +27,7 @@ import {
   type AtlasError,
   type Message,
   type RouteHints,
+  type DataSensitivity,
 } from '@atlas/contracts';
 import type { Orchestrator } from '@atlas/ai';
 import { correctShading, downscale, measure, type Bitmap, type ImageStats } from './image.ts';
@@ -84,6 +85,8 @@ export interface TranscribeInput {
   /** 1-based page numbers to read. For a bare image, use `[1]`. */
   readonly pageNumbers: readonly number[];
   readonly isPdf: boolean;
+  /** Data classes the student agreed may go to a cloud model for these pages (see RouteHints). */
+  readonly consented?: readonly DataSensitivity[];
 }
 
 /**
@@ -158,7 +161,7 @@ export async function transcribePages(
       out.push(unreadable(page.pageNo, page.reason ?? 'this page could not be turned into an image'));
       continue;
     }
-    out.push(await transcribeOne(ai, page.pageNo, page.bitmap, page.rasterised));
+    out.push(await transcribeOne(ai, page.pageNo, page.bitmap, page.rasterised, input.consented ?? []));
   }
   return ok(out);
 }
@@ -170,6 +173,7 @@ async function transcribeOne(
   pageNo: number,
   bitmap: Bitmap,
   rasterised: boolean,
+  consented: readonly DataSensitivity[],
 ): Promise<OcrPage> {
   const { png, stats, width, height } = prepareForOcr(bitmap, rasterised);
 
@@ -187,7 +191,7 @@ async function transcribeOne(
     { role: 'user', content: OCR_INSTRUCTION, images: [Buffer.from(png).toString('base64')] },
   ];
 
-  const first = await read(ai, messages, FIRST_PASS_TEMPERATURE);
+  const first = await read(ai, messages, FIRST_PASS_TEMPERATURE, consented);
   if (isErr(first)) {
     return {
       ...unreadable(pageNo, describeFailure(first.error)),
@@ -208,7 +212,7 @@ async function transcribeOne(
     };
   }
 
-  const second = await read(ai, messages, SECOND_PASS_TEMPERATURE);
+  const second = await read(ai, messages, SECOND_PASS_TEMPERATURE, consented);
   // A failed second pass is not a failed page: the first reading stands, with no cross-check
   // behind it. Saying so is more useful than throwing away a transcription that may be fine.
   const agreement = isErr(second)
@@ -245,8 +249,10 @@ async function read(
   ai: Orchestrator,
   messages: readonly Message[],
   temperature: number,
+  consented: readonly DataSensitivity[],
 ): Promise<Result<{ text: string; model: string }, AtlasError>> {
-  const result = await ai.text('ocr_handwriting', messages, OCR_HINTS, {
+  const hints: RouteHints = consented.length > 0 ? { ...OCR_HINTS, consented } : OCR_HINTS;
+  const result = await ai.text('ocr_handwriting', messages, hints, {
     temperature,
     maxTokens: MAX_OUTPUT_TOKENS,
     timeoutMs: PAGE_TIMEOUT_MS,

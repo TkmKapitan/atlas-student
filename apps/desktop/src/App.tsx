@@ -33,14 +33,15 @@ import { MusicDock } from './music.tsx';
 import { Palette, type PaletteChoice } from './palette.tsx';
 import { YoutubeKeyCard } from './views/YoutubeKey.tsx';
 import { SpendLimitCard } from './views/AiKeys.tsx';
+import { Share } from './views/Share.tsx';
 
 export type View =
   | 'today' | 'day' | 'focus' | 'courses' | 'map' | 'import'
   | 'notes' | 'study' | 'exams' | 'progress' | 'phone' | 'data' | 'inbox' | 'discover' | 'intake' | 'library' | 'cards' | 'practice'
-  | 'prepare' | 'possible' | 'calendar' | 'coach' | 'gym' | 'bites' | 'paths' | 'play' | 'ai' | 'feynman';
+  | 'prepare' | 'possible' | 'calendar' | 'coach' | 'gym' | 'bites' | 'paths' | 'play' | 'ai' | 'feynman' | 'share';
 
 /** Screens another screen may open with `goTo`. */
-const GO_TARGETS: ReadonlySet<View> = new Set<View>(['today', 'day', 'calendar', 'courses', 'library', 'intake', 'import', 'notes', 'ai', 'paths', 'exams', 'cards']);
+const GO_TARGETS: ReadonlySet<View> = new Set<View>(['today', 'day', 'calendar', 'courses', 'library', 'intake', 'import', 'notes', 'ai', 'paths', 'exams', 'cards', 'share', 'feynman']);
 
 /** Opened as `/#calendar`: the calendar alone, in a window of its own. */
 const STANDALONE_CALENDAR = window.location.hash === '#calendar';
@@ -316,6 +317,7 @@ export function App() {
         // Every way of adding a file, and every file added, in one place.
         { id: 'library', label: t('nav.library') },
         { id: 'discover', label: t('nav.discover') },
+        { id: 'share', label: t('nav.share') },
       ],
     },
     {
@@ -431,6 +433,7 @@ export function App() {
         {view === 'cards' && <Cards notify={notify} onChanged={() => void refreshUnread()} {...(jump.cards ? { find: { text: jump.cards, n: jump.n } } : {})} />}
         {view === 'practice' && <Practice notify={notify} refresh={async () => { await refresh(); await refreshUnread(); }} onStudy={openStudy} />}
         {view === 'intake' && <Intake notify={notify} refresh={() => void refresh()} />}
+        {view === 'share' && <Share notify={notify} refresh={() => void refresh()} />}
         {view === 'import' && <Import notify={notify} refresh={refresh} />}
         {view === 'notes' && <Notes notify={notify} {...(jump.noteId ? { open: { id: jump.noteId, n: jump.n } } : {})} />}
         {view === 'phone' && <Phone notify={notify} />}

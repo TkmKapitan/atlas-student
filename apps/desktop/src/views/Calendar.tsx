@@ -27,6 +27,7 @@ import {
 } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
 import { t, dateLocale, type Key } from '../i18n.ts';
+import { downloadIcs } from '../ics.ts';
 
 /** Clock times stay 24-hour whatever the language; day and month names follow the screen's language. */
 const UI_LOCALE = 'en-GB';
@@ -721,6 +722,11 @@ function EventForm({
           {onDelete && (
             <button className="btn sm ghost" onClick={onDelete}>
               {t('cal.delete')}
+            </button>
+          )}
+          {canSave && (
+            <button className="btn sm ghost" title={t('cal.form.icsTitle')} onClick={() => downloadIcs({ ...draft, allDay: draft.allDay || holiday })}>
+              📅 {t('cal.form.ics')}
             </button>
           )}
           <div className="spacer" />

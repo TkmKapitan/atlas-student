@@ -149,6 +149,8 @@ export function TimetableFromPicture({
   const [dragging, setDragging] = useState(false);
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  /** Asked for each picture and never remembered: unticked again after every send. */
+  const [cloudOk, setCloudOk] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const fail = useCallback((e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true), [notify]);
@@ -176,12 +178,15 @@ export function TimetableFromPicture({
 
   const localIds = new Set((ai?.providers ?? []).filter((p) => p.local).map((p) => p.id));
   const canRead = ai === null || (ai.models ?? []).some((m) => localIds.has(m.provider) && m.roles.includes('vision_ocr'));
+  // No model here can read a picture, but a cloud one the student set up can: offer it, for this one.
+  const cloudCan =
+    !canRead && (ai?.models ?? []).some((m) => !localIds.has(m.provider) && (m.roles.includes('vision_ocr') || m.roles.includes('deep_vision')));
 
   const send = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setSending(true);
     try {
-      const batch = await api.uploadCaptures([...files], 'timetable');
+      const batch = await api.uploadCaptures([...files], 'timetable', cloudCan && cloudOk);
       const refused = batch.files.filter((f) => f.outcome === 'refused');
       if (refused.length > 0) notify(refused.map((f) => `${f.filename}: ${serverText(f.why ?? '')}`).join(' · '), true);
       await load();
@@ -189,6 +194,7 @@ export function TimetableFromPicture({
       fail(e);
     } finally {
       setSending(false);
+      setCloudOk(false);
       if (input.current) input.current.value = '';
     }
   };
@@ -230,6 +236,12 @@ export function TimetableFromPicture({
         <div className="banner warn" style={{ marginBottom: 10 }}>
           {t('day.tt.needsLocal')}{' '}
           <button className="btn sm" onClick={() => goTo('ai')}>{t('day.tt.toAi')}</button>
+          {cloudCan && (
+            <label className="row small" style={{ gap: 8, marginTop: 8, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={cloudOk} onChange={(e) => setCloudOk(e.target.checked)} />
+              <span>{t('day.tt.cloudOk')}</span>
+            </label>
+          )}
         </div>
       )}
 

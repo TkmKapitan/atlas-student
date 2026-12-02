@@ -16,6 +16,7 @@ import { Card, Empty, Pill } from '../ui.tsx';
 import { PageReview } from './PageReview.tsx';
 import { Captures } from './Captures.tsx';
 import { t, tp, serverText } from '../i18n.ts';
+import { isShareFile, openShareFile } from '../share-handoff.ts';
 
 /**
  * A programme's courses, to tick.
@@ -157,6 +158,12 @@ export function Intake({
     const list = files ? [...files] : [];
     if (inputRef.current) inputRef.current.value = '';
     if (list.length === 0) return;
+    // A friend's share file is opened where it can be looked at before anything is added.
+    const share = list.find(isShareFile);
+    if (share) {
+      openShareFile(share);
+      return;
+    }
 
     const toPile = list.length > 1 || list.some((f) => /.(zip|jpe?g|png)$/i.test(f.name));
     if (!toPile) {
@@ -268,7 +275,7 @@ export function Intake({
                 type="file"
                 hidden
                 multiple
-                accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.zip"
+                accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.zip,.atlas"
                 onChange={(e) => sendFiles(e.target.files)}
               />
               <strong>{t('intake.drop_it_here')}</strong>

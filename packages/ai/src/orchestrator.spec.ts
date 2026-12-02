@@ -215,6 +215,38 @@ describe('data egress policy', () => {
     expect(cloud.calls.length).toBe(0); // never dispatched
   });
 
+  it('lets one payload through when the student agreed to it, and only what they agreed to', async () => {
+    const cloud = new MockProvider({ id: 'cloud', local: false }).always({ kind: 'json', value: VALID });
+    registry.register(cloud).addModels(cloudModel('cloud'));
+
+    const agreed = await orchestrator(permissiveBudget()).run(
+      task({
+        hints: {
+          requires: ['structured'],
+          sensitivity: ['coursework', 'schedule_location'],
+          consented: ['schedule_location'],
+          preferLocal: true,
+        },
+      }),
+    );
+    expect(agreed.ok).toBe(true);
+    if (agreed.ok) expect(agreed.value.report.route.why).toMatch(/consent/);
+
+    // Agreeing to one class does not open another, and learning history cannot be agreed to.
+    const other = await orchestrator(permissiveBudget()).run(
+      task({
+        hints: {
+          requires: ['structured'],
+          sensitivity: ['coursework', 'schedule_location', 'learning_history'],
+          consented: ['schedule_location', 'learning_history'],
+        },
+      }),
+    );
+    expect(other.ok).toBe(false);
+    if (!other.ok) expect(other.error.message).toMatch(/learning_history/);
+    expect(cloud.calls.length).toBe(1);
+  });
+
   it('allows the same data to reach a local provider', async () => {
     const local = new MockProvider({ id: 'local' }).always({ kind: 'json', value: VALID });
     registry.register(local).addModels(localModel('local'));

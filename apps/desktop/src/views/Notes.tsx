@@ -16,6 +16,7 @@ import { RichEditor } from '../rich-editor.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft } from '../api.ts';
 import { t, tp, serverSentences } from '../i18n.ts';
+import { shareThis } from '../share-handoff.ts';
 
 /**
  * Notes: a notebook, the book being read, and the map of what connects to what.
@@ -471,6 +472,9 @@ function Editor({
       <div className="row small">
         <div className="spacer" />
         <span className="muted">{t('notes.words', { body: wordCount(detail.body) })}</span>
+        <button className="btn small ghost" title={t('share.thisNote')} onClick={() => shareThis({ ...(detail.courseId ? { courseId: detail.courseId } : {}), notes: [detail.id] })}>
+          {t('share.button')}
+        </button>
         <button
           className={`btn small ${confirming ? 'danger' : 'ghost'}`}
           title={t('notes.delete_this_note')}

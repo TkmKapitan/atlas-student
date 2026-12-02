@@ -95,7 +95,7 @@ export class Router {
 
         // 1. Data policy — the hardest veto. A payload that may not leave the machine is
         //    refused regardless of health, budget or quality.
-        const policy = checkPolicy(registered.policy, hints.sensitivity);
+        const policy = checkPolicy(registered.policy, stillGuarded(hints));
         if (!policy.allowed) {
           rejected.push({ model: label, reason: policy.reason });
           continue;
@@ -166,10 +166,23 @@ export class Router {
  * two cases where an 8 GB ceiling genuinely bites (AI_ARCHITECTURE §2).
  */
 function rolesFor(role: ModelRole, hints: RouteHints): ModelRole[] {
-  if (hints.preferLocal) return [role];
+  if (hints.preferLocal && agreed(hints).size === 0) return [role];
   if (role === 'reasoning') return ['reasoning', 'deep_reasoning'];
   if (role === 'vision_ocr') return ['vision_ocr', 'deep_vision'];
   return [role];
+}
+
+/** The only data classes a student can agree, one payload at a time, to send to a cloud model. */
+const CONSENTABLE: ReadonlySet<string> = new Set(['personal_identity', 'schedule_location']);
+
+function agreed(hints: RouteHints): ReadonlySet<string> {
+  return new Set((hints.consented ?? []).filter((s) => CONSENTABLE.has(s) && hints.sensitivity.includes(s)));
+}
+
+/** What the data policy still has to allow once the student's agreement for this payload is set aside. */
+function stillGuarded(hints: RouteHints): RouteHints['sensitivity'] {
+  const ok = agreed(hints);
+  return hints.sensitivity.filter((s) => !ok.has(s));
 }
 
 /** What a payload may carry and still be called public: the course's material and the student's answers to it. */
@@ -222,5 +235,7 @@ function describe(
   if (quality !== undefined) bits.push(`benchmarked quality ${quality.toFixed(2)}`);
   else bits.push('not yet benchmarked on this machine');
   if (!entry.local) bits.push(`sensitivity: ${hints.sensitivity.join(', ') || 'none declared'}`);
+  const ok = [...agreed(hints)];
+  if (!entry.local && ok.length > 0) bits.push(`sent with the student's consent for this one: ${ok.join(', ')}`);
   return bits.join('; ');
 }

@@ -43,6 +43,7 @@ import {
   type IsoInstant,
   type CalendarDate,
   type AiTask,
+  type DataSensitivity,
 } from '@atlas/contracts';
 import { classifyCapture, findExamDates, fold, matchTopic, routeToCourse, type CaptureKind, type ExamDate } from '@atlas/kernel';
 import {
@@ -83,11 +84,11 @@ const FORWARD_MIN_FILES = 5;
 /** One background run; the scheduler runs its jobs one after another, so this must not hog it. */
 const RUN_BUDGET_MS = 4 * 60_000;
 /** Queue a picture already on file to be read as a timetable: its capture again, or a new one. */
-function queueAsTimetable(app: AtlasApp, ctx: ReturnType<typeof studentContext>, documentId: string, batchId: string, origin: CaptureOrigin): string | null {
+function queueAsTimetable(app: AtlasApp, ctx: ReturnType<typeof studentContext>, documentId: string, batchId: string, origin: CaptureOrigin, cloudOk: boolean): string | null {
   const repo = app.store.repo('capture');
   const found = repo.findOne({ document_id: documentId });
   if (found) {
-    const r = repo.update(ctx, String(found.id), { kind: 'timetable', state: 'queued', attempts: 0, error: null } as never);
+    const r = repo.update(ctx, String(found.id), { kind: 'timetable', state: 'queued', attempts: 0, error: null, cloud_ok: cloudOk ? 1 : 0 } as never);
     return isErr(r) ? null : String(found.id);
   }
   const r = repo.insert(ctx, {
@@ -98,8 +99,19 @@ function queueAsTimetable(app: AtlasApp, ctx: ReturnType<typeof studentContext>,
     kind: 'timetable',
     captured_at: app.now,
     capture_basis: 'uploaded',
+    cloud_ok: cloudOk ? 1 : 0,
   } as never);
   return isErr(r) ? null : String(r.value.id);
+}
+
+/**
+ * What a cloud model may be sent for this capture, with the student's yes given for this one
+ * picture when it was sent: only for a timetable, and only what a timetable carries.
+ */
+function consentFor(capture: Record<string, unknown>): readonly DataSensitivity[] {
+  return Number(capture.cloud_ok ?? 0) === 1 && String(capture.kind ?? '') === 'timetable'
+    ? ['personal_identity', 'schedule_location']
+    : [];
 }
 
 /** A photo that failed this often is shown as failed rather than retried forever. */
@@ -230,8 +242,12 @@ function localToInstant(local: string, zone: string): IsoInstant {
 export async function receiveCaptures(
   app: AtlasApp,
   files: readonly IncomingFile[],
-  /** `expect`: the student said what this is (a timetable sent from the day screen), so it is not guessed. */
-  options: { origin: CaptureOrigin; expect?: 'timetable' },
+  /**
+   * `expect`: the student said what this is (a timetable sent from the day screen), so it is not
+   * guessed. `cloudOk`: for such a timetable, their yes to a cloud model reading it when none on
+   * this computer can; ignored for anything else.
+   */
+  options: { origin: CaptureOrigin; expect?: 'timetable'; cloudOk?: boolean },
 ): Promise<Result<CaptureBatch, AtlasError>> {
   if (files.length === 0) return err(atlasError('validation_failed', 'nothing was uploaded'));
 
@@ -276,7 +292,7 @@ export async function receiveCaptures(
       // before and was filed as something else: the student has just said what it is.
       if (options.expect === 'timetable' && existing && !seen.has(hash)) {
         seen.add(hash);
-        const again = queueAsTimetable(app, ctx, String(existing.id), batchId, options.origin);
+        const again = queueAsTimetable(app, ctx, String(existing.id), batchId, options.origin, options.cloudOk === true);
         if (again !== null) {
           out.push({ filename: item.filename, outcome: 'queued', captureId: again, documentId: String(existing.id), why: null });
           continue;
@@ -321,6 +337,7 @@ export async function receiveCaptures(
       captured_at: capturedAt,
       capture_basis: basis,
       ...(options.expect ? { kind: options.expect } : {}),
+      ...(options.expect === 'timetable' && options.cloudOk === true ? { cloud_ok: 1 } : {}),
     } as never);
     if (isErr(row)) {
       out.push({ filename: item.filename, outcome: 'refused', captureId: null, documentId, why: row.error.message });
@@ -432,7 +449,8 @@ async function processOne(app: AtlasApp, captureId: string): Promise<Outcome> {
     }
 
     for (let i = 0; i < pending; i++) {
-      const read = await runOcr(app, { documentId, limit: 1, extract: false });
+      const consented = consentFor(capture);
+      const read = await runOcr(app, { documentId, limit: 1, extract: false, ...(consented.length > 0 ? { consented } : {}) });
       if (isErr(read)) {
         const giveUp = attempts >= MAX_ATTEMPTS;
         app.store.repo('capture').update(ctx, captureId, {
@@ -489,7 +507,7 @@ async function fileCapture(app: AtlasApp, captureId: string, text: string, chose
 
   // A timetable belongs to the term, not to a course.
   if (kind === 'timetable') {
-    const proposal = await readTimetable(app, text);
+    const proposal = await readTimetable(app, text, chosenCourse === null ? consentFor(capture) : []);
     return settleRow(app, captureId, {
       state: 'needs_you',
       kind,
@@ -852,7 +870,7 @@ const TIMETABLE_SYSTEM = [
 const toMinute = (hhmm: string): number => Number(hhmm.slice(0, hhmm.length - 3)) * 60 + Number(hhmm.slice(-2));
 const normaliseCode = (code: string): string => code.replace(/\s+/g, '').toUpperCase();
 
-async function readTimetable(app: AtlasApp, text: string): Promise<TimetableProposal> {
+async function readTimetable(app: AtlasApp, text: string, consented: readonly DataSensitivity[] = []): Promise<TimetableProposal> {
   const task: AiTask<z.infer<typeof timetableSchema>> = {
     kind: 'extract_document_structure',
     schema: timetableSchema,
@@ -864,6 +882,7 @@ async function readTimetable(app: AtlasApp, text: string): Promise<TimetableProp
       requires: ['structured'],
       // A timetable is where the student will be and when: it stays on this machine.
       sensitivity: ['schedule_location'],
+      ...(consented.length > 0 ? { consented } : {}),
       preferLocal: true,
       estimatedTokens: Math.ceil(Math.min(text.length, 12_000) / 4) + 600,
     },
