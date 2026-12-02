@@ -32,16 +32,16 @@
     "package": "node tools/package/build.mjs"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
-    "@types/node": "^24.3.0",
-    "@vitest/coverage-v8": "^3.2.4",
+    "@eslint/js": "10.0.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
-    "eslint": "^9.34.0",
-    "prettier": "^3.6.2",
-    "typescript": "^5.9.2",
-    "typescript-eslint": "^8.41.0",
-    "vitest": "^3.2.4"
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   },
   "license": "AGPL-3.0-or-later",
   "repository": {
