@@ -19,7 +19,7 @@
     "@atlas/services": "workspace:*",
     "@atlas/store": "workspace:*",
     "@fastify/multipart": "^10.1.9",
-    "@fastify/static": "^10.1.12",
+    "@fastify/static": "^11.0.0",
     "fastify": "^5.12.8",
     "zod": "^4.6.7",
     "@atlas/ingestion": "workspace:*"
