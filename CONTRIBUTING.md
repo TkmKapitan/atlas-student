@@ -62,3 +62,14 @@ Open an issue with the *University / city adapter* template first, so the work i
 - One subject per pull request, with a description of what changes for a student.
 - `pnpm typecheck`, `pnpm test` and the privacy scanner pass.
 - Commits are signed off under the project's licence (AGPL-3.0-or-later).
+
+## Releases (maintainers)
+
+`.github/workflows/release.yml` builds the Windows installer, the portable zip and the phone app.
+Push a tag such as `v0.1.0` and it ends in a **draft** release with the files and `SHA256SUMS.txt`;
+read the draft, then publish it. It can also be run by hand from the Actions tab to try a build.
+
+The phone app is release-signed only when the repository has the four secrets the workflow names
+(`ATLAS_KEYSTORE_BASE64`, `ATLAS_KEYSTORE_PASSWORD`, `ATLAS_KEY_ALIAS`, `ATLAS_KEY_PASSWORD`).
+The key never enters the repository; keep your own copy of it somewhere safe, because an app
+signed with a different key cannot update the one students already have.

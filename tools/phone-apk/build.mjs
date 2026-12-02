@@ -38,7 +38,11 @@ const SDK = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? '';
 const JDK = process.env.JAVA_HOME ?? '';
 const RELEASE = process.argv.includes('--release');
 const SIGNING = ['ATLAS_KEYSTORE', 'ATLAS_KEYSTORE_PASSWORD', 'ATLAS_KEY_ALIAS', 'ATLAS_KEY_PASSWORD'];
-const NPM = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+// Beside node.exe on Windows; under lib/ next to bin/node elsewhere (Linux and macOS installs).
+const NPM = [
+  join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  join(dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+].find((path) => existsSync(path)) ?? join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
 
 if (!JDK || !existsSync(JDK) || !SDK || !existsSync(SDK)) {
   console.error('Set JAVA_HOME to a JDK 21 and ANDROID_HOME to the Android SDK — see apps/mobile/README.md.');

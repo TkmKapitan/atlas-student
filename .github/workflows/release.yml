@@ -1,0 +1,147 @@
+name: Release
+
+# Builds what a student downloads: the Windows installer and portable zip, and the phone app.
+# Runs on a version tag (v0.1.0, …) or by hand from the Actions tab. A tag run ends in a DRAFT
+# release with the files and their SHA-256 sums attached; a person reads it and publishes it.
+#
+# The phone app is signed with the release key only when the repository has these secrets:
+#   ATLAS_KEYSTORE_BASE64     the .jks file, base64-encoded
+#   ATLAS_KEYSTORE_PASSWORD   its password
+#   ATLAS_KEY_ALIAS           the key's alias
+#   ATLAS_KEY_PASSWORD        the key's password
+# Without them a debug-signed APK is built instead, named so nobody mistakes it for a release.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows installer and zip
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        run: npm install --global pnpm@11.25.0 --ignore-scripts
+
+      - name: Install dependencies (lockfile only)
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck and tests
+        run: |
+          node node_modules/typescript/bin/tsc -b
+          node node_modules/typescript/bin/tsc -p apps/desktop --noEmit
+          node node_modules/typescript/bin/tsc -p apps/mobile --noEmit
+          node node_modules/vitest/vitest.mjs run
+
+      - name: Privacy scan
+        run: node tools/privacy-scan/scan.mjs
+
+      - name: Package
+        env:
+          ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}\atlas-desktop-build
+        run: node tools/package/build.mjs
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem release -File |
+            Where-Object { $_.Extension -in '.exe', '.zip' } |
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
+            Set-Content -Encoding utf8 release/SHA256SUMS-windows.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            release/*.exe
+            release/*.zip
+            release/SHA256SUMS-windows.txt
+          if-no-files-found: error
+
+  android:
+    name: Phone app (APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install pnpm
+        run: npm install --global pnpm@11.25.0 --ignore-scripts
+
+      - name: Install dependencies (lockfile only)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (release-signed when the key is configured)
+        env:
+          ATLAS_APK_DIR: ${{ runner.temp }}/atlas-phone-build
+          KEYSTORE_BASE64: ${{ secrets.ATLAS_KEYSTORE_BASE64 }}
+          ATLAS_KEYSTORE_PASSWORD: ${{ secrets.ATLAS_KEYSTORE_PASSWORD }}
+          ATLAS_KEY_ALIAS: ${{ secrets.ATLAS_KEY_ALIAS }}
+          ATLAS_KEY_PASSWORD: ${{ secrets.ATLAS_KEY_PASSWORD }}
+        run: |
+          mkdir -p out
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            # The key exists only for this job, in the runner's temporary folder.
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/atlas-release.jks"
+            ATLAS_KEYSTORE="$RUNNER_TEMP/atlas-release.jks" node tools/phone-apk/build.mjs --release
+            rm -f "$RUNNER_TEMP/atlas-release.jks"
+            cp ATLAS-phone.apk out/ATLAS-phone.apk
+          else
+            echo "No signing key configured: building a debug-signed APK."
+            node tools/phone-apk/build.mjs
+            cp ATLAS-phone.apk out/ATLAS-phone-DEBUG-not-for-release.apk
+          fi
+          (cd out && sha256sum *.apk > SHA256SUMS-android.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*
+          if-no-files-found: error
+
+  draft:
+    name: Draft release
+    needs: [windows, android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat dist/SHA256SUMS-*.txt > dist/SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
+            --title "ATLAS $GITHUB_REF_NAME" \
+            --notes "Windows: run ATLAS-Setup (recommended) or unzip the portable zip into your own user folder. Phone: install ATLAS-phone.apk, then pair it from the Phone screen on the computer. Check the files against SHA256SUMS.txt."
