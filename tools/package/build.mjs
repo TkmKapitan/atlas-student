@@ -117,6 +117,8 @@ await esbuild.build({
   external: ['better-sqlite3-multiple-ciphers', 'pdfjs-dist', 'pdfjs-dist/*'],
   // An ES module has no `require`; a few dependencies still call it for Node's own modules.
   banner: { js: BANNER },
+  // The version this installer is, so the core can tell when a newer one is published.
+  define: { 'process.env.ATLAS_APP_VERSION': JSON.stringify(VERSION) },
   legalComments: 'linked',
   logLevel: 'warning',
 });

@@ -48,6 +48,7 @@ import { gatherIntel, tidyAssessments } from './intel.ts';
 import { harvestBookExercises } from './book-practice.ts';
 import { parseJson } from './util.ts';
 import { offsiteIfDue } from './offsite-backup.ts';
+import { checkForUpdate } from './updates.ts';
 
 /**
  * Where the operator publishes its feeds.
@@ -448,6 +449,17 @@ export function defineStandardJobs(): void {
       'week first, then back through the term; a topic is read again only when something was added to it.',
     schedule: { kind: 'interval', everyMinutes: 120 },
     handler: (app) => harvestPending(app, { budgetMs: 25 * 60_000 }),
+  });
+
+  defineTask({
+    key: 'app.updates',
+    shared: false,
+    label: 'See whether a newer ATLAS is out',
+    description:
+      'Once a week the installed app asks GitHub for the latest release of ATLAS (one request, nothing about you in it) ' +
+      'and says so in the inbox when it is newer. Nothing is downloaded by itself. It can be turned off on the Data page.',
+    schedule: { kind: 'interval', everyMinutes: 720 },
+    handler: (app) => checkForUpdate(app),
   });
 
   defineTask({

@@ -19,6 +19,15 @@ export interface Session {
   startupBackup: string | null;
 }
 
+/** This copy's version and the newest published one. */
+export interface UpdateView {
+  enabled: boolean;
+  current: string | null;
+  latest: { version: string; url: string; publishedAt: string | null } | null;
+  available: boolean;
+  checkedAt: string | null;
+}
+
 /** The copy kept outside this computer: where, when last, and the cloud folders found. */
 export interface OffsiteView {
   folder: string | null;
@@ -2123,6 +2132,8 @@ export const api = {
   setOffsite: (folder: string, password: string | null) => post<OffsiteView>('/api/backup/offsite', { folder, ...(password ? { password } : {}) }),
   offsiteCopy: () => post<OffsiteView>('/api/backup/offsite/copy'),
   offsiteStop: () => del<OffsiteView>('/api/backup/offsite'),
+  updates: () => get<UpdateView>('/api/updates'),
+  setUpdates: (enabled: boolean) => post<UpdateView>('/api/updates', { enabled }),
   exportBundle: (passphrase: string) =>
     post<{ path: string; byteSize: number; encrypted: boolean }>('/api/export', { passphrase }),
   documents: (courseId?: string) =>

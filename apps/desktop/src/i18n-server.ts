@@ -521,4 +521,5 @@ export const SERVER_TR: ReadonlyMap<string, string> = new Map([
   ['Expert', 'Uzman'],
   ['Master', 'Usta'],
   ['Grandmaster', 'Büyük usta'],
+  ['Open Data to download it. Your data stays where it is; install the new version over this one.', 'İndirmek için Veri ekranını aç. Verilerin yerinde kalır; yeni sürümü bunun üzerine kur.'],
 ]);

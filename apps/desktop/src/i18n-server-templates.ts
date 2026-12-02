@@ -266,6 +266,7 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['Term has not started yet (starts in {n} days).', 'Dönem henüz başlamadı ({n} gün sonra başlıyor).'],
   ['Fall {year}', 'Güz {year}'],
   ['Spring {year}', 'Bahar {year}'],
+  ['ATLAS {v} is out', 'ATLAS {v} çıktı'],
 ];
 
 const MAX_MESSAGE_LENGTH = 2000;

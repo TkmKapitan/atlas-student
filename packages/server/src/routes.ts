@@ -63,6 +63,8 @@ import {
   setOffsite,
   copyNow,
   stopOffsite,
+  updateStatus,
+  setUpdateCheck,
 } from '@atlas/services';
 import {
   createBackup,
@@ -606,6 +608,10 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
   server.post('/api/backup/offsite', async (request, reply) => send(reply, setOffsite(app, request.body ?? {})));
   server.post('/api/backup/offsite/copy', async (_request, reply) => send(reply, copyNow(app)));
   server.delete('/api/backup/offsite', async () => stopOffsite(app));
+
+  // Whether a newer ATLAS is out (asked weekly by the scheduler), and the switch for asking.
+  server.get('/api/updates', async () => updateStatus(app));
+  server.post('/api/updates', async (request, reply) => send(reply, setUpdateCheck(app, request.body ?? {})));
 
   // The data key itself never leaves the store: the desk sees how it is held, and can add a
   // recovery copy under a password of the student's choosing.

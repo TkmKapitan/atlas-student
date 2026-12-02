@@ -3,6 +3,7 @@ import { api, ApiError, type Session, type BackupList, type AiStatusView } from 
 import { Card, Pill, Empty } from '../ui.tsx';
 import { t } from '../i18n.ts';
 import { OffsiteCard } from './Offsite.tsx';
+import { UpdatesCard } from './Updates.tsx';
 
 /**
  * Data safety.
@@ -186,6 +187,8 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
 
         <div className="grid">
           <OffsiteCard notify={notify} />
+
+          <UpdatesCard notify={notify} />
 
           <Card title={t('data.deleted')}>
             <ol className="small muted" style={{ paddingLeft: 18, marginTop: 0, lineHeight: 1.8 }}>
