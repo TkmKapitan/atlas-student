@@ -8,6 +8,13 @@
  *
  * - **Sealed one by one.** AES-256-GCM under a key derived once per run from the passphrase, so
  *   three hundred files do not cost three hundred scrypt derivations. Every file has its own IV.
+ * - **A salt of the repository's own.** The key is derived with a random salt the first machine
+ *   writes to the remote (`salt-<hex>.atlassalt`), so a guess at a passphrase has to be worked for
+ *   each repository separately — one table computed in advance does not open every student's files.
+ *   Each salt file has its own name, so two machines starting at once never collide: the smallest
+ *   salt is the one written under, this machine remembers the one it chose, and a file is read
+ *   under whichever salt it was sealed with. Files sealed before this, under the old fixed salt,
+ *   are still read.
  * - **Names that say nothing.** A file is stored under a keyed hash of its content hash, not the
  *   content hash itself — otherwise anyone who owns a copy of a textbook could confirm it is in the
  *   repository by hashing it.
@@ -25,7 +32,10 @@ import { type Store, columnsOf } from '@atlas/store';
 import type { Remote } from './remote.ts';
 
 const MAGIC = Buffer.from('ATLASBLB', 'ascii');
-const VERSION = 1;
+/** Sealed under the old fixed salt; still read. */
+const VERSION_FIXED_SALT = 1;
+/** Sealed under the repository's own salt. */
+const VERSION = 2;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const HEADER_BYTES = MAGIC.length + 1 + IV_BYTES;
@@ -40,17 +50,76 @@ export const UPLOAD_BUDGET_BYTES = 80 * 1024 * 1024;
 /** GitHub refuses single files above 100 MB. */
 const MAX_FILE_BYTES = 95 * 1024 * 1024;
 
-/** One derivation per run: scrypt at the bundles' cost, with a fixed, purpose-named salt. */
+/** One derivation per salt and process: scrypt at the bundles' cost. */
 const SCRYPT = { N: 131_072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 } as const;
 const keyCache = new Map<string, Buffer>();
 
-export function blobKey(passphrase: string): Buffer {
-  const cacheKey = createHash('sha256').update(passphrase).digest('hex');
+/** The fixed, purpose-named salt every file was sealed under before repositories had their own. */
+const FIXED_SALT = 'atlas-sync-blob-key-v1';
+const SALT_FILE = /^salt-([0-9a-f]{32})\.atlassalt$/;
+/** Each salt costs a derivation; a remote that lists more is not given more than this. */
+const MAX_SALTS = 4;
+/** This machine's choice of salt, kept with its other device-only settings. */
+const PIN_KEY = 'sync.blob_salt';
+
+export function blobKey(passphrase: string, salt: string = FIXED_SALT): Buffer {
+  const cacheKey = createHash('sha256').update(salt).update('\0').update(passphrase).digest('hex');
   const cached = keyCache.get(cacheKey);
   if (cached) return cached;
-  const key = scryptSync(passphrase.normalize('NFKC'), 'atlas-sync-blob-key-v1', 32, SCRYPT);
+  const key = scryptSync(passphrase.normalize('NFKC'), salt, 32, SCRYPT);
   keyCache.set(cacheKey, key);
   return key;
+}
+
+/** The salts the remote holds files for, smallest first. */
+export function remoteSalts(names: Iterable<string>): string[] {
+  const out = new Set<string>();
+  for (const name of names) {
+    const m = SALT_FILE.exec(name);
+    if (m) out.add(m[1]!);
+  }
+  return [...out].sort();
+}
+
+export const saltFileName = (salt: string): string => `salt-${salt}.atlassalt`;
+
+function pinnedSalt(store: Store): string | null {
+  const row = store.db.get<{ value_json: string }>('SELECT value_json FROM setting WHERE key = ?', [PIN_KEY]);
+  if (!row) return null;
+  try {
+    const value = JSON.parse(row.value_json) as unknown;
+    return typeof value === 'string' && /^[0-9a-f]{32}$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function pinSalt(store: Store, salt: string): void {
+  store.db.run(
+    `INSERT INTO setting (key, value_json, scope, updated_at) VALUES (?, ?, 'device', ?)
+     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+    [PIN_KEY, JSON.stringify(salt), new Date().toISOString()],
+  );
+}
+
+/**
+ * The salt this machine seals under, and the salts it reads with: its own pinned one while the
+ * remote still has it (so a salt planted later does not change what new files are sealed under),
+ * else the smallest the remote holds, else a new one — written to the remote with the first file.
+ */
+function chooseSalts(store: Store, present: ReadonlySet<string>): { write: string; read: string[]; unwritten: boolean } {
+  const salts = remoteSalts(present);
+  const pinned = pinnedSalt(store);
+  let write: string;
+  let unwritten = false;
+  if (pinned !== null && salts.includes(pinned)) write = pinned;
+  else if (salts.length > 0) write = salts[0]!;
+  else {
+    write = randomBytes(16).toString('hex');
+    unwritten = true;
+  }
+  if (write !== pinned) pinSalt(store, write);
+  return { write, read: [write, ...salts.filter((s) => s !== write).slice(0, MAX_SALTS - 1)], unwritten };
 }
 
 /** The name a file has on the remote: keyed, so it cannot be computed without the passphrase. */
@@ -58,9 +127,9 @@ export function blobName(key: Buffer, hash: string): string {
   return `${createHmac('sha256', key).update(`name\0${hash}`).digest('hex').slice(0, 48)}${SUFFIX}`;
 }
 
-export function sealBlob(key: Buffer, data: Uint8Array): Uint8Array {
+export function sealBlob(key: Buffer, data: Uint8Array, version: number = VERSION): Uint8Array {
   const iv = randomBytes(IV_BYTES);
-  const header = Buffer.concat([MAGIC, Buffer.from([VERSION]), iv]);
+  const header = Buffer.concat([MAGIC, Buffer.from([version]), iv]);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   cipher.setAAD(header);
   const body = Buffer.concat([cipher.update(data), cipher.final()]);
@@ -69,7 +138,8 @@ export function sealBlob(key: Buffer, data: Uint8Array): Uint8Array {
 
 export function openBlob(key: Buffer, sealed: Uint8Array): Result<Uint8Array, AtlasError> {
   const buf = Buffer.from(sealed.buffer, sealed.byteOffset, sealed.byteLength);
-  if (buf.length < HEADER_BYTES + TAG_BYTES || !buf.subarray(0, MAGIC.length).equals(MAGIC) || buf[MAGIC.length] !== VERSION) {
+  const version = buf[MAGIC.length];
+  if (buf.length < HEADER_BYTES + TAG_BYTES || !buf.subarray(0, MAGIC.length).equals(MAGIC) || (version !== VERSION && version !== VERSION_FIXED_SALT)) {
     return err(atlasError('validation_failed', 'not a sealed ATLAS file'));
   }
   try {
@@ -119,7 +189,14 @@ export async function syncBlobs(
   const listed = await remote.list();
   if (isErr(listed)) return listed;
   const present = new Set(listed.value);
-  const key = blobKey(passphrase);
+  const salts = chooseSalts(store, present);
+  let saltUnwritten = salts.unwritten;
+  const key = blobKey(passphrase, salts.write);
+  // The other salts, and the old fixed one — only when the remote holds any file at all, so a new
+  // repository costs one derivation.
+  const otherKeys = [...present].some((n) => n.endsWith(SUFFIX))
+    ? [...salts.read.filter((s) => s !== salts.write).map((s) => blobKey(passphrase, s)), blobKey(passphrase)]
+    : [];
   const warnings: string[] = [];
 
   let uploaded = 0;
@@ -131,7 +208,14 @@ export async function syncBlobs(
   for (const hash of referencedBlobs(store, tables)) {
     const name = blobName(key, hash);
     const local = store.blobs.has(hash);
-    const remoteHas = present.has(name);
+    // Under this machine's salt, or under any other the remote holds it by.
+    let found: { name: string; key: Buffer } | null = present.has(name) ? { name, key } : null;
+    for (const other of otherKeys) {
+      if (found) break;
+      const otherName = blobName(other, hash);
+      if (present.has(otherName)) found = { name: otherName, key: other };
+    }
+    const remoteHas = found !== null;
 
     if (local && !remoteHas) {
       const size = store.blobs.size(hash) ?? 0;
@@ -148,17 +232,23 @@ export async function syncBlobs(
         warnings.push(data.error.message);
         continue;
       }
+      if (saltUnwritten) {
+        // Before the first file sealed under it: a file is never on the remote without its salt.
+        const wrote = await remote.put(saltFileName(salts.write), new TextEncoder().encode(`${salts.write}\n`));
+        if (isErr(wrote)) return wrote;
+        saltUnwritten = false;
+      }
       const put = await remote.put(name, sealBlob(key, data.value));
       if (isErr(put)) return put;
       spent += size;
       uploaded++;
-    } else if (!local && remoteHas) {
-      const got = await remote.get(name);
+    } else if (!local && found) {
+      const got = await remote.get(found.name);
       if (isErr(got)) {
         warnings.push(got.error.message);
         continue;
       }
-      const opened = openBlob(key, got.value);
+      const opened = openBlob(found.key, got.value);
       if (isErr(opened)) {
         warnings.push(opened.error.message);
         continue;

@@ -9,6 +9,7 @@ import { FolderRemote, GitRemote, type Remote } from './remote.ts';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { parseBatchName, batchFileName, BATCH_FORMAT, type Batch } from './batch.ts';
+import { blobKey, blobName, sealBlob, remoteSalts } from './blobs.ts';
 
 const PASS = 'a-long-shared-passphrase';
 const CTX = studentContext(instant('2026-09-04T09:00:00.000Z'));
@@ -454,8 +455,10 @@ describe('the original files', () => {
     const sent = await sync(laptop, remote(), { passphrase: PASS });
     if (isErr(sent)) throw new Error(sent.error.message);
     expect(sent.value.files.uploaded).toBe(1);
-    const stored = readdirSync(join(remoteDir, 'files'));
+    const stored = readdirSync(join(remoteDir, 'files')).filter((f) => f.endsWith('.atlasblob'));
     expect(stored).toHaveLength(1);
+    // The repository's own salt sits beside it, so its key is not the one every repository shares.
+    expect(readdirSync(join(remoteDir, 'files')).filter((f) => /^salt-[0-9a-f]{32}\.atlassalt$/.test(f))).toHaveLength(1);
     expect(stored[0]).not.toContain(hash.slice(0, 16));
     expect(readFileSync(join(remoteDir, 'files', stored[0]!)).includes(Buffer.from('lecturer'))).toBe(false);
 
@@ -473,14 +476,18 @@ describe('the original files', () => {
   it('refuses a file that is not the one the row asked for', async () => {
     const hash = addDocument(laptop, new TextEncoder().encode('the real file'));
     await sync(laptop, remote(), { passphrase: PASS });
-    const [name] = readdirSync(join(remoteDir, 'files'));
+    const [name] = readdirSync(join(remoteDir, 'files')).filter((f) => f.endsWith('.atlasblob'));
+    const [salt] = readdirSync(join(remoteDir, 'files')).filter((f) => f.endsWith('.atlassalt'));
     // Someone with the remote swaps in a file sealed for another hash: decrypts fine, wrong content.
     const other = mkdtempSync(join(tmpdir(), 'atlas-other-'));
     const otherStore = Store.open({ dataDir: other, wal: false, skipGuard: true });
     if (isErr(otherStore)) throw new Error(otherStore.error.message);
     addDocument(otherStore.value, new TextEncoder().encode('a planted file'));
+    // Sealed by someone who has the passphrase and this repository's salt.
+    mkdirSync(join(other, 'r', 'files'), { recursive: true });
+    writeFileSync(join(other, 'r', 'files', salt!), readFileSync(join(remoteDir, 'files', salt!)));
     await sync(otherStore.value, new FolderRemote(join(other, 'r'), 'x'), { passphrase: PASS });
-    const [planted] = readdirSync(join(other, 'r', 'files'));
+    const [planted] = readdirSync(join(other, 'r', 'files')).filter((f) => f.endsWith('.atlasblob'));
     writeFileSync(join(remoteDir, 'files', name!), readFileSync(join(other, 'r', 'files', planted!)));
     otherStore.value.close();
     rmSync(other, { recursive: true, force: true });
@@ -490,6 +497,51 @@ describe('the original files', () => {
     expect(received.value.files.downloaded).toBe(0);
     expect(desktop.blobs.has(hash)).toBe(false);
     expect(received.value.warnings.join(' ')).toMatch(/did not match its hash/);
+  });
+
+  it('still reads a file sealed under the old fixed salt, and seals new ones under the repository’s own', async () => {
+    const bytes = new TextEncoder().encode('%PDF-1.4 written before repositories had a salt');
+    const hash = addDocument(laptop, bytes);
+    // As an older ATLAS left it: under the fixed salt's key and name, version 1, no salt file.
+    const legacy = blobKey(PASS);
+    mkdirSync(join(remoteDir, 'files'), { recursive: true });
+    writeFileSync(join(remoteDir, 'files', blobName(legacy, hash)), sealBlob(legacy, bytes, 1));
+    await sync(laptop, remote(), { passphrase: PASS });
+
+    // The laptop found it on the remote under the old name and did not send it again.
+    expect(readdirSync(join(remoteDir, 'files')).filter((f) => f.endsWith('.atlasblob'))).toHaveLength(1);
+    const received = await sync(desktop, remote(), { passphrase: PASS });
+    if (isErr(received)) throw new Error(received.error.message);
+    expect(received.value.files.downloaded).toBe(1);
+    const back = desktop.blobs.get(hash);
+    expect(back.ok && Buffer.from(back.value).equals(Buffer.from(bytes))).toBe(true);
+
+    // A new file goes up under the repository's salt: a name the fixed salt does not give.
+    const next = addDocument(desktop, new TextEncoder().encode('%PDF-1.4 a new file'));
+    await sync(desktop, remote(), { passphrase: PASS });
+    const [salt] = remoteSalts(readdirSync(join(remoteDir, 'files')));
+    const names = readdirSync(join(remoteDir, 'files'));
+    expect(names).toContain(blobName(blobKey(PASS, salt!), next));
+    expect(names).not.toContain(blobName(legacy, next));
+  });
+
+  it('reads files sealed under another machine’s salt when two started at once', async () => {
+    const first = addDocument(laptop, new TextEncoder().encode('from the laptop'));
+    const second = addDocument(desktop, new TextEncoder().encode('from the desktop'));
+    // Each writes its own salt before seeing the other's: two folders, then put together.
+    const other = mkdtempSync(join(tmpdir(), 'atlas-race-'));
+    await sync(laptop, remote(), { passphrase: PASS });
+    await sync(desktop, new FolderRemote(other, 'race'), { passphrase: PASS });
+    for (const f of readdirSync(other, { withFileTypes: true })) if (f.isFile()) writeFileSync(join(remoteDir, f.name), readFileSync(join(other, f.name)));
+    for (const f of readdirSync(join(other, 'files'))) writeFileSync(join(remoteDir, 'files', f), readFileSync(join(other, 'files', f)));
+    rmSync(other, { recursive: true, force: true });
+    expect(remoteSalts(readdirSync(join(remoteDir, 'files')))).toHaveLength(2);
+
+    const toDesktop = await sync(desktop, remote(), { passphrase: PASS });
+    const toLaptop = await sync(laptop, remote(), { passphrase: PASS });
+    if (isErr(toDesktop) || isErr(toLaptop)) throw new Error('sync failed');
+    expect(desktop.blobs.has(first)).toBe(true);
+    expect(laptop.blobs.has(second)).toBe(true);
   });
 });
 
