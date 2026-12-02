@@ -14,7 +14,7 @@
     "@atlas/kernel": "workspace:*",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "pdfjs-dist": "^6.3.289"
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
