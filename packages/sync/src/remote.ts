@@ -118,7 +118,24 @@ export function unexpectedEntries(
  * Inheriting stdin changes that: git is given a hidden console of its own (or shares the core's
  * hidden one), and everything it starts shares that console instead of opening another.
  */
-const GIT_ENV = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: '' };
+const GIT_ENV = {
+  GIT_TERMINAL_PROMPT: '0',
+  GCM_INTERACTIVE: 'never',
+  GIT_ASKPASS: '',
+  // Sync commits are made by ATLAS, not signed with the student's own git name and email: a
+  // computer where git was never given an identity would otherwise refuse every commit (and the
+  // backup with it), and one where it was would write the student's name and email into every
+  // commit on the remote, beside the ciphertext that was meant to say nothing about them.
+  GIT_AUTHOR_NAME: 'ATLAS',
+  GIT_AUTHOR_EMAIL: 'sync@atlas.invalid',
+  GIT_COMMITTER_NAME: 'ATLAS',
+  GIT_COMMITTER_EMAIL: 'sync@atlas.invalid',
+  // A global "sign every commit" would make each sync commit wait, unseen, for a signing key's
+  // passphrase until the timeout. These commits carry ciphertext only and are not the student's.
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'commit.gpgsign',
+  GIT_CONFIG_VALUE_0: 'false',
+};
 export const HIDDEN_STDIO: ['inherit', 'pipe', 'pipe'] = ['inherit', 'pipe', 'pipe'];
 
 /**
