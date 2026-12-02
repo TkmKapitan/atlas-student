@@ -127,9 +127,9 @@ const GIT_ENV = {
   // backup with it), and one where it was would write the student's name and email into every
   // commit on the remote, beside the ciphertext that was meant to say nothing about them.
   GIT_AUTHOR_NAME: 'ATLAS',
-  GIT_AUTHOR_EMAIL: 'sync@atlas.invalid',
+  GIT_AUTHOR_EMAIL: 'noreply@atlas.invalid',
   GIT_COMMITTER_NAME: 'ATLAS',
-  GIT_COMMITTER_EMAIL: 'sync@atlas.invalid',
+  GIT_COMMITTER_EMAIL: 'noreply@atlas.invalid',
   // A global "sign every commit" would make each sync commit wait, unseen, for a signing key's
   // passphrase until the timeout. These commits carry ciphertext only and are not the student's.
   GIT_CONFIG_COUNT: '1',
