@@ -135,10 +135,10 @@ export function Intake({
           : outcome.state === 'catalogue'
             ? t('intake.addressIsProgramme', { courses: tp('intake.programmeCourses', outcome.programme?.courses.length ?? 0) })
             : outcome.state === 'needs_course'
-              ? 'Read it — which course is it for?'
+              ? t('intake.whichCourse')
               : outcome.state === 'needs_ocr'
                 ? t('intake.looksLikeScan')
-                : 'Stored. Nothing in it named a course.',
+                : t('intake.storedNoCourse'),
       );
       refresh();
     } catch (e) {
@@ -182,13 +182,13 @@ export function Intake({
   const sendUrl = () => {
     const address = url.trim();
     if (address.length === 0) return;
-    void run('Fetching that address…', () => api.intakeUrl(address));
+    void run(t('intake.fetching'), () => api.intakeUrl(address));
   };
 
   const assign = (courseId: string) => {
     const documentId = result?.documentId;
     if (documentId === null || documentId === undefined) return;
-    void run('Filing it…', () => api.assignIntake(documentId, courseId));
+    void run(t('intake.filing'), () => api.assignIntake(documentId, courseId));
   };
 
   /**
@@ -353,7 +353,7 @@ export function Intake({
 
               {result.state === 'filed' && result.courseTitle && (
                 <p>
-                  Filed under <strong>{result.courseTitle}</strong>.
+                  {t('intake.filedLead')} <strong>{result.courseTitle}</strong>.
                 </p>
               )}
 

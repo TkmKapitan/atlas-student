@@ -109,10 +109,10 @@ function OrderMap({ notify }: { notify: (text: string, danger?: boolean) => void
             <>
               <Diagram graph={graph} selectedId={selected?.nodeId ?? null} onPick={(id) => void open(id)} />
               <div className="row wrap legend">
-                <Key className="mastered" label="done" />
-                <Key className="ready" label="ready to start" />
-                <Key className="blocked" label="blocked" />
-                <Key className="untouched" label="not started" />
+                <Key className="mastered" label={t('map.key.done')} />
+                <Key className="ready" label={t('map.key.ready')} />
+                <Key className="blocked" label={t('map.key.blocked')} />
+                <Key className="untouched" label={t('map.key.untouched')} />
               </div>
             </>
           )}

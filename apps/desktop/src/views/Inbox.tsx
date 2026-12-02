@@ -173,7 +173,7 @@ export function Inbox({
               <button
                 className="btn sm"
                 disabled={busy}
-                onClick={() => void act(() => api.setQuietHours(quiet), 'Quiet hours saved.')}
+                onClick={() => void act(() => api.setQuietHours(quiet), t('inbox.quietSaved'))}
               >
                 {t('inbox.save')}
               </button>

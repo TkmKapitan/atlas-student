@@ -58,7 +58,7 @@ export function GradesCard({ notify, stamp }: { notify: (text: string, danger?: 
                 <span className="small muted">
                   {c.averagePct === null
                     ? t('grades.no_marks_yet')
-                    : `${c.earned} of ${c.weightGraded} points earned · average ${c.averagePct}%`}
+                    : t('grades.earned', { earned: c.earned, weight: c.weightGraded, avg: c.averagePct })}
                 </span>
               </div>
               {c.lines.map((line) => (

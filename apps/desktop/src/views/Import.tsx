@@ -262,7 +262,7 @@ export function Import({
                         void api
                           .removeDocument(d.id)
                           .then(() => {
-                            notify(`${d.filename} removed. What was read into its course stays.`);
+                            notify(t('import.removed', { file: d.filename }));
                             return load();
                           })
                           .catch((e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true));
@@ -321,8 +321,7 @@ export function Import({
 
           <Card title={t('import.photographed_pages')}>
             <p className="small muted" style={{ marginTop: 0 }}>
-              A scan or a photographed book has no text to read, so ATLAS transcribes it with a
-              local vision model. Press <strong>{t('import.read_pages')}</strong> on the document.
+              {t('import.scan1')}<strong>{t('import.read_pages')}</strong>{t('import.scan2')}
             </p>
             <p className="small muted" style={{ marginBottom: 0 }}>
               {t('import.every_page_is_read_twice')}
@@ -340,16 +339,16 @@ function ImportSummary({ result }: { result: ImportResult }) {
   return (
     <Card title={t('import.what_was_read')}>
       <div className="row wrap" style={{ gap: 14, marginBottom: 10 }}>
-        <Figure value={ingest.pageCount} label="pages" />
-        <Figure value={result.topicsCreated} label="topics added" />
-        <Figure value={result.assessmentsCreated} label="assessments added" />
+        <Figure value={ingest.pageCount} label={t('import.fig.pages')} />
+        <Figure value={result.topicsCreated} label={t('import.fig.topics')} />
+        <Figure value={result.assessmentsCreated} label={t('import.fig.assessments')} />
         {/* Proposed and applied are shown separately on purpose: the gap is the conflicts. */}
-        <Figure value={`${result.appliedFacts}/${result.proposedFacts}`} label="facts applied" />
+        <Figure value={`${result.appliedFacts}/${result.proposedFacts}`} label={t('import.fig.facts')} />
       </div>
 
       {ingest.title && (
         <p className="small muted" style={{ marginTop: 0 }}>
-          Title read from the file: <strong>{ingest.title}</strong>
+          {t('import.titleRead')} <strong>{ingest.title}</strong>
         </p>
       )}
 

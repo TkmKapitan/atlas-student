@@ -260,9 +260,9 @@ function Feed({
 /** "3 hours ago", without pulling in a date library for one line. */
 function when(iso: string): string {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
-  if (!Number.isFinite(minutes)) return 'recently';
-  if (minutes < 2) return 'just now';
-  if (minutes < 60) return `${minutes} minutes ago`;
+  if (!Number.isFinite(minutes)) return t('time.recently');
+  if (minutes < 2) return t('time.justNow');
+  if (minutes < 60) return t('time.minAgo', { n: minutes });
   const hours = Math.round(minutes / 60);
   if (hours < 24) return tp('discover.hoursAgo', hours);
   const days = Math.round(hours / 24);
@@ -463,9 +463,7 @@ function Catalogue({
               })}
 
               <p className="small muted">
-                Read from <span className="mono">{found.url}</span>. Adding a course also brings its
-                weekly topics, learning outcomes, recommended reading and exam weights — but never an
-                exam date, because the catalogue does not state one.
+                {t('discover.readFrom')} <span className="mono">{found.url}</span>. {t('discover.addingBrings')}
               </p>
             </>
           )}

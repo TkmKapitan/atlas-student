@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type ExamSession, type ExamQuestion } from '../api.ts';
 import { Card, Pill, Empty, Bar, pct } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, type Key } from '../i18n.ts';
 
 /**
  * Sitting a paper, and reading it afterwards.
@@ -152,7 +152,7 @@ export function ExamRoom({
   return (
     <>
       <div ref={topRef} />
-      <Card title={live ? `${session.mode} — in progress` : `${session.mode} — marked`}>
+      <Card title={t(live ? 'examroom.inProgress' : 'examroom.markedTitle', { mode: EXAM_MODE[session.mode] !== undefined ? t(EXAM_MODE[session.mode]!) : session.mode })}>
         <div className="row wrap" style={{ marginBottom: 10 }}>
           <div>
             <div>{session.courseTitle}</div>
@@ -352,7 +352,7 @@ function Verdict({ session }: { session: ExamSession }) {
         <div>
           <div className="stat">{marked ? pct(session.pct!) : '—'}</div>
           <div className="stat-sub">
-            {marked ? `${session.scored} of ${session.outOf} marks` : t('examroom.nothing_could_be_marked_yet')}
+            {marked ? t('examroom.marks', { scored: session.scored ?? 0, outOf: session.outOf ?? 0 }) : t('examroom.nothing_could_be_marked_yet')}
           </div>
         </div>
         {(session.unmarked ?? 0) > 0 && (
@@ -473,7 +473,7 @@ function MarkedQuestion({
           <p className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}>
             <MathText text={question.responseText ??
               question.options.find((o) => o.id === question.responseOptionId)?.text ??
-              '(left blank)'} />
+              t('examroom.leftBlank')} />
           </p>
         </div>
         <div>
@@ -503,13 +503,20 @@ function MarkedQuestion({
   );
 }
 
+const EXAM_MODE: Record<string, Key> = {
+  practice: 'exam.mode.practice',
+  simulation: 'exam.mode.simulation',
+  hardcore: 'exam.mode.hardcore',
+  boss: 'exam.mode.boss',
+};
+
 /** Expected against got, said plainly. Within a few points either way is knowing what one knows. */
 function calibrationLine(expected: number, got: number): string {
   const gap = expected - got;
   const head = t('examroom.expectedGot', { expected, got });
-  if (Math.abs(gap) <= 7) return `${head} — you know what you know. That is worth as much as the mark.`;
+  if (Math.abs(gap) <= 7) return t('examroom.calibOk', { head });
   if (gap > 0) {
-    return `${head}: ${gap} points less than you thought. What felt known was recognised, not recalled — before the next paper, test yourself with the notes closed rather than rereading.`;
+    return t('examroom.calibOver', { head, gap });
   }
-  return `${head}: ${-gap} points more than you thought. You are harder on yourself than the marker is.`;
+  return t('examroom.calibUnder', { head, gap: -gap });
 }

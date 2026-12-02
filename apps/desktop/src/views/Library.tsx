@@ -7,7 +7,7 @@ import { Reader } from '../reader.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft, CardRow } from '../api.ts';
 import { Import } from './Import.tsx';
-import { t, tp, type Key } from '../i18n.ts';
+import { t, tp, serverText, type Key } from '../i18n.ts';
 
 /**
  * Everything the student has put into ATLAS, in one place, and the one place to add more.
@@ -28,14 +28,14 @@ const ROLES: { value: DocumentRole; labelKey: Key }[] = [
 ];
 const roleLabel = (role: DocumentRole | null | undefined): string => {
   const key = ROLES.find((r) => r.value === role)?.labelKey;
-  return key ? t(key) : 'Not said';
+  return key ? t(key) : t('library.notSaid');
 };
 
 type Kind = DocumentRole | 'auto' | 'photos';
 type Tab = 'files' | 'smart' | 'reading';
 
 const kb = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
-const courseName = (c: Course | undefined): string => (c ? (c.code ? `${c.code} · ${titleCase(c.title)}` : titleCase(c.title)) : 'No course');
+const courseName = (c: Course | undefined): string => (c ? (c.code ? `${c.code} · ${titleCase(c.title)}` : titleCase(c.title)) : t('library.noCourse'));
 
 interface Outcome {
   readonly filename: string;
@@ -274,11 +274,11 @@ function Files({
   const problems = useCallback(
     (d: DocumentRow): string[] => {
       const out: string[] = [];
-      if (d.sameFileAs) out.push(`the same file as “${byId.get(d.sameFileAs)?.filename ?? 'another'}”`);
-      if (documents.some((o) => o.id !== d.id && o.courseId === d.courseId && o.filename === d.filename && o.createdAt > d.createdAt)) out.push('an older copy — a newer one has the same name');
-      if (d.state === 'failed') out.push('could not be read');
-      if (!d.courseId) out.push('not under a course');
-      else if (!d.role && !d.fromPhotos) out.push('what it is not said');
+      if (d.sameFileAs) out.push(t('library.sameFileAs', { file: byId.get(d.sameFileAs)?.filename ?? t('library.another') }));
+      if (documents.some((o) => o.id !== d.id && o.courseId === d.courseId && o.filename === d.filename && o.createdAt > d.createdAt)) out.push(t('library.olderCopy'));
+      if (d.state === 'failed') out.push(t('library.unreadable'));
+      if (!d.courseId) out.push(t('library.noCourseIssue'));
+      else if (!d.role && !d.fromPhotos) out.push(t('library.roleNotSaid'));
       return out;
     },
     [byId, documents],
@@ -319,7 +319,7 @@ function Files({
           if (f.outcome === 'queued' && f.captureId && courseFor !== 'auto' && courseFor !== 'none') {
             await api.assignCapture(f.captureId, courseFor).catch(() => undefined);
           }
-          results.push({ filename: f.filename, ok: f.outcome === 'queued', text: f.outcome === 'queued' ? 'stored; read and filed in the background' : (f.why ?? f.outcome) });
+          results.push({ filename: f.filename, ok: f.outcome === 'queued', text: f.outcome === 'queued' ? t('library.storedBackground') : serverText(f.why ?? f.outcome) });
         }
       } else {
         for (const file of list) {
@@ -330,7 +330,7 @@ function Files({
             if (courseFor === 'auto') {
               const r = await api.intakeFile(file);
               documentId = r.documentId;
-              text = r.courseTitle ? `filed under ${r.courseTitle}` : r.reason;
+              text = r.courseTitle ? t('library.filedUnder', { course: r.courseTitle }) : serverText(r.reason);
             } else {
               const r = await api.importDocument(file, courseFor === 'none' ? null : courseFor);
               documentId = r.ingest.documentId;
@@ -443,7 +443,7 @@ function Files({
         )}
       </Card>
 
-      <Card title={`Your files (${documents.length})`}>
+      <Card title={t('library.yourFiles', { n: documents.length })}>
         <div className="row wrap" style={{ gap: 8, marginBottom: 10 }}>
           <input className="input" style={{ width: 220 }} placeholder={t('library.search_by_name')} value={query} onChange={(e) => setQuery(e.target.value)} />
           <select className="input" style={{ width: 'auto' }} value={showCourse} onChange={(e) => setShowCourse(e.target.value)}>

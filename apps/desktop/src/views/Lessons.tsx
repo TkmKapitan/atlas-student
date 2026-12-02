@@ -22,21 +22,21 @@ import {
   type RejectReason,
 } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
-import { t as say, tp } from '../i18n.ts';
+import { t as say, tp, type Key } from '../i18n.ts';
 
-const WHY: Record<NonNullable<LessonTopicView['why']>, string> = {
-  now: 'this week',
-  next: 'next class',
-  weak: 'weak',
+const WHY: Record<NonNullable<LessonTopicView['why']>, Key> = {
+  now: 'lessons.why.now',
+  next: 'lessons.why.next',
+  weak: 'lessons.why.weak',
 };
 
-const REASONS: readonly { id: RejectReason; label: string }[] = [
-  { id: 'too_slow', label: 'too slow' },
-  { id: 'too_fast', label: 'too fast' },
-  { id: 'too_basic', label: 'too basic' },
-  { id: 'too_advanced', label: 'too advanced' },
-  { id: 'not_my_style', label: 'not my style' },
-  { id: 'other', label: 'other' },
+const REASONS: readonly { id: RejectReason; label: Key }[] = [
+  { id: 'too_slow', label: 'lessons.reason.too_slow' },
+  { id: 'too_fast', label: 'lessons.reason.too_fast' },
+  { id: 'too_basic', label: 'lessons.reason.too_basic' },
+  { id: 'too_advanced', label: 'lessons.reason.too_advanced' },
+  { id: 'not_my_style', label: 'lessons.reason.not_my_style' },
+  { id: 'other', label: 'lessons.reason.other' },
 ];
 
 const isYouTube = (id: string): boolean => /^[A-Za-z0-9_-]{11}$/.test(id);
@@ -192,7 +192,7 @@ function ReasonPicker({ onPick, onCancel }: { onPick: (reason: RejectReason) => 
     >
       <option value="" disabled>{say('lessons.why_not')}</option>
       {REASONS.map((r) => (
-        <option key={r.id} value={r.id}>{r.label}</option>
+        <option key={r.id} value={r.id}>{say(r.label)}</option>
       ))}
     </select>
   );
@@ -227,7 +227,7 @@ function CourseLessons({
 
   const setAsideForTopic = (topic: LessonTopicView, teacher: LessonTeacherView, reason: RejectReason) =>
     run('…', () => api.setTeacher({ channelId: teacher.channelId, state: 'rejected', scope: 'topic', topicId: topic.topicId, reason }),
-      `${teacher.channel} is set aside for ${topic.title} only.`);
+      say('lessons.setAside', { channel: teacher.channel, topic: topic.title }));
 
   const row = (topic: LessonTopicView, compact: boolean) => (
     <TopicRow
@@ -282,7 +282,7 @@ function CourseLessons({
                   {s.fills.length > 0 ? say('lessons.fillsTail', { topics: s.fills.slice(0, 3).join(', '), ellipsis: s.fills.length > 3 ? '…' : '' }) : '.'}
                 </span>
                 <div className="spacer" />
-                <button className="btn sm" disabled={busy !== null} onClick={() => void run('…', () => api.setTeacher({ channelId: s.channelId, state: 'favourite' }), `${s.name} is a favourite now.`)}>
+                <button className="btn sm" disabled={busy !== null} onClick={() => void run('…', () => api.setTeacher({ channelId: s.channelId, state: 'favourite' }), say('lessons.favourite', { name: s.name }))}>
                   {say('lessons.make_favourite')}
                 </button>
                 {rejecting?.channelId === s.channelId ? (
@@ -366,8 +366,8 @@ function TopicRow({
   return (
     <div className="list-row">
       <div className="row wrap" style={{ marginBottom: 4 }}>
-        {topic.why && <Pill tone={topic.why === 'weak' ? 'warn' : undefined}>{WHY[topic.why]}</Pill>}
-        <span className="small muted">{topic.weekNo === null ? '' : `Week ${topic.weekNo}`}</span>
+        {topic.why && <Pill tone={topic.why === 'weak' ? 'warn' : undefined}>{say(WHY[topic.why])}</Pill>}
+        <span className="small muted">{topic.weekNo === null ? '' : say('common.weekN', { n: topic.weekNo })}</span>
         <strong className="small">{topic.title}</strong>
       </div>
       {topic.teachers.length === 0 ? (
@@ -378,7 +378,7 @@ function TopicRow({
             <div className="row wrap small muted" style={{ marginBottom: 4 }}>
               <span>
                 {teacher.favourite ? '★ ' : ''}<strong>{teacher.channel}</strong>
-                {teacher.videos.length > 1 ? ` · ${teacher.videos.length} videos on this` : ''}
+                {teacher.videos.length > 1 ? say('lessons.videosOnThis', { n: teacher.videos.length }) : ''}
                 {t > 0 ? say('lessons.another_teacher_2') : ''}
               </span>
               <div className="spacer" />

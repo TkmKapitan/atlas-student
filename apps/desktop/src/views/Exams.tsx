@@ -108,7 +108,7 @@ export function Exams({
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
-  const courseName = (id: string) => courses.find((c) => c.id === id)?.title ?? 'Unknown course';
+  const courseName = (id: string) => courses.find((c) => c.id === id)?.title ?? t('exams.unknownCourse');
 
   const sit = async () => {
     if (!courseId) return notify(t('exams.pick_a_course_first'), true);
@@ -220,7 +220,7 @@ export function Exams({
                        onChange={(e) => setWeight(e.target.value === '' ? '' : Number(e.target.value))} />
               </label>
               <label className="field">
-                Date <span style={{ color: 'var(--dim)' }}>{t('exams.leave_blank_if_unknown')}</span>
+                {t('exams.date')} <span style={{ color: 'var(--dim)' }}>{t('exams.leave_blank_if_unknown')}</span>
                 <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
               </label>
             </div>
@@ -312,12 +312,12 @@ export function Exams({
 
               <div className="dims" style={{ marginTop: 16 }}>
                 {([
-                  ['Conceptual', readiness.conceptual],
-                  ['Recall', readiness.recall],
-                  ['Application', readiness.application],
-                  ['Hard problems', readiness.hardProblems],
-                  ['Transfer', readiness.transfer],
-                  ['Retention at exam', readiness.retention],
+                  [t('exams.dim.conceptual'), readiness.conceptual],
+                  [t('exams.dim.recall'), readiness.recall],
+                  [t('exams.dim.application'), readiness.application],
+                  [t('exams.dim.hard'), readiness.hardProblems],
+                  [t('exams.dim.transfer'), readiness.transfer],
+                  [t('exams.dim.retention'), readiness.retention],
                 ] as const).map(([label, value]) => (
                   <div className="dim-row" key={label}>
                     <span className="muted small">{label}</span>

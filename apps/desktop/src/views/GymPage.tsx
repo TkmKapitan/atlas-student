@@ -152,7 +152,8 @@ function Drill({
     try {
       const r = await api.recordReflex({ skill: skill.skill, level: skill.level, seed, reach: skill.reach, count: items.length, answers: all });
       setSummary(
-        `${r.right}/${r.total} right, ${(r.meanMs / 1000).toFixed(1)} s each on average.${r.change === 'up' ? ` Up to level ${r.level}!` : r.change === 'down' ? ` Back to level ${r.level} for now.` : ''}`,
+        t('gym.drillSummary', { right: r.right, total: r.total, sec: (r.meanMs / 1000).toFixed(1) }) +
+          (r.change === 'up' ? t('gym.levelUp', { level: r.level }) : r.change === 'down' ? t('gym.levelDown', { level: r.level }) : ''),
       );
     } catch (e) {
       notify(e instanceof ApiError ? e.message : t('gym.couldNotSaveDrill'), true);
@@ -235,7 +236,7 @@ function Drill({
       )}
       {feedback && (
         <div className={`banner ${feedback.correct ? 'ok' : 'warn'}`} style={{ marginTop: 12 }}>
-          <strong>{feedback.correct ? t('gym.right') : `It is: ${item.answer}.`}</strong> {item.why}
+          <strong>{feedback.correct ? t('gym.right') : t('common.itIs', { answer: item.answer })}</strong> {item.why}
           {index < items.length - 1 && (
             <div style={{ marginTop: 8 }}>
               <button className="btn sm primary" autoFocus onClick={next}>{t('gym.next_enter')}</button>
@@ -438,7 +439,7 @@ function Problem({
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
-                if (file) void run('Reading the photo…', () => api.problemPhoto(file));
+                if (file) void run(t('gym.readingPhoto'), () => api.problemPhoto(file));
               }}
             />
           </label>

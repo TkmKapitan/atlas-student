@@ -15,7 +15,7 @@ import { Reader } from '../reader.tsx';
 import { RichEditor } from '../rich-editor.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft } from '../api.ts';
-import { t } from '../i18n.ts';
+import { t, tp } from '../i18n.ts';
 
 /**
  * Notes: a notebook, the book being read, and the map of what connects to what.
@@ -120,7 +120,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
 
   const create = useCallback(async () => {
     try {
-      const created = await api.createNote({ title: 'Untitled note', body: '' });
+      const created = await api.createNote({ title: t('notes.untitled'), body: '' });
       await loadNotes();
       await open(created.id);
     } catch (e) {
@@ -181,7 +181,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
         let id = openId;
         if (!id) {
           const created = await api.createNote({
-            title: reading ? `Notes on ${reading.filename}` : 'Untitled note',
+            title: reading ? t('notes.notesOn', { file: reading.filename }) : t('notes.untitled'),
             body: '',
           });
           id = created.id;
@@ -423,7 +423,7 @@ function Editor({
           if (saved.relinked > 0) {
             // The one place this program edits text somebody else wrote. It says so.
             notify(
-              `Renamed. ${saved.relinked} other note${saved.relinked === 1 ? '' : 's'} now point at the new name.`,
+              tp('notes.renamed', saved.relinked),
             );
           }
         } catch (e) {
