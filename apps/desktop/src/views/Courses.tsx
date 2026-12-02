@@ -42,7 +42,7 @@ function AddCourse({
 
     // A link is read as a link: a programme gives its courses, a course gives itself.
     if (/^https?:\/\//i.test(text)) {
-      setBusy('Reading that link…');
+      setBusy(say('courses.readingLink'));
       try {
         const result = await api.intakeUrl(text);
         if (result.state === 'catalogue' && result.programme !== null) {
@@ -87,7 +87,7 @@ function AddCourse({
       const added = report.adopted[0];
       notify(
         added
-          ? `${hit.code} added — ${added.topics} weekly topics, ${added.outcomes} outcomes, ${added.assessments} exam weights.`
+          ? say('courses.catalogueAdded', { code: hit.code, topics: added.topics, outcomes: added.outcomes, assessments: added.assessments })
           : serverText(report.line),
       );
       setHits((current) =>
@@ -126,7 +126,7 @@ function AddCourse({
     try {
       const result = await work();
       setOutcome(result);
-      notify(result.state === 'filed' ? `Added ${result.courseTitle ?? 'the course'} and filed the document under it.` : result.reason);
+      notify(result.state === 'filed' ? say('courses.addedFiled', { course: result.courseTitle ?? say('courses.theCourse') }) : result.reason);
       await onAdded();
     } catch (e) {
       fail(e, say('courses.thatDidNotWork'));
@@ -270,8 +270,7 @@ function AddCourse({
 
           {outcome.state === 'needs_ocr' && (
             <p className="small">
-              It is a scan or a photo — open <strong>{say('courses.add_anything')}</strong> to read it first, and it
-              will offer the course once there is text to go on.
+              {say('courses.scan1')}<strong>{say('courses.add_anything')}</strong>{say('courses.scan2')}
             </p>
           )}
         </div>
@@ -372,7 +371,7 @@ export function Courses({
       await loadCourses();
       await refresh();
       // Worth stating plainly: nothing about their history is actually destroyed.
-      notify(`${courseTitle} removed. Your attempts and mastery history are kept.`);
+      notify(say('courses.removed', { course: courseTitle }));
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
@@ -393,8 +392,8 @@ export function Courses({
       await refresh();
       notify(
         required
-          ? `${course.title} takes attendance again.`
-          : `${course.title}: still on your calendar, but a class that takes attendance gets the slot when they clash.`,
+          ? say('courses.attendanceAgain', { course: course.title })
+          : say('courses.noAttendance', { course: course.title }),
       );
     } catch (e) { fail(e); }
   };

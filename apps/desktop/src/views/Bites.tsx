@@ -274,7 +274,7 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
 
   if (!dealt) return null;
 
-  const tag = dealt.kind === 'card' ? 'Card' : dealt.kind === 'statement' ? 'True or false?' : dealt.skill.label;
+  const tag = dealt.kind === 'card' ? t('bites.tag.card') : dealt.kind === 'statement' ? t('bites.tag.tf') : dealt.skill.label;
   const where = courseOf(dealt);
 
   return (
@@ -355,7 +355,7 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
           )}
           {result && (
             <div className="bite-verdict">
-              <strong>{result.correct ? t('bites.right_2') : `It is ${dealt.item.answer}.`}</strong> {dealt.item.why}
+              <strong>{result.correct ? t('bites.right_2') : t('common.itIs', { answer: dealt.item.answer })}</strong> {dealt.item.why}
             </div>
           )}
         </>

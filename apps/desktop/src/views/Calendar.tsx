@@ -26,7 +26,7 @@ import {
   type DayView,
 } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t, type Key } from '../i18n.ts';
 
 const UI_LOCALE = 'en-GB';
 
@@ -96,6 +96,13 @@ function lanes<T extends { start: Date; end: Date }>(items: T[]): { item: T; lan
 }
 
 // --- the component -------------------------------------------------------------------------
+
+const TRIP_FRESH: Record<string, Key> = {
+  estimated: 'cal.fresh.estimated',
+  live: 'cal.fresh.live',
+  scheduled: 'cal.fresh.scheduled',
+  unknown: 'cal.fresh.unknown',
+};
 
 export function Calendar({
   notify,
@@ -234,10 +241,10 @@ export function Calendar({
       else await api.updateEvent(d.id, body);
       notify(
         d.kind === 'holiday'
-          ? `${d.date} is marked off — its lectures are taken out of the plan.`
+          ? t('cal.markedOff', { date: d.date })
           : d.id === null
-            ? 'Added. The day is planned around it now.'
-            : 'Moved. The day is planned around it now.',
+            ? t('cal.addedPlanned')
+            : t('cal.movedPlanned'),
       );
       setDraft(null);
       await load();
@@ -344,7 +351,7 @@ export function Calendar({
                 </button>
                 <div className="small muted">
                   {wake ? `up ${clock(new Date(wake))} · ` : ''}
-                  {day ? `${Math.round(day.shape.effectiveCapacityMinutes)} min free` : ''}
+                  {day ? t('cal.minFree', { n: Math.round(day.shape.effectiveCapacityMinutes) }) : ''}
                 </div>
                 {allDay(date).map((e) => (
                   <button key={e.id} className={`cal-allday ${e.kind}`} onClick={() => openDraftFor(e)}>
@@ -444,9 +451,8 @@ export function Calendar({
       </div>
 
       <p className="small muted">
-        Click empty space to add an event there. Journeys are drawn from the moment you have to
-        leave; the pale green behind a day is where study fits. Classes are edited under
-        <strong>{' '}{t('cal.timetable_amp_places')}</strong>, exams on <strong>{t('cal.courses')}</strong>.
+        {t('cal.howTo1')}
+        <strong>{' '}{t('cal.timetable_amp_places')}</strong>{t('cal.howTo2')}<strong>{t('cal.courses')}</strong>.
       </p>
     </Card>
   );
@@ -486,23 +492,22 @@ function Detail({
       </div>
       <div className="small muted" style={{ marginTop: 4 }}>
         {block.kind === 'trip' &&
-          `${Math.round(block.item.travel.minutes)} min of travel plus ${Math.round(block.item.travel.marginMinutes)} min of margin — ` +
-            `${block.item.travel.freshness === 'estimated' ? 'an estimate, not live data' : block.item.travel.freshness}.`}
+          t('cal.tripLine', { travel: Math.round(block.item.travel.minutes), margin: Math.round(block.item.travel.marginMinutes), freshness: t(TRIP_FRESH[block.item.travel.freshness] ?? 'cal.fresh.unknown') })}
         {block.kind === 'commitment' &&
           (block.item.yieldsTo !== null
             ? t('cal.clashesWith', { name: block.item.yieldsTo })
             : '') +
             (block.item.online
-              ? 'Online, so no journey. '
+              ? t('cal.online')
               : block.item.locationLabel
-                ? `At ${block.item.locationLabel}. `
-                : 'No place set, so no journey is planned. ') +
+                ? t('cal.atPlace', { place: block.item.locationLabel })
+                : t('cal.noPlace')) +
             (block.item.origin === 'meeting'
-              ? 'A class — change it under Timetable & places.'
+              ? t('cal.aClass')
               : block.item.origin === 'assessment'
                 ? t('cal.examChangeDate')
                 : t('cal.yourEventEdit'))}
-        {block.kind === 'study' && `${Math.round(block.item.minutes)} minutes at ${block.item.place}.`}
+        {block.kind === 'study' && t('cal.studyAt', { n: Math.round(block.item.minutes), place: block.item.place })}
       </div>
     </div>
   );

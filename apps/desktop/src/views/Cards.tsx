@@ -7,7 +7,7 @@ import { CardEditor } from '../card-editor.tsx';
 import { firstPicture, MaskedPicture } from '../card-masks.tsx';
 import { HarvestPanel } from './CardHarvest.tsx';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
-import { t, tp, type Key } from '../i18n.ts';
+import { t, tp, dateLocale, type Key } from '../i18n.ts';
 
 /**
  * Flashcards: the decks (a course, its topics), the review, and the cards themselves.
@@ -165,7 +165,7 @@ export function Cards({
 /** How the deck is doing: the week ahead, what is being remembered, and the cards that keep failing. */
 function StatsPanel({ stats }: { stats: CardStats }) {
   const most = Math.max(1, ...stats.forecast.map((d) => d.due));
-  const weekday = (date: string, i: number): string => (i === 0 ? 'Today' : new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short' }));
+  const weekday = (date: string, i: number): string => (i === 0 ? t('cards.today') : new Date(`${date}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short' }));
   return (
     <Card title={t('cards.the_week_ahead')}>
       <div className="card-stats">
@@ -183,7 +183,7 @@ function StatsPanel({ stats }: { stats: CardStats }) {
           <div>
             {stats.retention.pct === null
               ? <span className="muted">{t('cards.remembered_not_enough_answers_yet')}</span>
-              : <><strong>{stats.retention.pct}%</strong> remembered over 30 days <span className="muted">{t('cards.of_about_90_is_the', { remembered: stats.retention.remembered, answers: stats.retention.answers })}</span></>}
+              : <><strong>{stats.retention.pct}%</strong> {t('cards.rememberedOver30')} <span className="muted">{t('cards.of_about_90_is_the', { remembered: stats.retention.remembered, answers: stats.retention.answers })}</span></>}
           </div>
           <div className="muted">
             {t('cards.stateLine', {
@@ -374,7 +374,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
               </div>
             ) : (
               <button className="btn primary" style={{ alignSelf: 'center', marginTop: 'auto' }} onClick={() => setShown(true)}>
-                Show answer <span className="small muted">{t('cards.space')}</span>
+                {t('cards.showAnswer')} <span className="small muted">{t('cards.space')}</span>
               </button>
             )}
           </div>
@@ -433,11 +433,11 @@ function Browse({ notify, onChanged, initial }: { notify: (text: string, danger?
   };
 
   const due = (c: CardRow): string => {
-    if (c.state === 'suspended') return 'suspended';
-    if (c.state === 'new') return 'new';
+    if (c.state === 'suspended') return t('cards.state.suspended');
+    if (c.state === 'new') return t('cards.state.new');
     if (!c.dueAt) return '—';
     const days = Math.round((Date.parse(c.dueAt) - Date.now()) / 86_400_000);
-    return days <= 0 ? 'due' : `in ${days} d`;
+    return days <= 0 ? t('cards.state.due') : t('time.inDays', { n: days });
   };
 
   return (

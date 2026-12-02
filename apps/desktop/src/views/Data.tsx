@@ -223,9 +223,7 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
 
                 {ai.models.length === 0 ? (
                   <Empty>
-                    Nothing installed. Run <code className="mono">pnpm ai:setup</code> in the project
-                    folder — it checks this machine, says what it would download, and asks before
-                    doing anything.
+                    {t('data.noModels')}
                   </Empty>
                 ) : (
                   <div className="list">
@@ -233,7 +231,7 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
                       <div key={`${model.provider}/${model.model}`} className="list-row">
                         <span className="mono">{model.model}</span>
                         <div className="spacer" />
-                        <span className="small muted">{model.roles.join(" · ") || "no role"}</span>
+                        <span className="small muted">{model.roles.join(' · ') || t('data.noRole')}</span>
                       </div>
                     ))}
                   </div>

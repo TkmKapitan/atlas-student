@@ -1,26 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type CaptureStateView, type CaptureView, type Course, type CoursePaceView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, dateLocale, type Key } from '../i18n.ts';
 
-const KIND_LABEL: Record<NonNullable<CaptureView['kind']>, string> = {
-  notes: 'notes',
-  announcement: 'announcement',
-  timetable: 'timetable',
-  exam_paper: 'exam paper',
-  book_page: 'book',
-  other: 'unreadable',
+const KIND_LABEL: Record<NonNullable<CaptureView['kind']>, Key> = {
+  notes: 'captures.kind.notes',
+  announcement: 'captures.kind.announcement',
+  timetable: 'captures.kind.timetable',
+  exam_paper: 'captures.kind.exam_paper',
+  book_page: 'captures.kind.book_page',
+  other: 'captures.kind.other',
 };
 
-const STATE_LABEL: Record<CaptureStateView, string> = {
-  queued: 'waiting',
-  reading: 'reading…',
-  sorted: 'filed',
-  needs_you: 'needs you',
-  failed: 'failed',
+const STATE_LABEL: Record<CaptureStateView, Key> = {
+  queued: 'captures.state.queued',
+  reading: 'captures.state.reading',
+  sorted: 'captures.state.sorted',
+  needs_you: 'captures.state.needs_you',
+  failed: 'captures.state.failed',
 };
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** 0 = Sunday, in the language on screen (7 January 2024 was a Sunday). */
+const weekdayName = (d: number): string => new Date(2024, 0, 7 + d).toLocaleDateString(dateLocale(), { weekday: 'short' });
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 /**
@@ -87,7 +88,7 @@ export function Captures({
     if (!courseId) return null;
     const groups = new Map<string, CaptureView[]>();
     for (const c of items.filter((x) => x.state === 'sorted')) {
-      const key = c.weekNo === null ? 'No week' : `Week ${c.weekNo}`;
+      const key = c.weekNo === null ? t('captures.noWeek') : t('common.weekN', { n: c.weekNo });
       groups.set(key, [...(groups.get(key) ?? []), c]);
     }
     return [...groups.entries()].sort((a, b) => {
@@ -114,9 +115,9 @@ export function Captures({
       <div className="capture-body">
         <div className="row wrap" style={{ gap: 6 }}>
           <Pill tone={c.state === 'sorted' ? 'ok' : c.state === 'needs_you' || c.state === 'failed' ? 'warn' : undefined}>
-            {STATE_LABEL[c.state]}
+            {t(STATE_LABEL[c.state])}
           </Pill>
-          {c.kind && <span className="small muted">{KIND_LABEL[c.kind]}</span>}
+          {c.kind && <span className="small muted">{t(KIND_LABEL[c.kind])}</span>}
           {c.courseTitle && <strong className="small">{c.courseTitle}</strong>}
           {c.weekNo !== null && <span className="small">{t('captures.week', { weekNo: c.weekNo })}</span>}
           {c.topicTitle && <span className="small muted">· {c.topicTitle}</span>}
@@ -137,7 +138,7 @@ export function Captures({
               <ul className="small">
                 {c.proposal.meetings.map((m, i) => (
                   <li key={i}>
-                    {WEEKDAYS[m.weekday]} {hhmm(m.startMinute)}–{hhmm(m.endMinute)} · {m.code}
+                    {weekdayName(m.weekday)} {hhmm(m.startMinute)}–{hhmm(m.endMinute)} · {m.code}
                     {m.courseTitle ? ` (${m.courseTitle})` : t('captures.not_one_of_your_courses')}
                     {m.online ? t('captures.online') : m.room ? ` · ${m.room}` : ''} · {m.kind}
                   </li>
@@ -149,7 +150,7 @@ export function Captures({
               onClick={() =>
                 void act(async () => {
                   const r = await api.applyTimetable(c.id);
-                  notify(`${r.added} classes added.${r.skipped.length > 0 ? ` Skipped: ${r.skipped.join(', ')}.` : ''}`);
+                  notify(t('captures.classesAdded', { n: r.added }) + (r.skipped.length > 0 ? t('captures.skipped', { list: r.skipped.join(', ') }) : ''));
                 })
               }
             >
@@ -182,7 +183,7 @@ export function Captures({
               title={t('captures.which_week_of_the_syllabus')}
               onChange={(e) => {
                 const week = e.target.value === '' ? null : Number(e.target.value);
-                void act(() => api.retagCapture(c.id, { weekNo: week }), 'Week changed.');
+                void act(() => api.retagCapture(c.id, { weekNo: week }), t('captures.weekChanged'));
               }}
             >
               <option value="">{t('captures.no_week')}</option>
@@ -257,7 +258,7 @@ export function Captures({
         <div className="row wrap small" style={{ gap: 6, marginBottom: 8 }}>
           {(['all', 'needs_you', 'queued', 'sorted', 'failed'] as const).map((f) => (
             <button key={f} className={`btn sm${filter === f ? ' primary' : ' ghost'}`} onClick={() => setFilter(f)}>
-              {f === 'all' ? 'all' : STATE_LABEL[f]}
+              {f === 'all' ? t('captures.all') : t(STATE_LABEL[f])}
               {f !== 'all' ? ` ${f === 'queued' ? counts.queued + counts.reading : counts[f]}` : ''}
             </button>
           ))}

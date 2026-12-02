@@ -11,7 +11,7 @@ import {
 } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
 import { Calendar } from './Calendar.tsx';
-import { t } from '../i18n.ts';
+import { t, type Key } from '../i18n.ts';
 
 /**
  * The day: where you have to be, when to leave, and what is left.
@@ -81,10 +81,10 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
       {day.departure && <Leaving departure={day.departure} onSet={() => void syncAlarm(fail, notify, load)} />}
 
       <div className="grid cols-4">
-        <Figure value={shape.effectiveCapacityMinutes} label="min planned today" />
-        <Figure value={shape.committedMinutes} label="min of classes" />
-        <Figure value={shape.travelMinutes} label="min of travel" freshness={shape.worstFreshness} />
-        <Figure value={shape.awayMinutes} label="min out of the house" />
+        <Figure value={shape.effectiveCapacityMinutes} label={t('day.fig.planned')} />
+        <Figure value={shape.committedMinutes} label={t('day.fig.classes')} />
+        <Figure value={shape.travelMinutes} label={t('day.fig.travel')} freshness={shape.worstFreshness} />
+        <Figure value={shape.awayMinutes} label={t('day.fig.away')} />
       </div>
 
       <Card title={t('day.where_the_day_went')}>
@@ -153,11 +153,11 @@ const STATUS_TONE: Record<string, 'ok' | 'warn' | 'danger' | undefined> = {
   late: 'danger',
 };
 
-const STATUS_WORD: Record<string, string> = {
-  ok: 'on time',
-  prep_squeezed: 'getting ready time is short',
-  leave_now: 'leave now',
-  late: 'late',
+const STATUS_WORD: Record<string, Key> = {
+  ok: 'day.status.ok',
+  prep_squeezed: 'day.status.prep_squeezed',
+  leave_now: 'day.status.leave_now',
+  late: 'day.status.late',
 };
 
 function Leaving({ departure, onSet }: { departure: NonNullable<DayView['departure']>; onSet: () => void }) {
@@ -171,16 +171,16 @@ function Leaving({ departure, onSet }: { departure: NonNullable<DayView['departu
       }
     >
       <div className="row wrap" style={{ gap: 24, marginBottom: 10 }}>
-        <Moment value={departure.wakeAt} label="get up" />
-        <Moment value={departure.departAt} label="leave" />
-        <Moment value={departure.arriveBy} label="be there" />
+        <Moment value={departure.wakeAt} label={t('day.moment.wake')} />
+        <Moment value={departure.departAt} label={t('day.moment.leave')} />
+        <Moment value={departure.arriveBy} label={t('day.moment.arrive')} />
         <div>
           <div className="stat" style={{ fontSize: 22 }}>{Math.round(departure.totalMinutes)}</div>
           <div className="stat-sub">{t('day.min_before_it_starts')}</div>
         </div>
       </div>
       <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
-        <Pill tone={STATUS_TONE[departure.status]}>{STATUS_WORD[departure.status] ?? departure.status}</Pill>
+        <Pill tone={STATUS_TONE[departure.status]}>{STATUS_WORD[departure.status] !== undefined ? t(STATUS_WORD[departure.status]!) : departure.status}</Pill>
         <FreshnessPill freshness={departure.freshness} />
       </div>
       <p className="small muted" style={{ margin: 0 }}>{departure.rationale.summary}</p>
@@ -195,17 +195,17 @@ const Moment = ({ value, label }: { value: string; label: string }) => (
   </div>
 );
 
-const FRESHNESS_WORD: Record<Freshness, string> = {
-  live: 'live data',
-  scheduled: 'from a timetable',
-  estimated: 'estimated',
-  unknown: 'not known',
+const FRESHNESS_WORD: Record<Freshness, Key> = {
+  live: 'day.fresh.live',
+  scheduled: 'day.fresh.scheduled',
+  estimated: 'day.fresh.estimated',
+  unknown: 'day.fresh.unknown',
 };
 
 /** The label is never dropped: an estimate that looks like live data has already lied (§13). */
 const FreshnessPill = ({ freshness }: { freshness: Freshness }) => (
   <Pill tone={freshness === 'live' ? 'ok' : freshness === 'unknown' ? 'danger' : 'warn'}>
-    {FRESHNESS_WORD[freshness]}
+    {t(FRESHNESS_WORD[freshness])}
   </Pill>
 );
 

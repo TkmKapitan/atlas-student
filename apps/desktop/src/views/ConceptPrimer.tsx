@@ -136,7 +136,7 @@ function ConceptItem({
   };
 
   const tone = concept.state === 'known' || concept.state === 'taught' ? 'ok' : concept.state === 'unknown' ? 'danger' : undefined;
-  const label = { known: 'known', taught: 'just learned', unknown: 'teach me', unchecked: 'not checked yet' }[concept.state];
+  const label = t(({ known: 'primer.state.known', taught: 'primer.state.taught', unknown: 'primer.state.unknown', unchecked: 'primer.state.unchecked' } as const)[concept.state]);
   const shown = lesson ?? concept;
 
   return (
@@ -244,7 +244,7 @@ function Definitions({ concept }: { concept: ConceptView }) {
       {concept.definitions.map((d, i) => (
         <div key={i} className="concept-def">
           <div className="small muted">
-            {d.origin === 'notes' ? t('primer.your_lecturer_s_definition_from') : `${d.label ? serverText(d.label) : 'Definition'} — ${d.filename ?? 'the book'}${d.page ? `, p. ${d.page}` : ''}`}
+            {d.origin === 'notes' ? t('primer.your_lecturer_s_definition_from') : `${d.label ? serverText(d.label) : t('primer.definition')} — ${d.filename ?? t('primer.theBook')}${d.page ? t('primer.pageSuffix', { n: d.page }) : ''}`}
           </div>
           <div className="small" style={{ whiteSpace: 'pre-wrap' }}><MathText text={d.text} /></div>
         </div>

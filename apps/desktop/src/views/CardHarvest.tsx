@@ -49,7 +49,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
             {busy === 'week' ? say('harvest.reading_this_week') : pendingThisWeek === 0 ? say('harvest.this_week_is_done') : say('harvest.makeThisWeek', { topics: tp('harvest.topics', pendingThisWeek) })}
           </button>
           <button className="btn sm" disabled={busy !== null || view.pending === 0} onClick={() => void run('all')}>
-            {busy === 'all' ? say('harvest.reading') : `Everything waiting (${view.pending})`}
+            {busy === 'all' ? say('harvest.reading') : say('harvest.everythingWaiting', { n: view.pending })}
           </button>
         </div>
       }

@@ -10,20 +10,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type CoachView, type GapView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, type Key } from '../i18n.ts';
 
-const KIND: Record<GapView['kind'], { label: string; tone?: 'warn' | 'danger' }> = {
-  untested: { label: 'not measured' },
-  weak: { label: 'weak', tone: 'danger' },
-  shaky: { label: 'shaky', tone: 'warn' },
-  slipping: { label: 'slipping', tone: 'warn' },
+const KIND: Record<GapView['kind'], { label: Key; tone?: 'warn' | 'danger' }> = {
+  untested: { label: 'coach.kind.untested' },
+  weak: { label: 'coach.kind.weak', tone: 'danger' },
+  shaky: { label: 'coach.kind.shaky', tone: 'warn' },
+  slipping: { label: 'coach.kind.slipping', tone: 'warn' },
 };
 
 const ago = (iso: string): string => {
   const minutes = Math.round((Date.now() - Date.parse(iso)) / 60_000);
-  if (minutes < 60) return `${Math.max(1, minutes)} min ago`;
-  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ago`;
-  return `${Math.floor(minutes / 1440)} days ago`;
+  if (minutes < 60) return t('time.minAgo', { n: Math.max(1, minutes) });
+  if (minutes < 48 * 60) return t('time.hAgo', { n: Math.floor(minutes / 60) });
+  return t('time.daysAgo', { n: Math.floor(minutes / 1440) });
 };
 
 export function CoachPage({
@@ -123,9 +123,9 @@ export function CoachPage({
         <Card title={t('coach.the_week_in_numbers')}>
           <div className="list small">
             <div className="list-row">Daily missions finished <div className="spacer" /> <strong>{w.missionsDone}/{w.missionDays}</strong></div>
-            <div className="list-row">Practice answers (good) <div className="spacer" /> <strong>{w.answers} ({w.answersRight})</strong></div>
-            <div className="list-row">Lesson videos: got it / partly / not <div className="spacer" /> <strong>{w.lessonTaps.gotIt} / {w.lessonTaps.partly} / {w.lessonTaps.not}</strong></div>
-            <div className="list-row">Reflex drills (right) <div className="spacer" /> <strong>{w.reflexAnswers} ({w.reflexRight})</strong></div>
+            <div className="list-row">{t('coach.practiceAnswers')} <div className="spacer" /> <strong>{w.answers} ({w.answersRight})</strong></div>
+            <div className="list-row">{t('coach.lessonTaps')} <div className="spacer" /> <strong>{w.lessonTaps.gotIt} / {w.lessonTaps.partly} / {w.lessonTaps.not}</strong></div>
+            <div className="list-row">{t('coach.reflex')} <div className="spacer" /> <strong>{w.reflexAnswers} ({w.reflexRight})</strong></div>
             <div className="list-row">Puzzles solved <div className="spacer" /> <strong>{w.puzzlesSolved}</strong></div>
           </div>
           {view.examsSoon.length > 0 && (
@@ -207,7 +207,7 @@ function GapRow({
   return (
     <div className="list-row" style={{ display: 'block' }}>
       <div className="row wrap" style={{ gap: 8 }}>
-        <Pill tone={kind.tone}>{kind.label}</Pill>
+        <Pill tone={kind.tone}>{t(kind.label)}</Pill>
         <strong>{gap.title}</strong>
         <span className="small muted">
           {withCourse ? `${gap.courseTitle} · ` : ''}{gap.weekNo !== null ? `week ${gap.weekNo}` : ''}
