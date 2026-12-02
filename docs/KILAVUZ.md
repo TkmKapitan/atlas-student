@@ -9,6 +9,10 @@ telefondan yedeklere kadar her şeyi kısaca anlatır. [English](GUIDE.md)
 1. [Releases](https://github.com/TkmKapitan/atlas-student/releases) sayfasından **ATLAS-Setup**
    dosyasını indir ve çalıştır. (Zip sürümü kurulumsuz çalışır; onu kendi kullanıcı klasörüne,
    örneğin Belgeler'e aç — herkesin değiştirebildiği bir klasöre değil.)
+
+   Windows "Windows bilgisayarınızı korudu" (SmartScreen) derse **Ek bilgi → Yine de çalıştır**'a
+   bas: ATLAS ücretli bir kod imzalama sertifikasıyla imzalanmadığı için bu uyarı çıkar. Dosyanın
+   doğru olduğunu Releases sayfasındaki `SHA256SUMS.txt` ile denetleyebilirsin.
 2. İlk açılışta **kurulum sihirbazı** dört adımda biter:
    - **Dil** — Türkçe ya da English. Sonra menünün altından her zaman değiştirebilirsin.
    - **Bölümün** — üniversiteni ve programını seç. Dönem tarihleri akademik takvimden okunur ve sen

@@ -9,6 +9,10 @@ from installing to the phone and backups. [Türkçe](KILAVUZ.md)
 1. Download **ATLAS-Setup** from the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
    page and run it. (The zip runs without installing; unzip it into your own user folder, such as
    Documents — not a folder every account can change.)
+
+   If Windows says "Windows protected your PC" (SmartScreen), press **More info → Run anyway**: ATLAS
+   is not signed with a paid code-signing certificate, so this warning appears. You can check the file
+   against `SHA256SUMS.txt` on the Releases page.
 2. On first start the **setup wizard** takes four steps:
    - **Language** — Türkçe or English; change it any time at the bottom of the menu.
    - **Your department** — pick your university and programme. The term dates are read from the
