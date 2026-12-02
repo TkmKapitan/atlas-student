@@ -142,8 +142,16 @@ function number(value: unknown): number | null {
  */
 const MAX_LIST = 200;
 
-function array(value: unknown): unknown[] {
-  return Array.isArray(value) ? value.slice(0, MAX_LIST) : [];
+/**
+ * The university-wide lists are another matter: every programme (about seven hundred) and every
+ * course (tens of thousands) arrive in one answer, and cutting them at a course's limit hid every
+ * undergraduate programme from the setup wizard. Bounded still, far above any real university.
+ */
+export const MAX_PROGRAMMES = 10_000;
+export const MAX_INDEX_COURSES = 250_000;
+
+function array(value: unknown, max: number = MAX_LIST): unknown[] {
+  return Array.isArray(value) ? value.slice(0, max) : [];
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -173,7 +181,7 @@ export function parseProgrammeList(json: string): BolognaProgramme[] {
   } catch {
     return [];
   }
-  const rows = Array.isArray(parsed) ? parsed : array((parsed as { data?: unknown })?.data);
+  const rows = array(Array.isArray(parsed) ? parsed : (parsed as { data?: unknown })?.data, MAX_PROGRAMMES);
 
   const out: BolognaProgramme[] = [];
   for (const raw of rows) {
@@ -529,7 +537,7 @@ export function parseCourseIndex(json: string): CatalogueEntry[] {
   } catch {
     return [];
   }
-  const rows = Array.isArray(parsed) ? parsed : array((parsed as { data?: unknown } | null)?.data);
+  const rows = array(Array.isArray(parsed) ? parsed : (parsed as { data?: unknown } | null)?.data, MAX_INDEX_COURSES);
 
   const out: CatalogueEntry[] = [];
   for (const raw of rows) {

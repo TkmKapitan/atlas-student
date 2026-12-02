@@ -358,6 +358,11 @@ describe('the list of programmes', () => {
     expect(parseProgrammeList('nonsense')).toEqual([]);
     expect(parseProgrammeList('{"data":null}')).toEqual([]);
   });
+
+  it('keeps every programme of a whole university, not the first two hundred', () => {
+    const rows = Array.from({ length: 750 }, (_, i) => ({ ogrBirimKod: 1000 + i, programAdi: `Program ${i}`, path: null }));
+    expect(parseProgrammeList(JSON.stringify({ data: rows }))).toHaveLength(750);
+  });
 });
 
 describe('a link to one course', () => {
