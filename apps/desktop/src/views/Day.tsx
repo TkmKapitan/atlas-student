@@ -11,6 +11,7 @@ import {
 } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
 import { Calendar } from './Calendar.tsx';
+import { DaySetup, TimetableFromPicture, coordinatesFrom, weekdayName } from './DaySetup.tsx';
 import { t, serverSentences, type Key } from '../i18n.ts';
 
 /**
@@ -28,6 +29,13 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
   const [meetings, setMeetings] = useState<ClassMeeting[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [editing, setEditing] = useState(false);
+  const [fromPicture, setFromPicture] = useState(false);
+
+  /** Open the timetable and places, and bring them into view: they sit below the calendar. */
+  const openSettings = () => {
+    setEditing(true);
+    setTimeout(() => document.getElementById('day-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
 
   const fail = useCallback(
     (e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true),
@@ -68,10 +76,34 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
           <h1>{t('day.day')}</h1>
           <div className="page-sub">{serverSentences(day.note)}</div>
         </div>
-        <button className="btn sm" onClick={() => setEditing((v) => !v)}>
-          {editing ? t('day.done') : t('day.timetable_places')}
-        </button>
+        <div className="row wrap" style={{ gap: 6 }}>
+          {meetings.length > 0 && (
+            <button className="btn sm ghost" onClick={() => setFromPicture((v) => !v)}>
+              {t('day.setup.fromPicture')}
+            </button>
+          )}
+          <button className="btn sm" onClick={() => (editing ? setEditing(false) : openSettings())}>
+            {editing ? t('day.done') : t('day.timetable_places')}
+          </button>
+        </div>
       </div>
+
+      <DaySetup
+        home={home}
+        locations={locations}
+        meetings={meetings}
+        onPicture={() => setFromPicture(true)}
+        onManual={openSettings}
+      />
+
+      {(fromPicture || meetings.length === 0) && (
+        <TimetableFromPicture
+          courses={courses}
+          notify={notify}
+          onAdded={() => void load()}
+          {...(meetings.length > 0 ? { onClose: () => setFromPicture(false) } : {})}
+        />
+      )}
 
       {shape.conflicts.map((c) => (
         <div key={`${c.firstId}-${c.secondId}`} className="banner danger">
@@ -110,7 +142,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
                 </div>
                 <div className="spacer" />
                 <span className="mono small">{t('day.min', { minutes: Math.round(w.minutes) })}</span>
-                <Pill tone={w.place === 'campus' ? undefined : 'ok'}>{w.place}</Pill>
+                <Pill tone={w.place === 'campus' ? undefined : 'ok'}>{w.place === 'campus' ? t('day.place.campus') : t('day.place.home')}</Pill>
               </div>
             ))}
           </div>
@@ -118,6 +150,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
       )}
 
       {editing && (
+        <div id="day-settings">
         <Settings
           home={home}
           locations={locations}
@@ -127,6 +160,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
           fail={fail}
           reload={load}
         />
+        </div>
       )}
     </>
   );
@@ -225,7 +259,34 @@ function Figure({ value, label, freshness }: { value: number; label: string; fre
 
 // --- setting it up -----------------------------------------------------------
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+const KIND_WORD: Record<string, Key> = { lecture: 'day.lecture', lab: 'day.practice_lab', tutorial: 'day.tutorial' };
+
+/** A field that takes a pasted Google Maps link (or "lat, lon") and fills the two numbers. */
+function PasteCoordinates({ onFound }: { onFound: (lat: string, lon: string) => void }) {
+  const [text, setText] = useState('');
+  const found = text.trim() === '' ? null : coordinatesFrom(text);
+  return (
+    <label className="field" style={{ gridColumn: '1 / -1' }}>
+      {t('day.paste_map')}
+      <input
+        value={text}
+        placeholder={t('day.paste_map_hint')}
+        onChange={(e) => {
+          setText(e.target.value);
+          const c = coordinatesFrom(e.target.value);
+          if (c) onFound(String(c.lat), String(c.lon));
+        }}
+      />
+      {text.trim() !== '' && (
+        <span className="small" style={{ color: found ? 'var(--ok)' : 'var(--warn)' }}>
+          {found ? t('day.paste_map_ok', { lat: found.lat.toFixed(5), lon: found.lon.toFixed(5) }) : t('day.paste_map_no')}
+        </span>
+      )}
+    </label>
+  );
+}
 
 function Settings({
   home,
@@ -244,7 +305,7 @@ function Settings({
   fail: (e: unknown) => void;
   reload: () => Promise<void>;
 }) {
-  const [label, setLabel] = useState(home?.label ?? 'Home');
+  const [label, setLabel] = useState(home?.label ?? t('day.home_default'));
   const [lat, setLat] = useState(home?.latitude?.toString() ?? '');
   const [lon, setLon] = useState(home?.longitude?.toString() ?? '');
   const [mode, setMode] = useState<Home['mode']>(home?.mode ?? 'walk');
@@ -319,6 +380,7 @@ function Settings({
           {t('day.coordinates_stay_on_this_machine')}
         </p>
         <div className="grid cols-4">
+          <PasteCoordinates onFound={(a, b) => { setLat(a); setLon(b); }} />
           <label className="field">
             {t('day.name')}
             <input value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -349,6 +411,7 @@ function Settings({
 
       <Card title={t('day.places')}>
         <div className="grid cols-4">
+          <PasteCoordinates onFound={(a, b) => { setPlaceLat(a); setPlaceLon(b); }} />
           <label className="field">
             {t('day.name')}
             <input value={placeName} onChange={(e) => setPlaceName(e.target.value)} placeholder={t('day.main_campus')} />
@@ -400,8 +463,8 @@ function Settings({
           <label className="field">
             {t('day.day')}
             <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
-              {WEEKDAYS.map((name, i) => (
-                <option key={name} value={i}>{name}</option>
+              {WEEKDAY_ORDER.map((i) => (
+                <option key={i} value={i}>{weekdayName(i)}</option>
               ))}
             </select>
           </label>
@@ -461,11 +524,11 @@ function Settings({
                     )}
                   </div>
                   <div className="small" style={{ color: 'var(--dim)' }}>
-                    {WEEKDAYS[m.weekday]} {hhmm(m.startMinute)}–{hhmm(m.endMinute)} · {m.kind}
+                    {weekdayName(m.weekday)} {hhmm(m.startMinute)}–{hhmm(m.endMinute)} · {KIND_WORD[m.kind] ? t(KIND_WORD[m.kind]!) : m.kind}
                     {m.online
                       ? t('day.online_2')
                       : m.locationId
-                        ? ` · ${locations.find((l) => l.id === m.locationId)?.name ?? 'unknown place'}`
+                        ? ` · ${locations.find((l) => l.id === m.locationId)?.name ?? t('day.unknown_place')}`
                         : t('day.no_location')}
                   </div>
                 </div>

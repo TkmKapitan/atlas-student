@@ -56,11 +56,13 @@ jobs:
 
       - name: Checksums
         shell: pwsh
+        # LF line endings and no byte-order mark, so `sha256sum -c SHA256SUMS.txt` reads it on any
+        # system: with CRLF it looks for files whose names end in a carriage return and finds none.
         run: |
-          Get-ChildItem release -File |
+          $lines = Get-ChildItem release -File |
             Where-Object { $_.Extension -in '.exe', '.zip' } |
-            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
-            Set-Content -Encoding utf8 release/SHA256SUMS-windows.txt
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+          [IO.File]::WriteAllText("$PWD/release/SHA256SUMS-windows.txt", (($lines -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
 
       - uses: actions/upload-artifact@v7
         with:

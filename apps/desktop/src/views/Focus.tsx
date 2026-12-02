@@ -47,7 +47,7 @@ export function Focus({
   const [mission, setMission] = useState<Mission | null>(null);
   const [report, setReport] = useState<FocusReport | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
-  const [blocked, setBlocked] = useState('phone, messages');
+  const [blocked, setBlocked] = useState(() => say('focus.default_blocked'));
   const [busy, setBusy] = useState(false);
 
   const fail = useCallback(

@@ -44,7 +44,7 @@ export function CalendarPage({
           </button>
         )}
       </div>
-      <Calendar notify={notify} locations={locations} onChanged={() => undefined} />
+      <Calendar notify={notify} locations={locations} onChanged={() => void api.locations().then(setLocations).catch(() => undefined)} />
     </>
   );
 }

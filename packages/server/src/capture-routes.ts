@@ -112,7 +112,9 @@ export function registerCaptureRoutes(server: FastifyInstance, app: AtlasApp, se
       });
     }
 
-    const received = await receiveCaptures(app, read.files, { origin });
+    // `?as=timetable` from the day screen: the student says what the picture is. Only from the desk.
+    const asTimetable = origin === 'desk' && z.object({ as: z.literal('timetable') }).safeParse(request.query).success;
+    const received = await receiveCaptures(app, read.files, asTimetable ? { origin, expect: 'timetable' } : { origin });
     if (received.ok) {
       // Start reading now rather than at the next tick; the run guards itself against overlap.
       void processCaptures(app).catch(() => undefined);

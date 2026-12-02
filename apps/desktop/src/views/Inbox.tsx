@@ -51,7 +51,8 @@ export function Inbox({
     try {
       const [read, rules] = await Promise.all([api.inbox(), api.reminders()]);
       setView(read);
-      setReminders(rules.reminders);
+      // An event's own reminder is set, and shown, on the event itself.
+      setReminders(rules.reminders.filter((r) => r.entityKind !== 'calendar_event'));
       setQuiet(rules.quiet);
       refreshCount();
     } catch (e) {

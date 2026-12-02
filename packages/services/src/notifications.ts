@@ -339,7 +339,7 @@ const clampMinute = (value: number): number => Math.min(1439, Math.max(0, Math.t
 // --- reminders -------------------------------------------------------------------
 
 export const reminderInput = z.object({
-  entityKind: z.enum(['assessment', 'class_meeting']),
+  entityKind: z.enum(['assessment', 'class_meeting', 'calendar_event']),
   /** `*` means every event of that kind — one row instead of ninety. */
   entityId: z.string().min(1).max(64).default('*'),
   offsetMinutes: z.number().int().min(0).max(24 * 60),
@@ -542,7 +542,8 @@ function materialiseReminders(app: AtlasApp): number {
       // An optional class that gave way to another is not one to be reminded to leave for.
       if (commitment.yieldsTo !== null) continue;
       events.push({
-        entityKind: commitment.kind === 'exam' ? 'assessment' : 'class_meeting',
+        // An event the student put in the calendar has reminders of its own, set when it was made.
+        entityKind: commitment.origin === 'event' ? 'calendar_event' : commitment.kind === 'exam' ? 'assessment' : 'class_meeting',
         entityId: commitment.id,
         title: commitment.title,
         at: commitment.startsAt,

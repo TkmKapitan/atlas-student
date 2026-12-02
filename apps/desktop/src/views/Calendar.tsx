@@ -26,8 +26,9 @@ import {
   type DayView,
 } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
-import { t, type Key } from '../i18n.ts';
+import { t, dateLocale, type Key } from '../i18n.ts';
 
+/** Clock times stay 24-hour whatever the language; day and month names follow the screen's language. */
 const UI_LOCALE = 'en-GB';
 
 /** Pixels per hour. Tall enough that a fifty-minute lecture can carry its title and its room. */
@@ -68,7 +69,7 @@ const clock = (d: Date): string =>
   d.toLocaleTimeString(UI_LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false });
 
 const dayLabel = (date: string): string =>
-  new Date(`${date}T12:00:00`).toLocaleDateString(UI_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
+  new Date(`${date}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 const minutesInto = (d: Date): number => d.getHours() * 60 + d.getMinutes();
 
@@ -199,7 +200,9 @@ export function Calendar({
       start: `${pad(Math.floor(start / 60))}:${pad(start % 60)}`,
       end: `${pad(Math.floor((start + 60) / 60) % 24)}:${pad((start + 60) % 60)}`,
       allDay: false,
-      locationId: '',
+      place: '',
+      description: '',
+      remind: null,
     });
   };
 
@@ -215,8 +218,37 @@ export function Calendar({
       start: clock(start),
       end: clock(end),
       allDay: event.allDay,
-      locationId: event.locationId ?? '',
+      place: locations.find((l) => l.id === event.locationId)?.name ?? '',
+      description: event.description ?? '',
+      remind: null,
     });
+    // Its reminder, if it has one, fills in a moment later.
+    void api
+      .reminders()
+      .then(({ reminders }) => {
+        const own = reminders.find((r) => r.entityKind === 'calendar_event' && r.entityId === event.id && r.enabled);
+        if (own) setDraft((d) => (d !== null && d.id === event.id ? { ...d, remind: own.offsetMinutes } : d));
+      })
+      .catch(() => undefined);
+  };
+
+  /** The place typed in: one already on file by its name, or a new one made from it. */
+  const placeFor = async (name: string): Promise<string | null> => {
+    const wanted = name.trim().slice(0, 200);
+    if (wanted === '') return null;
+    const known = (await api.locations()).find((l) => l.name.trim().toLocaleLowerCase() === wanted.toLocaleLowerCase());
+    if (known) return known.id;
+    return (await api.addLocation({ name: wanted, latitude: null, longitude: null })).id;
+  };
+
+  /** One reminder per event, at most: the one chosen in the form, or none. */
+  const syncReminder = async (eventId: string, offset: number | null) => {
+    const { reminders } = await api.reminders();
+    const own = reminders.filter((r) => r.entityKind === 'calendar_event' && r.entityId === eventId);
+    for (const r of own) if (r.offsetMinutes !== offset) await api.deleteReminder(r.id);
+    if (offset !== null && !own.some((r) => r.offsetMinutes === offset)) {
+      await api.saveReminder({ entityKind: 'calendar_event', entityId: eventId, offsetMinutes: offset });
+    }
   };
 
   const save = async (d: Draft) => {
@@ -226,19 +258,20 @@ export function Calendar({
       // An end earlier than the start on the same date is almost always "until after midnight".
       endsAt.setDate(endsAt.getDate() + 1);
     }
-    const body: CalendarEventInput = {
-      title: d.title.trim(),
-      kind: d.kind,
-      startsAt: startsAt.toISOString(),
-      endsAt: endsAt === null ? null : endsAt.toISOString(),
-      allDay: d.allDay || d.kind === 'holiday',
-      locationId: d.locationId === '' ? null : d.locationId,
-      courseId: null,
-      description: null,
-    };
     try {
-      if (d.id === null) await api.createEvent(body);
-      else await api.updateEvent(d.id, body);
+      const body: CalendarEventInput = {
+        title: d.title.trim(),
+        kind: d.kind,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt === null ? null : endsAt.toISOString(),
+        allDay: d.allDay || d.kind === 'holiday',
+        locationId: d.kind === 'holiday' ? null : await placeFor(d.place),
+        courseId: null,
+        description: d.description.trim() === '' ? null : d.description.trim().slice(0, 2000),
+      };
+      const saved = d.id === null ? await api.createEvent(body) : await api.updateEvent(d.id, body);
+      // A day off or an all-day event has no start to be reminded of.
+      await syncReminder(saved.id, d.kind === 'personal' && !d.allDay ? d.remind : null).catch(() => undefined);
       notify(
         d.kind === 'holiday'
           ? t('cal.markedOff', { date: d.date })
@@ -257,6 +290,7 @@ export function Calendar({
   const remove = async (id: string) => {
     try {
       await api.deleteEvent(id);
+      await syncReminder(id, null).catch(() => undefined);
       notify(t('cal.removed_from_the_calendar'));
       setDraft(null);
       setSelected(null);
@@ -271,7 +305,7 @@ export function Calendar({
   const title =
     view === 'week'
       ? `${dayLabel(dates[0] ?? from)} – ${dayLabel(dates[dates.length - 1] ?? from)}`
-      : new Date(`${from}T12:00:00`).toLocaleDateString(UI_LOCALE, {
+      : new Date(`${from}T12:00:00`).toLocaleDateString(dateLocale(), {
           weekday: 'long',
           day: 'numeric',
           month: 'long',
@@ -350,12 +384,12 @@ export function Calendar({
                   {dayLabel(date)}
                 </button>
                 <div className="small muted">
-                  {wake ? `up ${clock(new Date(wake))} · ` : ''}
+                  {wake ? `${t('cal.up', { time: clock(new Date(wake)) })} · ` : ''}
                   {day ? t('cal.minFree', { n: Math.round(day.shape.effectiveCapacityMinutes) }) : ''}
                 </div>
                 {allDay(date).map((e) => (
                   <button key={e.id} className={`cal-allday ${e.kind}`} onClick={() => openDraftFor(e)}>
-                    {e.kind === 'holiday' ? `Off: ${e.title}` : e.title}
+                    {e.kind === 'holiday' ? t('cal.off', { title: e.title }) : e.title}
                   </button>
                 ))}
               </div>
@@ -427,7 +461,7 @@ export function Calendar({
                       }}
                     >
                       <span className="cal-block-time">
-                        {b.kind === 'trip' ? `leave ${clock(b.start)}` : `${clock(b.start)}–${clock(b.end)}`}
+                        {b.kind === 'trip' ? t('cal.leaveAt', { time: clock(b.start) }) : `${clock(b.start)}–${clock(b.end)}`}
                       </span>
                       {height > 28 && (
                         <span className="cal-block-title">
@@ -507,7 +541,7 @@ function Detail({
               : block.item.origin === 'assessment'
                 ? t('cal.examChangeDate')
                 : t('cal.yourEventEdit'))}
-        {block.kind === 'study' && t('cal.studyAt', { n: Math.round(block.item.minutes), place: block.item.place })}
+        {block.kind === 'study' && t('cal.studyAt', { n: Math.round(block.item.minutes), place: block.item.place === 'campus' ? t('day.place.campus') : t('day.place.home') })}
       </div>
     </div>
   );
@@ -523,9 +557,29 @@ interface Draft {
   start: string;
   end: string;
   allDay: boolean;
-  locationId: string;
+  /** Typed like any calendar's location: a place on file by its name, or a new one. */
+  place: string;
+  description: string;
+  /** Minutes before the start; null for none. */
+  remind: number | null;
 }
 
+const REMIND_CHOICES: readonly (number | null)[] = [null, 10, 30, 60, 120, 1440];
+
+const remindLabel = (m: number | null): string =>
+  m === null
+    ? t('cal.form.noReminder')
+    : m === 1440
+      ? t('cal.form.dayBefore')
+      : m >= 60
+        ? t('cal.form.hoursBefore', { n: m / 60 })
+        : t('cal.form.minutesBefore', { n: m });
+
+/**
+ * Adding an event the way every calendar people already use does it: a title, the time, where, a
+ * reminder, a note — in a window over the week, closed with Escape. What is different is the line
+ * under the place: a place with coordinates moves the journey, and the form says so.
+ */
 function EventForm({
   draft,
   locations,
@@ -543,72 +597,140 @@ function EventForm({
 }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => onChange({ ...draft, [key]: value });
   const timed = !draft.allDay && draft.kind === 'personal';
+  const holiday = draft.kind === 'holiday';
+  const known = locations.find((l) => l.name.trim().toLocaleLowerCase() === draft.place.trim().toLocaleLowerCase());
+  const placeNote =
+    draft.place.trim() === ''
+      ? null
+      : known === undefined
+        ? t('cal.form.placeNew')
+        : known.latitude === null
+          ? t('cal.form.placeNoCoords')
+          : t('cal.form.placeTravel');
+  const canSave = draft.title.trim().length > 0;
 
   return (
-    <div className="banner" style={{ marginBottom: 10 }}>
-      <div className="row wrap">
+    <div
+      className="card-editor-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onCancel();
+      }}
+    >
+      <div className="event-dialog" role="dialog" aria-modal="true" aria-label={draft.id === null ? t('cal.form.new') : t('cal.form.edit')}>
         <input
-          className="input"
-          style={{ flex: 2, minWidth: 180 }}
+          className="event-title"
           autoFocus
-          placeholder={draft.kind === 'holiday' ? t('cal.why_ill_travelling_bayram') : t('cal.what_dentist_study_group')}
+          placeholder={holiday ? t('cal.why_ill_travelling_bayram') : t('cal.form.title')}
           value={draft.title}
           maxLength={200}
           onChange={(e) => set('title', e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && draft.title.trim().length > 0) onSave();
-            if (e.key === 'Escape') onCancel();
+            if (e.key === 'Enter' && canSave) onSave();
           }}
         />
-        <select className="input" value={draft.kind} onChange={(e) => set('kind', e.target.value as Draft['kind'])}>
-          <option value="personal">{t('cal.event_2')}</option>
-          <option value="holiday">{t('cal.day_off')}</option>
-        </select>
-        <input className="input" type="date" value={draft.date} onChange={(e) => set('date', e.target.value)} />
-        {draft.kind === 'personal' && (
-          <label className="row small">
-            <input type="checkbox" checked={draft.allDay} onChange={(e) => set('allDay', e.target.checked)} />
-            {t('cal.all_day')}
-          </label>
-        )}
-        {timed && (
-          <>
-            <input className="input" type="time" value={draft.start} onChange={(e) => set('start', e.target.value)} />
-            <span className="muted">–</span>
-            <input className="input" type="time" value={draft.end} onChange={(e) => set('end', e.target.value)} />
-          </>
-        )}
-        {timed && (
-          <select className="input" value={draft.locationId} onChange={(e) => set('locationId', e.target.value)}>
-            <option value="">{t('cal.no_place')}</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}{l.room ? ` · ${l.room}` : ''}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      <div className="row" style={{ marginTop: 8 }}>
-        <span className="small muted">
-          {draft.kind === 'holiday'
-            ? t('cal.a_day_off_takes_that')
-            : timed && draft.locationId
-              ? t('cal.with_a_place_the_journey')
-              : t('cal.it_takes_its_time_out')}
-        </span>
-        <div className="spacer" />
-        {onDelete && (
-          <button className="btn sm ghost" onClick={onDelete}>
-            {t('cal.delete')}
+
+        <div className="event-kinds" role="tablist">
+          <button role="tab" aria-selected={!holiday} className={`btn sm${!holiday ? ' primary' : ' ghost'}`} onClick={() => set('kind', 'personal')}>
+            {t('cal.event_2')}
           </button>
+          <button role="tab" aria-selected={holiday} className={`btn sm${holiday ? ' primary' : ' ghost'}`} onClick={() => set('kind', 'holiday')}>
+            {t('cal.day_off')}
+          </button>
+        </div>
+
+        <div className="event-line">
+          <span className="event-icon" aria-hidden>🕒</span>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <input className="input" type="date" value={draft.date} onChange={(e) => set('date', e.target.value)} />
+            {timed && (
+              <>
+                <input className="input" type="time" value={draft.start} onChange={(e) => set('start', e.target.value)} />
+                <span className="muted">–</span>
+                <input className="input" type="time" value={draft.end} onChange={(e) => set('end', e.target.value)} />
+              </>
+            )}
+            {!holiday && (
+              <label className="row small" style={{ gap: 6 }}>
+                <input type="checkbox" checked={draft.allDay} onChange={(e) => set('allDay', e.target.checked)} />
+                {t('cal.all_day')}
+              </label>
+            )}
+          </div>
+        </div>
+
+        {!holiday && (
+          <div className="event-line">
+            <span className="event-icon" aria-hidden>📍</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <input
+                className="input"
+                style={{ width: '100%' }}
+                list="atlas-places"
+                placeholder={t('cal.form.place')}
+                value={draft.place}
+                maxLength={200}
+                onChange={(e) => set('place', e.target.value)}
+              />
+              <datalist id="atlas-places">
+                {locations.map((l) => (
+                  <option key={l.id} value={l.name}>{l.room ?? ''}</option>
+                ))}
+              </datalist>
+              {placeNote && <div className="small muted" style={{ marginTop: 4 }}>{placeNote}</div>}
+            </div>
+          </div>
         )}
-        <button className="btn sm ghost" onClick={onCancel}>
-          {t('cal.cancel')}
-        </button>
-        <button className="btn sm primary" disabled={draft.title.trim().length === 0} onClick={onSave}>
-          {draft.id === null ? t('cal.add') : t('cal.save')}
-        </button>
+
+        {timed && (
+          <div className="event-line">
+            <span className="event-icon" aria-hidden>🔔</span>
+            <select
+              className="input"
+              value={draft.remind === null ? '' : String(draft.remind)}
+              onChange={(e) => set('remind', e.target.value === '' ? null : Number(e.target.value))}
+            >
+              {REMIND_CHOICES.map((m) => (
+                <option key={m ?? 'none'} value={m === null ? '' : String(m)}>{remindLabel(m)}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {!holiday && (
+          <div className="event-line">
+            <span className="event-icon" aria-hidden>☰</span>
+            <textarea
+              className="input"
+              style={{ flex: 1, minHeight: 64, resize: 'vertical' }}
+              placeholder={t('cal.form.description')}
+              value={draft.description}
+              maxLength={2000}
+              onChange={(e) => set('description', e.target.value)}
+            />
+          </div>
+        )}
+
+        <p className="small muted" style={{ margin: '4px 0 0' }}>
+          {holiday ? t('cal.a_day_off_takes_that') : t('cal.it_takes_its_time_out')}
+        </p>
+
+        <div className="row" style={{ marginTop: 12, gap: 8 }}>
+          {onDelete && (
+            <button className="btn sm ghost" onClick={onDelete}>
+              {t('cal.delete')}
+            </button>
+          )}
+          <div className="spacer" />
+          <button className="btn sm ghost" onClick={onCancel}>
+            {t('cal.cancel')}
+          </button>
+          <button className="btn sm primary" disabled={!canSave} onClick={onSave}>
+            {draft.id === null ? t('cal.add') : t('cal.save')}
+          </button>
+        </div>
       </div>
     </div>
   );

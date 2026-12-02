@@ -39,6 +39,9 @@ export type View =
   | 'notes' | 'study' | 'exams' | 'progress' | 'phone' | 'data' | 'inbox' | 'discover' | 'intake' | 'library' | 'cards' | 'practice'
   | 'prepare' | 'possible' | 'calendar' | 'coach' | 'gym' | 'bites' | 'paths' | 'play' | 'ai' | 'feynman';
 
+/** Screens another screen may open with `goTo`. */
+const GO_TARGETS: ReadonlySet<View> = new Set<View>(['today', 'day', 'calendar', 'courses', 'library', 'intake', 'import', 'notes', 'ai', 'paths', 'exams', 'cards']);
+
 /** Opened as `/#calendar`: the calendar alone, in a window of its own. */
 const STANDALONE_CALENDAR = window.location.hash === '#calendar';
 
@@ -62,6 +65,15 @@ export function App() {
     setViewState(next);
     saveResume({ view: next });
   };
+  // A screen asking for another one (`goTo` in ui.tsx): only names of screens that exist.
+  useEffect(() => {
+    const go = (e: Event) => {
+      const next = (e as CustomEvent<unknown>).detail;
+      if (typeof next === 'string' && GO_TARGETS.has(next as View)) setView(next as View);
+    };
+    window.addEventListener('atlas:go', go);
+    return () => window.removeEventListener('atlas:go', go);
+  });
   const setStudyNode = (next: { nodeId: string; taskId: string | null; title: string; mode?: 'read' | 'test' } | null) => {
     setStudyNodeState(next);
     // Coming back reads where it was left: a check that was open is still open on the desk anyway.

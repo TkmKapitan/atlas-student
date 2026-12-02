@@ -402,7 +402,7 @@ export interface PathsView {
     courseId: string;
     course: string;
     classWeek: number;
-    topics: { nodeId: string; title: string; weekNo: number | null; pathId: string | null; lessonTitle: string | null; steps: number; stars: number; plays: number }[];
+    topics: { nodeId: string; title: string; weekNo: number | null; pathId: string | null; lessonTitle: string | null; steps: number; stars: number; plays: number; hasMaterial: boolean }[];
   }[];
   next: { nodeId: string; title: string; course: string } | null;
   ready: number;
@@ -2273,10 +2273,10 @@ export const api = {
   },
   intakeUrl: (url: string) => post<IntakeResultView>('/api/intake/url', { url }),
   /** Many photos, PDFs or a zip at once: stored now, read and filed in the background. */
-  uploadCaptures: async (files: File[]) => {
+  uploadCaptures: async (files: File[], as?: 'timetable') => {
     const form = new FormData();
     for (const file of files) form.append('file', file, file.name);
-    const response = await sendRaw('/api/captures', {
+    const response = await sendRaw(as === 'timetable' ? '/api/captures?as=timetable' : '/api/captures', {
       method: 'POST',
       headers: {},
       body: form,

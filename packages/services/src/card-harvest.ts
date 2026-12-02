@@ -171,21 +171,11 @@ export function topicMaterial(app: AtlasApp, nodeId: string, maxChars = MAX_SOUR
 const hashOf = (sources: readonly { key: string }[]): string =>
   createHash('sha256').update(sources.map((s) => s.key).sort().join('\n')).digest('hex').slice(0, 32);
 
-export function harvestView(app: AtlasApp): HarvestView {
-  const runs = app.store.db.all<{ node_id: string; source_hash: string; made: number; outcome: string; harvested_at: string }>(
-    `SELECT node_id, source_hash, made, outcome, harvested_at FROM card_harvest WHERE deleted_at IS NULL ORDER BY harvested_at`,
-  );
-  const last = new Map<string, (typeof runs)[number]>();
-  const made = new Map<string, number>();
-  for (const r of runs) {
-    last.set(r.node_id, r);
-    made.set(r.node_id, (made.get(r.node_id) ?? 0) + num(r.made));
-  }
-  const reached = reachedTopics(app);
-
-  // Cheap on purpose (the screen asks often, and working out every reading plan takes seconds): a
-  // topic is waiting when it was never read, or when its course has a file, its week a photo or the
-  // topic a note that is newer than the last read. The read itself checks exactly what changed.
+/**
+ * Cheap on purpose (screens ask often, and working out every reading plan takes seconds): whether a
+ * topic's course has a file, its week a filed photo, or the topic a note — and when each was newest.
+ */
+export function materialIndex(app: AtlasApp) {
   const newestFile = new Map(
     app.store.db
       .all<{ course_id: string; at: string }>(`SELECT course_id, MAX(updated_at) AS at FROM document WHERE deleted_at IS NULL AND course_id IS NOT NULL GROUP BY course_id`)
@@ -201,8 +191,26 @@ export function harvestView(app: AtlasApp): HarvestView {
       .all<{ node_id: string; at: string }>(`SELECT node_id, MAX(updated_at) AS at FROM note WHERE deleted_at IS NULL AND node_id IS NOT NULL GROUP BY node_id`)
       .map((r) => [r.node_id, r.at]),
   );
-  const hasMaterial = (t: TopicRef): boolean =>
+  const has = (t: TopicRef): boolean =>
     newestFile.has(t.courseId) || newestPhoto.has(`${t.courseId}|${t.weekNo}`) || newestNote.has(t.nodeId);
+  return { newestFile, newestPhoto, newestNote, has };
+}
+
+export function harvestView(app: AtlasApp): HarvestView {
+  const runs = app.store.db.all<{ node_id: string; source_hash: string; made: number; outcome: string; harvested_at: string }>(
+    `SELECT node_id, source_hash, made, outcome, harvested_at FROM card_harvest WHERE deleted_at IS NULL ORDER BY harvested_at`,
+  );
+  const last = new Map<string, (typeof runs)[number]>();
+  const made = new Map<string, number>();
+  for (const r of runs) {
+    last.set(r.node_id, r);
+    made.set(r.node_id, (made.get(r.node_id) ?? 0) + num(r.made));
+  }
+  const reached = reachedTopics(app);
+
+  // A topic is waiting when it was never read, or when its course has a file, its week a photo or
+  // the topic a note that is newer than the last read. The read itself checks exactly what changed.
+  const { newestFile, newestPhoto, newestNote, has: hasMaterial } = materialIndex(app);
 
   const topics = reached.map((t): HarvestTopic => {
     const l = last.get(t.nodeId);

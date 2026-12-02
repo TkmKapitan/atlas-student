@@ -183,7 +183,7 @@ function Feed({
       }
     >
       <p className="small muted" style={{ marginTop: 0 }}>
-        {feed?.note}{' '}
+        {feed ? serverText(feed.note) : null}{' '}
         {swept
           ? t('discover.lastLooked', { when: when(swept.at), requests: tp('discover.requests', swept.fetched) })
           : t('discover.it_has_not_run_yet')}
@@ -201,7 +201,7 @@ function Feed({
         <Empty>{t('discover.reading')}</Empty>
       ) : feed.finds.length === 0 ? (
         <Empty>
-          {t('discover.nothing_yet_atlas_looks_for')}
+          {swept ? t('discover.nothing_yet_atlas_looks_for') : t('discover.not_looked_yet')}
         </Empty>
       ) : (
         <div className="list">

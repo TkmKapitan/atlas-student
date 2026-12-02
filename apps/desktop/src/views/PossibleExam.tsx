@@ -5,7 +5,7 @@ import { ExamRoom } from './ExamRoom.tsx';
 import { PastQuestions } from './PastQuestions.tsx';
 import { SourcesCard, BookPracticeCard, PracticeRoom } from './Sources.tsx';
 import { MathText } from '../math.tsx';
-import { t } from '../i18n.ts';
+import { t, type Key } from '../i18n.ts';
 
 /**
  * The next paper, guessed — and sat under its own clock.
@@ -329,6 +329,21 @@ function Lecturers({
     setWho((w) => w || lecturers.find((l) => l.courses.some((c) => c.role !== 'coordinator'))?.id || lecturers[0]?.id || '');
   }, [lecturers]);
 
+  /*
+   * Named by the course and what they do on it, never by name: this screen is about how a course is
+   * examined, and it should read that way to anyone looking over a shoulder — the lecturer included.
+   */
+  const ROLE: Record<string, Key> = { lecturer: 'possible.role.lecturer', practice: 'possible.role.practice', coordinator: 'possible.role.coordinator' };
+  const roleWord = (role: string): string => (ROLE[role] ? t(ROLE[role]!) : role);
+  const labels = new Map<string, string>();
+  for (const l of lecturers) {
+    const own = l.courses.find((c) => c.courseId === course?.id) ?? l.courses[0];
+    const base = own ? t('possible.whoLabel', { course: own.code ?? own.title, role: roleWord(own.role) }) : t('possible.role.lecturer');
+    let label = base;
+    for (let n = 2; [...labels.values()].includes(label); n++) label = `${base} (${n})`;
+    labels.set(l.id, label);
+  }
+
   const add = async () => {
     if (!who || text.trim().length < 3) return;
     try {
@@ -351,10 +366,12 @@ function Lecturers({
         lecturers.map((l) => (
           <div key={l.id} style={{ marginBottom: 10 }}>
             <div className="row wrap" style={{ gap: 6 }}>
-              <strong>{l.name}</strong>
-              <span className="small muted">
-                {l.courses.map((c) => `${c.code ?? c.title} (${c.role})`).join(', ')}
-              </span>
+              <strong>{labels.get(l.id)}</strong>
+              {l.courses.length > 1 && (
+                <span className="small muted">
+                  {l.courses.map((c) => `${c.code ?? c.title} · ${roleWord(c.role)}`).join(', ')}
+                </span>
+              )}
             </div>
             {l.insights.length === 0 ? (
               <div className="small muted">{t('possible.nothing_noted_yet')}</div>
@@ -362,7 +379,7 @@ function Lecturers({
               <ul className="small prepare-list">
                 {l.insights.map((i) => (
                   <li key={i.id}>
-                    <Pill tone={i.origin === 'ai' ? undefined : 'ok'}>{i.origin === 'ai' ? 'inferred' : 'you'}</Pill> {i.text}
+                    <Pill tone={i.origin === 'ai' ? undefined : 'ok'}>{i.origin === 'ai' ? t('possible.origin.ai') : t('possible.origin.you')}</Pill> {i.text}
                     {i.courseCode && <span className="muted"> · {i.courseCode}</span>}{' '}
                     <button
                       className="btn sm ghost"
@@ -385,7 +402,7 @@ function Lecturers({
             {t('possible.lecturer')}
             <select value={who} onChange={(e) => setWho(e.target.value)}>
               {lecturers.map((l) => (
-                <option key={l.id} value={l.id}>{l.name}</option>
+                <option key={l.id} value={l.id}>{labels.get(l.id)}</option>
               ))}
             </select>
           </label>

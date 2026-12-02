@@ -91,6 +91,23 @@ describe('receiving a pile', () => {
     expect(r.value.files.find((f) => f.filename === 'IMG_1.HEIC')?.why).toMatch(/Most Compatible/);
     expect(captureCounts(app).queued).toBe(2);
   });
+
+  it('takes a picture sent as a timetable as one — even one already here, filed as something else', async () => {
+    const page = pdf('MAT 2051 notes: supremum of a bounded set');
+    const first = await receiveCaptures(app, [{ data: page, filename: 'a.pdf' }], { origin: 'desk' });
+    if (isErr(first)) throw new Error(first.error.message);
+    const id = first.value.files[0]!.captureId!;
+    expect(listCaptures(app, { limit: 10 }).find((c) => c.id === id)?.kind ?? null).toBeNull();
+
+    const again = await receiveCaptures(app, [{ data: page, filename: 'timetable.pdf' }], { origin: 'desk', expect: 'timetable' });
+    if (isErr(again)) throw new Error(again.error.message);
+    expect(again.value.files[0]).toMatchObject({ outcome: 'queued', captureId: id });
+    expect(listCaptures(app, { limit: 10 }).find((c) => c.id === id)).toMatchObject({ kind: 'timetable', state: 'queued' });
+
+    const fresh = await receiveCaptures(app, [{ data: pdf('Mon 09:00 MAT 2061'), filename: 'week.pdf' }], { origin: 'desk', expect: 'timetable' });
+    if (isErr(fresh)) throw new Error(fresh.error.message);
+    expect(listCaptures(app, { limit: 10 }).find((c) => c.id === fresh.value.files[0]!.captureId)?.kind).toBe('timetable');
+  });
 });
 
 describe('filing it', () => {

@@ -22,7 +22,7 @@ import {
   type RejectReason,
 } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
-import { t as say, tp, type Key } from '../i18n.ts';
+import { t as say, tp, serverText, type Key } from '../i18n.ts';
 
 const WHY: Record<NonNullable<LessonTopicView['why']>, Key> = {
   now: 'lessons.why.now',
@@ -140,7 +140,7 @@ export function Lessons({ notify }: { notify: (text: string, danger?: boolean) =
           {view.keyReady
             ? say('lessons.youtube_key_on_each_teacher')
             : say('lessons.no_youtube_key_yet_so')}
-          {view.lastSync ? ` ${view.lastSync.line}` : ''}
+          {view.lastSync ? ` ${serverText(view.lastSync.line)}` : ''}
         </p>
       </Card>
 

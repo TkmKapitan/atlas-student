@@ -82,6 +82,26 @@ const FORWARD_WINDOW_MS = 3 * 60_000;
 const FORWARD_MIN_FILES = 5;
 /** One background run; the scheduler runs its jobs one after another, so this must not hog it. */
 const RUN_BUDGET_MS = 4 * 60_000;
+/** Queue a picture already on file to be read as a timetable: its capture again, or a new one. */
+function queueAsTimetable(app: AtlasApp, ctx: ReturnType<typeof studentContext>, documentId: string, batchId: string, origin: CaptureOrigin): string | null {
+  const repo = app.store.repo('capture');
+  const found = repo.findOne({ document_id: documentId });
+  if (found) {
+    const r = repo.update(ctx, String(found.id), { kind: 'timetable', state: 'queued', attempts: 0, error: null } as never);
+    return isErr(r) ? null : String(found.id);
+  }
+  const r = repo.insert(ctx, {
+    document_id: documentId,
+    batch_id: batchId,
+    origin,
+    state: 'queued',
+    kind: 'timetable',
+    captured_at: app.now,
+    capture_basis: 'uploaded',
+  } as never);
+  return isErr(r) ? null : String(r.value.id);
+}
+
 /** A photo that failed this often is shown as failed rather than retried forever. */
 const MAX_ATTEMPTS = 4;
 /** More unread pages than this is a scanned book, which belongs in the reader, not the pile. */
@@ -210,7 +230,8 @@ function localToInstant(local: string, zone: string): IsoInstant {
 export async function receiveCaptures(
   app: AtlasApp,
   files: readonly IncomingFile[],
-  options: { origin: CaptureOrigin },
+  /** `expect`: the student said what this is (a timetable sent from the day screen), so it is not guessed. */
+  options: { origin: CaptureOrigin; expect?: 'timetable' },
 ): Promise<Result<CaptureBatch, AtlasError>> {
   if (files.length === 0) return err(atlasError('validation_failed', 'nothing was uploaded'));
 
@@ -251,6 +272,16 @@ export async function receiveCaptures(
     const hash = createHash('sha256').update(item.data).digest('hex');
     const existing = app.store.repo('document').findOne({ blob_hash: hash });
     if (seen.has(hash) || existing) {
+      // A timetable sent from the day screen is read as one even when the same picture came in
+      // before and was filed as something else: the student has just said what it is.
+      if (options.expect === 'timetable' && existing && !seen.has(hash)) {
+        seen.add(hash);
+        const again = queueAsTimetable(app, ctx, String(existing.id), batchId, options.origin);
+        if (again !== null) {
+          out.push({ filename: item.filename, outcome: 'queued', captureId: again, documentId: String(existing.id), why: null });
+          continue;
+        }
+      }
       out.push({
         filename: item.filename,
         outcome: 'duplicate',
@@ -289,6 +320,7 @@ export async function receiveCaptures(
       state: 'queued',
       captured_at: capturedAt,
       capture_basis: basis,
+      ...(options.expect ? { kind: options.expect } : {}),
     } as never);
     if (isErr(row)) {
       out.push({ filename: item.filename, outcome: 'refused', captureId: null, documentId, why: row.error.message });
@@ -430,7 +462,7 @@ async function processOne(app: AtlasApp, captureId: string): Promise<Outcome> {
     }
     return settleRow(app, captureId, {
       state: 'needs_you',
-      kind: 'other',
+      kind: String(capture.kind ?? '') === 'timetable' ? 'timetable' : 'other',
       reason: 'Nothing could be read on it — too dark, blurred, or not writing. Pick its course, or remove it.',
     });
   }
@@ -447,7 +479,9 @@ async function fileCapture(app: AtlasApp, captureId: string, text: string, chose
   const capture = app.store.repo('capture').findById(captureId)!;
   const documentId = String(capture.document_id);
   const document = app.store.repo('document').findById(documentId);
-  const kind: CaptureKind = classifyCapture(text);
+  // Said to be a timetable when it was sent: not guessed again — unless the student has since
+  // filed it under a course, which says it is not one.
+  const kind: CaptureKind = chosenCourse === null && String(capture.kind ?? '') === 'timetable' ? 'timetable' : classifyCapture(text);
   const capturedAt = capture.captured_at ? (String(capture.captured_at) as IsoInstant) : null;
   const basis = String(capture.capture_basis ?? 'uploaded') as CaptureBasis;
   const timeCounts = capturedAt !== null && basis !== 'uploaded';

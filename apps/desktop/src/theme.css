@@ -459,6 +459,35 @@ select, label.field select, label.field input { max-width: 100%; min-width: 0; }
 .paths-node:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
 .paths-stop.ready .paths-node { background: var(--accent); box-shadow: 0 4px 0 #5a4bd6; }
 .paths-stop.done .paths-node { background: var(--gold); color: #3a2a00; box-shadow: 0 4px 0 #c79a2c; }
+/* Nothing added to write from yet: a quiet stop, dashed, so it does not look like a lesson waiting. */
+.paths-stop.bare .paths-node { background: transparent; border: 2px dashed var(--line); color: var(--dim); box-shadow: none; }
+.paths-stop.bare .paths-label > div:nth-child(2) { color: var(--dim); }
+.paths-bare { margin-bottom: 16px; }
+
+/* Day: the three things it needs, as steps that tick off. */
+.day-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.day-step { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; min-width: 0;
+  border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--line); }
+.day-step.done { opacity: 0.7; }
+.day-step-head { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.day-step-badge { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 13px; background: var(--accent-soft); color: var(--accent); }
+.day-step.done .day-step-badge { background: var(--ok); color: #06281a; }
+.day-step p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.day-step .row { margin-top: auto; }
+.tt-rows { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.tt-row { display: grid; grid-template-columns: minmax(90px, 120px) 100px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.tt-row.unknown { color: var(--dim); }
+
+/* Calendar: an event, added the way every calendar does it. */
+.event-dialog { width: min(560px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 20px 22px;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow); }
+.event-title { font: inherit; font-size: 20px; color: var(--text); background: transparent; border: 0;
+  border-bottom: 2px solid var(--line-strong); padding: 6px 2px; outline: none; }
+.event-title:focus { border-bottom-color: var(--accent); }
+.event-kinds { display: flex; gap: 6px; }
+.event-line { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.event-icon { flex: none; width: 22px; text-align: center; padding-top: 6px; }
 .paths-label { min-width: 0; line-height: 1.35; }
 .paths-stars { color: var(--gold); letter-spacing: 2px; }
 

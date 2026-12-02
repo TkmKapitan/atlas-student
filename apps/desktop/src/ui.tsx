@@ -69,6 +69,14 @@ export const STATUS_LABEL: Record<string, Key> = {
   unknown: 'status.unknown',
 };
 
+/**
+ * Open another screen from inside one (a hint that says "add it in Library" should be a way there).
+ * App listens and only takes the names of screens it has.
+ */
+export const goTo = (view: string): void => {
+  window.dispatchEvent(new CustomEvent('atlas:go', { detail: view }));
+};
+
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }

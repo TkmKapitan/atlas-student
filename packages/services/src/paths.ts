@@ -18,7 +18,7 @@ import { leaked, mendLatex } from '@atlas/kernel/model-text';
 import { readNumber, starsFor, type Lesson, type LessonStep } from '@atlas/kernel/lesson-steps';
 import { compileExpr } from '@atlas/kernel/expr';
 import type { AtlasApp } from './app.ts';
-import { reachedTopics, topicMaterial } from './card-harvest.ts';
+import { materialIndex, reachedTopics, topicMaterial } from './card-harvest.ts';
 import { grantXp } from './learning.ts';
 import { MATH_NOTATION } from './notation.ts';
 import { num } from './util.ts';
@@ -33,6 +33,8 @@ export interface PathTopic {
   /** Best stars so far; 0 when never finished. */
   readonly stars: number;
   readonly plays: number;
+  /** Whether anything has been added to this topic to write a lesson from. */
+  readonly hasMaterial: boolean;
 }
 
 export interface PathCourse {
@@ -75,6 +77,7 @@ export function pathsView(app: AtlasApp): PathsView {
       )
       .map((r) => [r.node_id, r]),
   );
+  const material = materialIndex(app);
   const byCourse = new Map<string, { courseId: string; course: string; classWeek: number; topics: PathTopic[] }>();
   for (const t of reachedTopics(app)) {
     const lesson = lessons.get(t.nodeId);
@@ -89,6 +92,7 @@ export function pathsView(app: AtlasApp): PathsView {
       steps: lesson ? safeSteps(lesson.steps_json).length : 0,
       stars: run ? num(run.best) : 0,
       plays: run ? num(run.plays) : 0,
+      hasMaterial: lesson !== undefined || material.has(t),
     });
     byCourse.set(t.courseId, entry);
   }
@@ -389,7 +393,7 @@ async function checkSteps(app: AtlasApp, topic: string, steps: LessonStep[]): Pr
 
 export async function writeLesson(app: AtlasApp, nodeId: string): Promise<Result<LessonView, AtlasError>> {
   const material = topicMaterial(app, nodeId, 8_000);
-  if (!material) return err(atlasError('insufficient_evidence', 'there is nothing legible on this topic yet to write a lesson from'));
+  if (!material) return err(atlasError('insufficient_evidence', 'A lesson is written only from your own material for this topic — its reading, the class photos of its week, your notes — and none has been added yet, or nothing on it could be read. Add the week’s notes, slides or book pages in Library, then try again.'));
   const { topic } = material;
   const task: AiTask<z.infer<typeof lessonSchema>> = {
     kind: 'generate_question',
