@@ -27,17 +27,33 @@
  *   size every morning is one somebody drags every morning.
  *
  * The renderer runs sandboxed with no Node integration and no preload, which is the browser's own
- * security posture rather than a weakened version of it.
+ * security posture rather than a weakened version of it. The one exception is a small window of
+ * the shell's own (`unlock.html`), shown only when the data folder is locked to another computer:
+ * it asks for the recovery password through a single channel and never shows the ATLAS page.
  */
 
-import { app, BrowserWindow, Menu, dialog, nativeTheme, session, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import { spawn, execFileSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { coreBinding, externalTarget, isSameApp } from './policy.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+/** The window's own words follow the computer's language: Turkish on a Turkish Windows, else English. */
+const turkish = () => {
+  try {
+    return app.getLocale().toLowerCase().startsWith('tr');
+  } catch {
+    return false;
+  }
+};
+/**
+ * @param {string} en
+ * @param {string} tr
+ */
+const say = (en, tr) => (turkish() ? tr : en);
 
 /** The repository root: `apps/shell/src` → three levels up. Meaningless once installed. */
 const REPO = resolve(here, '..', '..', '..');
@@ -257,12 +273,16 @@ async function offerRestore() {
   const choice = await dialog.showMessageBox({
     type: 'warning',
     title: 'ATLAS',
-    message: 'ATLAS could not open its data.',
+    message: say('ATLAS could not open its data.', 'ATLAS verilerini açamadı.'),
     detail:
       (reason ? `${reason}\n\n` : '') +
-      `The newest backup is from ${when} (${newest.eventHead} changes). Restoring it keeps a copy of ` +
-      'the current database first, so this can be undone.',
-    buttons: ['Restore this backup', 'Not now'],
+      say(
+        `The newest backup is from ${when} (${newest.eventHead} changes). Restoring it keeps a copy of ` +
+          'the current database first, so this can be undone.',
+        `En yeni yedek ${when} tarihli (${newest.eventHead} değişiklik). Geri yüklemek önce mevcut veritabanının ` +
+          'bir kopyasını saklar; yani bu işlem geri alınabilir.',
+      ),
+    buttons: [say('Restore this backup', 'Bu yedeği geri yükle'), say('Not now', 'Şimdi değil')],
     defaultId: 1,
     cancelId: 1,
     noLink: true,
@@ -271,10 +291,154 @@ async function offerRestore() {
 
   const restored = dataTool(['restore', newest.path]);
   if (restored === null) {
-    await dialog.showMessageBox({ type: 'error', title: 'ATLAS', message: 'The backup could not be restored.', buttons: ['OK'] });
+    await dialog.showMessageBox({ type: 'error', title: 'ATLAS', message: say('The backup could not be restored.', 'Yedek geri yüklenemedi.'), buttons: [say('OK', 'Tamam')] });
     return false;
   }
   return true;
+}
+
+// --- a data folder locked to another computer ---------------------------------------
+
+/** Whether the data folder opens on this computer: `{ state, recovery }` from the data tool, or null. */
+function lockState() {
+  try {
+    const parsed = JSON.parse(dataTool(['lock-state']) ?? 'null');
+    return parsed && typeof parsed.state === 'string' ? /** @type {{ state: string; recovery: boolean }} */ (parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The data tool with a secret on standard input — never in its arguments, where any process on the
+ * computer could read it. Resolves with the tool's one-line JSON answer, or null.
+ *
+ * @param {string[]} args
+ * @param {string} secret
+ * @returns {Promise<{ ok?: boolean; kind?: string } | null>}
+ */
+function dataToolSecret(args, secret) {
+  const { node, data, cwd, env } = coreCommand();
+  if (!node || !data || !existsSync(node) || !existsSync(data)) return Promise.resolve(null);
+  return new Promise((done) => {
+    const child = spawn(node, [data, ...args], { cwd, windowsHide: true, env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'ignore'] });
+    let out = '';
+    const timer = setTimeout(() => child.kill(), 60_000);
+    child.stdout.on('data', (chunk) => {
+      out += String(chunk);
+      if (out.length > 10_000) child.kill();
+    });
+    child.on('error', () => {
+      clearTimeout(timer);
+      done(null);
+    });
+    child.on('close', () => {
+      clearTimeout(timer);
+      try {
+        done(JSON.parse(out.trim().split('\n').pop() ?? 'null'));
+      } catch {
+        done(null);
+      }
+    });
+    child.stdin.end(`${secret}\n`);
+  });
+}
+
+/**
+ * The folder was locked on another computer (or by another Windows user): ask for the recovery
+ * password in a small window of the shell's own, and hold the key for this user once it opens.
+ * Resolves to true when the folder is unlocked and starting the core again is worth trying.
+ *
+ * @param {boolean} recovery whether the folder has a recovery copy of its key at all
+ * @returns {Promise<boolean>}
+ */
+async function unlockFolder(recovery) {
+  if (!recovery) {
+    await dialog.showMessageBox({
+      type: 'warning',
+      title: 'ATLAS',
+      message: say('This data folder is locked to another computer.', 'Bu veri klasörü başka bir bilgisayara kilitli.'),
+      detail: say(
+        'It has no recovery password, so it cannot be opened here. Open ATLAS on the computer it was made on, ' +
+          'or bring your data with an exported copy (Data page → Export), imported in the setup wizard.',
+        'Kurtarma parolası olmadığı için burada açılamaz. ATLAS’ı klasörün oluşturulduğu bilgisayarda aç ya da ' +
+          'verilerini dışa aktarılmış bir kopyayla getir (Veri ekranı → Dışa aktar) ve kurulum sihirbazında içe aktar.',
+      ),
+      buttons: [say('OK', 'Tamam')],
+      noLink: true,
+    });
+    return false;
+  }
+
+  const page = pathToFileURL(join(here, 'unlock.html')).href;
+  return new Promise((resolveUnlock) => {
+    let tries = 0;
+    let settled = false;
+    const win = new BrowserWindow({
+      width: 500,
+      height: 340,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      title: 'ATLAS',
+      icon: join(here, '..', 'assets', 'atlas.png'),
+      backgroundColor: ground(),
+      autoHideMenuBar: true,
+      show: false,
+      webPreferences: {
+        preload: join(here, 'unlock-preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        spellcheck: false,
+      },
+    });
+    win.setMenu(null);
+    win.webContents.on('will-navigate', (event) => event.preventDefault());
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+    /** @param {boolean} value */
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      ipcMain.removeHandler('atlas-unlock');
+      ipcMain.removeAllListeners('atlas-unlock-cancel');
+      if (!win.isDestroyed()) win.close();
+      resolveUnlock(value);
+    };
+
+    ipcMain.handle('atlas-unlock', async (event, password) => {
+      // Only this window's own page may ask.
+      if (event.sender !== win.webContents || !event.senderFrame || !event.senderFrame.url.startsWith(page)) return null;
+      if (typeof password !== 'string' || password.length === 0 || password.length > 1024) {
+        return { ok: false, message: say('Type the recovery password.', 'Kurtarma parolasını yaz.') };
+      }
+      tries++;
+      const answer = await dataToolSecret(['unlock'], password);
+      if (answer?.ok) {
+        setTimeout(() => finish(true), 700);
+        return { ok: true, message: say('Unlocked. ATLAS is starting…', 'Kilit açıldı. ATLAS başlıyor…') };
+      }
+      if (tries >= 5) {
+        setTimeout(() => finish(false), 1800);
+        return { ok: false, message: say('Five tries did not open it. Try again later.', 'Beş denemede açılmadı. Daha sonra yeniden dene.') };
+      }
+      return {
+        ok: false,
+        message:
+          answer?.kind === 'forbidden'
+            ? say('That recovery password does not open this folder.', 'Bu kurtarma parolası bu klasörü açmıyor.')
+            : say('The folder could not be unlocked.', 'Klasörün kilidi açılamadı.'),
+      };
+    });
+    ipcMain.on('atlas-unlock-cancel', (event) => {
+      if (event.sender === win.webContents) finish(false);
+    });
+    win.on('closed', () => finish(false));
+    win.once('ready-to-show', () => win.show());
+    void win.loadURL(`${page}?lang=${turkish() ? 'tr' : 'en'}`);
+  });
 }
 
 // --- a copy in a folder others can change -------------------------------------------
@@ -523,12 +687,16 @@ if (!app.requestSingleInstanceLock()) {
       const choice = await dialog.showMessageBox({
         type: 'warning',
         title: 'ATLAS',
-        message: 'Other accounts on this computer can change this copy of ATLAS.',
-        detail:
+        message: say('Other accounts on this computer can change this copy of ATLAS.', 'Bu bilgisayardaki başka hesaplar ATLAS’ın bu kopyasını değiştirebilir.'),
+        detail: say(
           `It is in ${dirname(process.resourcesPath)}, a folder every signed-in account may change — so another ` +
-          'account could change the program that opens your data. Install ATLAS with Setup, or move this folder ' +
-          'into your own user folder (for example Documents), and open it from there.',
-        buttons: ['Quit', 'Open it anyway'],
+            'account could change the program that opens your data. Install ATLAS with Setup, or move this folder ' +
+            'into your own user folder (for example Documents), and open it from there.',
+          `${dirname(process.resourcesPath)} klasöründe; oturum açan her hesap bu klasörü değiştirebilir — yani başka bir ` +
+            'hesap verilerini açan programı değiştirebilir. ATLAS’ı Setup ile kur ya da bu klasörü kendi kullanıcı ' +
+            'klasörüne (örneğin Belgeler) taşıyıp oradan aç.',
+        ),
+        buttons: [say('Quit', 'Çık'), say('Open it anyway', 'Yine de aç')],
         defaultId: 0,
         cancelId: 0,
         noLink: true,
@@ -543,11 +711,12 @@ if (!app.requestSingleInstanceLock()) {
       const choice = await dialog.showMessageBox({
         type: 'warning',
         title: 'ATLAS',
-        message: `Another copy of ATLAS is using port ${PORT}.`,
-        detail:
-          'It is a copy run from its source code, with its own data folder, not this installed one. ' +
-          'Close it, then try again.',
-        buttons: ['Try again', 'Quit'],
+        message: say(`Another copy of ATLAS is using port ${PORT}.`, `ATLAS’ın başka bir kopyası ${PORT} portunu kullanıyor.`),
+        detail: say(
+          'It is a copy run from its source code, with its own data folder, not this installed one. Close it, then try again.',
+          'Bu, kaynak kodundan çalıştırılan, kendi veri klasörü olan bir kopya; kurulu olan değil. Onu kapat, sonra yeniden dene.',
+        ),
+        buttons: [say('Try again', 'Yeniden dene'), say('Quit', 'Çık')],
         defaultId: 0,
         cancelId: 1,
         noLink: true,
@@ -560,21 +729,36 @@ if (!app.requestSingleInstanceLock()) {
 
     let up = await coreIsUp();
     if (!up) up = await startCore();
-    if (!up && INSTALLED && (await offerRestore())) up = await startCore();
+    // A folder locked to another computer is not a broken database: it wants its recovery
+    // password, not a backup (which would be locked the same way).
+    let locked = false;
+    if (!up && INSTALLED) {
+      const lock = lockState();
+      if (lock?.state === 'locked') {
+        locked = true;
+        if (await unlockFolder(lock.recovery === true)) up = await startCore();
+      }
+    }
+    if (!up && INSTALLED && !locked && (await offerRestore())) up = await startCore();
 
     while (!up) {
       const choice = await dialog.showMessageBox({
         type: 'warning',
         title: 'ATLAS',
-        message: 'The ATLAS core is not running.',
+        message: say('The ATLAS core is not running.', 'ATLAS çekirdeği çalışmıyor.'),
         detail: INSTALLED
-          ? `Nothing answered on ${ORIGIN}, and the core could not be started.\n\n` +
-            'Try again in a moment. If it keeps happening, another program may be using port ' +
-            `${PORT}, or the data folder may be locked by a second copy of ATLAS.`
+          ? say(
+              `Nothing answered on ${ORIGIN}, and the core could not be started.\n\n` +
+                'Try again in a moment. If it keeps happening, another program may be using port ' +
+                `${PORT}, or the data folder may be locked by a second copy of ATLAS.`,
+              `${ORIGIN} adresinde hiçbir şey cevap vermedi ve çekirdek başlatılamadı.\n\n` +
+                `Biraz sonra yeniden dene. Böyle sürerse ${PORT} portunu başka bir program kullanıyor olabilir ` +
+                'ya da veri klasörü ATLAS’ın ikinci bir kopyası tarafından kilitlenmiş olabilir.',
+            )
           : `Nothing answered on ${ORIGIN}.\n\n` +
             'It normally starts by itself when you log in. If it has been turned off, start it ' +
             `by double-clicking restart.cmd (or running "atlas restart") in ${REPO}, then try again.`,
-        buttons: ['Try again', 'Quit'],
+        buttons: [say('Try again', 'Yeniden dene'), say('Quit', 'Çık')],
         defaultId: 0,
         cancelId: 1,
         noLink: true,
@@ -582,6 +766,11 @@ if (!app.requestSingleInstanceLock()) {
       if (choice.response === 1) {
         app.quit();
         return;
+      }
+      if (INSTALLED && lockState()?.state === 'locked') {
+        const again = lockState();
+        if (await unlockFolder(again?.recovery === true)) up = await startCore();
+        continue;
       }
       up = (await coreIsUp()) || (await startCore());
     }
@@ -593,7 +782,7 @@ if (!app.requestSingleInstanceLock()) {
     });
   }).catch((error) => {
     dialog.showErrorBox(
-      'ATLAS could not start',
+      say('ATLAS could not start', 'ATLAS başlatılamadı'),
       error instanceof Error ? error.message : String(error),
     );
     app.quit();

@@ -29,6 +29,17 @@ import {
   DEFAULT_RETENTION,
 } from '../backup.ts';
 import { exportBundle, importBundle } from '../export.ts';
+import { keyState, hasRecoveryPassword, unlockWithPassword } from '../keyring.ts';
+
+/** Everything on standard input, for a secret that must not appear in the process list. */
+async function readStdin(limit = 4096): Promise<string> {
+  let text = '';
+  for await (const chunk of process.stdin) {
+    text += String(chunk);
+    if (text.length > limit) break;
+  }
+  return text.slice(0, limit);
+}
 
 const args = process.argv.slice(2);
 const command = args[0] ?? 'info';
@@ -213,6 +224,22 @@ switch (command) {
   case 'prune': {
     const { kept, removed } = pruneBackups(dataDir, DEFAULT_RETENTION);
     console.log(`\n  Kept ${kept.length}, removed ${removed.length}\n`);
+    break;
+  }
+
+  case 'lock-state': {
+    // For the window: whether the folder opens on this computer, and whether a password can open it.
+    console.log(JSON.stringify({ state: keyState(dataDir), recovery: hasRecoveryPassword(dataDir) }));
+    break;
+  }
+
+  case 'unlock': {
+    // The recovery password arrives on standard input (one line), never as an argument.
+    const raw = await readStdin();
+    const password = raw.replace(/\r?\n$/, '');
+    const unlocked = unlockWithPassword(dataDir, password);
+    console.log(JSON.stringify(isErr(unlocked) ? { ok: false, kind: unlocked.error.kind } : { ok: true }));
+    process.exitCode = isErr(unlocked) ? 2 : 0;
     break;
   }
 

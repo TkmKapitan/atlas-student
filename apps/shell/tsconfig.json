@@ -22,5 +22,5 @@
     "forceConsistentCasingInFileNames": true,
     "noEmit": true
   },
-  "include": ["src/**/*.js", "src/**/*.ts", "tools/**/*.mjs"]
+  "include": ["src/**/*.js", "src/**/*.cjs", "src/**/*.ts", "tools/**/*.mjs"]
 }

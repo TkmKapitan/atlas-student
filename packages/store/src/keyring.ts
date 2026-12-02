@@ -185,6 +185,25 @@ export function keyStatus(dataDir: string): { readonly present: boolean; readonl
   }
 }
 
+/**
+ * Whether this folder's key opens here, read without making one: `none` (no key yet — a new
+ * folder), `open`, `locked` (held for another computer or Windows user), or `unreadable`.
+ */
+export function keyState(dataDir: string): 'none' | 'open' | 'locked' | 'unreadable' {
+  let file: KeyFile | null;
+  try {
+    file = readKeyFile(dataDir);
+  } catch {
+    return 'unreadable';
+  }
+  if (!file) return 'none';
+  try {
+    return release(file).length === 32 ? 'open' : 'unreadable';
+  } catch {
+    return 'locked';
+  }
+}
+
 export const hasRecoveryPassword = (dataDir: string): boolean => {
   try {
     return readKeyFile(dataDir)?.recovery !== undefined;

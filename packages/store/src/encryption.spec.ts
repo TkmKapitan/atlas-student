@@ -11,7 +11,7 @@ import Database from 'better-sqlite3-multiple-ciphers';
 import { isErr } from '@atlas/contracts';
 import { Store } from './store.ts';
 import { dbPathFor, blobDirFor } from './paths.ts';
-import { KEY_FILE, setRecoveryPassword, unlockWithPassword } from './keyring.ts';
+import { KEY_FILE, setRecoveryPassword, unlockWithPassword, keyState } from './keyring.ts';
 import { createBackup } from './backup.ts';
 
 const SECRET = 'MY-PRIVATE-NOTE-7f3a';
@@ -115,5 +115,21 @@ describe('a data folder at rest', () => {
     if (isErr(back)) throw new Error(back.error.message);
     expect(read(back.value)).toContain(SECRET);
     back.value.close();
+  });
+
+  it('says whether the folder opens here without making a key', () => {
+    const dir = fresh();
+    expect(keyState(dir)).toBe('none');
+    expect(existsSync(join(dir, KEY_FILE))).toBe(false);
+    const opened = open(dir);
+    if (isErr(opened)) throw new Error(opened.error.message);
+    opened.value.close();
+    expect(keyState(dir)).toBe('open');
+    // Held by Windows for another user: it does not come out here.
+    const file = JSON.parse(readFileSync(join(dir, KEY_FILE), 'utf8'));
+    writeFileSync(join(dir, KEY_FILE), JSON.stringify({ ...file, holder: 'dpapi', held: 'not a protected blob' }));
+    expect(keyState(dir)).toBe('locked');
+    writeFileSync(join(dir, KEY_FILE), '{ not json');
+    expect(keyState(dir)).toBe('unreadable');
   });
 });

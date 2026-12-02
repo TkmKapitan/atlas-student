@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>ATLAS</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7fb; --fg: #1b1f2a; --dim: #5d6577; --line: #d5d9e3; --accent: #3b6fd8; --bad: #c2413b; --good: #2f8a55; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #11141b; --fg: #e6e8ee; --dim: #9aa2b4; --line: #2a3040; --accent: #7aa2ff; --bad: #ff8a80; --good: #7fd49b; } }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { padding: 22px 26px; display: grid; gap: 12px; }
+  h1 { font-size: 17px; margin: 0; }
+  p { margin: 0; color: var(--dim); }
+  input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; }
+  button { font: inherit; padding: 7px 16px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  #note { min-height: 21px; }
+  #note.bad { color: var(--bad); }
+  #note.good { color: var(--good); }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p id="body"></p>
+  <form id="form" autocomplete="off">
+    <div style="display:grid;gap:10px">
+      <input id="password" type="password" maxlength="1024" autofocus>
+      <div id="note" role="status"></div>
+      <div class="row">
+        <button type="button" id="cancel"></button>
+        <button type="submit" class="primary" id="open"></button>
+      </div>
+    </div>
+  </form>
+</main>
+<script src="unlock.js"></script>
+</body>
+</html>
