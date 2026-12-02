@@ -4,7 +4,7 @@ import { Card, Bar, Pill, Empty, pct, toneForRisk } from '../ui.tsx';
 import { ExamRoom } from './ExamRoom.tsx';
 import { PastQuestions } from './PastQuestions.tsx';
 import { GradesCard } from './Grades.tsx';
-import { t } from '../i18n.ts';
+import { t, serverSentences } from '../i18n.ts';
 
 /** An instant as the value a datetime-local input shows: the student's own clock, to the minute. */
 function localInput(iso: string): string {
@@ -333,7 +333,7 @@ export function Exams({
                 <span className="mono small" style={{ textAlign: 'right' }}>{pct(readiness.coverage)}</span>
               </div>
 
-              <p className="small muted" style={{ marginTop: 14 }}>{readiness.summary}</p>
+              <p className="small muted" style={{ marginTop: 14 }}>{serverSentences(readiness.summary)}</p>
 
               {readiness.weakest.length > 0 && (
                 <>

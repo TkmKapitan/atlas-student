@@ -201,7 +201,7 @@ export function Practice({
       <div style={{ height: 14 }} />
 
       <Card
-        title={`Mistakes${data ? ` · ${data.open} open` : ''}`}
+        title={data ? t('practice.mistakesOpen', { n: data.open }) : t('practice.mistakesTitle')}
         action={
           data && data.fixed > 0 ? (
             <label className="small muted row" style={{ gap: 6 }}>

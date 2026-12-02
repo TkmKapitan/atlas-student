@@ -123,7 +123,7 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
 
       {methods && (
         <Card title={t('progress.what_works_for_you')}>
-          <p className="small muted" style={{ marginTop: 0 }}>{methods.note}</p>
+          <p className="small muted" style={{ marginTop: 0 }}>{serverText(methods.note)}</p>
           {methods.rows.length === 0 ? (
             <Empty>{t('progress.no_trials_yet_start_one')}</Empty>
           ) : (
@@ -131,7 +131,7 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
               {methods.rows.map((row) => (
                 <div key={`${row.method}-${row.context}`} className="list-row">
                   <div style={{ minWidth: 0 }}>
-                    <div>{row.name}</div>
+                    <div>{serverText(row.name)}</div>
                     <div className="small" style={{ color: 'var(--dim)' }}>
                       {row.context.replace(':', ' · ')} · {tp('progress.trials', row.trials)}
                     </div>
@@ -162,11 +162,11 @@ function Badge({ achievement }: { achievement: Achievement }) {
   return (
     <div className={`badge ${achievement.state}`}>
       <div className="row" style={{ marginBottom: 6 }}>
-        <strong>{achievement.name}</strong>
+        <strong>{serverText(achievement.name)}</strong>
         <div className="spacer" />
         <Pill tone={tone}>{t('progress.xp', { xp: achievement.xp })}</Pill>
       </div>
-      <p className="small muted" style={{ margin: '0 0 8px' }}>{achievement.description}</p>
+      <p className="small muted" style={{ margin: '0 0 8px' }}>{serverText(achievement.description)}</p>
 
       {achievement.state !== 'earned' && (
         <Bar value={achievement.progress} tone={achievement.state === 'lost' ? 'warn' : undefined} />

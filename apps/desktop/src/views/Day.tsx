@@ -11,7 +11,7 @@ import {
 } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
 import { Calendar } from './Calendar.tsx';
-import { t, type Key } from '../i18n.ts';
+import { t, serverSentences, type Key } from '../i18n.ts';
 
 /**
  * The day: where you have to be, when to leave, and what is left.
@@ -66,7 +66,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
       <div className="page-head">
         <div>
           <h1>{t('day.day')}</h1>
-          <div className="page-sub">{day.note}</div>
+          <div className="page-sub">{serverSentences(day.note)}</div>
         </div>
         <button className="btn sm" onClick={() => setEditing((v) => !v)}>
           {editing ? t('day.done') : t('day.timetable_places')}
@@ -88,7 +88,7 @@ export function Day({ notify }: { notify: (text: string, danger?: boolean) => vo
       </div>
 
       <Card title={t('day.where_the_day_went')}>
-        <p className="small muted" style={{ marginTop: 0 }}>{shape.rationale.summary}</p>
+        <p className="small muted" style={{ marginTop: 0 }}>{serverSentences(shape.rationale.summary)}</p>
         {shape.reviewableMinutes > 0 && (
           <p className="small muted">
             {t('day.min_of_the_commute_are', { reviewableMinutes: Math.round(shape.reviewableMinutes) })}</p>
@@ -183,7 +183,7 @@ function Leaving({ departure, onSet }: { departure: NonNullable<DayView['departu
         <Pill tone={STATUS_TONE[departure.status]}>{STATUS_WORD[departure.status] !== undefined ? t(STATUS_WORD[departure.status]!) : departure.status}</Pill>
         <FreshnessPill freshness={departure.freshness} />
       </div>
-      <p className="small muted" style={{ margin: 0 }}>{departure.rationale.summary}</p>
+      <p className="small muted" style={{ margin: 0 }}>{serverSentences(departure.rationale.summary)}</p>
     </Card>
   );
 }

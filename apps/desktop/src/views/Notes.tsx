@@ -15,7 +15,7 @@ import { Reader } from '../reader.tsx';
 import { RichEditor } from '../rich-editor.tsx';
 import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft } from '../api.ts';
-import { t, tp } from '../i18n.ts';
+import { t, tp, serverSentences } from '../i18n.ts';
 
 /**
  * Notes: a notebook, the book being read, and the map of what connects to what.
@@ -209,7 +209,7 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
         <div>
           <h1>{t('notes.notes')}</h1>
           <div className="page-sub">
-            {graph?.rationale.summary ??
+            {(graph ? serverSentences(graph.rationale.summary) : null) ??
               t('notes.write_about_what_you_read')}
           </div>
         </div>

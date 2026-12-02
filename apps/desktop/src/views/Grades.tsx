@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type CourseStanding, type GradeLine } from '../api.ts';
 import { Card, Empty, titleCase } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t, serverText } from '../i18n.ts';
 
 /**
  * Real marks, and what they leave to be earned.
@@ -65,7 +65,7 @@ export function GradesCard({ notify, stamp }: { notify: (text: string, danger?: 
                 <ResultLine key={line.assessmentId} line={line} onSave={(body) => void save(line, body)} onWeight={(w) => void setWeight(line, w)} />
               ))}
               {c.note ? (
-                <div className="small warn-text" style={{ marginTop: 6 }}>{c.note}</div>
+                <div className="small warn-text" style={{ marginTop: 6 }}>{serverText(c.note)}</div>
               ) : c.weightLeft > 0 && c.weightGraded > 0 ? (
                 <div className="needs">
                   <span className="small muted">{t('grades.the_remaining_must_average', { weightLeft: c.weightLeft })}</span>

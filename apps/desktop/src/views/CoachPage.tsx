@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type CoachView, type GapView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t, tp, type Key } from '../i18n.ts';
+import { t, tp, serverText, serverSentences, type Key } from '../i18n.ts';
 
 const KIND: Record<GapView['kind'], { label: Key; tone?: 'warn' | 'danger' }> = {
   untested: { label: 'coach.kind.untested' },
@@ -100,17 +100,17 @@ export function CoachPage({
             <Empty>{t('coach.no_review_yet_one_is')}</Empty>
           ) : (
             <>
-              <h3 style={{ marginTop: 0 }}>{r.headline}</h3>
-              <p>{r.assessment}</p>
+              <h3 style={{ marginTop: 0 }}>{serverText(r.headline)}</h3>
+              <p>{serverSentences(r.assessment)}</p>
               <ol>
                 {r.priorities.map((p, i) => (
                   <li key={i} style={{ marginBottom: 6 }}>
-                    <strong>{p.what}</strong>
-                    <div className="small muted">{p.why}</div>
+                    <strong>{serverText(p.what)}</strong>
+                    <div className="small muted">{serverText(p.why)}</div>
                   </li>
                 ))}
               </ol>
-              <div className="banner ok"><strong>{t('coach.today')}</strong> {r.today}</div>
+              <div className="banner ok"><strong>{t('coach.today')}</strong> {serverText(r.today)}</div>
               {r.encouragement && <p className="small">{r.encouragement}</p>}
               <p className="small muted" style={{ marginBottom: 0 }}>
                 {t('coach.written', { ago: ago(view.review!.at) })}
@@ -210,24 +210,24 @@ function GapRow({
         <Pill tone={kind.tone}>{t(kind.label)}</Pill>
         <strong>{gap.title}</strong>
         <span className="small muted">
-          {withCourse ? `${gap.courseTitle} · ` : ''}{gap.weekNo !== null ? `week ${gap.weekNo}` : ''}
+          {withCourse ? `${gap.courseTitle} · ` : ''}{gap.weekNo !== null ? t('common.weekN', { n: gap.weekNo }) : ''}
           {gap.mastery !== null ? ` · mastery ${Math.round(gap.mastery * 100)}%` : ''}
         </span>
       </div>
       <ul className="small muted" style={{ margin: '4px 0 6px 18px', padding: 0 }}>
-        {gap.evidence.map((e, i) => <li key={i}>{e}</li>)}
+        {gap.evidence.map((e, i) => <li key={i}>{serverText(e)}</li>)}
       </ul>
       <div className="row wrap" style={{ gap: 6 }}>
         {gap.actions.map((a, i) =>
           a.kind === 'lesson' && a.url ? (
-            <a key={i} className="btn sm ghost" href={a.url} target="_blank" rel="noreferrer noopener">{a.label}</a>
+            <a key={i} className="btn sm ghost" href={a.url} target="_blank" rel="noreferrer noopener">{serverText(a.label)}</a>
           ) : (
             <button
               key={i}
               className={`btn sm${a.kind === 'test' ? ' primary' : ' ghost'}`}
               onClick={() => onStudy(gap.nodeId, null, gap.title, a.kind === 'test' ? 'test' : 'read')}
             >
-              {a.label}
+              {serverText(a.label)}
             </button>
           ),
         )}

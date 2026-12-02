@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type PrepareItemView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t, serverText, serverJoined } from '../i18n.ts';
 
 /**
  * The next class in every course, and what to do before it.
@@ -94,14 +94,14 @@ function PrepareCard({
         {item.gate?.state === 'learned' && <Pill tone="ok">{t('prepare.learned')}</Pill>}
         {item.gate?.state === 'reread' && <Pill tone="danger">{t('prepare.not_learned_read_again')}</Pill>}
       </div>
-      <p className="small muted" style={{ margin: '8px 0' }}>{pace.line}</p>
+      <p className="small muted" style={{ margin: '8px 0' }}>{serverJoined(pace.line)}</p>
 
       {next ? (
         <>
           <div className="prepare-topic">
             <div className="small muted">{t('prepare.mostLikelyNext')}{next.weekNo !== null ? t('prepare.weekTail', { week: next.weekNo }) : ''}</div>
             <strong>{next.title}</strong>
-            <div className="small muted">{next.why}</div>
+            <div className="small muted">{serverText(next.why)}</div>
             {item.keyPoints.length > 0 && (
               <div className="keypoints">
                 <div className="small muted">{t('prepare.the_lecturer_stressed')}</div>

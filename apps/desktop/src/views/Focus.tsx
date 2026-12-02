@@ -8,7 +8,7 @@ import {
   type Mission,
 } from '../api.ts';
 import { Card, Bar, Pill, Empty } from '../ui.tsx';
-import { t as say, tp, serverText, type Key } from '../i18n.ts';
+import { t as say, tp, serverText, serverSentences, type Key } from '../i18n.ts';
 
 /**
  * Focus mode (§35, §45).
@@ -141,7 +141,7 @@ export function Focus({
                   <div className="row">
                     <div style={{ minWidth: 0, textAlign: 'left' }}>
                       <div>{serverText(task.title)}</div>
-                      <div className="small" style={{ color: 'var(--dim)' }}>{task.definitionOfDone}</div>
+                      <div className="small" style={{ color: 'var(--dim)' }}>{serverText(task.definitionOfDone)}</div>
                     </div>
                     <div className="spacer" />
                     <span className="mono small">{say('focus.min', { estMinutes: Math.round(task.estMinutes) })}</span>
@@ -225,7 +225,7 @@ function Running({
               <span className="check" data-done={t.done}>{t.done ? '✓' : ''}</span>
               <div style={{ minWidth: 0 }}>
                 <div>{serverText(t.title)}</div>
-                <div className="small" style={{ color: 'var(--dim)' }}>{t.definitionOfDone}</div>
+                <div className="small" style={{ color: 'var(--dim)' }}>{serverText(t.definitionOfDone)}</div>
               </div>
               <div className="spacer" />
               {t.done ? (
@@ -329,7 +329,7 @@ function Debrief({ report }: { report: FocusReport }) {
           <div className="stat-sub">{say('focus.min_planned')}</div>
         </div>
       </div>
-      <p className="small muted">{s.rationale.summary}</p>
+      <p className="small muted">{serverSentences(s.rationale.summary)}</p>
 
       {report.held.length > 0 && (
         <>
@@ -368,7 +368,7 @@ function Pace({ pace }: { pace: PaceCalibration }) {
           </Pill>
         </div>
       </div>
-      <p className="small muted" style={{ marginBottom: 0 }}>{pace.rationale.summary}</p>
+      <p className="small muted" style={{ marginBottom: 0 }}>{serverSentences(pace.rationale.summary)}</p>
     </Card>
   );
 }

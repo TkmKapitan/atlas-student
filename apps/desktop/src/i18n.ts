@@ -28,6 +28,8 @@ const EN = {
   'nav.play': 'Play',
   'nav.cards': 'Cards',
   'nav.feynman': 'Teach it back',
+  'practice.mistakesTitle': 'Mistakes',
+  'practice.mistakesOpen': 'Mistakes · {n} open',
   'offsite.title': 'A copy outside this computer',
   'offsite.intro': 'The backups above sit beside your data: a stolen laptop or a dead disk takes both. Choose a folder on OneDrive, Google Drive or a USB stick, and ATLAS keeps an encrypted copy of everything there every week (the newest three).',
   'offsite.folder': 'Folder',
@@ -1406,6 +1408,8 @@ const TR: Partial<Record<Key, string>> = {
   'nav.play': 'Oyna',
   'nav.cards': 'Kartlar',
   'nav.feynman': 'Öğreterek öğren',
+  'practice.mistakesTitle': 'Hatalar',
+  'practice.mistakesOpen': 'Hatalar · {n} açık',
   'offsite.title': 'Bu bilgisayarın dışında bir kopya',
   'offsite.intro': 'Yukarıdaki yedekler verinin yanında durur: çalınan bir dizüstü ya da bozulan bir disk ikisini birden götürür. OneDrive, Google Drive ya da bir USB bellekte bir klasör seç; ATLAS oraya her hafta her şeyin şifreli bir kopyasını koyar (en yeni üçü saklanır).',
   'offsite.folder': 'Klasör',
@@ -2835,6 +2839,14 @@ export function serverSentences(text: string): string {
   if (current !== 'tr') return text;
   const parts = text.split('. ');
   return parts.map((s, i) => serverText(i < parts.length - 1 ? `${s}.` : s)).join(' ');
+}
+
+/** A line the core joins from parts with ' · ' (a course's pace): each part on its own, the closing full stop kept. */
+export function serverJoined(text: string, sep = ' · '): string {
+  if (current !== 'tr') return text;
+  const end = text.endsWith('.') ? '.' : '';
+  const body = end ? text.slice(0, -1) : text;
+  return body.split(sep).map((part) => serverText(part)).join(sep) + end;
 }
 
 /** A count with its noun: `base.one` for one, `base.many` otherwise; `{n}` is the count. */

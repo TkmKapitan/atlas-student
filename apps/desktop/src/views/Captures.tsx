@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type CaptureStateView, type CaptureView, type Course, type CoursePaceView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
-import { t, tp, dateLocale, type Key } from '../i18n.ts';
+import { t, tp, dateLocale, serverJoined, type Key } from '../i18n.ts';
 
 const KIND_LABEL: Record<NonNullable<CaptureView['kind']>, Key> = {
   notes: 'captures.kind.notes',
@@ -221,7 +221,7 @@ export function Captures({
   if (courseId && byWeek) {
     return (
       <Card title={t('captures.class_photos_and_notes')}>
-        {paceFor(courseId) && <p className="small muted" style={{ marginTop: 0 }}>{paceFor(courseId)!.line}</p>}
+        {paceFor(courseId) && <p className="small muted" style={{ marginTop: 0 }}>{serverJoined(paceFor(courseId)!.line)}</p>}
         {byWeek.length === 0 ? (
           <Empty>{t('captures.nothing_filed_under_this_course')}</Empty>
         ) : (
@@ -248,7 +248,7 @@ export function Captures({
             const p = paceFor(id);
             return p ? (
               <div key={id} className="small">
-                <strong>{p.code ?? p.title}</strong> — {p.line}
+                <strong>{p.code ?? p.title}</strong> — {serverJoined(p.line)}
               </div>
             ) : null;
           })}

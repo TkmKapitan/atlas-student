@@ -373,7 +373,7 @@ export function PrepareScreen() {
       {(data ?? []).map((item) => (
         <Card key={item.pace.courseId} title={item.pace.code ?? item.pace.title}>
           {item.pace.nextClass && <p className="small">{t('m_more.nextClassLine', { date: dateLine(item.pace.nextClass.startsAt), time: new Date(item.pace.nextClass.startsAt).toLocaleTimeString(UI, { hour: '2-digit', minute: '2-digit' }) })}{item.pace.nextClass.location ? t('m_more.locationTail', { location: item.pace.nextClass.location }) : ''}</p>}
-          {item.pace.nextTopic && <p><strong>{item.pace.nextTopic.title}</strong><br /><span className="small muted">{item.pace.nextTopic.why}</span></p>}
+          {item.pace.nextTopic && <p><strong>{item.pace.nextTopic.title}</strong><br /><span className="small muted">{serverText(item.pace.nextTopic.why)}</span></p>}
           {item.keyPoints.length > 0 && <ul className="small">{item.keyPoints.slice(0, 5).map((k) => <li key={k.id}><MathText text={k.text} /></li>)}</ul>}
           {item.materials.slice(0, 4).map((m) => (
             <p key={m.id} className="small">📄 {m.title}{m.filename && m.pageFrom ? ` — pp. ${m.pageFrom}–${m.pageTo ?? m.pageFrom}` : ''}</p>

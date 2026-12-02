@@ -65,10 +65,10 @@ export function CoachScreen() {
           <p className="muted">{t('m_gym.no_review_yet_one_is')}</p>
         ) : (
           <>
-            <p><strong>{r.headline}</strong></p>
+            <p><strong>{serverText(r.headline)}</strong></p>
             <p className="small">{r.assessment}</p>
             <ol className="small">
-              {r.priorities.map((p, i) => <li key={i}><strong>{p.what}</strong> — {p.why}</li>)}
+              {r.priorities.map((p, i) => <li key={i}><strong>{serverText(p.what)}</strong> — {serverText(p.why)}</li>)}
             </ol>
             <p className="small"><strong>{t('m_gym.today')}</strong> {r.today}</p>
             {r.encouragement && <p className="small">{r.encouragement}</p>}

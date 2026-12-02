@@ -37,7 +37,7 @@ export function HarvestPanel({ notify, onChanged }: { notify: (text: string, dan
   };
 
   if (!view) return null;
-  const weekLine = view.thisWeek.map((w) => `${w.course} week ${w.weekNo}`).join(' · ');
+  const weekLine = view.thisWeek.map((w) => `${w.course} ${say('common.weekN', { n: w.weekNo })}`).join(' · ');
   const pendingThisWeek = view.topics.filter((t) => t.pending && view.thisWeek.some((w) => w.course === t.course && w.weekNo === t.weekNo)).length;
 
   return (

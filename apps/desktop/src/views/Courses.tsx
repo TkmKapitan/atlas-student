@@ -381,7 +381,7 @@ export function Courses({
     try {
       const next = await api.setNotesMode(course.id, mode);
       setModes((m) => ({ ...m, [course.id]: next }));
-      notify(next.why);
+      notify(serverText(next.why));
     } catch (e) { fail(e); }
   };
 
@@ -432,7 +432,7 @@ export function Courses({
                     <select
                       className="small"
                       value={modes[c.id]?.setting ?? 'auto'}
-                      title={modes[c.id]?.why ?? say('courses.whether_your_notes_or_the')}
+                      title={modes[c.id]?.why ? serverText(modes[c.id]!.why) : say('courses.whether_your_notes_or_the')}
                       onChange={(e) => void setNotesMode(c, e.target.value as 'auto' | 'notes' | 'catalogue')}
                     >
                       <option value="auto">

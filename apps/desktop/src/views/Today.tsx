@@ -2,7 +2,7 @@ import { QuestPanel } from './Quests.tsx';
 import { useEffect, useState } from 'react';
 import { api, ApiError, type Dashboard, type MissionTask, type Runway, type RunwayCourse, type RunwayStep } from '../api.ts';
 import { Card, Stat, Bar, Tier, Pill, Empty, pct, toneForStatus, STATUS_LABEL, titleCase } from '../ui.tsx';
-import { t, tp, serverText, dateLocale, type Key } from '../i18n.ts';
+import { t, tp, serverText, serverSentences, dateLocale, type Key } from '../i18n.ts';
 
 /**
  * The dashboard. It has to answer §63's six questions without the student hunting:
@@ -305,7 +305,7 @@ export function Today({
               </>
             )}
             {state && (
-              <p className="small muted" style={{ marginTop: 10 }} title={state.summary}>
+              <p className="small muted" style={{ marginTop: 10 }} title={serverSentences(state.summary)}>
                 {t('today.improving.evidence')} <span style={{ color: toneColor(toneForStatus(state.status)) }}>{(STATUS_LABEL[state.status] !== undefined ? t(STATUS_LABEL[state.status]!) : state.status).toLowerCase()}</span>.
               </p>
             )}

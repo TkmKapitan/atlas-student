@@ -7,7 +7,7 @@ import { CardEditor } from '../card-editor.tsx';
 import { firstPicture, MaskedPicture } from '../card-masks.tsx';
 import { HarvestPanel } from './CardHarvest.tsx';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
-import { t, tp, dateLocale, type Key } from '../i18n.ts';
+import { t, tp, dateLocale, serverText, type Key } from '../i18n.ts';
 
 /**
  * Flashcards: the decks (a course, its topics), the review, and the cards themselves.
@@ -352,7 +352,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
         <>
           <div className="flash-card">
             <div className="row small muted" style={{ gap: 6 }}>
-              {current.courseLabel && <span>{current.courseLabel}</span>}
+              {current.courseLabel && <span>{serverText(current.courseLabel)}</span>}
               {current.nodeLabel && <span>· {current.nodeLabel.slice(0, 60)}</span>}
               <div className="spacer" />
               {current.state === 'new' && <Pill>{t('cards.new_2')}</Pill>}
@@ -449,7 +449,7 @@ function Browse({ notify, onChanged, initial }: { notify: (text: string, danger?
         cards.map((c) => (
           <div key={c.id} className="card-list-row">
             <span className="front" title={t('cards.edit')} onClick={() => setEditing(c)}><MathText text={clozeFront(c.front)} /></span>
-            <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.courseLabel ?? '—'}</span>
+            <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.courseLabel ? serverText(c.courseLabel) : '—'}</span>
             <span className="small">{due(c)}</span>
             <span className="row" style={{ gap: 4 }}>
               <button className="btn sm ghost" onClick={() => void act(() => api.updateCard(c.id, { suspended: c.state !== 'suspended' }))}>
