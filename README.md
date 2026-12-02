@@ -21,7 +21,9 @@ universities and cities can be added.
   under the right course and week, exam dates put in the calendar (unconfirmed until you say so).
 - **Helps you learn, not just read.** A PDF reader whose links work, cards with spaced repetition,
   practice questions in your lecturer's style, past papers, a possible exam, short interactive
-  lessons, and a coach that says where the gaps are.
+  lessons, and a coach that says where the gaps are. **Teach it back** (the Feynman technique):
+  explain a topic as if to a child, and the AI listens as that child and as a tutor holding your
+  own notes — the questions a child would ask, the gaps to reread, and a simpler next round.
 - **Goes with you.** An Android app paired to your computer over your home network with an
   end-to-end sealed link: the day's plan, cards and reading on the bus; trips logged as they happen.
   Going away for a few days? One tap at home keeps every course PDF, the cards for the whole trip
@@ -35,7 +37,9 @@ universities and cities can be added.
   a recovery password).
 - **AI on your terms.** ATLAS works best with a model running on your own computer (Ollama, LM
   Studio, llama.cpp…). You can also connect OpenRouter's free models or any OpenAI-compatible API
-  with your own key — what is sent is coursework, never your name or schedule — or go without AI.
+  with your own key (the AI screen shows step by step how to get a free NVIDIA or OpenRouter key),
+  under a monthly spending limit that starts at 0 — free models only — and what is sent is
+  coursework, never your name or schedule. Or go without AI.
 - **Backups you control.** Every week an encrypted copy of everything goes to a folder you choose
   (OneDrive, Google Drive, a USB stick; the newest three kept), and the setup wizard brings it back on
   a new computer with your password. Running from source, a private git remote can sync it too.

@@ -22,7 +22,9 @@ kuruludur.
   dosyalanır, sınav tarihleri takvime eklenir (sen onaylayana kadar onaysız).
 - **Sadece okumana değil öğrenmene yardım eder.** Bağlantıları çalışan bir PDF okuyucu, aralıklı
   tekrarlı kartlar, hocanın tarzında alıştırma soruları, çıkmış sorular, olası sınav, kısa
-  etkileşimli dersler ve eksiklerini gösteren bir koç.
+  etkileşimli dersler ve eksiklerini gösteren bir koç. **Öğreterek öğren** (Feynman tekniği): bir
+  konuyu bir çocuğa anlatır gibi anlat; yapay zekâ hem o çocuk hem de senin notlarını tutan bir
+  öğretmen gibi dinler — çocuğun soracağı sorular, yeniden okuman gereken yerler, daha sade bir tur.
 - **Seninle gelir.** Ev ağın üzerinden bilgisayarına uçtan uca şifreli bir bağlantıyla eşleşen bir
   Android uygulaması: günün planı, kartlar ve okuma otobüste; yolculuklar anında kaydedilir.
   Birkaç günlüğüne mi gidiyorsun? Evde tek dokunuşla bütün ders PDF’leri, seyahatin tamamı için
@@ -35,8 +37,10 @@ kuruludur.
   anahtarı olmadan işe yaramaz. Anahtarı Windows hesabın (ve belirlersen bir kurtarma parolası) tutar.
 - **Yapay zekâ senin kurallarınla.** ATLAS en iyi kendi bilgisayarında çalışan bir modelle çalışır
   (Ollama, LM Studio, llama.cpp…). Kendi anahtarınla OpenRouter'ın ücretsiz modellerini ya da OpenAI
-  uyumlu herhangi bir API'yi de bağlayabilirsin — gönderilen ders içeriğidir, adın ya da programın
-  asla değil — ya da yapay zekâ olmadan devam edebilirsin.
+  uyumlu herhangi bir API'yi de bağlayabilirsin (Yapay zekâ ekranı ücretsiz bir NVIDIA ya da
+  OpenRouter anahtarının nasıl alınacağını adım adım gösterir); 0'dan başlayan — yani yalnızca
+  ücretsiz modeller — aylık bir harcama sınırıyla. Gönderilen ders içeriğidir, adın ya da programın
+  asla değil. Ya da yapay zekâ olmadan devam edebilirsin.
 - **Yedekler senin kontrolünde.** Her hafta her şeyin şifreli bir kopyası seçtiğin klasöre gider
   (OneDrive, Google Drive, USB bellek; en yeni üçü saklanır) ve kurulum sihirbazı onu yeni bir
   bilgisayarda parolanla geri getirir. Kaynak koddan çalıştırırken özel bir git deposuyla da eşitlenebilir.
