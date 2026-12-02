@@ -306,7 +306,7 @@ export function Today({
             )}
             {state && (
               <p className="small muted" style={{ marginTop: 10 }} title={state.summary}>
-                {t('today.improving.evidence')} <span style={{ color: toneColor(toneForStatus(state.status)) }}>{(STATUS_LABEL[state.status] ?? state.status).toLowerCase()}</span>.
+                {t('today.improving.evidence')} <span style={{ color: toneColor(toneForStatus(state.status)) }}>{(STATUS_LABEL[state.status] !== undefined ? t(STATUS_LABEL[state.status]!) : state.status).toLowerCase()}</span>.
               </p>
             )}
           </Card>
@@ -328,8 +328,8 @@ function longDate(iso: string): string {
 function summariseUndated(undated: Runway['undated']): string {
   const byCourse = new Map<string, string[]>();
   for (const u of undated) byCourse.set(u.course, [...(byCourse.get(u.course) ?? []), u.title]);
-  const parts = [...byCourse.entries()].map(([course, titles]) => `${course} ${titles.join(' and ')}`);
-  return parts.length > 3 ? `${parts.slice(0, 3).join(' · ')} and ${parts.length - 3} more` : parts.join(' · ');
+  const parts = [...byCourse.entries()].map(([course, titles]) => `${course} ${titles.join(t('common.and'))}`);
+  return parts.length > 3 ? t('today.undatedMore', { list: parts.slice(0, 3).join(' · '), n: parts.length - 3 }) : parts.join(' · ');
 }
 
 function CourseRow({

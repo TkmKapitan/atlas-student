@@ -3,7 +3,7 @@ import { api, type QuestBoard } from '../api.ts';
 import { Paths } from './Paths.tsx';
 import { Bites } from './Bites.tsx';
 import { GymPage } from './GymPage.tsx';
-import { t } from '../i18n.ts';
+import { t, t as say, type Key } from '../i18n.ts';
 
 /**
  * Play: the three quick, game-like ways to learn in one place, under one day's score.
@@ -18,10 +18,10 @@ import { t } from '../i18n.ts';
 
 export type PlayTab = 'paths' | 'bites' | 'gym';
 
-const TABS: readonly { id: PlayTab; label: string; what: string }[] = [
-  { id: 'paths', label: 'Paths', what: 'learn a topic' },
-  { id: 'bites', label: 'Bites', what: 'quick recall' },
-  { id: 'gym', label: 'Gym', what: 'reflexes & problems' },
+const TABS: readonly { id: PlayTab; label: Key; what: Key }[] = [
+  { id: 'paths', label: 'm_play.paths', what: 'play.what.paths' },
+  { id: 'bites', label: 'm_play.bites', what: 'play.what.bites' },
+  { id: 'gym', label: 'm_play.gym', what: 'play.what.gym' },
 ];
 
 const PLAY_QUESTS = new Set(['lesson', 'bites', 'gym']);
@@ -58,8 +58,8 @@ export function Play({
         <div className="play-tabs" role="tablist">
           {TABS.map((t) => (
             <button key={t.id} role="tab" aria-selected={tab === t.id} className={`play-tab${tab === t.id ? ' on' : ''}`} onClick={() => onTab(t.id)}>
-              <strong>{t.label}</strong>
-              <span>{t.what}</span>
+              <strong>{say(t.label)}</strong>
+              <span>{say(t.what)}</span>
             </button>
           ))}
         </div>

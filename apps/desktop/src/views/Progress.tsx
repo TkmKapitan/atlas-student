@@ -35,7 +35,7 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
         setAchievements(a);
         setMethods(m);
         setDashboard(d);
-        if (a.xpAwarded > 0) notify(`+${a.xpAwarded} XP from achievements.`);
+        if (a.xpAwarded > 0) notify(t('progress.xpFromAch', { n: a.xpAwarded }));
       } catch (e) {
         fail(e);
       }

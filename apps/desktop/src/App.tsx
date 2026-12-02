@@ -202,7 +202,7 @@ export function App() {
         setSession(await connect());
         await refresh();
       } catch (e) {
-        setFatal(e instanceof ApiError ? e.message : 'Could not reach the ATLAS core. Is it running?');
+        setFatal(e instanceof ApiError ? e.message : t('app.coreUnreachable'));
       }
     })();
   }, [refresh]);

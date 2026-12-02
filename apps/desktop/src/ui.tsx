@@ -1,6 +1,7 @@
 /** Shared presentational pieces. Deliberately small and unopinionated. */
 
 import type { ReactNode } from 'react';
+import type { Key } from './i18n.ts';
 
 export function Card({ title, children, action }: { title?: string; children: ReactNode; action?: ReactNode }) {
   return (
@@ -59,13 +60,13 @@ export function toneForStatus(status: string): 'ok' | 'warn' | 'danger' | undefi
   return undefined;
 }
 
-export const STATUS_LABEL: Record<string, string> = {
-  ahead: 'Ahead',
-  on_track: 'On track',
-  slightly_behind: 'Slightly behind',
-  behind: 'Behind',
-  critical: 'Critically behind',
-  unknown: 'Unknown',
+export const STATUS_LABEL: Record<string, Key> = {
+  ahead: 'status.ahead',
+  on_track: 'status.on_track',
+  slightly_behind: 'status.slightly_behind',
+  behind: 'status.behind',
+  critical: 'status.critical',
+  unknown: 'status.unknown',
 };
 
 export function Empty({ children }: { children: ReactNode }) {

@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Course, type PastQuestionView, type Topic } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
-import { t } from '../i18n.ts';
+import { t, type Key } from '../i18n.ts';
 
-const SOURCE_LABEL: Record<'exam' | 'practice' | 'homework' | 'example', string> = {
-  exam: 'exam',
-  practice: 'practice',
-  homework: 'homework',
-  example: 'example',
+const SOURCE_LABEL: Record<'exam' | 'practice' | 'homework' | 'example', Key> = {
+  exam: 'past.kind.exam',
+  practice: 'past.kind.practice',
+  homework: 'past.kind.homework',
+  example: 'past.kind.example',
 };
 
 /**
@@ -149,7 +149,7 @@ export function PastQuestions({
             <div key={q.id} className="past-q">
               <div className="row wrap" style={{ gap: 6 }}>
                 <Pill tone={q.sourceKind === 'exam' ? 'warn' : undefined}>
-                  {q.sourceKind === 'exam' ? '' : `${SOURCE_LABEL[q.sourceKind]} · `}
+                  {q.sourceKind === 'exam' ? '' : `${t(SOURCE_LABEL[q.sourceKind])} · `}
                   {q.assessmentLabel}
                   {q.askedYear ? ` ${q.askedYear}` : ''}
                 </Pill>
@@ -204,7 +204,7 @@ export function PastQuestions({
               onChange={(e) => {
                 const next = e.target.value as typeof sourceKind;
                 setSourceKind(next);
-                if (next === 'practice' && /^quiz/i.test(label)) setLabel('Practice week 1');
+                if (next === 'practice' && /^quiz/i.test(label)) setLabel(t('past.practiceWeek1'));
               }}
             >
               <option value="exam">{t('pastq.asked_in_a_quiz_or')}</option>

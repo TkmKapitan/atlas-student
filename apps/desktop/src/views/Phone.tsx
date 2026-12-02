@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type PairedDeviceRow } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, dateLocale } from '../i18n.ts';
 
 /**
  * The phone, from the desk's side.
@@ -167,7 +167,7 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
                     <strong>{device.name}</strong>
                     <div className="small muted">
                       {device.lastSeenAt
-                        ? `last heard from ${new Date(device.lastSeenAt).toLocaleString()}`
+                        ? t('phone.lastHeard', { when: new Date(device.lastSeenAt).toLocaleString(dateLocale()) })
                         : t('phone.never_used')}
                     </div>
                   </div>
@@ -178,7 +178,7 @@ export function Phone({ notify }: { notify: (text: string, danger?: boolean) => 
                       void api
                         .revokeDevice(device.id)
                         .then(() => {
-                          notify(`${device.name} can no longer connect.`);
+                          notify(t('phone.revoked', { name: device.name }));
                           return load();
                         })
                         .catch(fail)

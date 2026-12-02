@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type SearchHit } from './api.ts';
 import { MathText } from './math.tsx';
-import { t } from './i18n.ts';
+import { t, type Key } from './i18n.ts';
 
 /**
  * Ctrl+K: go anywhere, find anything.
@@ -24,12 +24,12 @@ export type PaletteChoice =
   | { kind: 'screen'; id: string }
   | { kind: 'hit'; hit: SearchHit };
 
-const KIND_LABEL: Record<SearchHit['kind'], string> = {
-  topic: 'Topic',
-  note: 'Note',
-  file: 'File',
-  page: 'On a page',
-  card: 'Card',
+const KIND_LABEL: Record<SearchHit['kind'], Key> = {
+  topic: 'palette.kind.topic',
+  note: 'palette.kind.note',
+  file: 'palette.kind.file',
+  page: 'palette.kind.page',
+  card: 'palette.kind.card',
 };
 
 export function Palette({
@@ -83,7 +83,7 @@ export function Palette({
 
   const rows: { key: string; choice: PaletteChoice; kind: string; title: string; detail: string }[] = [
     ...matchedScreens.map((s) => ({ key: `s:${s.id}`, choice: { kind: 'screen' as const, id: s.id }, kind: 'Go to', title: s.label, detail: s.group })),
-    ...hits.map((h) => ({ key: `${h.kind}:${h.id}`, choice: { kind: 'hit' as const, hit: h }, kind: KIND_LABEL[h.kind], title: h.title, detail: h.detail })),
+    ...hits.map((h) => ({ key: `${h.kind}:${h.id}`, choice: { kind: 'hit' as const, hit: h }, kind: t(KIND_LABEL[h.kind]), title: h.title, detail: h.detail })),
   ];
   const index = Math.min(at, Math.max(0, rows.length - 1));
 
@@ -94,13 +94,13 @@ export function Palette({
 
   return (
     <div className="palette-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-label="Search and go to">
+      <div className="palette" role="dialog" aria-label={t('palette.aria')}>
         <input
           autoFocus
           className="palette-input"
           value={query}
           maxLength={80}
-          placeholder="Go to a screen, or search topics, notes, files, pages and cards…"
+          placeholder={t('palette.placeholder')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {

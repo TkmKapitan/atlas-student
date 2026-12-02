@@ -64,7 +64,7 @@ export function RecallCard({
       title={say('recall.blank_page')}
       action={
         data && data.recent.length > 0 ? (
-          <button className="btn sm ghost" onClick={() => setShowRecent((v) => !v)}>{showRecent ? say('recall.hide_earlier_pages') : `Earlier pages (${data.recent.length})`}</button>
+          <button className="btn sm ghost" onClick={() => setShowRecent((v) => !v)}>{showRecent ? say('recall.hide_earlier_pages') : say('recall.earlierPages', { n: data.recent.length })}</button>
         ) : undefined
       }
     >

@@ -117,18 +117,18 @@ export function Practice({
   ];
   const CAUSE_LABEL: Record<string, string> = {
     ...Object.fromEntries(CAUSES.map((c) => [c.id, c.label])),
-    blank: 'Left blank',
+    blank: t('practice.leftBlank'),
     untagged: t('practice.untagged'),
   };
   /** What to do about each kind of mistake — one line, the thing that actually helps. */
   const ADVICE: Record<MistakeCause, string> = {
     strategy: t('practice.adviceStrategy'),
     recall_failure: t('practice.adviceRecallFailure'),
-    calculation: 'Slow the working down, and check each line against the one before it. A variant will tell you if it was a one-off.',
+    calculation: t('practice.adviceCalculation'),
     conceptual: t('practice.adviceConceptual'),
     misread_question: t('practice.adviceMisreadQuestion'),
-    time_pressure: 'Reflex drills in Gym, and a timed paper under Exams: speed comes from recognising the type at once.',
-    careless: 'Re-read your last line against the question before handing in.',
+    time_pressure: t('practice.adviceTimePressure'),
+    careless: t('practice.adviceCareless'),
   };
 
   const mistakes = (data?.mistakes ?? []).filter((m) => showFixed || m.status === 'open');

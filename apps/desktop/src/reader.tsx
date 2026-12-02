@@ -183,7 +183,7 @@ function ScrollPage({
           {isPdf ? (
             <PdfPage documentId={reading.id} pageNo={pageNo} canvasRef={canvasRef} onError={onPdfError} zoom={zoom} highlight={highlight} onLink={onLink} onLayout={layout} marks={marks} onMark={onMark} />
           ) : (
-            <img ref={imageRef} src={api.pageImageUrl(reading.id, pageNo)} alt={`Page ${pageNo}`} draggable={false} style={{ width: `${zoom * 100}%`, maxWidth: 'none' }} />
+            <img ref={imageRef} src={api.pageImageUrl(reading.id, pageNo)} alt={t('common.pageN', { n: pageNo })} draggable={false} style={{ width: `${zoom * 100}%`, maxWidth: 'none' }} />
           )}
         </Surface>
       )}
@@ -403,7 +403,7 @@ export function Reader({
     if (!reading || !onCard) return;
     try {
       const stored = await spotPicture(spot);
-      if (!stored) throw new Error('the page could not be drawn');
+      if (!stored) throw new Error(t('reader.notDrawn'));
       onCard({ kind: 'clip', mediaAssetId: stored.mediaAssetId, page: spot.page, documentId: reading.id, rect: spot.rect, text: spot.text });
       setSpots((s) => (s ? { ...s, list: s.list.filter((x) => x !== spot) } : s));
     } catch (e) {
@@ -419,7 +419,7 @@ export function Reader({
       setSpotBusy(t('reader.makingCard', { i: i + 1, total: spots.list.length }));
       try {
         const stored = await spotPicture(spot);
-        if (!stored) throw new Error('the page could not be drawn');
+        if (!stored) throw new Error(t('reader.notDrawn'));
         const back = `![clip](${api.clipUrl(stored.mediaAssetId)})`;
         const draft = { back, backText: spot.text, origin: 'clip' as const, courseId: reading.courseId, sourceDocumentId: reading.id, sourcePage: spot.page };
         const front = await api
@@ -435,7 +435,7 @@ export function Reader({
     setSpotBusy(null);
     setSpots((s) => (s ? { ...s, list: left } : s));
     setMarksRead((n) => n + 1);
-    notify(left.length === 0 ? t('reader.cardsMade', { cards: tp('reader.cards', made) }) : `${made} made; ${left.length} could not be (they stay in the list).`, left.length > 0);
+    notify(left.length === 0 ? t('reader.cardsMade', { cards: tp('reader.cards', made) }) : t('reader.madeSome', { made, left: left.length }), left.length > 0);
   };
   const openMark = useCallback(
     (cardId: string, at: { x: number; y: number }) => {
@@ -668,7 +668,7 @@ export function Reader({
         });
         if (token !== findToken.current) return;
         setFound(query.trim());
-        if (hit === null) notify(`"${query.trim()}" is not in this document.`, true);
+        if (hit === null) notify(t('reader.notInDoc', { q: query.trim() }), true);
         else go(hit);
       } catch (e) {
         fail(e);
@@ -917,11 +917,11 @@ export function Reader({
         canvas.height = Math.round(rect.height * scale);
 
         const context = canvas.getContext('2d');
-        if (!context) throw new Error('this browser will not give up a canvas');
+        if (!context) throw new Error(t('pdf.noCanvas'));
         context.drawImage(source, rect.x * scale, rect.y * scale, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
 
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-        if (!blob) throw new Error('the clip could not be encoded');
+        if (!blob) throw new Error(t('reader.clipNotEncoded'));
 
         const stored = await api.uploadClip(blob, { width: canvas.width, height: canvas.height });
         // Where the box is on the page, as fractions of it: what the card's mark is drawn from.
@@ -1065,10 +1065,10 @@ export function Reader({
         <div className="spacer" />
         {range && (
           <Pill tone={outsideRange ? 'warn' : 'ok'}>
-            {outsideRange ? `section is ${range.first}–${range.last}` : `in section ${range.first}–${range.last}`}
+            {outsideRange ? t('reader.sectionIs', { a: range.first, b: range.last }) : t('reader.inSection', { a: range.first, b: range.last })}
           </Pill>
         )}
-        <button className="btn small" title={page <= 1 && continuation?.previous ? `Back to ${continuation.previous.label}` : t('reader.previous_page')} disabled={page <= 1 && !continuation?.previous} onClick={() => go(page - 1)}>‹</button>
+        <button className="btn small" title={page <= 1 && continuation?.previous ? t('reader.backTo', { label: continuation.previous.label }) : t('reader.previous_page')} disabled={page <= 1 && !continuation?.previous} onClick={() => go(page - 1)}>‹</button>
         <span className="mono small page-jump">
           <input
             className="page-input"
@@ -1087,7 +1087,7 @@ export function Reader({
           />
           / {pages}
         </span>
-        <button className="btn small" title={page >= pages && continuation?.next ? `On to ${continuation.next.label}` : t('reader.next_page')} disabled={page >= pages && !continuation?.next} onClick={() => go(page + 1)}>›</button>
+        <button className="btn small" title={page >= pages && continuation?.next ? t('reader.onTo', { label: continuation.next.label }) : t('reader.next_page')} disabled={page >= pages && !continuation?.next} onClick={() => go(page + 1)}>›</button>
       </div>
 
       <div className="row small reader-tools" style={{ marginBottom: 8, color: 'var(--dim)' }}>
@@ -1127,7 +1127,7 @@ export function Reader({
           </button>
         )}
         <span style={{ marginLeft: 6 }}>
-          {armed ? (reclipFor ? t('reader.drag_the_new_box_for') : forCard ? t('reader.drag_a_box_around_what') : t('reader.drag_a_box_on_the_2')) : <>or hold <kbd>C</kbd> and drag</>}
+          {armed ? (reclipFor ? t('reader.drag_the_new_box_for') : forCard ? t('reader.drag_a_box_around_what') : t('reader.drag_a_box_on_the_2')) : <>{t('reader.orHold')} <kbd>C</kbd> {t('reader.andDrag')}</>}
         </span>
         {clipping && <Pill tone="ok">{t('reader.clipping')}</Pill>}
         <div className="spacer" />
@@ -1174,7 +1174,7 @@ export function Reader({
               <img
                 ref={imageRef}
                 src={api.pageImageUrl(reading.id, page)}
-                alt={`Page ${page}`}
+                alt={t('common.pageN', { n: page })}
                 draggable={false}
                 style={{ width: `${zoom * 100}%`, maxWidth: 'none' }}
               />

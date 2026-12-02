@@ -107,7 +107,7 @@ export function Puzzles({ notify }: { notify: (text: string, danger?: boolean) =
       </Card>
 
       {view.yours.length > 0 && (
-        <Card title={`Yours · ${view.solved} solved, ${view.revealed} shown`}>
+        <Card title={t('puzzles.yours', { solved: view.solved, shown: view.revealed })}>
           <div className="row wrap" style={{ gap: 6 }}>{view.yours.map(chip)}</div>
         </Card>
       )}
@@ -184,7 +184,7 @@ function PuzzleCard({
   const found = puzzle.source !== 'atlas';
 
   return (
-    <Card title={`${today ? 'Puzzle of the day · ' : ''}${puzzle.title}`}>
+    <Card title={`${today ? t('puzzles.ofTheDay') : ''}${puzzle.title}`}>
       <div className="row wrap small muted" style={{ marginBottom: 8, gap: 8 }}>
         <Pill>{puzzle.sourceLabel}</Pill>
         <Pill>{puzzle.category}</Pill>
@@ -261,7 +261,7 @@ function PuzzleCard({
               {busy ? t('puzzles.checking') : t('puzzles.check_2')}
             </button>
             <button className="btn sm" disabled={busy || puzzle.hintsLeft === 0} onClick={() => void act(() => api.puzzleHint(puzzle.id))}>
-              {puzzle.hintsLeft === 0 ? t('puzzles.no_hints_left') : `Hint (${puzzle.hintsLeft} left)`}
+              {puzzle.hintsLeft === 0 ? t('puzzles.no_hints_left') : t('puzzles.hintLeft', { n: puzzle.hintsLeft })}
             </button>
             {confirmTell ? (
               <>

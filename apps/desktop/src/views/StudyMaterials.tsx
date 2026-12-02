@@ -78,7 +78,7 @@ export function StudyMaterials({
               {/\.(jpe?g|png)$/i.test(n.filename) ? <img src={api.documentFileUrl(n.documentId)} alt="" loading="lazy" /> : <span>{t('materials.pdf')}</span>}
             </a>
             <div className="small muted">
-              {n.weekNo !== null ? `Week ${n.weekNo}` : ''}
+              {n.weekNo !== null ? t('common.weekN', { n: n.weekNo }) : ''}
               {n.match === 'week' ? t('materials.filed_by_week') : ''}
               {n.capturedAt ? ` · ${n.capturedAt.slice(0, 10)}` : ''}
             </div>

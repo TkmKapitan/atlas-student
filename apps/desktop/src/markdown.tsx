@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { parseMarkdown, noteSlug, type Block, type BlockStyle, type Inline } from '@atlas/kernel/markdown';
 import { MathText } from './math.tsx';
+import { t } from './i18n.ts';
 
 /** A paragraph's layout as a style; every value came through the parser's patterns. */
 export function blockCss(style: BlockStyle | undefined): React.CSSProperties | undefined {
@@ -54,7 +55,7 @@ export function Markdown({
   const blocks = useMemo(() => parseMarkdown(source), [source]);
 
   if (blocks.length === 0) {
-    return <p className="muted small">Nothing written yet.</p>;
+    return <p className="muted small">{t('md.nothingYet')}</p>;
   }
 
   return (
@@ -241,7 +242,7 @@ function InlineView({ node, ...props }: RenderProps & { node: Inline }) {
         <button
           type="button"
           className={`wiki-link${written ? '' : ' unwritten'}`}
-          title={written ? node.target : `${node.target} — not written yet`}
+          title={written ? node.target : t('md.notWritten', { target: node.target })}
           onClick={() => props.onOpenNote(slug, node.target)}
         >
           {node.label}

@@ -249,7 +249,7 @@ function PredictionCard({
   const [confirming, setConfirming] = useState(false);
   const total = prediction.questions.reduce((s, q) => s + q.estMinutes, 0);
   return (
-    <Card title={`${prediction.assessment?.title ?? 'Next paper'} — predicted ${prediction.createdAt.slice(0, 10)}`}>
+    <Card title={t('possible.cardTitle', { title: prediction.assessment?.title ?? t('possible.nextPaper'), date: prediction.createdAt.slice(0, 10) })}>
       <details open={open}>
         <summary className="small" style={{ cursor: 'pointer' }}>
           {t('possible.questions', { n: prediction.questions.length })} · {prediction.durationMin} min

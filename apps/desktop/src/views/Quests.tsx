@@ -26,7 +26,7 @@ export function QuestPanel({
     void api.quests().then((b) => {
       if (!live) return;
       setBoard(b);
-      if (b.justDone.length > 0) notify(`Quest done: ${b.justDone.join(', ')} — XP added.`);
+      if (b.justDone.length > 0) notify(t('quests.done', { list: b.justDone.join(', ') }));
     }).catch(() => undefined);
     return () => {
       live = false;

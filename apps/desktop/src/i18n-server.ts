@@ -393,4 +393,7 @@ export const SERVER_TR: ReadonlyMap<string, string> = new Map([
   ['performance declining', 'başarı düşüyor'],
   ['carried forward with increased priority', 'daha yüksek öncelikle sonraki güne aktarıldı'],
   ['Review 1 card', '1 kartı tekrar et'],
+  ['that could not be read', 'okunamadı'],
+  ['those could not be taken', 'bunlar alınamadı'],
+  ['clip failed', 'kesit alınamadı'],
 ]);

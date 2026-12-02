@@ -130,7 +130,7 @@ export function PageReview({
           {progress.more ? (
             <>
               <button className="btn primary" disabled={busy} onClick={() => void readPages(true)}>
-                {busy ? t('pagereview.reading') : `Read all ${progress.pagesPending} page(s)`}
+                {busy ? t('pagereview.reading') : t('pagereview.readAll', { n: progress.pagesPending })}
               </button>
               <button className="btn" disabled={busy} onClick={() => void readPages(false)}>
                 {t('pagereview.read_one_page')}
@@ -206,7 +206,7 @@ function PageCard({
 }) {
   if (page.state === 'pending') {
     return (
-      <Card title={`Page ${page.pageNo}`}>
+      <Card title={t('common.pageN', { n: page.pageNo })}>
         <Empty>{t('pagereview.not_read_yet')}</Empty>
       </Card>
     );
@@ -214,7 +214,7 @@ function PageCard({
 
   if (page.state === 'has_text') {
     return (
-      <Card title={`Page ${page.pageNo}`}>
+      <Card title={t('common.pageN', { n: page.pageNo })}>
         <Pill tone="ok">{t('pagereview.read_from_the_file')}</Pill>
         <span className="small muted" style={{ marginLeft: 8 }}>
           {t('pagereview.characters_this_page_had_real', { characters: page.characters })}</span>
@@ -223,7 +223,7 @@ function PageCard({
   }
 
   return (
-    <Card title={`Page ${page.pageNo}`}>
+    <Card title={t('common.pageN', { n: page.pageNo })}>
       <div className="row wrap" style={{ marginBottom: 10 }}>
         {page.state === 'unreadable' ? (
           <Pill tone="danger">{t('pagereview.not_readable')}</Pill>
@@ -253,7 +253,7 @@ function PageCard({
             onClick={onZoom}
             title={zoomed ? t('pagereview.click_to_shrink') : t('pagereview.click_to_enlarge')}
           >
-            <img src={api.pageImageUrl(documentId, page.pageNo)} alt={`Page ${page.pageNo}`} />
+            <img src={api.pageImageUrl(documentId, page.pageNo)} alt={t('common.pageN', { n: page.pageNo })} />
           </button>
         )}
 

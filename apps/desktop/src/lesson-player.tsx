@@ -74,7 +74,7 @@ export function LessonPlayer({
           <h2 className="lp-title"><MathText text={lesson.title} /></h2>
           {lesson.hook && <p className="lp-hook"><MathText text={lesson.hook} /></p>}
           <p className="lp-meta">{t('lp.steps_questions_about_min', { steps: steps.length, asked: asked, steps2: Math.max(4, Math.round(steps.length * 0.9)) })}</p>
-          <Go label="Start" onGo={() => setIndex(0)} />
+          <Go label={t('lp.start')} onGo={() => setIndex(0)} />
         </div>
       </div>
     );
@@ -91,7 +91,7 @@ export function LessonPlayer({
           {saved && <p className="lp-meta">{saved}</p>}
           <div className="lp-row">
             <button className="btn" onClick={() => { setIndex(-1); setFirstTry(0); setStreak(0); setDone(null); setFinished(false); }}>{t('lp.play_again')}</button>
-            <Go label="Back to the path" onGo={onClose} />
+            <Go label={t('lp.backToPath')} onGo={onClose} />
           </div>
         </div>
       </div>

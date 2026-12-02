@@ -95,14 +95,14 @@ export function WebMap({
               <i style={{ background: colours[c.id] }} />{c.label}
             </button>
           ))}
-          <span className="web-key"><i className="k learned" /> learned <i className="k started" /> started <i className="k untouched" /> not yet <i className="k note" /> note</span>
+          <span className="web-key"><i className="k learned" /> {t('today.legend.learned')} <i className="k started" /> {t('today.legend.started')} <i className="k untouched" /> {t('today.legend.untouched')} <i className="k note" /> {t('webmap.noteKey')}</span>
           {counts && <span className="web-key muted">{t('webmap.topics_learned_notes', { learned: counts.learned, topics: counts.topics, notes: counts.notes })}</span>}
         </div>
 
         {node && (
           <aside className="web-panel">
             <div className="row">
-              <span className="small muted">{node.kind === 'course' ? t('webmap.course') : node.kind === 'topic' ? `${node.course ?? ''}${node.weekNo ? ` · week ${node.weekNo}` : ''}` : `Note${node.course ? ` · ${node.course}` : ''}`}</span>
+              <span className="small muted">{node.kind === 'course' ? t('webmap.course') : node.kind === 'topic' ? `${node.course ?? ''}${node.weekNo ? ` · ${t('common.weekN', { n: node.weekNo })}` : ''}` : `${t('webmap.noteWord')}${node.course ? ` · ${node.course}` : ''}`}</span>
               <div className="spacer" />
               <button className="btn sm ghost" onClick={() => { setSelected(null); handle.current?.select(null); }}>×</button>
             </div>

@@ -141,7 +141,7 @@ export function MusicControls({ compact = false }: { compact?: boolean }) {
       <button className="btn sm" title={now.playing ? 'Pause' : 'Play'} aria-label={now.playing ? 'Pause' : 'Play'} onClick={() => music.toggle()}>
         {now.playing ? '⏸' : '▶'}
       </button>
-      <button className="btn sm ghost" title="Next" aria-label="Next" onClick={() => music.next()}>⏭</button>
+      <button className="btn sm ghost" title={t('music.next')} aria-label={t('music.next')} onClick={() => music.next()}>⏭</button>
     </span>
   );
 }
@@ -231,10 +231,10 @@ export function MusicDock() {
       <div className="music-bar">
         <span className="music-title small" title={now.track ?? now.title ?? ''}>♪ {now.track ?? now.title}</span>
         <MusicControls compact />
-        <button className="btn sm ghost" title={now.shown ? 'Hide the video' : 'Show the video'} onClick={() => music.show(!now.shown)}>
+        <button className="btn sm ghost" title={now.shown ? t('music.hideVideo') : t('music.showVideo')} onClick={() => music.show(!now.shown)}>
           {now.shown ? '▾' : '▴'}
         </button>
-        <button className="btn sm ghost" title="Stop the music" aria-label="Stop the music" onClick={() => music.stop()}>✕</button>
+        <button className="btn sm ghost" title={t('music.stop')} aria-label={t('music.stop')} onClick={() => music.stop()}>✕</button>
       </div>
     </div>
   );

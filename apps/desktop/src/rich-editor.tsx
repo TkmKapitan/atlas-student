@@ -601,7 +601,7 @@ async function storeImage(file: Blob): Promise<string> {
   canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!png) throw new Error('the picture could not be read');
+  if (!png) throw new Error(t('editor.pictureUnread'));
   const stored = await api.uploadClip(png, { width: canvas.width, height: canvas.height });
   return api.clipUrl(stored.mediaAssetId);
 }
@@ -911,7 +911,7 @@ export function RichEditor({
     } else {
       const safe = safeUrl(href);
       if (!safe) {
-        fail?.(new Error('That link is not one a note can hold (http, https or mailto only).'));
+        fail?.(new Error(t('editor.badLink')));
         return;
       }
       const sel = document.getSelection();
@@ -1180,7 +1180,7 @@ export function RichEditor({
                 if (range && !range.collapsed && inEditor(range)) holder.append(range.cloneContents());
                 const markdown = nodesToMarkdown(holder).trim();
                 if (!markdown) {
-                  fail?.(new Error('Select the part of the note the card should show, then press 🃏.'));
+                  fail?.(new Error(t('editor.selectForCard')));
                   return;
                 }
                 onMakeCard(markdown);

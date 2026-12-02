@@ -12,18 +12,18 @@ import { Card, Empty, Pill, Bar, pct } from '../ui.tsx';
 import { ConceptPrimer } from './ConceptPrimer.tsx';
 import { BookPage } from './Study.tsx';
 import { MathText } from '../math.tsx';
-import { t } from '../i18n.ts';
+import { t, serverText, type Key } from '../i18n.ts';
 
-const KIND: Record<IntelView['kind'], string> = {
-  must_know: 'key point',
-  homework: 'homework',
-  scope: 'on the paper',
-  excludes: 'not on the paper',
-  format: 'format',
-  weight: 'weight',
-  date: 'date',
-  cancelled: 'cancelled?',
-  cleanup: 'tidied',
+const KIND: Record<IntelView['kind'], Key> = {
+  must_know: 'sources.kind.must_know',
+  homework: 'sources.kind.homework',
+  scope: 'sources.kind.scope',
+  excludes: 'sources.kind.excludes',
+  format: 'sources.kind.format',
+  weight: 'sources.kind.weight',
+  date: 'sources.kind.date',
+  cancelled: 'sources.kind.cancelled',
+  cleanup: 'sources.kind.cleanup',
 };
 
 /**
@@ -94,7 +94,7 @@ export function SourcesCard({ courseId, notify, onChanged }: { courseId: string;
           {live.map((i) => (
             <div key={i.id} className={`intel intel-${i.state}`}>
               <div className="row wrap" style={{ gap: 6 }}>
-                <Pill tone={i.state === 'proposed' ? 'warn' : i.kind === 'must_know' ? 'danger' : 'ok'}>{KIND[i.kind]}</Pill>
+                <Pill tone={i.state === 'proposed' ? 'warn' : i.kind === 'must_know' ? 'danger' : 'ok'}>{t(KIND[i.kind])}</Pill>
                 {i.assessment && <span className="small muted">{i.assessment.title}</span>}
                 {i.topic && <span className="small muted">W{i.topic.weekNo ?? '?'} · {i.topic.title.split(/[:.]/)[0]}</span>}
                 <div className="spacer" />
@@ -123,7 +123,7 @@ export function SourcesCard({ courseId, notify, onChanged }: { courseId: string;
           <ul className="small prepare-list">
             {gone.map((i) => (
               <li key={i.id}>
-                <span className="muted">{KIND[i.kind]}:</span> {i.text}
+                <span className="muted">{t(KIND[i.kind])}:</span> {i.text}
               </li>
             ))}
           </ul>
@@ -168,7 +168,7 @@ export function BookPracticeCard({
   const harvest = async () => {
     try {
       const r = await api.harvestBooks(courseId);
-      notify(r.note ?? `${r.kept} exercises ranked against the lecturer's questions.`);
+      notify(r.note ? serverText(r.note) : t('sources.ranked', { n: r.kept }));
       await load();
     } catch (e) {
       fail(e);
@@ -224,7 +224,7 @@ export function BookPracticeCard({
           <div className="row" style={{ marginTop: 8, gap: 8 }}>
             {exercises.length > 6 && (
               <button className="btn sm ghost" onClick={() => setAll((v) => !v)}>
-                {all ? t('sources.show_fewer') : `Show all ${exercises.length}`}
+                {all ? t('sources.show_fewer') : t('sources.showAll', { n: exercises.length })}
               </button>
             )}
             <div className="spacer" />

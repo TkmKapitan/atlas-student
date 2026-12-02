@@ -469,7 +469,7 @@ export function PdfPage({
         onLayoutRef.current?.();
 
         const context = canvas.getContext('2d');
-        if (!context) throw new Error('this browser will not give up a canvas');
+        if (!context) throw new Error(t('pdf.noCanvas'));
         context.setTransform(ratio, 0, 0, ratio, 0, 0);
         context.clearRect(0, 0, viewport.width, viewport.height);
 
@@ -522,7 +522,7 @@ export function PdfPage({
               if (a.dest !== undefined && a.dest !== null) {
                 const dest = a.dest;
                 box.href = '#';
-                box.title = 'Go there (Alt+← comes back)';
+                box.title = t('pdf.goThere');
                 box.addEventListener('click', (e) => {
                   e.preventDefault();
                   void resolveDestination(doc, dest)
