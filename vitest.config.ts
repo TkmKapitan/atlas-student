@@ -23,8 +23,8 @@ export default defineConfig({
     // On a shared CI runner (two cores, scrypt at N=2^17 in every suite at once) the same work is
     // several times slower than on a laptop, and hooks open and encrypt real stores too: there they
     // get more room. A timeout there is still only ever slowness, never a wrong answer.
-    testTimeout: process.env.CI ? 120_000 : 30_000,
-    hookTimeout: process.env.CI ? 60_000 : 20_000,
+    testTimeout: process.env.CI ? 240_000 : 30_000,
+    hookTimeout: process.env.CI ? 180_000 : 20_000,
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**/*.ts'],
