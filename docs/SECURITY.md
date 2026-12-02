@@ -46,6 +46,11 @@ Any page the student visits can issue requests to `127.0.0.1:4317`. Four layers,
   half-decrypting.
 - Sync remotes hold **ciphertext only**. GitHub learns a device id and a sequence range from
   filenames; it cannot read a course name, a grade, or when the student studied.
+- The original files on a sync remote (PDFs, photos) are sealed one by one under a key derived
+  from the passphrase with the **repository's own random salt** (`files/salt-<hex>.atlassalt`),
+  so a table of passphrase guesses computed once does not open every repository. Their names
+  are keyed hashes, so owning a copy of a textbook does not reveal that it is there. Files sealed
+  by older versions under the former fixed salt are still read.
 - Cloud AI is disabled by default with a `$0` ceiling. Personal identity, schedule/location and
   learning history are refused for cloud dispatch *before* the call, regardless of budget.
 
