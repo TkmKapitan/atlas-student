@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { ok, err, isErr, atlasError, toCalendarDate, instant, type Result, type AtlasError, type AiTask } from '@atlas/contracts';
 import { studentContext } from '@atlas/store';
 import type { AtlasApp } from './app.ts';
+import { replyIn } from './student-language.ts';
 import { phoneCourses } from './phone-views.ts';
 import { gapsView, type GapsView } from './gaps.ts';
 import { lessonsView } from './lessons.ts';
@@ -164,7 +165,8 @@ export async function writeWeeklyReview(app: AtlasApp): Promise<Result<CoachNote
           '',
           'Write this week\'s review. Return { headline (one line), assessment (how the week went, 2-4 sentences),',
           'priorities (the three things that matter most next week, each { what, why }), today (the single next',
-          'thing to do, concrete), encouragement (one sentence, earned by the facts, or empty) }. English.',
+          'thing to do, concrete), encouragement (one sentence, earned by the facts, or empty) }.',
+          replyIn(app),
         ].join('\n'),
       },
     ],

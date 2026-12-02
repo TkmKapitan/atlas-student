@@ -65,6 +65,7 @@ import {
   stopOffsite,
   updateStatus,
   setUpdateCheck,
+  setStudentLang,
 } from '@atlas/services';
 import {
   createBackup,
@@ -611,6 +612,9 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
 
   // Whether a newer ATLAS is out (asked weekly by the scheduler), and the switch for asking.
   server.get('/api/updates', async () => updateStatus(app));
+
+  // The language the window is in, so what a model writes to the student comes in it too.
+  server.post('/api/ui/lang', async (request, reply) => send(reply, setStudentLang(app, request.body ?? {})));
   server.post('/api/updates', async (request, reply) => send(reply, setUpdateCheck(app, request.body ?? {})));
 
   // The data key itself never leaves the store: the desk sees how it is held, and can add a

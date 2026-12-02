@@ -48,6 +48,10 @@ export function App() {
   // Where the student was when ATLAS was last closed: the screen, and the topic being studied.
   const lang = useLang();
   const theme = useTheme();
+  // The core writes feedback and the weekly review in the language the window is in.
+  useEffect(() => {
+    if (session) void api.setUiLang(lang === 'tr' ? 'tr' : 'en').catch(() => undefined);
+  }, [lang, session]);
   const [view, setViewState] = useState<View>(() => resumeState().view ?? 'today');
   // Whether an AI is connected, or knowingly declined: until one or the other, setup asks.
   const [aiSettled, setAiSettled] = useState<boolean | null>(null);

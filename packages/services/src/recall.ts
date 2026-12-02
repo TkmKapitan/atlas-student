@@ -23,6 +23,7 @@ import { listTopics } from './setup.ts';
 import { readingTextOf } from './study.ts';
 import { nameScrubber } from './prediction.ts';
 import { MATH_NOTATION } from './notation.ts';
+import { replyIn } from './student-language.ts';
 import { num, parseJson } from './util.ts';
 
 const DAY_MS = 86_400_000;
@@ -233,6 +234,7 @@ export async function markRecall(app: AtlasApp, recallId: string): Promise<Resul
           'Under "wrong", list anything the student states that is false, each with the correction in a few words.',
           'Judge the mathematics, not the wording: the student writes in plain text, in Turkish or English, and need not',
           'use the same symbols. Do not reward length. Do not invent ideas that are not in the pages.',
+          `The key ideas and the corrections are what the student reads: ${replyIn(app)}`,
           '',
           MATH_NOTATION,
           '',

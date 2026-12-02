@@ -78,3 +78,16 @@ describe('is there a newer ATLAS', () => {
     expect(await checkForUpdate(app, { env, fetcher: offline })).toMatch(/could not ask/);
   });
 });
+
+describe('the language the student reads', () => {
+  it('is kept by the core and ends the prompts the student reads the answers of', async () => {
+    const { studentLang, setStudentLang, replyIn } = await import('./student-language.ts');
+    const app = open();
+    expect(studentLang(app)).toBe('en');
+    expect(replyIn(app)).toBe('Write in English.');
+    expect(isErr(setStudentLang(app, { lang: 'de' }))).toBe(true);
+    if (isErr(setStudentLang(app, { lang: 'tr' }))) throw new Error('set failed');
+    expect(studentLang(app)).toBe('tr');
+    expect(replyIn(app)).toMatch(/Turkish/);
+  });
+});

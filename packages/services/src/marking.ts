@@ -25,6 +25,7 @@ import { isErr, type AiTask } from '@atlas/contracts';
 import { fold } from '@atlas/kernel';
 import type { AtlasApp } from './app.ts';
 import { MATH_NOTATION } from './notation.ts';
+import { replyIn } from './student-language.ts';
 import { hasLecturerNotes } from './lecturer-style.ts';
 import { correctOptionIds, type BankQuestion } from './questions.ts';
 
@@ -233,6 +234,7 @@ async function gradeWithAi(
               'rather than penalising them for your uncertainty.'
             : 'Mark it.',
           `In the feedback: ${MATH_NOTATION}`,
+          replyIn(app),
           'Award partial credit for correct reasoning that reaches a wrong answer, and none for a',
           'right answer with reasoning that does not support it. Name the first step that goes',
           'wrong, if any.',

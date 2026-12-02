@@ -11,6 +11,7 @@ export * from './ai-spend.ts';
 export * from './feynman.ts';
 export * from './offsite-backup.ts';
 export * from './updates.ts';
+export * from './student-language.ts';
 export * from './academic-calendar.ts';
 export * from './setup.ts';
 export * from './learning.ts';

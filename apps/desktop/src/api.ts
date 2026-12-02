@@ -2133,6 +2133,7 @@ export const api = {
   offsiteCopy: () => post<OffsiteView>('/api/backup/offsite/copy'),
   offsiteStop: () => del<OffsiteView>('/api/backup/offsite'),
   updates: () => get<UpdateView>('/api/updates'),
+  setUiLang: (lang: 'en' | 'tr') => post<{ lang: string }>('/api/ui/lang', { lang }),
   setUpdates: (enabled: boolean) => post<UpdateView>('/api/updates', { enabled }),
   exportBundle: (passphrase: string) =>
     post<{ path: string; byteSize: number; encrypted: boolean }>('/api/export', { passphrase }),
