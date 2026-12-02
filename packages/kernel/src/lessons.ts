@@ -314,7 +314,10 @@ export interface TeacherGroup {
 }
 
 /** The number a teacher gave a video: "Lecture 2.1:", "(Differential Equations 24.5)", "Part 2". */
-function lectureNumber(title: string): number[] | null {
+function lectureNumber(raw: string): number[] | null {
+  // A real title is a line; a feed's is untrusted. The end-anchored search below is quadratic in a
+  // run of digits, so it never sees more than a title's worth.
+  const title = raw.slice(0, 300);
   const said =
     /\b(?:lecture|lec|ders)\s*(\d+(?:\.\d+)*)/i.exec(title)?.[1] ??
     /(\d+(?:\.\d+)*)\s*\)?\s*$/.exec(title)?.[1] ??
