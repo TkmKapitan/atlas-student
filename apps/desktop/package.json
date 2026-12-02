@@ -12,12 +12,12 @@
   },
   "dependencies": {
     "@atlas/kernel": "workspace:*",
-    "react": "^19.2.0",
+    "react": "^19.3.1",
     "react-dom": "^19.2.0",
     "pdfjs-dist": "^6.3.289"
   },
   "devDependencies": {
-    "@types/react": "^19.2.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
     "vite": "^7.3.8"
