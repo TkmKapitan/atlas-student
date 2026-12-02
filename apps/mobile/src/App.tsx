@@ -17,7 +17,7 @@ import { MapScreen, StudyScreen, NoteEditor, PrepareScreen, ExamsScreen, Possibl
 import type { PhoneNote } from './Read.tsx';
 import { cardStore, dueNow } from './cards.ts';
 import { keepHomeSyncSupplied, homeSyncAvailable, goHomeNow, catchUp } from './home.ts';
-import { setLang, t, tp, serverText, useLang, type Key } from '../../desktop/src/i18n.ts';
+import { setLang, t, tp, serverText, serverSentences, useLang, type Key } from '../../desktop/src/i18n.ts';
 
 /**
  * The phone.
@@ -415,7 +415,7 @@ function Now({
 
       {bundle.mission && (
         <Card title={t('m_app.today_s_study')}>
-          <p className="small">{serverText(bundle.mission.headline)}</p>
+          <p className="small">{serverSentences(bundle.mission.headline)}</p>
           <ul className="tasks">
             {bundle.mission.tasks.map((task) => (
               <li key={task.id} className={task.done ? 'done' : undefined}>
@@ -614,8 +614,8 @@ function Runway({ runway, go, children }: { runway: Bundle['runway']; go: (scree
         ) : null}
         {steps.slice(0, 3).map((step, i) => (
           <div key={i} className="hero-step">
-            <strong>{step.title}</strong>
-            <div className="small muted">{step.course && !step.detail.includes(step.course) ? `${step.course} · ` : ''}{step.detail}{step.kind === 'start' || step.kind === 'continue' || step.kind === 'reread' ? t('m_app.at_the_desk') : ''}</div>
+            <strong>{serverText(step.title)}</strong>
+            <div className="small muted">{step.course && !step.detail.includes(step.course) ? `${step.course} · ` : ''}{serverText(step.detail)}{step.kind === 'start' || step.kind === 'continue' || step.kind === 'reread' ? t('m_app.at_the_desk') : ''}</div>
           </div>
         ))}
         <div className="row" style={{ gap: 8, marginTop: 10 }}>
@@ -730,8 +730,8 @@ function studyReminders(bundle: Bundle, hour: number | null): PlannedAlarm[] {
   const line = [
     left > 0 ? tp('m_app.questsLeft', left) : null,
     cards > 0 ? tp('m_app.cardsToReview', cards) : null,
-    step ? step.title : null,
-    exam ? `${exam.code} ${exam.nextExam!.title} in ${exam.nextExam!.daysAway} d` : null,
+    step ? serverText(step.title) : null,
+    exam ? t('m_app.examIn', { code: exam.code ?? '', title: exam.nextExam!.title, n: exam.nextExam!.daysAway }) : null,
   ]
     .filter(Boolean)
     .join(' · ');

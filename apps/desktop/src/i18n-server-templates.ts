@@ -152,6 +152,28 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
     'Bunlardan {n} tanesi bir olaydan çok bir durumu anlatıyor ve o durum artık geçerli değil. En iyi derecen duruyor; bunları yeniden kazanabilirsin.',
   ],
   ['{n} earned. Every one marks something you can do rather than time you spent.', '{n} tanesi kazanıldı. Her biri harcadığın zamanı değil, yapabildiğin bir şeyi işaret eder.'],
+
+  // The day's plan: next steps (runway.ts), tasks (mission.ts), repairs (repair.ts), summary (planner.ts).
+  ['Finish the check — {title}', 'Kontrolü bitir — {title}'],
+  ['Continue reading — {title}', 'Okumaya devam et — {title}'],
+  ['Read again, then the check — {title}', 'Yeniden oku, sonra kontrol — {title}'],
+  ['Start week {week} — {title}', '{week}. haftaya başla — {title}'],
+  ['{label} · week {week}', '{label} · {week}. hafta'],
+  ['Review {n} cards', '{n} kartı tekrar et'],
+  ['about {min} min · what you remember today is what you keep', 'yaklaşık {min} dk · bugün hatırladığın, kalıcı olandır'],
+  ['Learn: {topic}', 'Öğren: {topic}'],
+  ['Diagnose: {topic}', 'Teşhis: {topic}'],
+  ['Relearn: {topic}', 'Yeniden öğren: {topic}'],
+  ['Retest: {topic}', 'Yeniden sına: {topic}'],
+  ['Return to: {topic}', 'Geri dön: {topic}'],
+  ['Establish exactly which part of {topic} is broken', '{topic} konusunun tam olarak hangi kısmının eksik olduğunu bul'],
+  ['Make {topic} reliable, not just understood', '{topic} konusunu yalnızca anlaşılmış değil, güvenilir hale getir'],
+  ['Prove {topic} holds unaided', '{topic} konusunu yardımsız yapabildiğini kanıtla'],
+  ['Explain {topic} back in your own words without notes', '{topic} konusunu notlara bakmadan kendi sözlerinle anlat'],
+  ['Mastery ≥ {m} with at least {k} pieces of evidence', 'En az {k} kanıtla ustalık ≥ {m}'],
+  ['Solve a {topic} problem of the level that previously failed', 'Daha önce çözülemeyen düzeyde bir {topic} problemi çöz'],
+  ['postponed {n} times — rescheduling it again would not be honest', '{n} kez ertelendi — yeniden planlamak dürüst olmaz'],
+  ['postponed {n} times — likely too large, so break it into a smaller unit', '{n} kez ertelendi — muhtemelen fazla büyük; daha küçük bir parçaya böl'],
 ];
 
 const MAX_MESSAGE_LENGTH = 2000;

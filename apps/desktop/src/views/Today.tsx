@@ -87,8 +87,8 @@ export function Today({
           <>
             <div className="hero-row">
               <div style={{ minWidth: 0 }}>
-                <h2>{first.title}</h2>
-                <div className="hero-detail">{first.detail}</div>
+                <h2>{serverText(first.title)}</h2>
+                <div className="hero-detail">{serverText(first.detail)}</div>
               </div>
               <button className="btn primary hero-go" autoFocus onClick={() => go(first)}>
                 {first.kind === 'cards' ? t('today.go.cards') : first.kind === 'check' ? t('today.go.check') : first.kind === 'start' ? t('today.go.start') : t('today.go.continue')} →
@@ -98,9 +98,9 @@ export function Today({
               <div className="hero-then">
                 <span className="small muted">{t('today.then')}</span>
                 {then.map((step, i) => (
-                  <button key={i} className="then-step" onClick={() => go(step)} title={step.detail}>
+                  <button key={i} className="then-step" onClick={() => go(step)} title={serverText(step.detail)}>
                     <span className="then-n">{i + 2}</span>
-                    <span className="then-title">{step.title}</span>
+                    <span className="then-title">{serverText(step.title)}</span>
                     <span className="small muted">{step.course ?? ''}</span>
                   </button>
                 ))}
@@ -262,7 +262,7 @@ export function Today({
                     <Tier tier={w.tier} />
                     <div style={{ minWidth: 0 }}>
                       <div>{w.label}</div>
-                      <div className="small" style={{ color: 'var(--dim)' }}>{w.reason}</div>
+                      <div className="small" style={{ color: 'var(--dim)' }}>{serverText(w.reason)}</div>
                     </div>
                     <div className="spacer" />
                     <button className="btn sm ghost" onClick={() => onStudy(w.nodeId, null, w.label)}>{t('common.study')}</button>
@@ -284,7 +284,7 @@ export function Today({
                       </div>
                     </div>
                     <div className="spacer" />
-                    <Pill tone="warn">{r.state}</Pill>
+                    <Pill tone="warn">{REPAIR_STATE[r.state] !== undefined ? t(REPAIR_STATE[r.state]!) : r.state}</Pill>
                   </div>
                 ))}
               </div>
@@ -389,7 +389,7 @@ function CourseRow({
 
       <div className="runway-go">
         {course.next ? (
-          <button className="btn sm" title={course.next.title} onClick={() => go(course.next!)}>
+          <button className="btn sm" title={serverText(course.next.title)} onClick={() => go(course.next!)}>
             {course.next.kind === 'check' ? t('today.course.finishCheck') : course.next.kind === 'start' ? t('today.course.week', { n: course.next.detail.replace(/^.*week /, '') }) : t('today.go.continue')} →
           </button>
         ) : (
@@ -433,7 +433,7 @@ function TaskRow({
           {task.isRepairStep && <Pill tone="danger">{t('today.task.repair')}</Pill>}
           {task.carryCount > 1 && <Pill tone="warn">{t('today.task.waiting', { n: task.carryCount })}</Pill>}
         </div>
-        <div className="dod">{task.definitionOfDone}</div>
+        <div className="dod">{serverText(task.definitionOfDone)}</div>
       </div>
 
       <div style={{ textAlign: 'right' }}>
@@ -450,6 +450,12 @@ function TaskRow({
     </div>
   );
 }
+
+const REPAIR_STATE: Record<string, Key> = {
+  open: 'today.repairs.state.open',
+  active: 'today.repairs.state.active',
+  retesting: 'today.repairs.state.retesting',
+};
 
 /** "12 cards, 3 answers" — what was actually done today, in words. */
 function doneToday(today: { cards: number; answers: number; readings: number; recalls: number }): string {

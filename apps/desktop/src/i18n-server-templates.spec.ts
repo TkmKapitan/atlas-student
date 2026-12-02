@@ -8,7 +8,7 @@
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { SERVER_TR_TEMPLATES, matchTemplate } from './i18n-server-templates.ts';
-import { serverText, setLang } from './i18n.ts';
+import { serverText, serverSentences, setLang } from './i18n.ts';
 
 function slotNames(template: string): string[] {
   const names: string[] = [];
@@ -255,5 +255,35 @@ describe('serverText with templates', () => {
     expect(serverText(parts.join(' '))).toBe(
       '5 sorudan 4 tanesi tamamen doğru, genel %80. Bir sonraki sınama bir basamak daha zor olacak.',
     );
+  });
+});
+
+describe('the day plan in Turkish', () => {
+  afterEach(() => setLang('en'));
+
+  it('translates the next-step cards (runway.ts)', () => {
+    setLang('tr');
+    expect(serverText('Start week 3 — Limits — one-sided')).toBe('3. haftaya başla — Limits — one-sided');
+    expect(serverText('Finish the check — Limits')).toBe('Kontrolü bitir — Limits');
+    expect(serverText('MATH 1071 · week 3')).toBe('MATH 1071 · 3. hafta');
+    expect(serverText('Review 12 cards')).toBe('12 kartı tekrar et');
+    expect(serverText('Review 1 card')).toBe('1 kartı tekrar et');
+  });
+
+  it('translates new learning and the repair steps (mission.ts, repair.ts)', () => {
+    setLang('tr');
+    expect(serverText('Learn: Limits')).toBe('Öğren: Limits');
+    expect(serverText('Explain it back in your own words, then solve one problem unaided')).toBe('Kendi sözlerinle anlat, sonra bir problemi yardımsız çöz');
+    expect(serverText('Diagnose: Limits')).toBe('Teşhis: Limits');
+    expect(serverText('Mastery ≥ 0.7 with at least 4 pieces of evidence')).toBe('En az 4 kanıtla ustalık ≥ 0.7');
+  });
+
+  it('translates a summary of several sentences one by one', () => {
+    setLang('tr');
+    expect(serverSentences('3 outcomes for today (~80 min of 120). 1 carried over from earlier days.')).toBe(
+      'Bugün için 3 hedef (~80 dk / 120 dk). 1 tanesi önceki günlerden devredildi.',
+    );
+    setLang('en');
+    expect(serverSentences('3 outcomes for today (~80 min of 120).')).toBe('3 outcomes for today (~80 min of 120).');
   });
 });

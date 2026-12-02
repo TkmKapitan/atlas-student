@@ -28,6 +28,7 @@ const EN = {
   'nav.play': 'Play',
   'nav.cards': 'Cards',
   'nav.feynman': 'Teach it back',
+  'm_app.examIn': '{code} {title} in {n} d',
   'feynman.quote1': 'If you cannot explain something simply, you do not understand it well enough.',
   'feynman.quote2': 'To really learn a topic, explain it as you would to a child. Wherever you get stuck while explaining is where you do not understand it yet.',
   'feynman.showSteps': 'How it works',
@@ -298,6 +299,9 @@ const EN = {
   'today.task.mark': 'Mark as done',
   'today.task.repair': 'repair',
   'today.task.waiting': 'waiting {n} days',
+  'today.repairs.state.open': 'open',
+  'today.repairs.state.active': 'under way',
+  'today.repairs.state.retesting': 'retesting',
   'today.task.test': 'Test me',
   'today.task.test.title': 'I studied it already — the check decides whether it is learned',
   'today.done.cards.one': '{n} card',
@@ -1063,6 +1067,7 @@ const TR: Partial<Record<Key, string>> = {
   'nav.play': 'Oyna',
   'nav.cards': 'Kartlar',
   'nav.feynman': 'Öğreterek öğren',
+  'm_app.examIn': '{code} {title}: {n} gün kaldı',
   'feynman.quote1': 'Bir şeyi basitçe açıklayamıyorsanız, onu yeterince iyi anlamamışsınız demektir.',
   'feynman.quote2': 'Bir konuyu gerçekten öğrenmek istiyorsanız, onu bir çocuğa anlatır gibi anlatın. Anlatırken takıldığınız yerler, konuyu henüz anlamadığınız yerlerdir.',
   'feynman.showSteps': 'Nasıl çalışır?',
@@ -1330,6 +1335,9 @@ const TR: Partial<Record<Key, string>> = {
   'today.task.mark': 'Tamamlandı olarak işaretle',
   'today.task.repair': 'onarım',
   'today.task.waiting': '{n} gündür bekliyor',
+  'today.repairs.state.open': 'açık',
+  'today.repairs.state.active': 'sürüyor',
+  'today.repairs.state.retesting': 'yeniden sınanıyor',
   'today.task.test': 'Beni sına',
   'today.task.test.title': 'Zaten çalıştım — öğrenilip öğrenilmediğine kontrol karar verir',
   'today.done.cards.one': '{n} kart',
@@ -2142,6 +2150,13 @@ export function serverText(message: string): string {
     if (values !== null) return fillTemplate(tr, values);
   }
   return message;
+}
+
+/** A paragraph the core builds from several sentences (the day's summary): each one on its own. */
+export function serverSentences(text: string): string {
+  if (current !== 'tr') return text;
+  const parts = text.split('. ');
+  return parts.map((s, i) => serverText(i < parts.length - 1 ? `${s}.` : s)).join(' ');
 }
 
 /** A count with its noun: `base.one` for one, `base.many` otherwise; `{n}` is the count. */
