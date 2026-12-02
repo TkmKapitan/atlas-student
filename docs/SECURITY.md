@@ -111,13 +111,13 @@ and only within the sensitivity rules in the router.
 
 | Where | What for | When |
 |---|---|---|
-| The university's catalogue and academic calendar (DEÜ: , , , ) | Programmes, weekly topics, exam weights, term dates, department news | Setup, "refresh from the catalogue", the Discover sweep |
-| The city's transit feed (İzmir: ) | Bus timetables for the journey to class | When a commute is set up; a weekly check for a newer feed |
+| The university's catalogue and academic calendar (DEÜ: `derskatalogu.deu.edu.tr`, `debis.deu.edu.tr`, `ogrenci.deu.edu.tr`, `haber.deu.edu.tr`) | Programmes, weekly topics, exam weights, term dates, department news | Setup, "refresh from the catalogue", the Discover sweep |
+| The city's transit feed (İzmir: `acikveri.bizizmir.com`) | Bus timetables for the journey to class | When a commute is set up; a weekly check for a newer feed |
 | The AI the student connected (a local Ollama or other program; or OpenRouter, NVIDIA, any OpenAI-compatible API with their own key) | Reading photos, writing questions, marking, explaining | Only when connected; cloud calls never carry personal identity, schedule or learning history |
-| YouTube ( feeds; the Data API only with the student's own key) | Lesson videos for the topics reached | Discover / Lessons sweeps |
-| Open course material (, , , ) | Notes, books and reading for the topics reached | Discover sweep |
-| Puzzle sources (, , ) | Problems for the Puzzles screen | Puzzle refresh |
-| GitHub () | Whether a newer ATLAS is out | Weekly, installed copies only; off with one tick on the Data page |
+| YouTube (`www.youtube.com` feeds; the Data API only with the student's own key) | Lesson videos for the topics reached | Discover / Lessons sweeps |
+| Open course material (`ocw.mit.edu`, `open.umn.edu`, `www.quantamagazine.org`, `plus.maths.org`) | Notes, books and reading for the topics reached | Discover sweep |
+| Puzzle sources (`atcoder.jp`, `kenkoooo.com`, `api.stackexchange.com`) | Problems for the Puzzles screen | Puzzle refresh |
+| GitHub (`api.github.com`) | Whether a newer ATLAS is out | Weekly, installed copies only; off with one tick on the Data page |
 | A git remote the student set up (from source only) | Encrypted sync batches and files | Each sync |
 
 Backups to a folder (OneDrive, Google Drive, a USB stick) are written to that folder on this computer; any
