@@ -213,6 +213,9 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['A new device was paired: {name}', 'Yeni bir cihaz eşleştirildi: {name}'],
   ['{n} new puzzles waiting — not looking for more yet.', '{n} yeni bulmaca bekliyor — şimdilik daha fazlası aranmıyor.'],
   ['{a} and {b} overlap by {n} min.', '{a} ile {b} {n} dk çakışıyor.'],
+  ['the backup password needs at least {n} characters', 'yedek parolası en az {n} karakter olmalı'],
+  ['choose a backup password of at least {n} characters', 'en az {n} karakterlik bir yedek parolası seç'],
+  ['{msg}. Open Data to check the folder.', '{msg}. Klasörü kontrol etmek için Veri ekranını aç.'],
 ];
 
 const MAX_MESSAGE_LENGTH = 2000;

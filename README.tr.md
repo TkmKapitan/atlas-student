@@ -37,8 +37,9 @@ kuruludur.
   (Ollama, LM Studio, llama.cpp…). Kendi anahtarınla OpenRouter'ın ücretsiz modellerini ya da OpenAI
   uyumlu herhangi bir API'yi de bağlayabilirsin — gönderilen ders içeriğidir, adın ya da programın
   asla değil — ya da yapay zekâ olmadan devam edebilirsin.
-- **Yedekler senin kontrolünde.** Seçtiğin bir klasöre (USB bellek, OneDrive, Google Drive) ya da
-  özel bir git deposuna şifreli kopyalar.
+- **Yedekler senin kontrolünde.** Her hafta her şeyin şifreli bir kopyası seçtiğin klasöre gider
+  (OneDrive, Google Drive, USB bellek; en yeni üçü saklanır) ve kurulum sihirbazı onu yeni bir
+  bilgisayarda parolanla geri getirir. Kaynak koddan çalıştırırken özel bir git deposuyla da eşitlenebilir.
 
 ## Başlarken
 

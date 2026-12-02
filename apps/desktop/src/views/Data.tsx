@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Session, type BackupList, type AiStatusView } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
 import { t } from '../i18n.ts';
+import { OffsiteCard } from './Offsite.tsx';
 
 /**
  * Data safety.
@@ -184,6 +185,8 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
         </div>
 
         <div className="grid">
+          <OffsiteCard notify={notify} />
+
           <Card title={t('data.deleted')}>
             <ol className="small muted" style={{ paddingLeft: 18, marginTop: 0, lineHeight: 1.8 }}>
               <li>{t('data.deleted.1')}</li>

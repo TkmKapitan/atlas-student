@@ -19,6 +19,20 @@ export interface Session {
   startupBackup: string | null;
 }
 
+/** The copy kept outside this computer: where, when last, and the cloud folders found. */
+export interface OffsiteView {
+  folder: string | null;
+  target: string | null;
+  hasPassword: boolean;
+  lastAt: string | null;
+  lastBytes: number | null;
+  lastFile: string | null;
+  lastError: string | null;
+  daysSince: number | null;
+  overdue: boolean;
+  suggestions: { label: string; path: string }[];
+}
+
 /** A topic the class has reached, to teach back. */
 export interface FeynmanTopicView {
   nodeId: string;
@@ -2105,6 +2119,10 @@ export const api = {
   encryption: () => get<{ encrypted: boolean; holder: 'dpapi' | 'file' | 'test' | null; recovery: boolean }>('/api/data/encryption'),
   setRecoveryPassword: (password: string) => post<{ recovery: boolean }>('/api/data/recovery-password', { password }),
   createBackup: () => post<{ file: string; byteSize: number }>('/api/backups'),
+  offsite: () => get<OffsiteView>('/api/backup/offsite'),
+  setOffsite: (folder: string, password: string | null) => post<OffsiteView>('/api/backup/offsite', { folder, ...(password ? { password } : {}) }),
+  offsiteCopy: () => post<OffsiteView>('/api/backup/offsite/copy'),
+  offsiteStop: () => del<OffsiteView>('/api/backup/offsite'),
   exportBundle: (passphrase: string) =>
     post<{ path: string; byteSize: number; encrypted: boolean }>('/api/export', { passphrase }),
   documents: (courseId?: string) =>

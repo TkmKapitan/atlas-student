@@ -36,8 +36,9 @@ universities and cities can be added.
 - **AI on your terms.** ATLAS works best with a model running on your own computer (Ollama, LM
   Studio, llama.cpp…). You can also connect OpenRouter's free models or any OpenAI-compatible API
   with your own key — what is sent is coursework, never your name or schedule — or go without AI.
-- **Backups you control.** Encrypted copies to a folder you choose (a USB stick, OneDrive, Google
-  Drive) or a private git remote.
+- **Backups you control.** Every week an encrypted copy of everything goes to a folder you choose
+  (OneDrive, Google Drive, a USB stick; the newest three kept), and the setup wizard brings it back on
+  a new computer with your password. Running from source, a private git remote can sync it too.
 
 ## Getting started
 

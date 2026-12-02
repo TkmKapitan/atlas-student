@@ -59,6 +59,10 @@ import {
   methodReport,
   ladderFor,
   evaluateAchievements,
+  offsiteStatus,
+  setOffsite,
+  copyNow,
+  stopOffsite,
 } from '@atlas/services';
 import {
   createBackup,
@@ -596,6 +600,12 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
   }));
 
   server.post('/api/backups', async (_request, reply) => send(reply, createBackup(app.store, 'manual')));
+
+  // A copy outside this computer: the folder, the first copy at once, the weekly one by the scheduler.
+  server.get('/api/backup/offsite', async () => offsiteStatus(app));
+  server.post('/api/backup/offsite', async (request, reply) => send(reply, setOffsite(app, request.body ?? {})));
+  server.post('/api/backup/offsite/copy', async (_request, reply) => send(reply, copyNow(app)));
+  server.delete('/api/backup/offsite', async () => stopOffsite(app));
 
   // The data key itself never leaves the store: the desk sees how it is held, and can add a
   // recovery copy under a password of the student's choosing.

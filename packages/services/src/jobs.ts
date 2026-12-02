@@ -47,6 +47,7 @@ import { documentText } from './intake.ts';
 import { gatherIntel, tidyAssessments } from './intel.ts';
 import { harvestBookExercises } from './book-practice.ts';
 import { parseJson } from './util.ts';
+import { offsiteIfDue } from './offsite-backup.ts';
 
 /**
  * Where the operator publishes its feeds.
@@ -447,6 +448,17 @@ export function defineStandardJobs(): void {
       'week first, then back through the term; a topic is read again only when something was added to it.',
     schedule: { kind: 'interval', everyMinutes: 120 },
     handler: (app) => harvestPending(app, { budgetMs: 25 * 60_000 }),
+  });
+
+  defineTask({
+    key: 'backup.offsite',
+    shared: false,
+    label: 'Copy the backup outside this computer',
+    description:
+      'Once a week, an encrypted bundle of everything goes to the folder chosen on the Data page (OneDrive, Google ' +
+      'Drive, a USB stick); the newest three are kept. With no folder chosen, or no copy for a month, the inbox says so.',
+    schedule: { kind: 'interval', everyMinutes: 360 },
+    handler: async (app) => offsiteIfDue(app),
   });
 
   defineTask({
