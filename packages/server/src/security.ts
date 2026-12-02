@@ -155,7 +155,10 @@ export function isAllowedOrigin(origin: string | undefined, options: SecurityOpt
   try {
     const url = new URL(origin);
     if (!isAllowedHost(url.hostname, options)) return false;
-    return url.port === String(options.port) || url.port === '';
+    // An origin names no port only when it is the scheme's default: "http://localhost" is a page
+    // on port 80 — some other local server's, never this one's unless this one is on 80.
+    const port = url.port === '' ? (url.protocol === 'https:' ? '443' : url.protocol === 'http:' ? '80' : '') : url.port;
+    return port === String(options.port);
   } catch {
     return false;
   }

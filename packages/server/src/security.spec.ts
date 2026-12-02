@@ -141,6 +141,10 @@ describe('host and origin defences', () => {
     expect(isAllowedOrigin('https://evil.com', opts)).toBe(false);
     expect(isAllowedOrigin('null', opts)).toBe(false);
     expect(isAllowedOrigin('http://localhost:9999', opts)).toBe(false);
+    // No port is the default port: another local server's page, not this one's.
+    expect(isAllowedOrigin('http://localhost', opts)).toBe(false);
+    expect(isAllowedOrigin('http://127.0.0.1', opts)).toBe(false);
+    expect(isAllowedOrigin('http://localhost', { ...opts, port: 80 })).toBe(true);
   });
 
   it('refuses a request forged from another site', async () => {
