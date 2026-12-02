@@ -205,7 +205,7 @@ function Running({
       <div className="page-head">
         <div>
           <h1>{say('focus.focusing')}</h1>
-          <div className="page-sub">{session.note}</div>
+          <div className="page-sub">{serverText(session.note)}</div>
         </div>
         <button className="btn" disabled={busy} onClick={onEnd}>
           {say('focus.end_session')}
@@ -310,7 +310,7 @@ function Debrief({ report }: { report: FocusReport }) {
   const s = report.summary;
   return (
     <Card title={say('focus.last_session')}>
-      <p style={{ marginTop: 0 }}>{report.note}</p>
+      <p style={{ marginTop: 0 }}>{serverText(report.note)}</p>
       <div className="grid cols-4" style={{ marginBottom: 12 }}>
         <div className="card">
           <div className="stat">{s.completed}/{s.committed}</div>

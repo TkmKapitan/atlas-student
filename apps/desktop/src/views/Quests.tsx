@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type QuestBoard, type Quest } from '../api.ts';
 import { Icon } from '../icons.tsx';
-import { t, tp } from '../i18n.ts';
+import { t, tp, serverText } from '../i18n.ts';
 
 /**
  * Today's quests and the boss.
@@ -58,11 +58,11 @@ export function QuestPanel({
         </div>
         <div className="quest-list">
           {board.quests.map((q) => (
-            <button key={q.id} className={`quest-row${q.done ? ' done' : ''}`} onClick={() => go(q)} disabled={q.done} title={q.detail ?? ''}>
+            <button key={q.id} className={`quest-row${q.done ? ' done' : ''}`} onClick={() => go(q)} disabled={q.done} title={q.detail ? serverText(q.detail) : ''}>
               <span className="quest-tick">{q.done ? <Icon name="check" size={14} /> : null}</span>
               <span className="quest-text">
-                <span className="quest-title">{q.title}</span>
-                {q.detail && <span className="quest-detail">{q.detail}</span>}
+                <span className="quest-title">{serverText(q.title)}</span>
+                {q.detail && <span className="quest-detail">{serverText(q.detail)}</span>}
                 {q.target > 1 && (
                   <span className="quest-bar"><i style={{ width: `${Math.min(100, (q.progress / q.target) * 100)}%` }} /></span>
                 )}

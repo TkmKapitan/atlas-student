@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { timeGuard } from '@atlas/kernel/time-guard';
 import { api, type FocusSession } from '../api.ts';
-import { t } from '../i18n.ts';
+import { t, serverText } from '../i18n.ts';
 
 /**
  * The time guard, across the top of every screen while a focus session is open (the work itself
@@ -135,7 +135,7 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
 
   return (
     <div className={`guard-strip ${state.kind}`}>
-      <span>{state.line}</span>
+      <span>{serverText(state.line)}</span>
       <div className="spacer" />
       {state.kind === 'break' && (
         <button className="btn sm primary" onClick={() => void takeBreak()}>{t('timeguard.take_min', { BREAK_MINUTES: BREAK_MINUTES })}</button>

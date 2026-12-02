@@ -674,7 +674,7 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
           <button key={q.id} className={`quest${q.done ? ' done' : ''}`} disabled={!target || q.done} onClick={() => target && go(target)}>
             <span className="quest-check">{q.done ? '✓' : ''}</span>
             <span className="quest-body">
-              <strong>{q.title}</strong>
+              <strong>{serverText(q.title)}</strong>
               <span className="small muted">{q.target > 1 ? t('m_app.questProgress', { progress: q.progress, target: q.target }) : ''}{q.kind === 'step' && !q.done ? t('m_app.at_the_desk_2') : ''}{t('m_app.xpGain', { xp: q.xp })}</span>
             </span>
           </button>
