@@ -272,6 +272,13 @@ writeFileSync(
 
 const electronDir = packageDir('electron', join(ROOT, 'apps', 'shell'));
 const electronVersion = JSON.parse(readFileSync(join(electronDir, 'package.json'), 'utf8')).version;
+// Since Electron 42 installing the package fetches nothing (no install script); the runtime comes
+// on first use, checked against the checksums the package itself ships. Fetch it here if no run
+// has done so yet, so the packager always has a dist to use.
+if (!existsSync(join(electronDir, 'path.txt')) || !existsSync(join(electronDir, 'dist'))) {
+  step('Fetching the Electron runtime (checksum-verified)');
+  execFileSync(process.execPath, [join(electronDir, 'install.js')], { cwd: electronDir, stdio: 'inherit' });
+}
 
 /** @type {import('electron-builder').Configuration} */
 const config = {

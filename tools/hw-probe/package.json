@@ -16,6 +16,6 @@
     "@atlas/ingestion": "workspace:*",
     "@atlas/services": "workspace:*",
     "@atlas/store": "workspace:*",
-    "zod": "^4.1.5"
+    "zod": "^4.6.7"
   }
 }

@@ -9,10 +9,10 @@ packages:
 # The list below is the complete set of packages allowed to run one.
 allowBuilds:
   esbuild: true
-  # Electron's install script fetches the prebuilt runtime for this platform. It is the second
-  # and last exception: the desktop shell cannot exist without it, and the alternative is a
-  # checked-in binary nobody can verify. Nothing else may run an install script.
-  electron: true
+  # Electron has had no install script since 42: its runtime is fetched on first run (or by
+  # tools/package), checked against the checksums inside the package. Refused like the rest, so
+  # esbuild is the only package that may run an install script.
+  electron: false
   # The encrypted database engine ships its native module prebuilt inside the package
   # (prebuilds/<platform>.node, Node-API, so one file serves every Node version): nothing to build,
   # so its install step is refused like everyone else's.
@@ -20,3 +20,16 @@ allowBuilds:
   # Pulled in by electron-builder for the Squirrel installer, which ATLAS does not make (NSIS and a
   # zip): its install script is not needed and is refused.
   electron-winstaller: false
+
+# Patched releases for advisories in packages that arrive under others (fastify's validator, and the
+# build and test tools). Each stays on its own major line, so nothing above has to change for it.
+overrides:
+  'fast-uri@^3': ^3.1.9
+  'fast-uri@^4': ^4.2.4
+  'cross-spawn@^7': ^7.1.2
+  'source-map-js@^1': ^1.2.2
+  'brace-expansion@^1': ^1.1.22
+  'brace-expansion@^2': ^2.1.8
+  'brace-expansion@^5': ^5.1.2
+  'vite@^7': ^7.3.8
+  'tar@^7': ^7.5.24

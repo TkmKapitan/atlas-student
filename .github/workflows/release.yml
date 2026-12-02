@@ -25,11 +25,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
 
@@ -76,11 +76,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
 
@@ -105,8 +105,9 @@ jobs:
         run: |
           mkdir -p out
           if [ -n "$KEYSTORE_BASE64" ]; then
-            # The key exists only for this job, in the runner's temporary folder.
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/atlas-release.jks"
+            # The key exists only for this job, in the runner's temporary folder. Line breaks a
+            # pasted secret may carry are dropped; anything else that is not base64 fails here.
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/atlas-release.jks"
             ATLAS_KEYSTORE="$RUNNER_TEMP/atlas-release.jks" node tools/phone-apk/build.mjs --release
             rm -f "$RUNNER_TEMP/atlas-release.jks"
             cp ATLAS-phone.apk out/ATLAS-phone.apk
