@@ -21,6 +21,8 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod';
 import {
   ok,
@@ -256,6 +258,22 @@ function record(app: AtlasApp, entry: ModelEntry, benchmark: ModelBenchmark): vo
 }
 
 /**
+ * nvidia-smi by its full path, or null. Started by bare name, Windows looks in the current folder
+ * before the PATH — the same planting a git.exe beside the core once allowed — so only the places
+ * the NVIDIA driver installs it count.
+ */
+export function nvidiaSmi(env: NodeJS.ProcessEnv = process.env): string | null {
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          join(env.SystemRoot ?? env.windir ?? 'C:\\Windows', 'System32', 'nvidia-smi.exe'),
+          join(env.ProgramFiles ?? 'C:\\Program Files', 'NVIDIA Corporation', 'NVSMI', 'nvidia-smi.exe'),
+        ]
+      : ['/usr/bin/nvidia-smi', '/usr/local/bin/nvidia-smi'];
+  return candidates.find((path) => existsSync(path)) ?? null;
+}
+
+/**
  * Whether something else is working the graphics card hard (a game): a local model measured now
  * would be measured at a fraction of its speed, and time out into a score of zero.
  */
@@ -263,7 +281,9 @@ export function gpuBusy(): boolean {
   try {
     // Started directly, not through a shell: a shell given no console starts nvidia-smi in a new,
     // visible one — a window every five minutes, over whatever is on the screen.
-    const out = execFileSync('nvidia-smi', ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits'], {
+    const smi = nvidiaSmi();
+    if (smi === null) return false;
+    const out = execFileSync(smi, ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
@@ -302,7 +322,9 @@ export async function measureModelsTonight(app: AtlasApp): Promise<string> {
  */
 function gpuMemoryUsedGb(): number | null {
   try {
-    const out = execFileSync('nvidia-smi', ['--query-gpu=memory.used', '--format=csv,noheader,nounits'], {
+    const smi = nvidiaSmi();
+    if (smi === null) return null;
+    const out = execFileSync(smi, ['--query-gpu=memory.used', '--format=csv,noheader,nounits'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
