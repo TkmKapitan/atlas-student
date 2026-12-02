@@ -183,7 +183,7 @@ export function StudyScreen({ target, onPick }: { target: { nodeId: string; titl
 
   const check = async () => {
     if (!session) return;
-    setBusy('Writing the check…');
+    setBusy(t('m_more.writingCheck'));
     const begun = await deskPost<Session>(`${D}/study/${session.id}/check`, {});
     setBusy(null);
     if (begun.ok && begun.value) setSession(begun.value);

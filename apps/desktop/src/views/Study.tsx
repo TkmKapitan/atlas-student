@@ -27,7 +27,7 @@ import { FocusMusicCard } from './FocusMusic.tsx';
 import { ConceptPrimer } from './ConceptPrimer.tsx';
 import { MathText } from '../math.tsx';
 import { TopicSummaryPane } from './TopicSummary.tsx';
-import { t, serverText } from '../i18n.ts';
+import { t, serverText, dateLocale, type Key } from '../i18n.ts';
 
 type Mastery = Awaited<ReturnType<typeof api.mastery>>;
 
@@ -349,12 +349,12 @@ export function Study({
 
 // --- reading -----------------------------------------------------------------
 
-const ROLE_LABEL: Readonly<Record<DocumentRole, string>> = {
-  lecturer_notes: "Lecturer's notes",
-  book: 'Book',
-  student_notes: 'My notes',
-  past_paper: 'Past paper',
-  other: 'Other',
+const ROLE_LABEL: Readonly<Record<DocumentRole, Key>> = {
+  lecturer_notes: 'library.role.lecturer_notes',
+  book: 'library.role.book',
+  student_notes: 'library.role.student_notes',
+  past_paper: 'library.role.past_paper',
+  other: 'library.role.other',
 };
 
 /** "2_week_two_notes.pdf" → "2 week two notes". */
@@ -401,7 +401,7 @@ function SourcePicker({
       onChanged(await api.chooseReading(session.id, { documentId: source.documentId, firstPage: source.firstPage, lastPage: source.lastPage }));
       notify(
         source.role && source.role !== 'book'
-          ? `Reading ${ROLE_LABEL[source.role].toLowerCase()}. Other topics of this course open in them first from now on.`
+          ? t('study.readingRole', { role: t(ROLE_LABEL[source.role]).toLocaleLowerCase(dateLocale()) })
           : t('study.readingBookAgain'),
       );
     } catch (e) {
@@ -420,7 +420,7 @@ function SourcePicker({
           title={serverText(source.why)}
           onClick={() => void choose(source)}
         >
-          <span className="source-role">{source.role ? ROLE_LABEL[source.role] : t('study.document')}</span>
+          <span className="source-role">{source.role ? t(ROLE_LABEL[source.role]) : t('study.document')}</span>
           <span>{shortName(source.filename)}</span>
           <span className="mono small">{t('study.pp', { firstPage: source.firstPage, lastPage: source.lastPage })}</span>
         </button>
@@ -675,7 +675,7 @@ function ReadingRoom({
         <div className="row wrap">
           {session.reading ? (
             <>
-              {session.reading.role && <Pill>{ROLE_LABEL[session.reading.role]}</Pill>}
+              {session.reading.role && <Pill>{t(ROLE_LABEL[session.reading.role])}</Pill>}
               <strong>{parts.length > 1 ? `${parts.length} files` : session.reading.filename}</strong>
               {parts.length === 1 && (
                 <Pill tone={session.reading.chosenBy === 'student' ? undefined : 'ok'}>
@@ -764,7 +764,7 @@ function ReadingRoom({
             )}
             <div className="row">
               <span className="small" style={{ color: 'var(--dim)' }}>
-                Or open any book from the reader's library and press <em>{t('study.use_this_page')}</em>.
+                {t('study.orOpenBook')} <em>{t('study.use_this_page')}</em>.
               </span>
               <div className="spacer" />
               <button className="btn small" onClick={() => setOptions(null)}>{t('study.close')}</button>
@@ -1091,7 +1091,7 @@ function NotePane({
       </RichEditor>
       <div className="row small" style={{ color: 'var(--dim)' }}>
         <span>
-          {note ? `Saved to "${note.title}"` : t('study.a_note_is_created_the')}
+          {note ? t('study.savedTo', { title: note.title }) : t('study.a_note_is_created_the')}
         </span>
         <div className="spacer" />
         {saved && <span className="mono">{t('study.saved', { saved: saved })}</span>}
@@ -1493,7 +1493,7 @@ function CheckRoom({
           )}
 
           <label className="field">
-            How sure are you? <strong className="mono">{pct(confidence[check.ord] ?? 0.6)}</strong>
+            {t('study.howSure')} <strong className="mono">{pct(confidence[check.ord] ?? 0.6)}</strong>
             <input
               type="range"
               min={0}
@@ -1515,7 +1515,7 @@ function CheckRoom({
           <span className="small" style={{ color: 'var(--dim)' }}>
             {unanswered === 0
               ? t('study.all_answered')
-              : `${unanswered} left blank — a blank is marked as nought, which is fair but not useful.`}
+              : t('study.leftBlankN', { n: unanswered })}
           </span>
           <div className="spacer" />
           <button
@@ -1574,7 +1574,7 @@ export function BookPage({
   return (
     <div style={{ marginBottom: 12 }}>
       <button className="btn small" onClick={() => setOpen(!open)}>
-        {open ? t('study.hide_the_page') : `Show page ${from.page}`}
+        {open ? t('study.hide_the_page') : t('study.showPage', { n: from.page })}
       </button>
 
       {open && (
@@ -1582,7 +1582,7 @@ export function BookPage({
           {isPdf ? (
             <PdfPage documentId={from.documentId} pageNo={from.page} canvasRef={canvasRef} onError={onError} />
           ) : (
-            <img src={api.pageImageUrl(from.documentId, from.page)} alt={`Page ${from.page}`} draggable={false} />
+            <img src={api.pageImageUrl(from.documentId, from.page)} alt={t('common.pageN', { n: from.page })} draggable={false} />
           )}
         </div>
       )}
@@ -1642,9 +1642,7 @@ function MarkedPaper({
 
         {result?.repairOpened && (
           <div className="banner danger" style={{ marginTop: 10 }}>
-            <strong>{t('study.foundations_first')}</strong> This topic is blocked by a weaker prerequisite, so
-            ATLAS has paused new work here and scheduled a repair sequence. Continuing would be
-            building on sand.
+            <strong>{t('study.foundations_first')}</strong> {t('study.blockedBody')}
           </div>
         )}
 
@@ -1656,7 +1654,7 @@ function MarkedPaper({
       </Card>
 
       {session.checks.map((check) => (
-        <Card key={check.ord} title={`Question ${check.ord}`}>
+        <Card key={check.ord} title={t('study.questionN', { n: check.ord })}>
           <div className="row wrap" style={{ marginBottom: 8 }}>
             {check.score === null ? (
               <Pill tone="warn">{t('study.not_marked')}</Pill>
@@ -1670,7 +1668,7 @@ function MarkedPaper({
               <span className="small" style={{ color: 'var(--dim)' }}>
                 {check.gradedBy === 'ai_unkeyed'
                   ? t('study.marked_by_working_the_problem')
-                  : `marked by ${check.gradedBy}`}
+                  : t('study.markedBy', { who: check.gradedBy })}
               </span>
             )}
             {check.selfConfidence !== null && check.score !== null && check.selfConfidence >= 0.7 && check.score < 0.5 && (
@@ -1846,13 +1844,13 @@ function ByHand({
       </div>
 
       <label className="field">
-        How did it go? <strong className="mono">{pct(score)}</strong>
+        {t('study.howDidItGo')} <strong className="mono">{pct(score)}</strong>
         <input type="range" min={0} max={1} step={0.05} value={score}
                onChange={(e) => setScore(Number(e.target.value))} />
       </label>
 
       <label className="field">
-        How sure were you? <strong className="mono">{pct(selfConfidence)}</strong>
+        {t('study.howSureWere')} <strong className="mono">{pct(selfConfidence)}</strong>
         <input type="range" min={0} max={1} step={0.05} value={selfConfidence}
                onChange={(e) => setSelfConfidence(Number(e.target.value))} />
       </label>
@@ -1864,7 +1862,7 @@ function ByHand({
       </label>
 
       <label className="field">
-        Notes <span style={{ color: 'var(--dim)' }}>{t('study.optional')}</span>
+        {t('study.notesLabel')} <span style={{ color: 'var(--dim)' }}>{t('study.optional')}</span>
         <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)}
                   maxLength={20000} placeholder={t('study.what_went_wrong_or_what')} />
       </label>
@@ -1912,9 +1910,9 @@ function MethodCard({
         <strong>{method.name}</strong>
         <Pill tone={tone}>
           {method.basis === 'measured'
-            ? `measured on you · ${method.trials} trials`
+            ? t('study.measuredOnYou', { n: method.trials })
             : method.basis === 'exploring'
-              ? `still finding out · ${method.trials} trials`
+              ? t('study.stillFinding', { n: method.trials })
               : t('study.general_evidence_not_yours_yet')}
         </Pill>
         {method.expected !== null && method.interval && (

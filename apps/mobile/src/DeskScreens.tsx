@@ -39,10 +39,10 @@ const shortDate = (iso: string): string =>
   new Date(iso).toLocaleDateString(UI, { weekday: 'short', day: 'numeric', month: 'short' });
 export const ago = (iso: string): string => {
   const minutes = Math.round((Date.now() - Date.parse(iso)) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ago`;
-  return `${Math.floor(minutes / 1440)} days ago`;
+  if (minutes < 1) return t('time.justNow');
+  if (minutes < 60) return t('time.minAgo', { n: minutes });
+  if (minutes < 48 * 60) return t('time.hAgo', { n: Math.floor(minutes / 60) });
+  return t('time.daysAgo', { n: Math.floor(minutes / 1440) });
 };
 const addDays = (date: string, n: number): string => {
   const d = new Date(`${date}T12:00:00Z`);
@@ -89,8 +89,8 @@ export function Stale({ at, message }: { at: string | null; message: string | nu
   if (!message) return null;
   return (
     <p className="small warn-text">
-      {unreachable(message) ? t('m_desk.away_from_the_desk') : `The desk said: ${serverText(message)}.`}
-      {at ? ` Showing what it said ${ago(at)}.` : ''}
+      {unreachable(message) ? t('m_desk.away_from_the_desk') : t('m_desk.deskSaid', { msg: serverText(message) })}
+      {at ? t('m_desk.showingFrom', { when: ago(at) }) : ''}
     </p>
   );
 }
@@ -151,7 +151,7 @@ export function CalendarScreen() {
     }
     setConfirming(null);
     const result = await deskPost(`/api/mobile/calendar/events/${eventId}/delete`);
-    setNote(result.ok ? 'Removed.' : `Not removed: ${serverText(result.message)}`);
+    setNote(result.ok ? t('m_desk.removed') : t('m_desk.notRemoved', { msg: serverText(result.message) }));
     setOpen(null);
     await load();
   };
@@ -208,7 +208,7 @@ export function CalendarScreen() {
           <button className="btn small primary" onClick={() => setAdding(adding ? null : { date: data?.days[shownDay]?.date ?? today })}>{adding ? t('m_desk.close') : t('m_desk.event')}</button>
         </div>
         <div className="cal-legend small">
-          <span><i className="class" /> class</span><span><i className="exam" /> exam</span><span><i className="event" /> your event</span>
+          <span><i className="class" /> {t('m_desk.key.class')}</span><span><i className="exam" /> {t('m_desk.key.exam')}</span><span><i className="event" /> {t('m_desk.key.event')}</span>
         </div>
         <Stale at={at} message={message} />
         {note && <p className="small">{note}</p>}
@@ -349,14 +349,14 @@ function AddEvent({ defaultDate, defaultStart, onDone }: { defaultDate: string; 
     const endsAt = dayOff ? null : new Date(`${date}T${end}`);
     if (endsAt && endsAt <= startsAt) endsAt.setDate(endsAt.getDate() + 1);
     const result = await deskPost('/api/mobile/calendar/events', {
-      title: title.trim() || (dayOff ? 'Day off' : 'Event'),
+      title: title.trim() || (dayOff ? t('m_desk.dayOff') : t('m_desk.event')),
       kind: dayOff ? 'holiday' : 'personal',
       startsAt: startsAt.toISOString(),
       endsAt: endsAt ? endsAt.toISOString() : null,
       allDay: dayOff,
     });
     setBusy(false);
-    if (result.ok) onDone(dayOff ? 'Day off added: that day’s classes come off the plan.' : 'Event added: the plan and the journey take it into account.');
+    if (result.ok) onDone(dayOff ? t('m_desk.dayOffAdded') : t('m_desk.eventAdded'));
     else setError(serverText(result.message));
   };
 
@@ -415,11 +415,11 @@ interface CourseView {
   statusLine: string;
 }
 
-const STATUS: Record<CourseView['status'], { label: string; tone: string }> = {
-  on_track: { label: 'on track', tone: 'ok' },
-  needs_work: { label: 'needs work', tone: 'warn' },
-  behind: { label: 'behind', tone: 'danger' },
-  not_started: { label: 'not started', tone: '' },
+const STATUS: Record<CourseView['status'], { label: Key; tone: string }> = {
+  on_track: { label: 'm_desk.status.on_track', tone: 'ok' },
+  needs_work: { label: 'm_desk.status.needs_work', tone: 'warn' },
+  behind: { label: 'm_desk.status.behind', tone: 'danger' },
+  not_started: { label: 'm_desk.status.not_started', tone: '' },
 };
 
 /** Every course, and where the student stands in it. */
@@ -444,7 +444,7 @@ export function CoursesScreen() {
             <h2>{c.code ? `${c.code} · ` : ''}{c.title}</h2>
           </div>
           <div className="row wrap">
-            <span className={`pill ${STATUS[c.status].tone}`}>{STATUS[c.status].label}</span>
+            <span className={`pill ${STATUS[c.status].tone}`}>{t(STATUS[c.status].label)}</span>
             {c.classWeek !== null && <span className="pill">{t('m_desk.class_at_week', { classWeek: c.classWeek })}</span>}
             {c.followsCatalogue && <span className="pill">{t('m_desk.follows_the_catalogue')}</span>}
             {!c.attendanceRequired && <span className="pill">{t('m_desk.attendance_not_required_2')}</span>}
@@ -471,7 +471,7 @@ export function CoursesScreen() {
               <strong>{c.nextExam.title}</strong>
               {c.nextExam.at ? ` ${shortDate(c.nextExam.at)}` : ''}
               {c.nextExam.confirmed ? '' : t('m_desk.date_unconfirmed')}
-              {c.nextExam.weightPct !== null ? ` · ${c.nextExam.weightPct}% of the grade` : ''}
+              {c.nextExam.weightPct !== null ? t('m_desk.ofGrade', { n: c.nextExam.weightPct }) : ''}
               {c.nextExam.readiness !== null ? ` · ready ${Math.round(c.nextExam.readiness * 100)}%` : ''}
             </p>
           )}
@@ -598,7 +598,7 @@ export function DiscoverScreen() {
       }
     }
     phone.decideDeskFind(f.id, decision);
-    setNote(`${done} The desk hears about it when you are home.`);
+    setNote(`${done} ${t('m_desk.hearsAtHome')}`);
   };
 
   const look = async () => {
@@ -606,11 +606,11 @@ export function DiscoverScreen() {
     setNote(null);
     if (await connect(true)) {
       const result = await deskPost<{ line: string }>('/api/mobile/finds/refresh');
-      setNote(result.ok && result.value ? result.value.line : serverText(result.message));
+      setNote(result.ok && result.value ? serverText(result.value.line) : serverText(result.message));
       await load();
     } else {
       const result = await lookAlone();
-      setNote(result.line);
+      setNote(serverText(result.line));
     }
     setLooking(false);
   };
@@ -745,7 +745,7 @@ interface Lessons {
   courses: CourseLessons[];
 }
 
-const WHY_LABEL: Record<NonNullable<LessonTopic['why']>, string> = { now: 'this week', next: 'next class', weak: 'weak' };
+const WHY_LABEL: Record<NonNullable<LessonTopic['why']>, Key> = { now: 'lessons.why.now', next: 'lessons.why.next', weak: 'lessons.why.weak' };
 
 /**
  * Lessons on the phone: per course, what to watch for what the class is on — the favourite
@@ -829,7 +829,7 @@ function LessonsPanel() {
             return (
               <div key={topic.topicId} className="lesson">
                 <div className="small">
-                  {topic.why && <span className={`pill${topic.why === 'weak' ? ' warn' : ''}`}>{WHY_LABEL[topic.why]}</span>} <strong>{topic.title}</strong>
+                  {topic.why && <span className={`pill${topic.why === 'weak' ? ' warn' : ''}`}>{t(WHY_LABEL[topic.why])}</span>} <strong>{topic.title}</strong>
                 </div>
                 {shown.length === 0 && <p className="small muted">{t('m_desk.no_lesson_video_for_this')}</p>}
                 {shown.map((group, g) => (
@@ -860,7 +860,7 @@ function LessonsPanel() {
                         className="btn small ghost"
                         onClick={() => void teacher(
                           { channelId: group.channelId, state: 'rejected', scope: 'topic', topicId: topic.topicId, reason: 'not_my_style' },
-                          `${group.channel} is set aside for this topic only.`,
+                          t('m_desk.setAside', { channel: group.channel }),
                         )}
                       >
                         {t('m_desk.not_for_this_topic')}
@@ -876,7 +876,7 @@ function LessonsPanel() {
               {t('m_desk.tryAlso')}<strong>{s.name}</strong>{t('m_desk.coversLine', { covered: s.covered, total: s.total })}
               {s.fills.length > 0 ? t('m_desk.includingFills', { fills: s.fills.slice(0, 2).join(', ') }) : ''}.
               <div className="row">
-                <button className="btn small" onClick={() => void teacher({ channelId: s.channelId, state: 'favourite' }, 'A favourite now.')}>{t('m_desk.make_favourite')}</button>
+                <button className="btn small" onClick={() => void teacher({ channelId: s.channelId, state: 'favourite' }, t('m_desk.favNow'))}>{t('m_desk.make_favourite')}</button>
                 <button className="btn small ghost" onClick={() => void teacher({ channelId: s.channelId, state: 'rejected', scope: 'course', courseId: course.courseId, reason: 'not_my_style' }, t('m_desk.notSuggestedAgain'))}>
                   {t('m_desk.not_for_this_course')}
                 </button>
@@ -1045,7 +1045,7 @@ function PuzzlesPanel() {
                   disabled={working || answer.trim().length === 0}
                   onClick={() => void act('/api/mobile/puzzles/check', { id: p.id, answer: answer.trim() }, (v) => {
                     const r = v as { verdict: string; feedback: string };
-                    setNote(`${r.verdict === 'close' ? 'Close. ' : r.verdict === 'wrong' ? 'Not yet. ' : ''}${r.feedback}`);
+                    setNote(`${r.verdict === 'close' ? t('m_desk.close') : r.verdict === 'wrong' ? t('m_desk.notYet') : ''}${r.feedback}`);
                   })}
                 >
                   {working ? '…' : t('m_desk.check')}
@@ -1086,10 +1086,10 @@ function PuzzlesPanel() {
       {data.fresh && (
         <Card title={`New · ${fresh.length}`}>
           {fresh.length === 0 ? <p className="small muted">{t('m_desk.none_waiting')}</p> : chips(fresh)}
-          {data.feed && <p className="small muted">{data.feed.line}</p>}
+          {data.feed && <p className="small muted">{serverText(data.feed.line)}</p>}
         </Card>
       )}
-      {yours.length > 0 && <Card title={`Yours · ${data.solved} solved`}>{chips(yours)}</Card>}
+      {yours.length > 0 && <Card title={t('m_desk.yoursSolved', { n: data.solved })}>{chips(yours)}</Card>}
       <Card title={`Classics · ${classicList.length}`}>
         {classics || !data.fresh ? chips(classicList) : <button className="btn small ghost" onClick={() => setClassics(true)}>{t('m_desk.show_the_classics')}</button>}
       </Card>

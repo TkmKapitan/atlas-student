@@ -89,13 +89,13 @@ export function App() {
         {
           key: `${alarm.id}-wake`,
           title: t('m_app.timeToGetUp'),
-          body: `${alarm.title} at ${clock(alarm.targetAt)} — leave at ${clock(alarm.departAt)}.`,
+          body: t('m_app.alarmWakeBody', { title: alarm.title, at: clock(alarm.targetAt), leave: clock(alarm.departAt) }),
           at: alarm.wakeAt,
         },
         {
           key: `${alarm.id}-leave`,
           title: t('m_app.leaveNow'),
-          body: `${alarm.title}: ${alarm.travelMinutes} min on the road, ${alarm.marginMinutes} min spare.`,
+          body: t('m_app.alarmLeaveBody', { title: alarm.title, travel: alarm.travelMinutes, margin: alarm.marginMinutes }),
           at: alarm.departAt,
         },
       ]),
@@ -253,7 +253,7 @@ function Snap({ paired }: { paired: boolean }) {
     setBusy(false);
     if (result.ok && result.value) {
       setWaiting([]);
-      setMessage({ text: `${result.value.queued} sent. The desk files them by course and week.`, ok: true });
+      setMessage({ text: t('m_app.snapSent', { n: result.value.queued }), ok: true });
     } else {
       setWaiting(files);
       setMessage({ text: serverText(result.message), ok: false });
@@ -283,7 +283,7 @@ function Snap({ paired }: { paired: boolean }) {
           onClick={() => {
             void takePhoto()
               .then((file) => file && send([file]))
-              .catch((e: unknown) => setMessage({ text: e instanceof Error ? e.message : String(e), ok: false }));
+              .catch((e: unknown) => setMessage({ text: serverText(e instanceof Error ? e.message : String(e)), ok: false }));
           }}
         >
           {busy ? t('m_app.sending') : t('m_app.take_a_photo')}
@@ -456,7 +456,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
     setBusy(true);
     setMessage(null);
     const result = await pair(url.trim(), code.trim(), name.trim() || 'Phone');
-    setMessage(result.ok ? 'Paired. Fetching the day…' : serverText(result.message));
+    setMessage(result.ok ? t('m_app.pairedFetching') : serverText(result.message));
     if (result.ok) await sync();
     setBusy(false);
   };
@@ -597,7 +597,7 @@ function Runway({ runway, go, children }: { runway: Bundle['runway']; go: (scree
   const steps = runway.steps.filter((s) => s.kind !== 'cards');
   const done = runway.today.cards + runway.today.answers + runway.today.readings + runway.today.recalls;
   const streak =
-    runway.streakDays > 1 ? `${runway.streakDays} days in a row` : runway.streakDays === 1 ? 'day 1' : done > 0 ? 'started today' : 'nothing yet today';
+    runway.streakDays > 1 ? t('m_app.daysInRow', { n: runway.streakDays }) : runway.streakDays === 1 ? t('m_app.day1') : done > 0 ? t('m_app.startedToday') : t('m_app.nothingYetToday');
 
   return (
     <>
@@ -636,11 +636,11 @@ function Runway({ runway, go, children }: { runway: Bundle['runway']; go: (scree
                 <span className="small muted">{t('m_app.weeksLearned', { learned: c.learned, weeks: tp('m_app.weeks', c.taught) })}</span>
               </div>
               <div className="wk-row">
-                {c.weeks.map((w) => <i key={w.weekNo} className={`wk ${w.state}`} title={`Week ${w.weekNo}`} />)}
+                {c.weeks.map((w) => <i key={w.weekNo} className={`wk ${w.state}`} title={t('common.weekN', { n: w.weekNo })} />)}
               </div>
               <div className="small muted">
-                {c.minutesNeeded > 0 ? `${Math.round(c.minutesNeeded / 6) / 10} h open` : t('m_app.nothing_open')}
-                {c.nextExam ? ` · ${c.nextExam.title} in ${c.nextExam.daysAway} d${c.minutesPerDay ? ` — ${c.minutesPerDay} min a day` : ''}` : ''}
+                {c.minutesNeeded > 0 ? t('m_app.hOpen', { n: Math.round(c.minutesNeeded / 6) / 10 }) : t('m_app.nothing_open')}
+                {c.nextExam ? ` · ${t('m_app.examInDays', { title: c.nextExam.title, n: c.nextExam.daysAway })}${c.minutesPerDay ? t('m_app.minADay', { n: c.minutesPerDay }) : ''}` : ''}
               </div>
             </div>
           ))}
@@ -692,7 +692,7 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
           </div>
           <div className="hp"><i style={{ width: `${boss.maxHp === 0 ? 0 : (boss.hp / boss.maxHp) * 100}%` }} /></div>
           <div className="small muted">
-            {boss.hp === 0 ? t('m_app.down_every_week_taught_is') : `${boss.hp} of ${boss.maxHp} weeks still standing — each week you learn takes one off.`}
+            {boss.hp === 0 ? t('m_app.down_every_week_taught_is') : t('m_app.bossLeft', { hp: boss.hp, max: boss.maxHp })}
           </div>
         </div>
       )}
@@ -795,7 +795,7 @@ function linkLine(link: LinkState): string {
     case 'away':
       return link.message === 'on mobile data' ? t('m_nav.link.awayData') : t('m_nav.link.away');
     case 'trouble':
-      return t('m_nav.link.trouble', { reason: link.message ?? t('m_nav.link.unknownReason') });
+      return t('m_nav.link.trouble', { reason: link.message ? serverText(link.message) : t('m_nav.link.unknownReason') });
     default:
       return t('m_nav.link.looking');
   }
@@ -829,7 +829,7 @@ function Freshness({ fetchedAt, date }: { fetchedAt: string | null; date: string
 
   return (
     <span className={stale ? 'stale small' : 'fresh small'}>
-      {stale ? `plan is from ${date}` : ago(fetchedAt)}
+      {stale ? t('m_app.planFrom', { date }) : ago(fetchedAt)}
     </span>
   );
 }
@@ -845,20 +845,20 @@ function clock(at: string): string {
 function until(at: string): string {
   const minutes = Math.round((Date.parse(at) - Date.now()) / 60_000);
   if (Number.isNaN(minutes)) return '';
-  if (minutes < -60) return 'long gone';
-  if (minutes < 0) return `${-minutes} min ago`;
-  if (minutes === 0) return 'now';
-  if (minutes < 60) return `in ${minutes} min`;
-  return `in ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  if (minutes < -60) return t('time.longGone');
+  if (minutes < 0) return t('time.minAgo', { n: -minutes });
+  if (minutes === 0) return t('time.now');
+  if (minutes < 60) return t('time.inMin', { n: minutes });
+  return t('time.inHMin', { h: Math.floor(minutes / 60), m: minutes % 60 });
 }
 
 function ago(at: string): string {
   const minutes = Math.round((Date.now() - Date.parse(at)) / 60_000);
   if (Number.isNaN(minutes)) return '';
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ago`;
-  return `${Math.floor(minutes / 1440)} days ago`;
+  if (minutes < 1) return t('time.justNow');
+  if (minutes < 60) return t('time.minAgo', { n: minutes });
+  if (minutes < 48 * 60) return t('time.hAgo', { n: Math.floor(minutes / 60) });
+  return t('time.daysAgo', { n: Math.floor(minutes / 1440) });
 }
 
 /**

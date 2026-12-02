@@ -160,7 +160,7 @@ export function BitesScreen() {
           <Stale at={at} message={message} />
         </Card>
       ) : done ? (
-        <Card title={`${right} of ${log.length} right`}>
+        <Card title={t('m_bites.rightOf', { right, n: log.length })}>
           {log.some((a) => !a.correct) ? (
             <>
               <p className="small muted">{t('m_bites.worth_another_look')}</p>
@@ -228,7 +228,7 @@ function MobileBite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt; recap:
   };
 
   const where = dealt.kind === 'card' ? dealt.card.courseLabel : dealt.kind === 'statement' ? dealt.statement.course : dealt.skill.course;
-  const tag = dealt.kind === 'card' ? 'Card' : dealt.kind === 'statement' ? 'True or false?' : dealt.skill.label;
+  const tag = dealt.kind === 'card' ? t('bites.tag.card') : dealt.kind === 'statement' ? t('bites.tag.tf') : dealt.skill.label;
 
   return (
     <div
@@ -314,7 +314,7 @@ function MobileBite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt; recap:
               <button className="btn primary" disabled={result !== null || !typed.trim()} onClick={() => answer(reflexCorrect(dealt.item, typed.trim()), typed.trim())}>{t('m_bites.ok')}</button>
             </div>
           )}
-          {result && <div className="bite-m-verdict"><strong>{result.correct ? t('m_bites.right_2') : `It is ${dealt.item.answer}.`}</strong> {dealt.item.why}</div>}
+          {result && <div className="bite-m-verdict"><strong>{result.correct ? t('m_bites.right_2') : t('common.itIs', { answer: dealt.item.answer })}</strong> {dealt.item.why}</div>}
         </>
       )}
 

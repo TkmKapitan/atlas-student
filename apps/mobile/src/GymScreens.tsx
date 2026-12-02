@@ -4,7 +4,7 @@ import { phone } from './store.ts';
 import { deskBytes, deskPost, unreachable } from './link.ts';
 import { Card, Stale, ago, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
-import { t, tp, serverText } from '../../desktop/src/i18n.ts';
+import { t, tp, serverText, type Key } from '../../desktop/src/i18n.ts';
 
 /**
  * The coach and the gym, on the phone.
@@ -35,7 +35,7 @@ interface Coach {
   gaps: { top: Gap[] };
 }
 
-const KIND: Record<Gap['kind'], string> = { untested: 'not measured', weak: 'weak', shaky: 'shaky', slipping: 'slipping' };
+const KIND: Record<Gap['kind'], Key> = { untested: 'coach.kind.untested', weak: 'coach.kind.weak', shaky: 'coach.kind.shaky', slipping: 'coach.kind.slipping' };
 
 export function CoachScreen() {
   const { data, at, message, busy, load } = useDesk<Coach>('/api/mobile/coach', 'coach');
@@ -82,7 +82,7 @@ export function CoachScreen() {
         {data.gaps.top.length === 0 && <p className="muted">{t('m_gym.no_gaps_among_what_has')}</p>}
         {data.gaps.top.map((g) => (
           <div key={g.topicId} className="lesson">
-            <div className="small"><span className={`pill${g.kind === 'weak' ? ' danger' : g.kind === 'untested' ? '' : ' warn'}`}>{KIND[g.kind]}</span> <strong>{g.title}</strong></div>
+            <div className="small"><span className={`pill${g.kind === 'weak' ? ' danger' : g.kind === 'untested' ? '' : ' warn'}`}>{t(KIND[g.kind])}</span> <strong>{g.title}</strong></div>
             <div className="small muted">{g.courseTitle}{g.mastery !== null ? ` · ${Math.round(g.mastery * 100)}%` : ''}</div>
             <div className="small">{g.evidence[0]}</div>
           </div>
@@ -224,7 +224,7 @@ function Drill({ skill, seed, items, onDone }: { skill: Skill; seed: number; ite
       )}
       {feedback && (
         <div className="small" style={{ marginTop: 8 }}>
-          <strong>{feedback.correct ? t('m_gym.right') : `It is: ${item.answer}.`}</strong> {item.why}
+          <strong>{feedback.correct ? t('m_gym.right') : t('common.itIs', { answer: item.answer })}</strong> {item.why}
           <div style={{ marginTop: 8 }}>
             {done ? (
               <>
@@ -349,7 +349,7 @@ function Problem() {
   };
 
   const photo = async (file: File) => {
-    setBusy('Reading the photo…');
+    setBusy(t('gym.readingPhoto'));
     done(await deskBytes<ProblemView>('/api/mobile/problems/photo', new Uint8Array(await file.arrayBuffer()), file.name || 'problem.jpg'));
     setBusy(null);
   };

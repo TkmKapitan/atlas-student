@@ -158,7 +158,7 @@ function Review() {
           ) : soon ? (
             <p>{t('m_cards.the_cards_you_are_learning', { v: Math.max(1, Math.ceil((soon - Date.now()) / 60_000)) })}</p>
           ) : (
-            <p><strong>{t('m_cards.done')}</strong> Nothing else is due on the phone right now.</p>
+            <p><strong>{t('m_cards.done')}</strong> {t('m_cards.nothingElseDue')}</p>
           )}
         </Card>
       ) : (
@@ -258,7 +258,7 @@ async function photoPng(file: File): Promise<Uint8Array<ArrayBuffer>> {
   canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('the photo could not be read');
+  if (!blob) throw new Error(t('m_cards.photoUnread'));
   return new Uint8Array(await blob.arrayBuffer());
 }
 
@@ -290,7 +290,7 @@ function AddCard({ onAdded }: { onAdded: () => void }) {
   const say = (m: string) => setMessage(unreachable(m) ? t('m_cards.addedWhenDeskReached') : serverText(m));
 
   const takePhoto = async (file: File) => {
-    setBusy('Sending the picture…');
+    setBusy(t('m_cards.sendingPicture'));
     try {
       const bytes = await photoPng(file);
       const sent = await deskBytes<{ mediaAssetId: string; url: string }>('/api/mobile/cards/image', bytes, 'card.png');
@@ -308,7 +308,7 @@ function AddCard({ onAdded }: { onAdded: () => void }) {
 
   const suggest = async () => {
     if (!back()) return;
-    setBusy('Writing a question…');
+    setBusy(t('m_cards.writingQuestion'));
     const made = await deskPost<{ front: string }>('/api/mobile/cards/suggest', { back: back(), courseId: courseId || null });
     setBusy(null);
     if (made.ok && made.value) setSuggestion(made.value.front);

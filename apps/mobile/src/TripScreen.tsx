@@ -103,11 +103,11 @@ function StopPick({ stops, step, dir, value, onChange }: { stops: readonly Stop[
     <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t('m_trip.which_stop')}</option>
       {likely.length > 0 && (
-        <optgroup label="Most likely">
+        <optgroup label={t('m_trip.mostLikely')}>
           {likely.map((s) => <option key={s.externalId} value={s.externalId}>{s.name}</option>)}
         </optgroup>
       )}
-      <optgroup label="All stops">
+      <optgroup label={t('m_trip.allStops')}>
         {rest.map((s) => <option key={s.externalId} value={s.externalId}>{s.name}</option>)}
       </optgroup>
     </select>
@@ -147,8 +147,8 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
           {t('m_trip.start_when_you_leave_then')}
         </p>
         <div className="row" style={{ gap: 8, margin: '10px 0' }}>
-          {([['to_campus', 'To campus'], ['to_home', 'Home']] as const).map(([id, label]) => (
-            <button key={id} className={`btn${direction === id ? ' primary' : ''}`} onClick={() => setDirection(id)}>{label}</button>
+          {([['to_campus', 'm_trip.toCampus'], ['to_home', 'm_trip.toHome']] as const).map(([id, label]) => (
+            <button key={id} className={`btn${direction === id ? ' primary' : ''}`} onClick={() => setDirection(id)}>{t(label)}</button>
           ))}
         </div>
         <button
@@ -180,8 +180,8 @@ export function TripScreen({ bundle, onLogged }: { bundle: Bundle | null; onLogg
   const save = () => {
     const left = time('left');
     const arrived = time('arrived');
-    if (left === null) return setProblem('When did you leave? Fill in "Left".');
-    if (arrived === null) return setProblem('When did you get there? Fill in "Arrived".');
+    if (left === null) return setProblem(t('m_trip.fillLeft'));
+    if (arrived === null) return setProblem(t('m_trip.fillArrived'));
     const two = !live.single && (live.stop2 !== '' || time('boarded2') !== null);
     const trip: QueuedTrip = {
       clientRef: newRef(),

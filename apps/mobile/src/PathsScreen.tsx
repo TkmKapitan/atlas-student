@@ -49,7 +49,7 @@ export function PathsScreen() {
             keepLessonDone({ pathId: playing.id, firstTry: r.firstTry, asked: r.asked, clientRef: biteRef(), finishedAt: new Date().toISOString() }, stars);
             return { xp: 0, stars };
           }}
-          saved={store.lessons.length > 0 ? 'Kept on the phone; it goes to the desk when you are home.' : null}
+          saved={store.lessons.length > 0 ? say('m_paths.keptOnPhone') : null}
         />
       </>
     );
@@ -77,7 +77,7 @@ export function PathsScreen() {
                     <span className="paths-m-text">
                       <span className="small muted">{say('m_paths.weekN', { week: t.weekNo ?? '?' })}</span>
                       <MathText text={l?.title ?? t.title} />
-                      <span className="small">{stars > 0 ? '★'.repeat(stars) : l ? `${l.steps.length} steps` : say('m_paths.written_at_the_desk_soon')}</span>
+                      <span className="small">{stars > 0 ? '★'.repeat(stars) : l ? say('m_paths.steps', { n: l.steps.length }) : say('m_paths.written_at_the_desk_soon')}</span>
                     </span>
                   </button>
                 </li>

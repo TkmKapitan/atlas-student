@@ -175,7 +175,7 @@ export function PdfReader({ sessionId, parts, startPage }: { sessionId: string; 
   const part = parts[partIx];
   const [page, setPage] = useState(startPage ?? part?.firstPage ?? 1);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
-  const [status, setStatus] = useState<string | null>('Opening the file…');
+  const [status, setStatus] = useState<string | null>(t('m_pdf.opening'));
   const [zoom, setZoom] = useState(1);
   const canvas = useRef<HTMLCanvasElement>(null);
   const shownAt = useRef(Date.now());

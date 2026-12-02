@@ -174,6 +174,17 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['Solve a {topic} problem of the level that previously failed', 'Daha önce çözülemeyen düzeyde bir {topic} problemi çöz'],
   ['postponed {n} times — rescheduling it again would not be honest', '{n} kez ertelendi — yeniden planlamak dürüst olmaz'],
   ['postponed {n} times — likely too large, so break it into a smaller unit', '{n} kez ertelendi — muhtemelen fazla büyük; daha küçük bir parçaya böl'],
+  ['the desk said {status}', 'masa {status} dedi'],
+  ["{url} is this phone itself, not the computer. Use the address the desktop's Phone screen shows (http://192.168.…:4317).", '{url} bu telefonun kendisi, bilgisayar değil. Masaüstündeki Telefon ekranının gösterdiği adresi kullan (http://192.168.…:4317).'],
+  ["{message} at {url}, and no ATLAS answered anywhere else on that network. Check that the phone is on the same Wi-Fi as the computer (not mobile data), that ATLAS is running there, and the address on the desktop's Phone screen.", '{url} adresinde: {message}; o ağda başka hiçbir ATLAS da cevap vermedi. Telefonun bilgisayarla aynı Wi-Fi ağında (mobil veride değil) olduğunu, ATLAS’ın orada çalıştığını ve masaüstündeki Telefon ekranında yazan adresi kontrol et.'],
+  ['{n} sent; not sent — {problems}', '{n} gönderildi; gönderilemeyenler — {problems}'],
+  ['{n} sent · up to date', '{n} gönderildi · güncel'],
+  ['1 answer sent · {cards} cards on the phone', '1 cevap gönderildi · telefonda {cards} kart'],
+  ['{n} answers sent · {cards} cards on the phone', '{n} cevap gönderildi · telefonda {cards} kart'],
+  ['Looked in {n} places from the phone — nothing new.', 'Telefondan {n} yere bakıldı — yeni bir şey yok.'],
+  ['1 new thing — looked in {n} places from the phone.', '1 yeni şey — telefondan {n} yere bakıldı.'],
+  ['{k} new things — looked in {n} places from the phone.', '{k} yeni şey — telefondan {n} yere bakıldı.'],
+  ['Handed to the desk: {added} found away, {kept} kept, {hidden} hidden.', 'Masaya verildi: dışarıda {added} bulundu, {kept} saklandı, {hidden} gizlendi.'],
 ];
 
 const MAX_MESSAGE_LENGTH = 2000;

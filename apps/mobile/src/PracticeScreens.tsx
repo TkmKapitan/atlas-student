@@ -6,7 +6,7 @@ import {
 import { deskGet, unreachable } from './link.ts';
 import { Card, ago } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
-import { t, serverText, type Key } from '../../desktop/src/i18n.ts';
+import { t, t as say, serverText, type Key } from '../../desktop/src/i18n.ts';
 
 /**
  * Practice in the pocket: the open mistakes, a mixed set to work on paper, and the blank page.
@@ -26,10 +26,10 @@ const CAUSES: { id: Cause; labelKey: Key }[] = [
   { id: 'careless', labelKey: 'm_practice.cause.careless' },
 ];
 
-const VERDICTS: { id: Verdict; label: string }[] = [
-  { id: 'wrong', label: 'Wrong' },
-  { id: 'partly', label: 'Partly' },
-  { id: 'right', label: 'Right' },
+const VERDICTS: { id: Verdict; label: Key }[] = [
+  { id: 'wrong', label: 'm_practice.verdict.wrong' },
+  { id: 'partly', label: 'm_practice.verdict.partly' },
+  { id: 'right', label: 'm_practice.verdict.right' },
 ];
 
 type Tab = 'mistakes' | 'paper' | 'recall';
@@ -40,7 +40,7 @@ function useSyncOnOpen() {
   const run = async () => {
     setBusy(true);
     const result = await syncPractice(true);
-    setMessage(result.ok ? null : result.message);
+    setMessage(result.ok ? null : serverText(result.message));
     setBusy(false);
   };
   useEffect(() => {
@@ -65,8 +65,8 @@ export function PracticeScreen() {
         <button className="btn small" disabled={sync.busy} onClick={() => void sync.run()}>{sync.busy ? '…' : '↻'}</button>
       </div>
       <p className="small muted" style={{ marginTop: 0 }}>
-        {store.fetchedAt ? `From the desk ${ago(store.fetchedAt)}` : t('m_practice.not_fetched_yet')}
-        {store.queue.length > 0 ? ` · ${store.queue.length} waiting for the desk` : ''}
+        {store.fetchedAt ? t('m_practice.fromDesk', { when: ago(store.fetchedAt) }) : t('m_practice.not_fetched_yet')}
+        {store.queue.length > 0 ? t('m_practice.waitingDesk', { n: store.queue.length }) : ''}
         {sync.message ? ` · ${serverText(sync.message)}` : ''}
       </p>
       {!store.pack ? (
@@ -90,7 +90,7 @@ function Mistakes({ mistakes, marked }: { mistakes: PhoneMistake[]; marked: Reco
   const open = mistakes.filter((m) => marked[m.questionId] !== 'right');
 
   if (open.length === 0) {
-    return <Card><p><strong>{t('m_practice.no_open_mistakes')}</strong> Every answer that lost marks has been put right, or nothing has been marked yet.</p></Card>;
+    return <Card><p><strong>{t('m_practice.no_open_mistakes')}</strong> {t('m_practice.allPutRight')}</p></Card>;
   }
   return (
     <>
@@ -168,7 +168,7 @@ function Retry({ answer, onMark }: { answer: string; onMark: (verdict: Verdict) 
           <MathText text={answer} />
           <div className="small muted" style={{ marginTop: 10 }}>{t('m_practice.mark_your_own_working_against')}</div>
           <div className="verdicts">
-            {VERDICTS.map((v) => <button key={v.id} className={`verdict ${v.id}`} onClick={() => onMark(v.id)}>{v.label}</button>)}
+            {VERDICTS.map((v) => <button key={v.id} className={`verdict ${v.id}`} onClick={() => onMark(v.id)}>{say(v.label)}</button>)}
           </div>
         </>
       )}
@@ -243,7 +243,7 @@ function OnPaper({ sets, marked }: { sets: { courseId: string; label: string; qu
                 setTally((t) => [...t, v.id]);
                 setShown(false);
                 setAt((n) => n + 1);
-              }}>{v.label}</button>
+              }}>{say(v.label)}</button>
             ))}
           </div>
         </>
@@ -287,7 +287,7 @@ function BlankPage() {
           topics.slice(0, 8).map((t) => (
             <button key={t.nodeId} className="btn wide recall-topic" onClick={() => setWriting(t)}>
               <span>{t.title}</span>
-              <span className="small muted">{t.course}{t.weekNo !== null ? ` · week ${t.weekNo}` : ''} · {t.daysSince === 0 ? 'yesterday' : `${t.daysSince} d ago`}{t.lastCoveredPct !== null ? ` · last ${t.lastCoveredPct}%` : ''}</span>
+              <span className="small muted">{t.course}{t.weekNo !== null ? ` · ${say('common.weekN', { n: t.weekNo })}` : ''} · {t.daysSince === 0 ? say('time.yesterday') : say('time.dAgo', { n: t.daysSince })}{t.lastCoveredPct !== null ? say('m_practice.lastPct', { n: t.lastCoveredPct }) : ''}</span>
             </button>
           ))
         )}
@@ -355,7 +355,7 @@ export function ResultsScreen() {
       {courses.map((c) => (
         <Card key={c.courseId} title={c.code ?? c.title}>
           <p className="small muted" style={{ marginTop: 0 }}>
-            {c.averagePct === null ? t('m_practice.no_marks_yet') : `${c.earned} of ${c.weightGraded} points earned · average ${c.averagePct}%`}
+            {c.averagePct === null ? t('m_practice.no_marks_yet') : t('grades.earned', { earned: c.earned, weight: c.weightGraded, avg: c.averagePct })}
           </p>
           {c.lines.map((line) => <ResultLine key={line.assessmentId} line={line} />)}
           {c.note ? (
@@ -418,7 +418,7 @@ interface Hit {
   page: number | null;
 }
 
-const KIND: Record<Hit['kind'], string> = { topic: 'Topic', note: 'Note', file: 'File', page: 'Page', card: 'Card' };
+const KIND: Record<Hit['kind'], Key> = { topic: 'palette.kind.topic', note: 'palette.kind.note', file: 'palette.kind.file', page: 'm_practice.kind.page', card: 'palette.kind.card' };
 
 /** The desk's search — topics, notes, files, the words on their pages, cards — when it is in reach. */
 export function SearchScreen() {
@@ -441,7 +441,7 @@ export function SearchScreen() {
         setMessage(null);
       } else {
         setHits(null);
-        setMessage(unreachable(result.message) ? t('m_practice.searchNeedsDesk') : result.message);
+        setMessage(unreachable(result.message) ? t('m_practice.searchNeedsDesk') : serverText(result.message));
       }
     }, 300);
     return () => {
@@ -457,7 +457,7 @@ export function SearchScreen() {
       {hits && hits.length === 0 && <p className="small muted" style={{ marginTop: 10 }}>{t('m_practice.nothing_found_for', { trim: query.trim() })}</p>}
       {(hits ?? []).map((hit) => (
         <section key={`${hit.kind}-${hit.id}-${hit.page ?? ''}`} className="card search-hit">
-          <div className="small muted">{KIND[hit.kind]}{hit.page !== null ? ` · p. ${hit.page}` : ''}</div>
+          <div className="small muted">{t(KIND[hit.kind])}{hit.page !== null ? t('m_practice.pageSuffix', { n: hit.page }) : ''}</div>
           <div><MathText text={hit.title} /></div>
           {hit.detail && <div className="small muted"><MathText text={hit.detail} /></div>}
         </section>
