@@ -450,7 +450,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const alarmNote = useMemo(() => channelNote(), []);
+  const alarmNote = useMemo(() => serverText(channelNote()), []);
 
   const connect = async () => {
     setBusy(true);

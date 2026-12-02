@@ -414,4 +414,7 @@ export const SERVER_TR: ReadonlyMap<string, string> = new Map([
   ['Open Discover once at home first, so the phone knows what your courses are about.', 'Önce evde Keşfet’i bir kez aç ki telefon derslerinin ne hakkında olduğunu bilsin.'],
   ['Looking without the desk needs the ATLAS app.', 'Masa olmadan aramak için ATLAS uygulaması gerekir.'],
   ['Nothing answered — is the phone online?', 'Hiçbir yer cevap vermedi — telefon çevrim içi mi?'],
+  ['Alarms are handed to the phone itself, so they ring with the app closed.', 'Alarmlar telefonun kendisine verilir; uygulama kapalıyken de çalarlar.'],
+  ['This is the browser version: it can only notify you while it is open. Install the app for alarms that ring on their own.', 'Bu tarayıcı sürümü: yalnızca açıkken bildirim verebilir. Kendiliğinden çalan alarmlar için uygulamayı kur.'],
+  ['This phone will not let anything ring. The times are still shown.', 'Bu telefon hiçbir şeyin çalmasına izin vermiyor. Saatler yine de gösterilir.'],
 ]);
