@@ -136,6 +136,38 @@ if (!manifest.includes('HomeSyncJob')) {
 }
 
 /*
+ * A friend's share file opens in ATLAS: "Open with ATLAS" from WhatsApp, Files or a mail app, and
+ * ATLAS in the share sheet for a file. A `.atlas` file has no type of its own on Android, so it comes
+ * as a plain binary (or gzip) — those, and only through another app's content link, never a web
+ * link (no BROWSABLE). SharePlugin.java takes it from there. Added once, like the rest.
+ */
+if (!manifest.includes('atlas-share-file')) {
+  const launcher = /(<category android:name="android\.intent\.category\.LAUNCHER" \/>\s*<\/intent-filter>)/;
+  if (!launcher.test(manifest)) throw new Error('the manifest has no launcher activity to open share files with');
+  const types = ['application/octet-stream', 'application/gzip', 'application/x-gzip'];
+  manifest = manifest.replace(
+    launcher,
+    [
+      '$1',
+      '',
+      '            <!-- atlas-share-file: a friend\'s .atlas file, opened with ATLAS or shared to it. -->',
+      '            <intent-filter>',
+      '                <action android:name="android.intent.action.VIEW" />',
+      '                <category android:name="android.intent.category.DEFAULT" />',
+      '                <data android:scheme="content" />',
+      ...types.map((t) => `                <data android:mimeType="${t}" />`),
+      '            </intent-filter>',
+      '            <intent-filter>',
+      '                <action android:name="android.intent.action.SEND" />',
+      '                <category android:name="android.intent.category.DEFAULT" />',
+      ...types.map((t) => `                <data android:mimeType="${t}" />`),
+      '            </intent-filter>',
+    ].join('\n'),
+  );
+  writeFileSync(manifestPath, manifest);
+}
+
+/*
  * No backup, no device-to-device transfer. The app holds the link to the desk and copies of the
  * student's notes; Android would otherwise copy them into a cloud backup or onto the next phone,
  * and `adb backup` would hand them to anyone with a cable. allowBackup alone no longer covers

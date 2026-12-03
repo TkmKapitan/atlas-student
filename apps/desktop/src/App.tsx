@@ -34,6 +34,7 @@ import { Palette, type PaletteChoice } from './palette.tsx';
 import { YoutubeKeyCard } from './views/YoutubeKey.tsx';
 import { SpendLimitCard } from './views/AiKeys.tsx';
 import { Share } from './views/Share.tsx';
+import { watchShareAddress } from './share-handoff.ts';
 
 export type View =
   | 'today' | 'day' | 'focus' | 'courses' | 'map' | 'import'
@@ -75,6 +76,9 @@ export function App() {
     window.addEventListener('atlas:go', go);
     return () => window.removeEventListener('atlas:go', go);
   });
+  // A `.atlas` file double-clicked in Windows: the window opened it with the core and names it in
+  // the address. Not in the calendar's own window, which the window never hands one to.
+  useEffect(() => (STANDALONE_CALENDAR ? undefined : watchShareAddress()), []);
   const setStudyNode = (next: { nodeId: string; taskId: string | null; title: string; mode?: 'read' | 'test' } | null) => {
     setStudyNodeState(next);
     // Coming back reads where it was left: a check that was open is still open on the desk anyway.

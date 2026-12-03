@@ -507,6 +507,10 @@ select, label.field select, label.field input { max-width: 100%; min-width: 0; }
 :root[data-theme="light"] .sidebar { background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(240, 242, 248, 0.92)); }
 :root[data-theme="light"] .brand { background: linear-gradient(90deg, #141925 0%, #5848d8 50%, var(--accent-2) 100%); -webkit-background-clip: text; background-clip: text; }
 :root[data-theme="light"] .card { background: linear-gradient(180deg, #ffffff, #f8f9fc); }
+/* The open screen in the menu: white text is for the dark sidebar; on the light one it vanished. */
+:root[data-theme="light"] .nav-item[aria-current='true'] { color: #3a2db5; font-weight: 600; }
+:root[data-theme="light"] .nav-item[aria-current='true'] .icon { color: var(--accent); }
+:root[data-theme="light"] .nav-item[aria-current='true'] .nav-count { background: rgba(101, 83, 240, 0.14); color: #3a2db5; }
 :root[data-theme="light"] .hero {
   background:
     radial-gradient(600px 220px at 100% 0%, rgba(11, 147, 196, 0.10), transparent 70%),

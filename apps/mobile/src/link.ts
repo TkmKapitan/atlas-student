@@ -403,11 +403,11 @@ export async function deskGet<T>(path: string, cacheKey?: string): Promise<Outco
   return result;
 }
 
-/** A photo to one of the desk's routes, sealed like everything else. */
-export async function deskBytes<T>(path: string, bytes: Uint8Array<ArrayBuffer>, name: string): Promise<Outcome<T>> {
+/** A photo (or a friend's share file) to one of the desk's routes, sealed like everything else. */
+export async function deskBytes<T>(path: string, bytes: Uint8Array<ArrayBuffer>, name: string, timeoutMs: number = UPLOAD_TIMEOUT_MS): Promise<Outcome<T>> {
   const desk = phone.get().desk;
   if (!desk) return { ok: false, value: null, message: 'not paired with a desk yet' };
-  return call<T>(desk, path, { method: 'POST', bytes, name, timeoutMs: UPLOAD_TIMEOUT_MS });
+  return call<T>(desk, path, { method: 'POST', bytes, name, timeoutMs });
 }
 
 /** A GET that may bring a whole file back (a PDF to read): given longer than the usual answer. */
@@ -415,6 +415,13 @@ export async function deskGetLarge<T>(path: string): Promise<Outcome<T>> {
   const desk = phone.get().desk;
   if (!desk) return { ok: false, value: null, message: 'not paired with a desk yet' };
   return call<T>(desk, path, { method: 'GET', timeoutMs: 180_000, maxBytes: MAX_LARGE_REPLY_BYTES });
+}
+
+/** A POST whose answer may carry a whole file (a share made for a friend): given longer, and more room. */
+export async function deskPostLarge<T>(path: string, body: unknown = {}): Promise<Outcome<T>> {
+  const desk = phone.get().desk;
+  if (!desk) return { ok: false, value: null, message: 'not paired with a desk yet' };
+  return call<T>(desk, path, { method: 'POST', json: body, timeoutMs: 180_000, maxBytes: MAX_LARGE_REPLY_BYTES });
 }
 
 export async function deskPost<T>(path: string, body: unknown = {}): Promise<Outcome<T>> {

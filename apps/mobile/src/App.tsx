@@ -3,6 +3,8 @@ import { AwayScreen } from './AwayScreen.tsx';
 import { MenuFab, useClosedGroups } from './menu.tsx';
 import { cameraAvailable, takePhoto } from './camera.ts';
 import { PlayScreen } from './PlayScreen.tsx';
+import { ShareScreen, type ShareIn } from './ShareScreen.tsx';
+import { onIncoming, takeIncoming } from './share.ts';
 import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { phone, type Bundle, type LinkState } from './store.ts';
 import { pair, ping, sync, snap } from './link.ts';
@@ -30,7 +32,7 @@ import { setLang, t, tp, serverText, serverSentences, useLang, type Key } from '
  * that answer stated plainly at the top — a plan from four days ago and a plan from four minutes
  * ago must not look the same, because one of them is worth acting on.
  */
-type Screen = 'now' | 'cards' | 'practice' | 'results' | 'search' | 'study' | 'prepare' | 'exams' | 'possible' | 'progress' | 'inbox' | 'map' | 'calendar' | 'courses' | 'coach' | 'gym' | 'discover' | 'snap' | 'trip' | 'read' | 'desk' | 'bites' | 'paths' | 'play' | 'away';
+type Screen = 'now' | 'cards' | 'practice' | 'results' | 'search' | 'study' | 'prepare' | 'exams' | 'possible' | 'progress' | 'inbox' | 'map' | 'calendar' | 'courses' | 'coach' | 'gym' | 'discover' | 'snap' | 'trip' | 'read' | 'desk' | 'bites' | 'paths' | 'play' | 'away' | 'share';
 
 function PairFirst() {
   return (
@@ -53,6 +55,22 @@ export function App() {
   const [studyTarget, setStudyTarget] = useState<{ nodeId: string; title: string } | null>(null);
   const [editingNote, setEditingNote] = useState<PhoneNote | 'new' | null>(null);
   const [reminder, setReminder] = useState<number | null>(reminderHour);
+  // A friend's file the app was opened with ("Open with ATLAS" in WhatsApp or Files): straight to Share.
+  const [shareIn, setShareIn] = useState<ShareIn | null>(null);
+  useEffect(() => {
+    const look = () => {
+      void takeIncoming()
+        .then((got) => {
+          if (!got) return;
+          setShareIn((prev) => ({ ...got, n: (prev?.n ?? 0) + 1 }));
+          setScreen('share');
+          setMenuOpen(false);
+        })
+        .catch(() => undefined);
+    };
+    look();
+    return onIncoming(look);
+  }, []);
 
   const doSync = useCallback(async () => {
     setBusy(true);
@@ -158,6 +176,7 @@ export function App() {
         {screen === 'courses' && (state.desk ? <CoursesScreen /> : <PairFirst />)}
         {screen === 'discover' && (state.desk ? <DiscoverScreen /> : <PairFirst />)}
         {screen === 'coach' && (state.desk ? <CoachScreen /> : <PairFirst />)}
+        {screen === 'share' && <ShareScreen paired={!!state.desk} handed={shareIn} />}
         {(screen === 'play' || screen === 'gym' || screen === 'bites' || screen === 'paths') && <PlayScreen key={screen} paired={!!state.desk} {...(screen === 'play' ? {} : { initial: screen })} />}
       </main>
 
@@ -226,6 +245,7 @@ const SCREENS: readonly (readonly [Screen, string, string])[] = [
   ['progress', 'Progress', 'Courses & exams'],
   ['discover', 'Discover', 'Find'],
   ['search', 'Search', 'Find'],
+  ['share', 'Share', 'Find'],
   ['inbox', 'Inbox', 'This phone'],
   ['desk', 'Desk', 'This phone'],
 ];

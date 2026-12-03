@@ -33,6 +33,18 @@ export const SHARE_VERSION = 1;
 const MANIFEST = 'atlas-share.json';
 /** The whole package, packed and unpacked: a term's slides fit; it is still held in memory. */
 export const MAX_SHARE_BYTES = 200 * 1024 * 1024;
+/**
+ * The most the phone sends or takes in one share. Everything crosses the Wi-Fi sealed, and the
+ * phone holds the whole file in memory twice on the way (the bytes and their seal); a book-sized
+ * share is the computer's job.
+ */
+export const PHONE_SHARE_BYTES = 50 * 1024 * 1024;
+
+/** Too big, said for where it was asked: from the phone the way out is the computer. */
+const tooBig = (limit: number) =>
+  limit < MAX_SHARE_BYTES
+    ? atlasError('validation_failed', `that is more than ${limit / 1024 / 1024} MB, the most the phone carries — send it from the computer, or pick less`)
+    : atlasError('validation_failed', `that is more than ${limit / 1024 / 1024} MB — share it in two parts`);
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const MAX_ENTRIES = 3000;
@@ -502,11 +514,13 @@ class Packer {
   readonly files = new Map<string, Uint8Array>();
   readonly items: ShareItem[] = [];
   readonly app: AtlasApp;
+  readonly limit: number;
   #bytes = 0;
   #topics = 0;
 
-  constructor(app: AtlasApp) {
+  constructor(app: AtlasApp, limit: number) {
     this.app = app;
+    this.limit = limit;
   }
 
   course(courseId: string | null): string | null {
@@ -536,7 +550,7 @@ class Packer {
     const hash = sha256(data);
     if (!this.files.has(hash)) {
       this.#bytes += data.byteLength;
-      if (this.#bytes > MAX_SHARE_BYTES) return err(atlasError('validation_failed', `that is more than ${MAX_SHARE_BYTES / 1024 / 1024} MB — share it in two parts`));
+      if (this.#bytes > this.limit) return err(tooBig(this.limit));
       this.files.set(hash, data);
     }
     return ok(hash);
@@ -563,11 +577,12 @@ class Packer {
   }
 }
 
-export async function exportShare(app: AtlasApp, raw: unknown): Promise<Result<ShareFile, AtlasError>> {
+/** `limit`: the most the finished file may weigh — less when it is for the phone (PHONE_SHARE_BYTES). */
+export async function exportShare(app: AtlasApp, raw: unknown, limit: number = MAX_SHARE_BYTES): Promise<Result<ShareFile, AtlasError>> {
   const parsed = shareExportInput.safeParse(raw);
   if (!parsed.success) return err(atlasError('validation_failed', 'that is not something to share'));
   const pick = parsed.data;
-  const p = new Packer(app);
+  const p = new Packer(app, Math.min(limit, MAX_SHARE_BYTES));
   const db = app.store.db;
 
   for (const d of pick.documents) {
@@ -724,7 +739,7 @@ export async function exportShare(app: AtlasApp, raw: unknown): Promise<Result<S
     ...[...p.files].map(([hash, data]) => ({ name: `f/${hash}`, data })),
   ]);
   const bytes = new Uint8Array(gzipSync(tar, { level: 6 }));
-  if (bytes.byteLength > MAX_SHARE_BYTES) return err(atlasError('validation_failed', `that is more than ${MAX_SHARE_BYTES / 1024 / 1024} MB — share it in two parts`));
+  if (bytes.byteLength > p.limit) return err(tooBig(p.limit));
 
   const firstCourse = manifest.courses[0];
   const label = firstCourse ? (firstCourse.code ?? firstCourse.title) : 'share';
@@ -757,6 +772,8 @@ interface Pending {
   /** Why an item cannot be taken in, by its index: its file is missing, damaged or not what it says. */
   readonly problems: Map<number, string>;
   readonly openedAt: number;
+  /** How big the file was, for the preview shown again. */
+  readonly bytes: number;
 }
 
 const pending = new Map<string, Pending>();
@@ -875,8 +892,22 @@ export function openShare(app: AtlasApp, data: Uint8Array): Result<SharePreview,
 
   sweepPending();
   const pendingId = randomUUID();
-  pending.set(pendingId, { manifest, files, problems, openedAt: Date.now() });
+  pending.set(pendingId, { manifest, files, problems, openedAt: Date.now(), bytes: data.byteLength });
   return ok(preview(app, pendingId, manifest, files, problems, data.byteLength));
+}
+
+/**
+ * A file opened already, shown again: what the window does when a `.atlas` file was double-clicked
+ * (the window opened it with the core and hands the page only its id). Worked out afresh, so what
+ * is "already here" is what is here now.
+ */
+export function previewShare(app: AtlasApp, pendingId: string): Result<SharePreview, AtlasError> {
+  const open = pending.get(pendingId);
+  if (!open || Date.now() - open.openedAt > PENDING_TTL_MS) {
+    pending.delete(pendingId);
+    return err(atlasError('not_found', 'that share is no longer open — open the file again'));
+  }
+  return ok(preview(app, pendingId, open.manifest, open.files, open.problems, open.bytes));
 }
 
 /** Course codes compared the way people write them: case, spaces and dashes aside. */

@@ -26,6 +26,12 @@
  *   **It remembers where it was.** A window that opens in the middle of the screen at a default
  *   size every morning is one somebody drags every morning.
  *
+ *   **It opens a friend's share file.** Setup registers `.atlas` for this account, so a file
+ *   double-clicked in Explorer (or opened from WhatsApp on the desktop) starts ATLAS with its path,
+ *   or reaches the ATLAS already open. The window reads it and hands it to the core exactly as the
+ *   page would upload it; the page is told only the id the core gave it, in its address, and asks
+ *   the core for the rest. Nothing is added until the student says so on the page.
+ *
  * The renderer runs sandboxed with no Node integration and no preload, which is the browser's own
  * security posture rather than a weakened version of it. The one exception is a small window of
  * the shell's own (`unlock.html`), shown only when the data folder is locked to another computer:
@@ -34,8 +40,8 @@
 
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import { spawn, execFileSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { coreBinding, externalTarget, isSameApp } from './policy.js';
 
@@ -608,6 +614,106 @@ function harden(win) {
   win.webContents.on('did-create-window', (child) => harden(child));
 }
 
+// --- a friend's share file, double-clicked --------------------------------------------
+
+/** The most the core takes in one share file (MAX_SHARE_BYTES in services/share.ts). */
+const MAX_SHARE_BYTES = 200 * 1024 * 1024;
+
+/**
+ * A share file named on a command line: how Windows starts ATLAS for a double-clicked `.atlas`
+ * file, `ATLAS.exe "<path>"`. Only a full path to a file that is there, ending in .atlas; the
+ * switches Chromium adds to a second launch's line are not paths and are passed over.
+ *
+ * @param {readonly string[]} argv
+ * @returns {string | null}
+ */
+function shareFileIn(argv) {
+  for (const arg of argv.slice(1)) {
+    if (typeof arg !== 'string' || !/\.atlas$/i.test(arg) || !isAbsolute(arg)) continue;
+    try {
+      if (statSync(arg).isFile()) return arg;
+    } catch {
+      // Gone since it was clicked: nothing to open.
+    }
+  }
+  return null;
+}
+
+/**
+ * Why a share file could not be opened, said in the window's own words.
+ *
+ * @param {BrowserWindow | null} win
+ * @param {string} file
+ * @param {'big' | 'newer' | 'not' | 'read' | 'core'} why
+ */
+async function shareProblem(win, file, why) {
+  const name = basename(file);
+  const detail = {
+    big: say(`${name} is larger than 200 MB, more than ATLAS opens.`, `${name} 200 MB’tan büyük; ATLAS bu kadarını açmaz.`),
+    newer: say(`${name} was made by a newer ATLAS. Update ATLAS, then open it again.`, `${name} daha yeni bir ATLAS ile yapılmış. ATLAS’ı güncelle, sonra yeniden aç.`),
+    not: say(`${name} is not an ATLAS share file, or it was damaged on the way.`, `${name} bir ATLAS paylaşım dosyası değil ya da yolda bozulmuş.`),
+    read: say(`${name} could not be read.`, `${name} okunamadı.`),
+    core: say('The ATLAS core did not answer. Try again in a moment.', 'ATLAS çekirdeği cevap vermedi. Biraz sonra yeniden dene.'),
+  }[why];
+  const options = {
+    type: /** @type {const} */ ('warning'),
+    title: 'ATLAS',
+    message: say('This file could not be opened.', 'Bu dosya açılamadı.'),
+    detail,
+    buttons: [say('OK', 'Tamam')],
+    noLink: true,
+  };
+  await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
+}
+
+/**
+ * Open a friend's file with the core — the same upload the page makes, from this machine, with
+ * the session token — and show it in the window. The page is handed nothing but the id the core
+ * gave the opened file, in its address; it asks the core for what is inside and lets the student
+ * choose. No channel into the page is opened for this.
+ *
+ * @param {BrowserWindow} win
+ * @param {string} file
+ */
+async function handShare(win, file) {
+  /** @type {Uint8Array<ArrayBuffer>} */
+  let data;
+  try {
+    const size = statSync(file).size;
+    if (size > MAX_SHARE_BYTES) return shareProblem(win, file, 'big');
+    data = new Uint8Array(readFileSync(file));
+  } catch {
+    return shareProblem(win, file, 'read');
+  }
+  /** @type {string | null} */
+  let id = null;
+  try {
+    const session = await (await fetch(`${ORIGIN}/api/session`)).json().catch(() => null);
+    const form = new FormData();
+    form.append('file', new Blob([data]), basename(file));
+    const response = await fetch(`${ORIGIN}/api/share/open`, {
+      method: 'POST',
+      headers: { 'x-atlas-token': String(session?.token ?? '') },
+      body: form,
+    });
+    const answer = await response.json().catch(() => null);
+    if (response.ok && typeof answer?.pendingId === 'string' && /^[0-9a-f-]{36}$/i.test(answer.pendingId)) {
+      id = answer.pendingId;
+    } else {
+      const said = String(answer?.message ?? '');
+      return shareProblem(win, file, /newer ATLAS/.test(said) ? 'newer' : /at most/.test(said) ? 'big' : 'not');
+    }
+  } catch {
+    return shareProblem(win, file, 'core');
+  }
+  if (win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  // Run once the page has loaded (Electron waits for that): the address changes, nothing reloads.
+  await win.webContents.executeJavaScript(`location.hash = ${JSON.stringify(`#share-open=${id}`)}`).catch(() => undefined);
+}
+
 /**
  * A menu that is hidden but present.
  *
@@ -657,11 +763,18 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   /** @type {import('electron').BrowserWindow | null} */
   let mainWindow = null;
+  /** A share file named before the window was there (this launch's, or a second one's): shown once it is. */
+  let waitingShare = shareFileIn(process.argv);
 
-  app.on('second-instance', () => {
-    if (!mainWindow) return;
+  app.on('second-instance', (_event, argv) => {
+    const file = shareFileIn(argv);
+    if (!mainWindow) {
+      if (file) waitingShare = file;
+      return;
+    }
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
+    if (file) void handShare(mainWindow, file);
   });
 
   // Windows groups taskbar buttons and finds the icon by this id rather than by the executable.
@@ -776,6 +889,11 @@ if (!app.requestSingleInstanceLock()) {
     }
 
     mainWindow = createWindow();
+    if (waitingShare) {
+      const file = waitingShare;
+      waitingShare = null;
+      void handShare(mainWindow, file);
+    }
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();

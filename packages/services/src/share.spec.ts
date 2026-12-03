@@ -10,7 +10,7 @@ import { importDocument } from './documents.ts';
 import { receiveCaptures } from './captures.ts';
 import { createNote, storeClip, clipImage } from './notes.ts';
 import { createCard } from './cards.ts';
-import { exportShare, openShare, acceptShare, shareCatalog, shareHistory, cleanJpeg } from './share.ts';
+import { exportShare, openShare, previewShare, acceptShare, shareCatalog, shareHistory, cleanJpeg } from './share.ts';
 
 const opened: AtlasApp[] = [];
 afterEach(() => {
@@ -209,6 +209,22 @@ describe('sharing with a friend', () => {
     expect(none.value.coursesMade).toBe(0);
     expect(none.value.added).toMatchObject({ document: 1, note: 1, card: 1, meeting: 0, lesson: 0 });
     expect(none.value.skipped.map((s) => s.why)).toEqual(['no_course', 'no_course']);
+  });
+
+  it('shows an opened file again by its id until it is taken, and keeps the phone to its own size', async () => {
+    const { app, bookId, file } = await packed();
+    const { app: friend } = openApp(null);
+    const first = openShare(friend, file.bytes);
+    if (isErr(first)) throw new Error(first.error.message);
+    const again = previewShare(friend, first.value.pendingId);
+    if (isErr(again)) throw new Error(again.error.message);
+    expect(again.value.items).toEqual(first.value.items);
+    expect(again.value.bytes).toBe(file.bytes.byteLength);
+    await acceptShare(friend, { pendingId: first.value.pendingId });
+    expect(isErr(previewShare(friend, first.value.pendingId))).toBe(true);
+
+    const small = await exportShare(app, { documents: [{ id: bookId, pages: null }] }, 200);
+    expect(isErr(small) && small.error.message).toMatch(/the most the phone carries/);
   });
 
   it('refuses what is not a share file, and a file whose contents were changed on the way', async () => {

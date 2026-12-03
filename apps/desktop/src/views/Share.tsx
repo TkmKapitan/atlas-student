@@ -12,7 +12,7 @@ import {
 } from '../api.ts';
 import { t, tp, dateLocale, useLang, serverText, type Key } from '../i18n.ts';
 import { Card, Empty, Pill, goTo } from '../ui.tsx';
-import { takeShareFile, takeSharePick, isShareFile } from '../share-handoff.ts';
+import { takeHanded, onHanded, takeSharePick, isShareFile, type ShareHanded } from '../share-handoff.ts';
 
 /**
  * Sharing with a friend. Send: pick from a course — files (or some pages of a PDF), class photos,
@@ -74,8 +74,20 @@ export function Share({ notify, refresh }: { notify: (text: string, danger?: boo
   }, []);
   useEffect(loadHistory, [loadHistory]);
 
-  // A file dropped in the intake box, handed over: straight to opening it.
-  const [handed] = useState(() => takeShareFile());
+  // A file dropped in the intake box or double-clicked in Windows, handed over: straight to
+  // opening it — now, or when it comes while this screen is already open.
+  const [handed, setHanded] = useState<{ h: ShareHanded; n: number } | null>(() => {
+    const h = takeHanded();
+    return h ? { h, n: 1 } : null;
+  });
+  useEffect(
+    () =>
+      onHanded(() => {
+        const h = takeHanded();
+        if (h) setHanded((prev) => ({ h, n: (prev?.n ?? 0) + 1 }));
+      }),
+    [],
+  );
   useEffect(() => {
     if (handed) setTab('open');
   }, [handed]);
@@ -384,7 +396,17 @@ function PickRow({ on, onToggle, children }: { on: boolean; onToggle: () => void
 
 // --- opening a friend's file ---------------------------------------------------------------------
 
-function OpenPane({ fail, notify, handed, onTaken }: { fail: (e: unknown) => void; notify: (text: string, danger?: boolean) => void; handed: File | null; onTaken: () => void }) {
+function OpenPane({
+  fail,
+  notify,
+  handed,
+  onTaken,
+}: {
+  fail: (e: unknown) => void;
+  notify: (text: string, danger?: boolean) => void;
+  handed: { h: ShareHanded; n: number } | null;
+  onTaken: () => void;
+}) {
   const lang = useLang();
   const [preview, setPreview] = useState<SharePreviewView | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -394,7 +416,18 @@ function OpenPane({ fail, notify, handed, onTaken }: { fail: (e: unknown) => voi
   const [receipt, setReceipt] = useState<ShareReceiptView | null>(null);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const tookHanded = useRef(false);
+  const tookHanded = useRef(0);
+  // The one on screen, so a second file arriving lets the first one go at the core.
+  const shown = useRef<string | null>(null);
+
+  const show = useCallback((p: SharePreviewView) => {
+    if (shown.current && shown.current !== p.pendingId) void api.closeShare(shown.current).catch(() => undefined);
+    shown.current = p.pendingId;
+    setPreview(p);
+    setChoices(Object.fromEntries(p.courses.map((c) => [c.key, c.suggestion])));
+    // Whatever cannot come in, or is already here, starts unticked.
+    setSkip(new Set(p.items.filter((i) => i.problem !== null || i.have).map((i) => i.index)));
+  }, []);
 
   useEffect(() => {
     void api.courses().then(setCourses).catch(() => setCourses([]));
@@ -410,11 +443,7 @@ function OpenPane({ fail, notify, handed, onTaken }: { fail: (e: unknown) => voi
       setBusy('opening');
       setReceipt(null);
       try {
-        const p = await api.openShare(file);
-        setPreview(p);
-        setChoices(Object.fromEntries(p.courses.map((c) => [c.key, c.suggestion])));
-        // Whatever cannot come in, or is already here, starts unticked.
-        setSkip(new Set(p.items.filter((i) => i.problem !== null || i.have).map((i) => i.index)));
+        show(await api.openShare(file));
       } catch (e) {
         fail(e);
       } finally {
@@ -422,18 +451,35 @@ function OpenPane({ fail, notify, handed, onTaken }: { fail: (e: unknown) => voi
         if (input.current) input.current.value = '';
       }
     },
-    [fail, notify],
+    [fail, notify, show],
+  );
+
+  /** One the core opened already: the window was handed a double-clicked file. */
+  const openPending = useCallback(
+    async (pendingId: string) => {
+      setBusy('opening');
+      setReceipt(null);
+      try {
+        show(await api.sharePending(pendingId));
+      } catch (e) {
+        fail(e);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [fail, show],
   );
 
   useEffect(() => {
-    if (handed && !tookHanded.current) {
-      tookHanded.current = true;
-      void open(handed);
-    }
-  }, [handed, open]);
+    if (!handed || tookHanded.current === handed.n) return;
+    tookHanded.current = handed.n;
+    if ('file' in handed.h) void open(handed.h.file);
+    else void openPending(handed.h.pendingId);
+  }, [handed, open, openPending]);
 
   const cancel = () => {
     if (preview) void api.closeShare(preview.pendingId).catch(() => undefined);
+    shown.current = null;
     setPreview(null);
   };
 
@@ -443,6 +489,7 @@ function OpenPane({ fail, notify, handed, onTaken }: { fail: (e: unknown) => voi
     try {
       const r = await api.acceptShare({ pendingId: preview.pendingId, courses: choices, skip: [...skip], lang: lang === 'tr' ? 'tr' : 'en' });
       setReceipt(r);
+      shown.current = null;
       setPreview(null);
       onTaken();
     } catch (e) {

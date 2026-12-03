@@ -698,6 +698,33 @@ describe('a paired phone', () => {
     expect((await phoneCall(device, '/api/mobile/captures', { bytes: new TextEncoder().encode('%PDF-1.4'), name: 'notes.pdf' })).status).toBe(400);
   });
 
+  it('shares from the phone, sealed: a file made, and a file opened that is bigger than a photo', async () => {
+    const device = await phone();
+    const made = await phoneCall(device, '/api/mobile/cards', { json: { front: 'Shared from the phone?', back: 'Yes.' } });
+    expect(made.status).toBe(200);
+    const out = await phoneCall(device, '/api/mobile/share/export', { json: { from: 'Phone', cards: [String(made.body?.id)] } });
+    expect(out.status).toBe(200);
+    expect(String(out.body?.filename)).toMatch(/\.atlas$/);
+    // The file itself is inside the sealed answer: nothing of it in the clear.
+    expect(out.raw.toString('latin1')).not.toContain('Shared from the phone');
+    const bytes = new Uint8Array(Buffer.from(String(out.body?.base64), 'base64'));
+
+    const opened = await phoneCall(device, '/api/mobile/share/open', { bytes, name: String(out.body?.filename) });
+    expect(opened.status).toBe(200);
+    const items = opened.body?.items as { type: string; have: boolean }[];
+    expect(items).toHaveLength(1);
+    // The card is the phone's own, so it is already here.
+    expect(items[0]).toMatchObject({ type: 'card', have: true });
+    expect((await phoneCall(device, '/api/mobile/share/close', { json: { pendingId: opened.body?.pendingId } })).status).toBe(200);
+
+    // More than a photo's 16 MB gets through to be read (and refused for what it is, not its size).
+    const big = new Uint8Array(17 * 1024 * 1024);
+    big.set([0x1f, 0x8b]);
+    const refused = await phoneCall(device, '/api/mobile/share/open', { bytes: big, name: 'big.atlas' });
+    expect(refused.status).toBe(400);
+    expect(String(refused.body?.message)).toMatch(/not an ATLAS share file/);
+  });
+
   it('stops a revoked phone on its next request', async () => {
     // A name of its own: every test in this block pairs a phone, and revoking the first one
     // found by name would revoke somebody else's.

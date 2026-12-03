@@ -1074,3 +1074,20 @@ body {
 .trip-lines .chip { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(148, 163, 214, 0.3); background: none; color: inherit; font: inherit; }
 .trip-lines .chip.on { background: var(--accent, #8b7cff); border-color: transparent; color: #fff; }
 .trip-line-input { width: 80px; }
+
+/* Share with a friend. */
+.segmented.share-m-tabs { grid-template-columns: repeat(2, 1fr); }
+.share-m-sec { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+.share-m-head { appearance: none; border: none; background: none; color: inherit; font: inherit; font-size: 15px; padding: 6px 0; text-align: left; }
+.share-m-row { border-radius: 10px; margin: 4px 0; padding: 4px 6px; }
+.share-m-row.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.share-m-row.off { opacity: 0.6; }
+.share-m-pick { display: flex; gap: 10px; align-items: flex-start; }
+.share-m-pick input[type='checkbox'] { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.share-m-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.share-m-name { overflow-wrap: anywhere; }
+.share-m-body .pill { align-self: flex-start; margin-top: 4px; }
+.share-m-pages { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 2px 30px; }
+.share-m-pages .input { width: 64px; min-height: 36px; }
+.share-m-message { font-style: italic; margin: 6px 0; overflow-wrap: anywhere; }
+.share-m-waiting { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; }

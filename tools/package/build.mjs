@@ -291,6 +291,10 @@ const config = {
   directories: { app: APP, output: OUT },
   files: ['src/**', 'assets/**', 'package.json'],
   extraResources: [{ from: RES, to: '.', filter: ['**/*'] }],
+  // A friend's share file opens in ATLAS on a double-click. Setup registers `.atlas` for this account
+  // only (under HKCU, no administrator), and takes it away again on uninstall; the window opens
+  // the file it is started with (apps/shell/src/main.js). The portable zip registers nothing.
+  fileAssociations: [{ ext: 'atlas', name: 'ATLAS.Share', description: 'ATLAS share file', role: 'Editor' }],
   asar: true,
   // Nothing native in the window itself; the database engine is the core's, prebuilt.
   npmRebuild: false,

@@ -2652,6 +2652,8 @@ export const api = {
   acceptShare: (body: { pendingId: string; courses: Record<string, ShareCourseChoice>; skip: number[]; lang: 'tr' | 'en' }) =>
     post<ShareReceiptView>('/api/share/accept', body),
   closeShare: (pendingId: string) => post<{ ok: true }>('/api/share/close', { pendingId }),
+  /** A file the core opened already (double-clicked in Windows), shown again by its id. */
+  sharePending: (pendingId: string) => get<SharePreviewView>(`/api/share/pending?id=${encodeURIComponent(pendingId)}`),
   shareHistory: () => get<ShareLogView[]>('/api/share/history'),
 };
 
