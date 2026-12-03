@@ -13,11 +13,6 @@ permissions:
 jobs:
   analyze:
     name: Analyze (JavaScript / TypeScript)
-    # Code scanning needs a public repository (or GitHub Advanced Security): while this one is
-    # private every run fails at the upload and only spends minutes. It runs once the repository
-    # is public. Remove this line at launch: the weekly schedule's event names no repository, so
-    # until then it is skipped too.
-    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

@@ -6,8 +6,9 @@ universities and cities can be added.
 
 [Türkçe](README.tr.md)
 
-> **Status: pre-release.** The first public version is being prepared. Installers, the user guide
-> and tutorial videos (Turkish and English) will be published with it. Not an official DEÜ
+> **Status: first test release (0.1.0).** Download it from [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest); the
+> [user guide](docs/GUIDE.md) shows the first steps ([Türkçe kılavuz](docs/KILAVUZ.md)). It is new:
+> expect rough edges, and please report them in [Issues](https://github.com/TkmKapitan/atlas-student/issues). Not an official DEÜ
 > application.
 
 ## What it does
@@ -48,9 +49,9 @@ universities and cities can be added.
 
 ## Getting started
 
-**Students:** installers will be on the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
+**Students:** the installers are on the [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest)
 page — a Windows setup program (recommended) and a portable zip, neither of which needs Node or a
-terminal — together with the Android app. Neither is code-signed yet, so Windows SmartScreen will
+terminal — together with the Android app. ATLAS tells you when a new version is out. Neither is code-signed yet, so Windows SmartScreen will
 ask once whether to run it. Unzip the portable copy inside your own user folder (Documents, for
 example), not straight onto C:\ or a second drive, where other accounts on the computer could change it. Setup takes four screens: language, department, courses, AI.
 

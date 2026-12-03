@@ -7,9 +7,9 @@ kuruludur.
 
 [English](README.md)
 
-> **Durum: yayın öncesi.** İlk herkese açık sürüm hazırlanıyor. Kurulum dosyaları, kullanım
-> kılavuzu ve eğitim videoları (Türkçe ve İngilizce) onunla birlikte yayımlanacak. Resmî bir DEÜ
-> uygulaması değildir.
+> **Durum: ilk deneme sürümü (0.1.0).** [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest) sayfasından indir; ilk adımlar
+> [kullanım kılavuzunda](docs/KILAVUZ.md). Yeni bir uygulama: pürüzler çıkabilir, gördüklerini
+> [Issues](https://github.com/TkmKapitan/atlas-student/issues) sayfasından bildir. Resmî bir DEÜ uygulaması değildir.
 
 ## Neler yapar
 
@@ -49,9 +49,10 @@ kuruludur.
 
 ## Başlarken
 
-**Öğrenciler:** kurulum dosyaları [Releases](https://github.com/TkmKapitan/atlas-student/releases)
-sayfasında olacak — bir Windows kurulum programı (önerilir, kendini günceller) ve taşınabilir bir zip
-— Android uygulamasıyla birlikte. Kurulum dört ekrandır: dil, bölüm, dersler, yapay zekâ.
+**Öğrenciler:** kurulum dosyaları [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest)
+sayfasında — bir Windows kurulum programı (önerilir) ve taşınabilir bir zip, Android uygulamasıyla
+birlikte; yeni sürüm çıkınca ATLAS haber verir. İkisi de henüz kod imzalı değil: Windows SmartScreen
+bir kez sorar, **Ek bilgi → Yine de çalıştır** de. Kurulum dört ekrandır: dil, bölüm, dersler, yapay zekâ.
 
 **Geliştiriciler:** kurulum ve kuralların hepsi [CONTRIBUTING.md](CONTRIBUTING.md) dosyasında
 (İngilizce). Kısaca: Node.js 24+, pnpm 11, `pnpm install`, `pnpm test`.
