@@ -179,11 +179,25 @@ term, and it is described here as it is: the day's bundle and the trips the phon
 notes, predictions and study sessions the phone mirrors (read and write); the flashcards (the
 whole pack with its pictures; the phone reviews, adds, edits and deletes cards); search across the
 library; and the library's PDFs, which the phone reads. Not the export, the question bank's
-answers, the backup, the provider settings or the AI keys. So a lost phone, until it is revoked
+answers, the backup or the provider settings — and no AI key unless the student hands one over
+(below). So a lost phone, until it is revoked
 on the desk, carries the student's material, not one day's plan — which is why revoking is one
 button and takes effect on the next request. The desktop’s session token does not open those
 routes either — the two credentials are for two different clients and neither substitutes for
 the other.
+
+**A key the student lets the phone carry.** Away from home the phone can call the student's cloud
+AI itself ("The phone on its own"). That needs the key on the phone, so it is the student's choice,
+per key, off by default, on the AI screen — and only a cloud endpoint over https is offered; a model
+on this computer never is. The desk hands the key over `/api/mobile/ai`, which answers only a
+request whose sealed ticket opened (not even this computer's own window gets it), with the month's
+money left under the spending limit. On the phone the key sits in the app's private storage, and
+every request to the provider goes through the app's native HTTP to the https address the student
+gave, redirects refused. The phone notes each call and, back home, the desk records it once by its
+id and counts its cost against the same limit; a cost the phone cannot read counts as the most a
+call may, never as free. Unticking the key takes it back the next time the phone is home;
+forgetting the desk on the phone drops it at once. A lost phone carrying a key means that key should be revoked at the
+provider as well as the phone on the desk.
 
 **Why those routes drop the origin checks.** Origin and fetch-metadata defences protect
 *ambient* authority: a request a browser makes on the student’s behalf because it happens to be

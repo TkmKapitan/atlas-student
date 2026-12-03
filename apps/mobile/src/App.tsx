@@ -1,5 +1,8 @@
 import { TripScreen } from './TripScreen.tsx';
 import { AwayScreen } from './AwayScreen.tsx';
+import { AloneScreen } from './AloneScreen.tsx';
+import { forgetAi } from './ai.ts';
+import { forgetAwayPack } from './awaypack.ts';
 import { MenuFab, useClosedGroups } from './menu.tsx';
 import { cameraAvailable, takePhoto } from './camera.ts';
 import { PlayScreen } from './PlayScreen.tsx';
@@ -33,7 +36,7 @@ import { setLang, t, tp, serverText, serverSentences, useLang, type Key } from '
  * that answer stated plainly at the top — a plan from four days ago and a plan from four minutes
  * ago must not look the same, because one of them is worth acting on.
  */
-type Screen = 'now' | 'cards' | 'practice' | 'results' | 'search' | 'study' | 'prepare' | 'exams' | 'possible' | 'progress' | 'inbox' | 'map' | 'calendar' | 'courses' | 'coach' | 'gym' | 'discover' | 'snap' | 'trip' | 'read' | 'desk' | 'bites' | 'paths' | 'play' | 'away' | 'share';
+type Screen = 'now' | 'cards' | 'practice' | 'results' | 'search' | 'study' | 'prepare' | 'exams' | 'possible' | 'progress' | 'inbox' | 'map' | 'calendar' | 'courses' | 'coach' | 'gym' | 'discover' | 'snap' | 'trip' | 'read' | 'desk' | 'bites' | 'paths' | 'play' | 'away' | 'share' | 'alone';
 
 function PairFirst() {
   return (
@@ -151,6 +154,7 @@ export function App() {
         )}
         {screen === 'cards' && <CardsScreen />}
         {screen === 'away' && <AwayScreen />}
+        {screen === 'alone' && <AloneScreen />}
         {screen === 'practice' && (state.desk ? <PracticeScreen /> : <PairFirst />)}
         {screen === 'results' && (state.desk ? <ResultsScreen /> : <PairFirst />)}
         {screen === 'search' && (state.desk ? <SearchScreen /> : <PairFirst />)}
@@ -244,6 +248,7 @@ const SCREENS: readonly (readonly [Screen, string, string])[] = [
   ['snap', 'Snap', 'My day'],
   ['away', 'Away (trip)', 'My day'],
   ['study', 'Study', 'Learn'],
+  ['alone', 'On my own', 'Learn'],
   ['play', 'Play', 'Learn'],
   ['cards', 'Cards', 'Learn'],
   ['practice', 'Practice', 'Learn'],
@@ -559,7 +564,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
               {t('m_app.fetch_the_day')}
             </button>
           </div>
-          <button className="btn danger wide" onClick={() => phone.forget()}>
+          <button className="btn danger wide" onClick={() => { phone.forget(); forgetAi(); void forgetAwayPack(); }}>
             {t('m_app.forget_this_desk')}
           </button>
         </Card>

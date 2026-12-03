@@ -1077,6 +1077,9 @@ body {
 
 /* Share with a friend. */
 .segmented.share-m-tabs { grid-template-columns: repeat(2, 1fr); }
+.segmented.alone-tabs { grid-template-columns: repeat(3, 1fr); }
+.alone-you { background: var(--panel-2); border-radius: 12px; padding: 8px 10px; margin: 8px 0 8px 24px; }
+.alone-tutor { margin: 8px 0 12px; }
 .share-m-sec { border-top: 1px solid var(--line); padding: 10px 0 4px; }
 .share-m-head { appearance: none; border: none; background: none; color: inherit; font: inherit; font-size: 15px; padding: 6px 0; text-align: left; }
 .share-m-row { border-radius: 10px; margin: 4px 0; padding: 4px 6px; }

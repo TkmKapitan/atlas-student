@@ -36,7 +36,6 @@ import {
   type ModelDescriptor,
   type ModelRole,
 } from '@atlas/contracts';
-import { isIP } from 'node:net';
 import { readJsonCapped, readJsonObjectCapped } from './read-capped.ts';
 import { tokenCount } from './usage.ts';
 
@@ -57,6 +56,16 @@ const DEFAULT_TIMEOUT_MS = 180_000;
 const LIST_TTL_MS = 10 * 60_000;
 
 /**
+ * 4 for an IPv4 literal, 6 for an IPv6 one, 0 for anything else — node:net's isIP, written out so
+ * this package also runs in the phone's web view, where there is no Node.
+ */
+function ipFamily(host: string): 0 | 4 | 6 {
+  if (/^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(host)) return 4;
+  if (host.includes(':') && /^[0-9a-f:.]+$/i.test(host) && (host.match(/::/g) ?? []).length <= 1) return 6;
+  return 0;
+}
+
+/**
  * Whether an address is this machine: the name `localhost`, or an IP literal in 127/8 or ::1.
  * Nothing that needs a name looked up counts — "127.example.com", "127.0.0.1.nip.io" and
  * "x.localhost" all resolve through DNS, which a hostile network answers as it likes, and a server
@@ -66,8 +75,8 @@ export function isLoopbackUrl(url: string): boolean {
   try {
     const host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
     if (host === 'localhost') return true;
-    if (isIP(host) === 4) return host.startsWith('127.');
-    if (isIP(host) === 6) return host === '::1';
+    if (ipFamily(host) === 4) return host.startsWith('127.');
+    if (ipFamily(host) === 6) return host === '::1';
     return false;
   } catch {
     return false;

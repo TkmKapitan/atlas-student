@@ -29,6 +29,12 @@ import {
   previewShare,
   shareCatalog,
   shareHistory,
+  phoneAiChoice,
+  setPhoneAi,
+  phoneAiConfig,
+  recordPhoneUsage,
+  awayPack,
+  recordAwayCheck,
 } from '@atlas/services';
 import { sealedCaller } from './link-seal.ts';
 
@@ -114,6 +120,21 @@ export function registerShareRoutes(server: FastifyInstance, app: AtlasApp, send
   });
 
   server.post('/api/mobile/share/accept', async (request, reply) => send(reply, await acceptShare(app, request.body)));
+
+  // --- the phone on its own (phone-ai.ts) -------------------------------------------------------
+
+  server.get('/api/ai/phone', async () => phoneAiChoice(app));
+  server.post('/api/ai/phone', async (request, reply) => send(reply, setPhoneAi(app, request.body ?? {})));
+
+  // The keys themselves: only to a paired phone over its sealed link, never in the clear — not even
+  // to this computer's own window, which has no use for them.
+  server.get('/api/mobile/ai', async (request, reply) => {
+    if (!sealedCaller(request)) return reply.code(403).send({ error: 'forbidden', message: 'only the paired phone gets the keys' });
+    return phoneAiConfig(app);
+  });
+  server.post('/api/mobile/ai/usage', async (request, reply) => send(reply, recordPhoneUsage(app, request.body)));
+  server.get('/api/mobile/away/pack', async () => awayPack(app));
+  server.post('/api/mobile/away/check', async (request, reply) => send(reply, recordAwayCheck(app, request.body)));
 
   server.post('/api/mobile/share/close', async (request, reply) => {
     const body = z.object({ pendingId: z.string().uuid() }).strict().safeParse(request.body);

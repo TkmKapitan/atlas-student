@@ -28,6 +28,7 @@
  * measures the tutor. It reopens with the marking, when the explanation is worth having.
  */
 
+import { z } from 'zod';
 import {
   ok,
   err,
@@ -1875,6 +1876,40 @@ function setGate(app: AtlasApp, nodeId: string, values: { state: 'learned' | 're
   const existing = repo.findOne({ node_id: nodeId });
   if (existing) repo.update(ctx, String(existing.id), row as never);
   else repo.insert(ctx, row as never);
+}
+
+const awayCheckInput = z
+  .object({
+    nodeId: z.string().min(1).max(100),
+    scorePct: z.number().min(0).max(100),
+    questions: z.number().int().min(1).max(10),
+    at: z.string().datetime(),
+  })
+  .strict();
+
+/**
+ * A check taken on the phone away from the desk, with the phone's own AI: questions written from
+ * the topic's sources and marked against them. It counts like one taken here — passed, the topic is
+ * learned; not passed, back to reading — unless the topic's gate was settled here after it.
+ */
+export function recordAwayCheck(app: AtlasApp, raw: unknown): Result<{ state: 'learned' | 'reread' | 'kept' }, AtlasError> {
+  const parsed = awayCheckInput.safeParse(raw);
+  if (!parsed.success) return err(atlasError('validation_failed', 'that is not a check taken on the phone'));
+  const input = parsed.data;
+  if (!app.store.repo('kg_node').findById(input.nodeId)) return err(atlasError('not_found', 'the topic is gone'));
+  const existing = app.store.repo('study_gate').findOne({ node_id: input.nodeId });
+  if (existing && Date.parse(String(existing.updated_at)) > Date.parse(input.at)) return ok({ state: 'kept' as const });
+  const pct = input.scorePct / 100;
+  const passed = pct >= PASS_PCT;
+  setGate(app, input.nodeId, {
+    state: passed ? 'learned' : 'reread',
+    scorePct: pct,
+    sessionId: null as never,
+    reason: passed
+      ? `Passed on the phone, away from the desk, with ${Math.round(pct * 100)}% — this topic counts as learned.`
+      : `${Math.round(pct * 100)}% on the phone, below the ${Math.round(PASS_PCT * 100)}% this topic needs, so it is not learned yet.`,
+  });
+  return ok({ state: passed ? ('learned' as const) : ('reread' as const) });
 }
 
 /**

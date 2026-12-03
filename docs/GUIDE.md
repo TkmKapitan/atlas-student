@@ -79,6 +79,14 @@ and trip logging. Going away for a few days? Tap **Away (trip)** at home: every 
 the whole trip and practice go onto the phone, so you study without the computer; your answers go
 back to the desk when you are home.
 
+**On my own.** With a cloud AI key (OpenRouter, NVIDIA or any https API), the phone can use the AI
+by itself away from home. On the computer open **AI** and tick the key under **The phone on its
+own**; the next time the phone is home it takes the key and a study pack (the topics the class has
+reached, with their sources, lecturers' names taken out). Then **On my own** on the phone asks about
+a topic, listens to it taught back, and writes and marks a short check. When the phone is home
+again its checks count on the desk like ones taken there, and its AI spending counts against the
+same monthly limit. Untick the key and the phone forgets it the next time it is home.
+
 ## 6. AI
 
 ATLAS works best with a model on your own computer: install [Ollama](https://ollama.com) and download

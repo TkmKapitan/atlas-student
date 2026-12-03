@@ -1685,6 +1685,34 @@ export interface InsightView {
   createdAt: string;
 }
 
+/** Which of the student's cloud keys the phone may carry, to use away from home. */
+export interface PhoneAiChoiceView {
+  endpoints: { id: string; label: string; kind: string; onPhone: boolean }[];
+}
+
+/** What the phone gets, sealed, to use the AI on its own (phone-ai.ts). */
+export interface PhoneAiConfigView {
+  endpoints: { id: string; kind: 'openai_compatible' | 'openrouter'; label: string; baseUrl: string; apiKey: string; models: string[] }[];
+  allowPaid: boolean;
+  monthlyUsdLeft: number;
+}
+
+/** A topic the phone studies away from home, with its sources (names taken out). */
+export interface AwayTopicView {
+  nodeId: string;
+  title: string;
+  courseId: string;
+  course: string;
+  weekNo: number | null;
+  material: string | null;
+}
+
+export interface AwayPackView {
+  generatedAt: string;
+  topics: AwayTopicView[];
+  scrub: Record<string, string[]>;
+}
+
 export interface InstructorView {
   id: string;
   name: string;
@@ -2537,6 +2565,8 @@ export const api = {
   teachBack: (nodeId: string, explanation: string, previous: string | null, lang: 'en' | 'tr') =>
     post<FeynmanFeedbackView>('/api/feynman', { nodeId, explanation, lang, ...(previous ? { previous } : {}) }),
   setSpendLimit: (monthlyTry: number, usdTry: number) => post<SpendLimitView>('/api/ai/spend-limit', { monthlyTry, usdTry }),
+  phoneAi: () => get<PhoneAiChoiceView>('/api/ai/phone'),
+  setPhoneAi: (endpoints: string[]) => post<PhoneAiChoiceView>('/api/ai/phone', { endpoints }),
   setYoutubeKey: (key: string) => post<{ set: boolean; source: 'saved' | 'environment' | null }>('/api/youtube-key', { key }),
   removeYoutubeKey: () => del<{ set: boolean; source: 'saved' | 'environment' | null }>('/api/youtube-key'),
   /** An exported bundle into this (empty) folder. The passphrase goes first: fields after the file are not read. */

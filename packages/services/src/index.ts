@@ -84,4 +84,5 @@ export * from './bites.ts';
 export * from './paths.ts';
 export * from './share.ts';
 export * from './phone-access.ts';
+export * from './phone-ai.ts';
 export { txResult, slugify, groupBy } from './util.ts';

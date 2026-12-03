@@ -32,7 +32,7 @@ import { CoachPage } from './views/CoachPage.tsx';
 import { MusicDock } from './music.tsx';
 import { Palette, type PaletteChoice } from './palette.tsx';
 import { YoutubeKeyCard } from './views/YoutubeKey.tsx';
-import { SpendLimitCard } from './views/AiKeys.tsx';
+import { SpendLimitCard, PhoneAiCard } from './views/AiKeys.tsx';
 import { Share } from './views/Share.tsx';
 import { watchShareAddress } from './share-handoff.ts';
 
@@ -463,6 +463,7 @@ export function App() {
           <>
             <Setup start="ai" embedded onDone={() => setView('today')} notify={notify} />
             <SpendLimitCard notify={notify} />
+            <PhoneAiCard notify={notify} />
             <YoutubeKeyCard notify={notify} />
           </>
         )}

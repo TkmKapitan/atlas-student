@@ -81,6 +81,15 @@ yolculuk kaydı vardır. Birkaç günlüğüne uzaklaşacaksan evdeyken **Seyaha
 ders PDF'leri, seyahat boyunca yetecek kartlar ve alıştırmalar telefona alınır; bilgisayarsız
 çalışırsın, cevapların eve dönünce masaya gider.
 
+**Kendi başına.** Bir bulut AI anahtarın varsa (OpenRouter, NVIDIA ya da https ile çalışan herhangi
+bir API) telefon evden uzaktayken yapay zekâyı kendisi kullanabilir. Bilgisayarda **Yapay zekâ**
+ekranını aç ve **Telefon kendi başına** altındaki anahtarı işaretle; telefon bir sonraki eve
+gelişinde anahtarı ve bir çalışma paketini alır (sınıfın geldiği konular ve kaynakları, hoca adları
+çıkarılmış). Sonra telefondaki **Kendi başına** ekranı bir konu hakkında soruna cevap verir, konuyu
+sana anlattırıp dinler ve kısa bir kontrol yazıp değerlendirir. Telefon eve dönünce kontrolleri
+masada yapılmış gibi sayılır, AI harcaması da aynı aylık sınıra eklenir. İşareti kaldırırsan telefon
+eve geldiğinde anahtarı unutur.
+
 ## 6. Yapay zekâ
 
 ATLAS en iyi kendi bilgisayarında çalışan bir modelle çalışır: [Ollama](https://ollama.com)'yı kur,

@@ -19,6 +19,8 @@ import { flushDiscover } from './discover.ts';
 import { syncCards } from './cards.ts';
 import { syncPractice } from './practice.ts';
 import { sendKept } from './outbox.ts';
+import { flushAiUsage, refreshAi } from './ai.ts';
+import { flushAwayChecks, refreshAwayPack } from './awaypack.ts';
 
 /** A quick question: a desk on the same Wi-Fi answers in milliseconds. */
 const PING_TIMEOUT_MS = 3000;
@@ -53,6 +55,11 @@ export function connect(force = false): Promise<boolean> {
     await syncPractice(true).catch(() => undefined);
     // Photos and a tablet's notes that came while the desk was out of reach.
     await sendKept().catch(() => undefined);
+    // On its own away: the checks taken and the AI calls made, then the keys and pack for next time.
+    await flushAwayChecks().catch(() => undefined);
+    await flushAiUsage().catch(() => undefined);
+    await refreshAi().catch(() => undefined);
+    await refreshAwayPack().catch(() => undefined);
     return true;
   })().finally(() => {
     running = null;

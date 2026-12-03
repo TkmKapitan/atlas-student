@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, type SpendLimitView } from '../api.ts';
+import { api, ApiError, type SpendLimitView, type PhoneAiChoiceView } from '../api.ts';
 import { t } from '../i18n.ts';
 
 /**
@@ -55,6 +55,56 @@ export function AiKeyGuide() {
 }
 
 const lira = (n: number): string => n.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+
+/**
+ * Which of the student's cloud keys the phone may carry. With one, the phone asks, checks and
+ * listens to a topic taught back on its own, away from home; off takes the key back from the phone
+ * the next time it is home.
+ */
+export function PhoneAiCard({ notify }: { notify: (text: string, danger?: boolean) => void }) {
+  const [view, setView] = useState<PhoneAiChoiceView | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void api.phoneAi().then(setView).catch(() => setView(null));
+  }, []);
+
+  if (view === null) return null;
+
+  const toggle = async (id: string, on: boolean) => {
+    setBusy(true);
+    try {
+      const ids = view.endpoints.filter((e) => (e.id === id ? on : e.onPhone)).map((e) => e.id);
+      const next = await api.setPhoneAi(ids);
+      setView(next);
+      notify(on ? t('phoneAi.on') : t('phoneAi.off'));
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3 style={{ marginTop: 0 }}>{t('phoneAi.title')}</h3>
+      <p className="small muted" style={{ marginTop: 0 }}>{t('phoneAi.note')}</p>
+      {view.endpoints.length === 0 ? (
+        <p className="small" style={{ marginBottom: 0 }}>{t('phoneAi.none')}</p>
+      ) : (
+        <div className="col" style={{ gap: 6 }}>
+          {view.endpoints.map((e) => (
+            <label key={e.id} className="row" style={{ gap: 8 }}>
+              <input type="checkbox" disabled={busy} checked={e.onPhone} onChange={(ev) => void toggle(e.id, ev.target.checked)} />
+              {e.label}
+            </label>
+          ))}
+        </div>
+      )}
+      <p className="small dim" style={{ marginBottom: 0 }}>{t('phoneAi.safety')}</p>
+    </div>
+  );
+}
 
 export function SpendLimitCard({ notify }: { notify: (text: string, danger?: boolean) => void }) {
   const [view, setView] = useState<SpendLimitView | null>(null);

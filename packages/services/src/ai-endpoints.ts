@@ -120,6 +120,17 @@ export function registerEndpoints(store: Store, registry: ProviderRegistry, opti
   }
 }
 
+/** Every endpoint with its key, for the one caller that may hand a key on: the phone's (phone-ai.ts). */
+export function endpointsWithKeys(app: AtlasApp): { view: EndpointView; key: string | null }[] {
+  const out: { view: EndpointView; key: string | null }[] = [];
+  for (const row of rows(app.store)) {
+    if (!row.enabled) continue;
+    const view = viewOf(app.store, row);
+    if (view) out.push({ view, key: keyOf(app.store, row) });
+  }
+  return out;
+}
+
 export function listEndpoints(app: AtlasApp): EndpointView[] {
   return rows(app.store)
     .map((row) => viewOf(app.store, row))
