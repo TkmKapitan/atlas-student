@@ -1686,6 +1686,7 @@ export interface InsightView {
 export interface InstructorView {
   id: string;
   name: string;
+  nickname: string | null;
   courses: { courseId: string; code: string | null; title: string; role: string }[];
   insights: InsightView[];
 }
@@ -2551,6 +2552,8 @@ export const api = {
   addInsight: (body: { instructorId: string; courseCode: string | null; kind: string; text: string }) =>
     post<InsightView>('/api/instructors/insights', body),
   removeInsight: (id: string) => del<{ ok: true }>(`/api/instructors/insights/${id}`),
+  nameLecturer: (id: string, nickname: string | null) =>
+    post<InstructorView>(`/api/instructors/${encodeURIComponent(id)}/nickname`, { nickname }),
   predictions: (courseId?: string) =>
     get<PredictionView[]>(`/api/predictions${courseId ? `?courseId=${encodeURIComponent(courseId)}` : ''}`),
   predict: (body: { courseId: string; assessmentId?: string | null; count?: number | null; durationMin?: number | null }) =>

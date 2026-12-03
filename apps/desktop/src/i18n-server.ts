@@ -274,6 +274,8 @@ export const SERVER_TR: ReadonlyMap<string, string> = new Map([
   ['that is not an answer to a card', 'bu bir kartın cevabı değil'],
   ['that is not an answered bite', 'bu cevaplanmış bir lokma değil'],
   ['that is not an observation about a lecturer', 'bu bir hoca hakkında gözlem değil'],
+  ['a lecturer name is at most 60 characters', 'Hocaya verdiğin ad en çok 60 karakter olabilir.'],
+  ['use letters, numbers and spaces for a lecturer name', 'Hocanın adında harf, rakam ve boşluk kullan.'],
   ['that is not this folder’s key', 'bu, bu klasörün anahtarı değil'],
   ['that method is not in the catalogue', 'o yöntem katalogda yok'],
   ['that note no longer mentions this one', 'o not artık bundan söz etmiyor'],

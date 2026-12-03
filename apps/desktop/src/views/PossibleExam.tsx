@@ -324,6 +324,8 @@ function Lecturers({
   const [text, setText] = useState('');
   const [who, setWho] = useState('');
   const [kind, setKind] = useState('style');
+  const [naming, setNaming] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
 
   useEffect(() => {
     setWho((w) => w || lecturers.find((l) => l.courses.some((c) => c.role !== 'coordinator'))?.id || lecturers[0]?.id || '');
@@ -339,10 +341,20 @@ function Lecturers({
   for (const l of lecturers) {
     const own = l.courses.find((c) => c.courseId === course?.id) ?? l.courses[0];
     const base = own ? t('possible.whoLabel', { course: own.code ?? own.title, role: roleWord(own.role) }) : t('possible.role.lecturer');
-    let label = base;
+    let label = l.nickname ?? base;
     for (let n = 2; [...labels.values()].includes(label); n++) label = `${base} (${n})`;
     labels.set(l.id, label);
   }
+
+  const saveName = async (id: string, value: string | null) => {
+    try {
+      await api.nameLecturer(id, value);
+      setNaming(null);
+      await reload();
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    }
+  };
 
   const add = async () => {
     if (!who || text.trim().length < 3) return;
@@ -360,14 +372,49 @@ function Lecturers({
       <p className="small muted" style={{ marginTop: 0 }}>
         {t('possible.what_is_known_about_how')}
       </p>
+      {lecturers.length > 0 && <p className="small muted">{t('possible.nameHint')}</p>}
       {lecturers.length === 0 ? (
         <Empty>{t('possible.no_lecturer_on_record_for')}</Empty>
       ) : (
         lecturers.map((l) => (
           <div key={l.id} style={{ marginBottom: 10 }}>
             <div className="row wrap" style={{ gap: 6 }}>
-              <strong>{labels.get(l.id)}</strong>
-              {l.courses.length > 1 && (
+              {naming === l.id ? (
+                <>
+                  <input
+                    className="input"
+                    style={{ minWidth: 180 }}
+                    value={nameDraft}
+                    maxLength={60}
+                    autoFocus
+                    placeholder={t('possible.namePlaceholder')}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void saveName(l.id, nameDraft.trim() || null);
+                      if (e.key === 'Escape') setNaming(null);
+                    }}
+                  />
+                  <button className="btn sm primary" onClick={() => void saveName(l.id, nameDraft.trim() || null)}>{t('possible.nameSave')}</button>
+                  {l.nickname && <button className="btn sm ghost" onClick={() => void saveName(l.id, null)}>{t('possible.nameClear')}</button>}
+                  <button className="btn sm ghost" onClick={() => setNaming(null)}>{t('possible.nameCancel')}</button>
+                </>
+              ) : (
+                <>
+                  <strong>{labels.get(l.id)}</strong>
+                  <button
+                    className="btn sm ghost"
+                    title={t('possible.nameTitle')}
+                    aria-label={t('possible.nameTitle')}
+                    onClick={() => {
+                      setNaming(l.id);
+                      setNameDraft(l.nickname ?? '');
+                    }}
+                  >
+                    ✎
+                  </button>
+                </>
+              )}
+              {(l.courses.length > 1 || l.nickname) && (
                 <span className="small muted">
                   {l.courses.map((c) => `${c.code ?? c.title} · ${roleWord(c.role)}`).join(', ')}
                 </span>

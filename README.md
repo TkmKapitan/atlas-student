@@ -20,7 +20,7 @@ universities and cities can be added.
 - **Reads what you give it.** Lecture notes, textbooks, photos of the board, announcements: filed
   under the right course and week, exam dates put in the calendar (unconfirmed until you say so).
 - **Helps you learn, not just read.** A PDF reader whose links work, cards with spaced repetition,
-  practice questions in your lecturer's style, past papers, a possible exam, short interactive
+  practice questions like your course's exams, past papers, a possible exam, short interactive
   lessons, and a coach that says where the gaps are. **Teach it back** (the Feynman technique):
   explain a topic as if to a child, and the AI listens as that child and as a tutor holding your
   own notes — the questions a child would ask, the gaps to reread, and a simpler next round.

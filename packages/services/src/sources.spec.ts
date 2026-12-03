@@ -290,6 +290,29 @@ describe('the lecturer stays anonymous to a model', () => {
       'the lecturer\nDear students, Quiz 2 is on Friday. the lecturer',
     );
   });
+
+  it('keeps the name the student gives a lecturer, in every course they teach, and never tells a model', async () => {
+    const { nameScrubber } = await import('./prediction.ts');
+    const { listInstructors, setNickname } = await import('./instructors.ts');
+    addClassMeeting(app, algebra, { kind: 'lecture', weekday: 4, startMinute: 9 * 60, endMinute: 10 * 60, locationId: null, startsOn: null, endsOn: null, instructor: 'Ayşe Yılmaz Demir' } as never);
+    const [person] = listInstructors(app, analysis);
+    expect(person?.nickname).toBeNull();
+
+    const named = setNickname(app, person!.id, { nickname: '  Volkan   Hoca ' });
+    expect(named.ok && named.value.nickname).toBe('Volkan Hoca');
+    // The same lecturer in the other course carries the same name.
+    expect(listInstructors(app, algebra).map((i) => i.nickname)).toEqual(['Volkan Hoca']);
+    expect(nameScrubber(app, algebra)('Volkan Hoca said vectors come first; volkan hocanın sorusu')).toBe(
+      'the lecturer said vectors come first; the lecturer sorusu',
+    );
+
+    // A word of a course's own title stays in: "Analysis" is not a person.
+    setNickname(app, person!.id, { nickname: 'Analysis Hocası' });
+    expect(nameScrubber(app, analysis)('Analysis: Ayşe set the quiz')).toBe('Analysis: the lecturer set the quiz');
+
+    expect(setNickname(app, person!.id, { nickname: '<b>x</b>' }).ok).toBe(false);
+    expect(setNickname(app, person!.id, { nickname: '' }).ok && listInstructors(app, analysis)[0]?.nickname).toBeNull();
+  });
 });
 
 describe('the daily plan keeps to where each class is', () => {

@@ -41,7 +41,7 @@ import { classPace, termWeekOf, notesModeOf } from './pace.ts';
 import { sourceScope } from './intel.ts';
 import { bookExercises } from './book-practice.ts';
 import { listPastQuestions, type PastQuestion } from './past-questions.ts';
-import { insightsForCourse, lecturersOf, addInsight } from './instructors.ts';
+import { insightsForCourse, lecturersOf, addInsight, nicknameWords } from './instructors.ts';
 import { topicNotes } from './materials.ts';
 import { lecturerWay, LECTURER_WAY_RULE } from './lecturer-style.ts';
 import { startExamWith, type ExamSessionView } from './exam.ts';
@@ -235,13 +235,16 @@ export function nameScrubber(app: AtlasApp, courseId: string): (text: string) =>
   for (const id of lecturersOf(app, courseId)) {
     const person = app.store.repo('instructor').findById(id);
     for (const word of String(person?.name_key ?? '').split(' ')) if (word.length >= 3) parts.add(word);
+    // The name the student gave them too ("Volkan Hoca"): a name is a name, whoever chose it.
+    for (const word of nicknameWords(app, id)) parts.add(word);
   }
   if (parts.size === 0) return (text) => text;
   const MARK = '\u0000';
   return (text) =>
     text
       .replace(/[A-Za-zÇĞİÖŞÜçğıöşü]+/g, (word) => (parts.has(fold(word)) ? MARK : word))
-      .replace(new RegExp(`${MARK}(?:[\\s.,]+${MARK})*`, 'g'), 'the lecturer');
+      // "Volkan Hoca" → "the lecturer", not "the lecturer Hoca".
+      .replace(new RegExp(`${MARK}(?:[\\s.,]+${MARK})*(?:\\s+(?:hoca|Hoca|HOCA)[a-zçğıöşü]*)?`, 'g'), 'the lecturer');
 }
 
 function defaults(assessment: Record<string, unknown> | null): { count: number; duration: number } {

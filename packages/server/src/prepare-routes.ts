@@ -14,6 +14,7 @@ import {
   listInstructors,
   addInsight,
   removeInsight,
+  setNickname,
   topicOfNode,
   topicMaterials,
   topicNotes,
@@ -121,6 +122,12 @@ export function registerPrepareRoutes(server: FastifyInstance, app: AtlasApp, se
   });
 
   server.post('/api/instructors/insights', async (request, reply) => send(reply, addInsight(app, request.body, 'student')));
+
+  server.post('/api/instructors/:id/nickname', async (request, reply) => {
+    const params = z.object({ id }).safeParse(request.params);
+    if (!params.success) return invalid(reply, 'invalid id');
+    return send(reply, setNickname(app, params.data.id, request.body));
+  });
 
   server.delete('/api/instructors/insights/:id', async (request, reply) => {
     const params = z.object({ id }).safeParse(request.params);

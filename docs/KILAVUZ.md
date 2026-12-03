@@ -46,13 +46,13 @@ gösterir. Boş bir yere tıklayarak etkinlik ya da boş gün ekleyebilirsin.
 - **Öğreterek öğren** — Feynman tekniği: konuyu hiç bilmeyen bir çocuğa anlatır gibi yaz. Yapay
   zekâ bir çocuk gibi sade sorular sorar, bir öğretmen gibi takıldığın ve yeniden okuman gereken
   yerleri gösterir; sonra daha sade, günlük hayattan bir benzetmeyle yeniden anlatırsın.
-- **Alıştırma** — hocanın tarzında sorular ve kaybettiğin puanların tekrarı.
+- **Alıştırma** — dersin sınavlarına benzeyen sorular ve kaybettiğin puanların tekrarı.
 - **Oyna** — kısa etkileşimli dersler (Patikalar), hızlı hatırlama (Lokmalar) ve refleks
   alıştırmaları (Antrenman).
 - **Hazırlan** — bir sonraki derste büyük olasılıkla ne işleneceği ve önceden bakılacaklar.
 - **Koç** — haftanın değerlendirmesi ve en büyük eksikler.
-- **Sınavlar** ve **Olası sınav** — sınav tarihleri ve ağırlıkları, hazırlık durumu ve hocanın
-  geçmiş sorularına göre kurulan bir deneme sınavı.
+- **Sınavlar** ve **Olası sınav** — sınav tarihleri ve ağırlıkları, hazırlık durumu ve dersin
+  çıkmış sorularına göre kurulan bir deneme sınavı.
 
 Yapay zekânın ürettiği her şeyin yanında "yanılabilir" notu vardır: önce kendi kaynakların gelir.
 

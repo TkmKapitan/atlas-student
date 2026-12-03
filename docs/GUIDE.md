@@ -46,12 +46,12 @@ space to add an event or a day off.
 - **Teach it back** — the Feynman technique: explain the topic as if to a child who knows nothing of
   it. The AI asks the plain questions a child would, shows where you got stuck and what to reread,
   and then you explain again, simpler, with an everyday comparison.
-- **Practice** — questions in your lecturer's style, and the marks you lost, tried again.
+- **Practice** — questions like the ones your course asks, and the marks you lost, tried again.
 - **Play** — short interactive lessons (Paths), quick recall (Bites) and reflex drills (Gym).
 - **Prepare** — what the next class most likely covers, and what to look at first.
 - **Coach** — the week's review and the biggest gaps.
-- **Exams** and **Possible exam** — dates and weights, readiness, and a mock paper built from your
-  lecturer's past questions.
+- **Exams** and **Possible exam** — dates and weights, readiness, and a mock paper built from the
+  course's past papers.
 
 Everything an AI made carries a "may be wrong" note: your own sources come first.
 

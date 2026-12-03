@@ -21,7 +21,7 @@ kuruludur.
 - **Verdiğini okur.** Ders notları, kitaplar, tahta fotoğrafları, duyurular: doğru derse ve haftaya
   dosyalanır, sınav tarihleri takvime eklenir (sen onaylayana kadar onaysız).
 - **Sadece okumana değil öğrenmene yardım eder.** Bağlantıları çalışan bir PDF okuyucu, aralıklı
-  tekrarlı kartlar, hocanın tarzında alıştırma soruları, çıkmış sorular, olası sınav, kısa
+  tekrarlı kartlar, dersin sınavlarına benzeyen alıştırma soruları, çıkmış sorular, olası sınav, kısa
   etkileşimli dersler ve eksiklerini gösteren bir koç. **Öğreterek öğren** (Feynman tekniği): bir
   konuyu bir çocuğa anlatır gibi anlat; yapay zekâ hem o çocuk hem de senin notlarını tutan bir
   öğretmen gibi dinler — çocuğun soracağı sorular, yeniden okuman gereken yerler, daha sade bir tur.

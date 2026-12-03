@@ -90,6 +90,8 @@ export interface InsightView {
 export interface InstructorView {
   readonly id: string;
   readonly name: string;
+  /** The student's own name for them ("Volkan Hoca"), shown instead of "course · role". */
+  readonly nickname: string | null;
   readonly courses: readonly { courseId: string; code: string | null; title: string; role: string }[];
   readonly insights: readonly InsightView[];
 }
@@ -120,6 +122,7 @@ export function listInstructors(app: AtlasApp, courseId?: string): InstructorVie
     .map((i) => ({
       id: String(i.id),
       name: String(i.name),
+      nickname: i.nickname ? String(i.nickname) : null,
       courses: links
         .filter((l) => String(l.instructor_id) === String(i.id))
         .flatMap((l) => {
@@ -141,6 +144,45 @@ export function insightsForCourse(app: AtlasApp, courseId: string): { instructor
     .filter((i) => i.courses.some((c) => c.courseId === courseId && c.role !== 'coordinator') || i.insights.length > 0)
     .map((i) => ({ instructor: i.name, insights: [...i.insights] }));
 }
+
+/** Letters of any alphabet, digits, spaces and a few marks: a name, not markup. */
+const NICKNAME = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'’-]{0,59}$/u;
+
+const nicknameInput = z.object({ nickname: z.string().trim().max(60).nullable() });
+
+/**
+ * The student's own name for a lecturer — "Volkan Hoca" instead of "MAT 2051 · teaching". It is
+ * kept on the lecturer, so it follows them to every course they teach. Empty takes it away.
+ */
+export function setNickname(app: AtlasApp, instructorId: string, raw: unknown): Result<InstructorView, AtlasError> {
+  const parsed = nicknameInput.safeParse(raw);
+  if (!parsed.success) return err(atlasError('validation_failed', 'a lecturer name is at most 60 characters'));
+  const given = parsed.data.nickname === null ? '' : parsed.data.nickname.replace(/\s+/g, ' ');
+  if (given !== '' && !NICKNAME.test(given)) return err(atlasError('validation_failed', 'use letters, numbers and spaces for a lecturer name'));
+  if (!app.store.repo('instructor').findById(instructorId)) return err(atlasError('not_found', 'no such lecturer'));
+  const r = app.store.repo('instructor').update(studentContext(app.now), instructorId, { nickname: given === '' ? null : given } as never);
+  if (isErr(r)) return r;
+  const view = listInstructors(app).find((i) => i.id === instructorId);
+  return view ? ok(view) : err(atlasError('not_found', 'no such lecturer'));
+}
+
+/**
+ * The words of the student's name for a lecturer that are a name, for the scrubber: not "Hoca",
+ * "Bey" or "Hanım", and not a word of one of the courses ("Analiz hocası" leaves "analiz" alone —
+ * taking the course's own name out of every prompt would cost more than it hides).
+ */
+export function nicknameWords(app: AtlasApp, instructorId: string): string[] {
+  const person = app.store.repo('instructor').findById(instructorId);
+  const given = person?.nickname ? instructorKey(String(person.nickname)) : '';
+  if (given === '') return [];
+  const courseWords = new Set(
+    app.store.repo('course').findAll().flatMap((c) => instructorKey(`${String(c.title ?? '')} ${String(c.code ?? '')}`).split(' ')),
+  );
+  return given.split(' ').filter((w) => w.length >= 3 && !HONORIFIC.test(w) && !courseWords.has(w));
+}
+
+/** "hoca", "hocam", "hocası", "bey", "hanım", "teacher"… — folded. */
+const HONORIFIC = /^(hoca\w*|hanim\w*|bey\w*|teacher|sir|madam|miss|mister|mrs?)$/;
 
 export const insightInput = z.object({
   instructorId: z.string().min(1).max(64),
@@ -202,9 +244,12 @@ export function courseByLecturer(app: AtlasApp, text: string): { courseId: strin
   const hits = new Map<string, string>();
   for (const person of app.store.repo('instructor').findAll()) {
     const parts = String(person.name_key).split(' ').filter((p) => p.length >= 2);
-    if (parts.length < 2) continue;
+    if (parts.length < 2 && !person.nickname) continue;
     const pairs = [`${parts[0]} ${parts[1]}`, `${parts[0]} ${parts[parts.length - 1]}`];
-    if (!pairs.some((p) => folded.includes(` ${p} `))) continue;
+    // The student's own name for them, written whole: "Volkan Hoca" in their notes is a person.
+    const given = person.nickname ? instructorKey(String(person.nickname)) : '';
+    const byGiven = given.length >= 5 && folded.includes(` ${given} `);
+    if (!byGiven && !pairs.some((p) => folded.includes(` ${p} `))) continue;
     for (const l of app.store.repo('course_instructor').findOrThrow({ instructor_id: String(person.id) })) {
       if (live.has(String(l.course_id))) hits.set(String(l.course_id), String(person.name));
     }
