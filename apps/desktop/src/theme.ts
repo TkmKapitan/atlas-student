@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Night, day, or whatever Windows is set to.
+ * Night, day, or whatever Windows is set to — night unless the student chooses otherwise.
  *
  * The look is a set of colour tokens on the root element (theme.css); the day theme redefines them
  * under \`[data-theme="light"]\`. The choice is kept on this computer and applied before the first
@@ -18,7 +18,7 @@ function read(): ThemeChoice {
   } catch {
     /* storage unavailable */
   }
-  return 'system';
+  return 'dark';
 }
 
 let choice: ThemeChoice = read();

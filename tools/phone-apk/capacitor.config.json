@@ -3,7 +3,8 @@
   "appName": "ATLAS",
   "webDir": "www",
   "android": {
-    "allowMixedContent": true
+    "allowMixedContent": true,
+    "webContentsDebuggingEnabled": false
   },
   "plugins": {
     "LocalNotifications": {

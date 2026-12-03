@@ -142,7 +142,7 @@ function sealWith(password: string, key: Buffer): Sealed {
   const salt = randomBytes(16);
   const wrapping = scryptSync(password.normalize('NFKC'), salt, 32, SCRYPT);
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', wrapping, iv);
+  const cipher = createCipheriv('aes-256-gcm', wrapping, iv, { authTagLength: 16 });
   cipher.setAAD(Buffer.from('atlas-recovery-v1', 'utf8'));
   const ct = Buffer.concat([cipher.update(key), cipher.final()]);
   return { salt: salt.toString('base64'), iv: iv.toString('base64'), ct: ct.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
@@ -151,7 +151,7 @@ function sealWith(password: string, key: Buffer): Sealed {
 function openWith(password: string, sealed: Sealed): Buffer | null {
   try {
     const wrapping = scryptSync(password.normalize('NFKC'), Buffer.from(sealed.salt, 'base64'), 32, SCRYPT);
-    const decipher = createDecipheriv('aes-256-gcm', wrapping, Buffer.from(sealed.iv, 'base64'));
+    const decipher = createDecipheriv('aes-256-gcm', wrapping, Buffer.from(sealed.iv, 'base64'), { authTagLength: 16 });
     decipher.setAAD(Buffer.from('atlas-recovery-v1', 'utf8'));
     decipher.setAuthTag(Buffer.from(sealed.tag, 'base64'));
     return Buffer.concat([decipher.update(Buffer.from(sealed.ct, 'base64')), decipher.final()]);

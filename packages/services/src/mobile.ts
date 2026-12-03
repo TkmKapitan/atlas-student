@@ -34,7 +34,7 @@ import { planCommute, type CommutePlan } from './journey.ts';
 import { commuteFor, recordObservation, observationInput } from './commute.ts';
 import { todaysMission } from './mission.ts';
 import { listNotes } from './notes.ts';
-import { pushQueue } from './notifications.ts';
+import { pushQueue, phoneReminders, type PhoneReminder } from './notifications.ts';
 import { num } from './util.ts';
 
 /** How many notes travel. Enough to read on a bus, not the whole notebook over a phone network. */
@@ -75,6 +75,7 @@ export interface BundleTask {
  */
 export interface BundleNotice {
   readonly id: string;
+  readonly kind: string;
   readonly title: string;
   readonly body: string | null;
   readonly severity: string;
@@ -102,6 +103,8 @@ export interface PhoneBundle {
   readonly notices: readonly BundleNotice[];
   /** What to do now and where each course stands — Today, for the pocket. */
   readonly runway: BundleRunway;
+  /** The reminders of the hours ahead, for the phone to ring by itself. */
+  readonly upcoming: readonly PhoneReminder[];
   /** The day's quests and the boss — the same board as the desk's Today. */
   readonly quests: QuestBoard;
 }
@@ -207,11 +210,13 @@ export function phoneBundle(app: AtlasApp, on?: CalendarDate): PhoneBundle {
     })),
     notices: pushQueue(app).map((notice) => ({
       id: notice.id,
+      kind: notice.kind,
       title: notice.title,
       body: notice.body,
       severity: notice.severity,
       at: notice.sentAt ?? notice.createdAt,
     })),
+    upcoming: phoneReminders(app),
     ...withQuests(app),
   };
 }

@@ -355,3 +355,28 @@ describe('a notice that is no longer true', () => {
     expect(inbox(app).notices).toHaveLength(3);
   });
 });
+
+describe('what the phone rings by itself', () => {
+  it('hands the phone the reminders of the hours ahead, once each, with when the class starts', async () => {
+    const { phoneReminders, setStandardReminders, standardReminders } = await import('./notifications.ts');
+    seedLecture(app, { startMinute: 12 * 60, weekday: 4 });
+    expect(phoneReminders(app)).toEqual([]);
+
+    const on = setStandardReminders(app, { classes: 15, exams: true });
+    expect(on.ok && on.value).toEqual({ classes: 15, exams: true });
+    expect(standardReminders(app)).toEqual({ classes: 15, exams: true });
+
+    // Thursday 09:10: today's lecture at 12:00 rings at 11:45 — and nothing is raised in the inbox for it yet.
+    const ahead = phoneReminders(app);
+    expect(ahead[0]).toMatchObject({ kind: 'class', at: '2026-11-12T08:45:00.000Z', startsAt: '2026-11-12T09:00:00.000Z' });
+    expect(new Set(ahead.map((r) => r.key)).size).toBe(ahead.length);
+    expect(inbox(app).notices).toHaveLength(0);
+
+    // Changing the minutes replaces the rule; turning both off leaves nothing to ring.
+    setStandardReminders(app, { classes: 30, exams: false });
+    expect(listReminders(app).filter((r) => r.entityId === '*').map((r) => [r.entityKind, r.offsetMinutes])).toEqual([['class_meeting', 30]]);
+    setStandardReminders(app, { classes: null, exams: false });
+    expect(phoneReminders(app)).toEqual([]);
+    expect(setStandardReminders(app, { classes: 7, exams: true }).ok).toBe(false);
+  });
+});

@@ -130,7 +130,7 @@ export function blobName(key: Buffer, hash: string): string {
 export function sealBlob(key: Buffer, data: Uint8Array, version: number = VERSION): Uint8Array {
   const iv = randomBytes(IV_BYTES);
   const header = Buffer.concat([MAGIC, Buffer.from([version]), iv]);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
   cipher.setAAD(header);
   const body = Buffer.concat([cipher.update(data), cipher.final()]);
   return new Uint8Array(Buffer.concat([header, body, cipher.getAuthTag()]));
@@ -143,7 +143,7 @@ export function openBlob(key: Buffer, sealed: Uint8Array): Result<Uint8Array, At
     return err(atlasError('validation_failed', 'not a sealed ATLAS file'));
   }
   try {
-    const decipher = createDecipheriv('aes-256-gcm', key, buf.subarray(MAGIC.length + 1, HEADER_BYTES));
+    const decipher = createDecipheriv('aes-256-gcm', key, buf.subarray(MAGIC.length + 1, HEADER_BYTES), { authTagLength: 16 });
     decipher.setAAD(buf.subarray(0, HEADER_BYTES));
     decipher.setAuthTag(buf.subarray(buf.length - TAG_BYTES));
     return ok(new Uint8Array(Buffer.concat([decipher.update(buf.subarray(HEADER_BYTES, buf.length - TAG_BYTES)), decipher.final()])));

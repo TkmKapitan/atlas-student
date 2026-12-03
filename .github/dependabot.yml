@@ -4,6 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       # Minor and patch releases of the build, test and lint tools, in one PR.
@@ -34,6 +36,8 @@ updates:
     directory: /tools/phone-apk
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       # Capacitor's core, CLI and Android platform must stay on the same version.
       capacitor:
@@ -42,3 +46,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7

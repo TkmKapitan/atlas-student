@@ -50,7 +50,9 @@ export interface Bundle {
   commute: { summary: string; typicalMinutes: number | null } | null;
   notes: { id: string; title: string; body: string; tags: string[]; updatedAt: string }[];
   /** What the desk decided to say. Unread only, and only the ones meant for a phone. */
-  notices: { id: string; title: string; body: string | null; severity: string; at: string }[];
+  notices: { id: string; kind?: string; title: string; body: string | null; severity: string; at: string }[];
+  /** The reminders of the hours ahead (classes, exams, events), for the phone to ring by itself. */
+  upcoming?: { key: string; kind: 'class' | 'exam' | 'event'; title: string; at: string; startsAt: string }[];
   /** What to do now and where each course stands. Absent in a bundle kept from an older desk. */
   runway?: {
     steps: { kind: string; title: string; detail: string; course: string | null }[];

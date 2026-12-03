@@ -14,7 +14,8 @@ from installing to the phone and backups. [Türkçe](KILAVUZ.md)
    is not signed with a paid code-signing certificate, so this warning appears. You can check the file
    against `SHA256SUMS.txt` on the Releases page.
 2. On first start the **setup wizard** takes four steps:
-   - **Language** — Türkçe or English; change it any time at the bottom of the menu.
+   - **Language** — Türkçe or English; change it any time under **Settings → General**, with the
+     night or day look (night unless you choose otherwise).
    - **Your department** — pick your university and programme. The term dates are read from the
      academic calendar and shown as "not checked yet" until you confirm them.
    - **Your courses** — tick this term's courses. Open "Other semesters" for courses repeated from
@@ -73,6 +74,12 @@ included (this needs a model that reads pictures). The app's own notebook files 
 1. Install **ATLAS-phone.apk** on the phone.
 2. On the computer open **Phone** and press **Show a pairing code**: an address and a code appear.
 3. On the phone open **Desk** from the menu and enter them. Phone and computer must be on the same Wi-Fi.
+4. When the phone asks, **allow notifications**. Android does not show any until you do.
+
+**Notifications.** The phone rings by itself, with the app closed and away from home: classes and
+exams (turn them on under **Settings** on either side: before every class, and a day and an hour
+before every exam), the evening study reminder, the alarms for the journey, and anything new the
+computer has to say. It takes the reminders of the next day and a half each time it is home.
 
 The link is sealed end to end. The phone has the day's plan, cards, reading, practice, the calendar
 and trip logging. Going away for a few days? Tap **Away (trip)** at home: every course PDF, cards for

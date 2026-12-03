@@ -45,7 +45,7 @@ export class SecretStore {
     }
     const iv = stored.subarray(MAGIC.length, MAGIC.length + 12);
     const tag = stored.subarray(stored.length - 16);
-    const decipher = createDecipheriv('aes-256-gcm', this.#key, iv);
+    const decipher = createDecipheriv('aes-256-gcm', this.#key, iv, { authTagLength: 16 });
     decipher.setAAD(AAD);
     decipher.setAuthTag(tag);
     const plain = Buffer.concat([decipher.update(stored.subarray(MAGIC.length + 12, stored.length - 16)), decipher.final()]);
@@ -57,7 +57,7 @@ export class SecretStore {
   #save(): void {
     if (this.#path === null || this.#key === null) return;
     const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', this.#key, iv);
+    const cipher = createCipheriv('aes-256-gcm', this.#key, iv, { authTagLength: 16 });
     cipher.setAAD(AAD);
     const body = Buffer.concat([cipher.update(JSON.stringify(Object.fromEntries(this.#memory)), 'utf8'), cipher.final()]);
     // Written beside, then moved over: a crash mid-write leaves the old file, never half a file.

@@ -28,6 +28,12 @@ export interface UpdateView {
   checkedAt: string | null;
 }
 
+/** The two everyday reminders: minutes before every class (null: off), and before every exam. */
+export interface StandardRemindersView {
+  classes: number | null;
+  exams: boolean;
+}
+
 /** The copy kept outside this computer: where, when last, and the cloud folders found. */
 export interface OffsiteView {
   folder: string | null;
@@ -2164,6 +2170,8 @@ export const api = {
   offsiteCopy: () => post<OffsiteView>('/api/backup/offsite/copy'),
   offsiteStop: () => del<OffsiteView>('/api/backup/offsite'),
   updates: () => get<UpdateView>('/api/updates'),
+  standardReminders: () => get<StandardRemindersView>('/api/reminders/standard'),
+  setStandardReminders: (body: StandardRemindersView) => post<StandardRemindersView>('/api/reminders/standard', body),
   setUiLang: (lang: 'en' | 'tr') => post<{ lang: string }>('/api/ui/lang', { lang }),
   setUpdates: (enabled: boolean) => post<UpdateView>('/api/updates', { enabled }),
   exportBundle: (passphrase: string) =>

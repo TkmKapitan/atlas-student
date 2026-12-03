@@ -27,6 +27,8 @@ import {
   quietHours,
   setQuietHours,
   sweepNotices,
+  standardReminders,
+  setStandardReminders,
 } from '@atlas/services';
 
 type Res<T> = { ok: true; value: T } | { ok: false; error: AtlasError };
@@ -88,6 +90,11 @@ export function registerNotificationRoutes(
     if (!params.success) return invalid(reply, 'invalid id');
     return send(reply, deleteReminder(app, params.data.id));
   });
+
+  for (const base of ['/api/reminders/standard', '/api/mobile/reminders/standard']) {
+    server.get(base, async () => standardReminders(app));
+    server.post(base, async (request, reply) => send(reply, setStandardReminders(app, request.body)));
+  }
 
   server.put('/api/reminders/quiet', async (request, reply) =>
     send(reply, setQuietHours(app, request.body)),

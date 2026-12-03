@@ -2,8 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { api, connect, ApiError, type Session, type Dashboard, type TermSourceView } from './api.ts';
 import { Icon } from './icons.tsx';
 import { Setup } from './views/Setup.tsx';
-import { setLang, t, useLang, serverText } from './i18n.ts';
-import { setTheme, useTheme, type ThemeChoice } from './theme.ts';
+import { t, useLang, serverText } from './i18n.ts';
 import { Today } from './views/Today.tsx';
 import { Courses } from './views/Courses.tsx';
 import { Study } from './views/Study.tsx';
@@ -34,15 +33,16 @@ import { Palette, type PaletteChoice } from './palette.tsx';
 import { YoutubeKeyCard } from './views/YoutubeKey.tsx';
 import { SpendLimitCard, PhoneAiCard } from './views/AiKeys.tsx';
 import { Share } from './views/Share.tsx';
+import { Settings, ImportantNotices } from './views/Settings.tsx';
 import { watchShareAddress } from './share-handoff.ts';
 
 export type View =
   | 'today' | 'day' | 'focus' | 'courses' | 'map' | 'import'
   | 'notes' | 'study' | 'exams' | 'progress' | 'phone' | 'data' | 'inbox' | 'discover' | 'intake' | 'library' | 'cards' | 'practice'
-  | 'prepare' | 'possible' | 'calendar' | 'coach' | 'gym' | 'bites' | 'paths' | 'play' | 'ai' | 'feynman' | 'share';
+  | 'prepare' | 'possible' | 'calendar' | 'coach' | 'gym' | 'bites' | 'paths' | 'play' | 'ai' | 'feynman' | 'share' | 'settings';
 
 /** Screens another screen may open with `goTo`. */
-const GO_TARGETS: ReadonlySet<View> = new Set<View>(['today', 'day', 'calendar', 'courses', 'library', 'intake', 'import', 'notes', 'ai', 'paths', 'exams', 'cards', 'share', 'feynman']);
+const GO_TARGETS: ReadonlySet<View> = new Set<View>(['today', 'day', 'calendar', 'courses', 'library', 'intake', 'import', 'notes', 'ai', 'paths', 'exams', 'cards', 'share', 'feynman', 'settings', 'data', 'phone', 'inbox']);
 
 /** Opened as `/#calendar`: the calendar alone, in a window of its own. */
 const STANDALONE_CALENDAR = window.location.hash === '#calendar';
@@ -52,7 +52,6 @@ export function App() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   // Where the student was when ATLAS was last closed: the screen, and the topic being studied.
   const lang = useLang();
-  const theme = useTheme();
   // The core writes feedback and the weekly review in the language the window is in.
   useEffect(() => {
     if (session) void api.setUiLang(lang === 'tr' ? 'tr' : 'en').catch(() => undefined);
@@ -287,6 +286,7 @@ export function App() {
         { id: 'day', label: t('nav.day') },
         { id: 'calendar', label: t('nav.calendar') },
         { id: 'focus', label: t('nav.focus') },
+        { id: 'inbox', label: t('nav.inbox'), count: unread },
       ],
     },
     {
@@ -326,9 +326,9 @@ export function App() {
     },
     {
       key: 'system',
-      label: t('nav.thisComputer'),
+      label: t('nav.settingsGroup'),
       items: [
-        { id: 'inbox', label: t('nav.inbox'), count: unread },
+        { id: 'settings', label: t('nav.settings') },
         { id: 'phone', label: t('nav.phone') },
         { id: 'data', label: t('nav.data') },
         { id: 'ai', label: t('nav.ai') },
@@ -379,22 +379,6 @@ export function App() {
           <NavGroup key={group.key} group={group} view={view} set={setView} />
         ))}
 
-        <div className="lang-switch" role="group" aria-label={t('nav.language')}>
-          {(['tr', 'en'] as const).map((l) => (
-            <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
-          ))}
-        </div>
-        <div className="lang-switch" role="group" aria-label={t('nav.theme')}>
-          {([
-            ['dark', '🌙', 'nav.theme.dark'],
-            ['light', '☀', 'nav.theme.light'],
-            ['system', 'A', 'nav.theme.system'],
-          ] as const).map(([value, glyph, label]) => (
-            <button key={value} className={theme === value ? 'on' : ''} title={t(label)} aria-label={t(label)} onClick={() => setTheme(value as ThemeChoice)}>
-              {glyph}
-            </button>
-          ))}
-        </div>
 
         <div className="sidebar-foot">
           <div className="level-chip"><span className="level-n">{dashboard.level.level}</span><span>{serverText(dashboard.level.title)}</span></div>
@@ -458,6 +442,7 @@ export function App() {
           />
         )}
         {view === 'data' && <Data session={session} notify={notify} />}
+        {view === 'settings' && <Settings notify={notify} />}
         {view === 'feynman' && <Feynman notify={notify} />}
         {view === 'ai' && (
           <>
@@ -471,6 +456,7 @@ export function App() {
       </main>
 
       {palette && <Palette screens={screens} onChoose={choose} onClose={() => setPalette(false)} />}
+      <ImportantNotices notify={notify} />
       <MusicDock />
       {toast && <div className={`toast${toast.danger ? ' danger' : ''}`}>{toast.text}</div>}
     </div>
@@ -513,6 +499,7 @@ function TermSourceBanner({ notify }: { notify: (t: string, danger?: boolean) =>
 
 const ALSO: Partial<Record<View, string>> = {
   today: 'home dashboard plan next',
+  settings: 'settings ayarlar theme tema language dil dark light notifications bildirim reminders',
   day: 'timetable travel alarms places',
   calendar: 'week events',
   focus: 'timer session pomodoro',

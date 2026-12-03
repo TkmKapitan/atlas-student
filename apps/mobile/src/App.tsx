@@ -9,11 +9,13 @@ import { PlayScreen } from './PlayScreen.tsx';
 import { ShareScreen, type ShareIn } from './ShareScreen.tsx';
 import { onIncoming, takeIncoming, isShareFile } from './share.ts';
 import { keepToSend, keptFiles, refusalOf, sendKept, type KeptFile } from './outbox.ts';
-import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { phone, type Bundle, type LinkState } from './store.ts';
 import { pair, ping, sync, snap, unreachable as unreachableDesk } from './link.ts';
 import { connect, stayConnected } from './connection.ts';
-import { askPermission, channel, channelNote, schedule, type PlannedAlarm } from './alarms.ts';
+import { permission, schedule, type PlannedAlarm } from './alarms.ts';
+import { SettingsScreen, FirstRunNotices } from './SettingsScreen.tsx';
+import './theme.ts';
 import { Read } from './Read.tsx';
 import { CalendarScreen, CoursesScreen, DiscoverScreen } from './DeskScreens.tsx';
 import { CoachScreen } from './GymScreens.tsx';
@@ -23,7 +25,7 @@ import { MapScreen, StudyScreen, NoteEditor, PrepareScreen, ExamsScreen, Possibl
 import type { PhoneNote } from './Read.tsx';
 import { cardStore, dueNow } from './cards.ts';
 import { keepHomeSyncSupplied, homeSyncAvailable, goHomeNow, catchUp } from './home.ts';
-import { setLang, t, tp, serverText, serverSentences, useLang, type Key } from '../../desktop/src/i18n.ts';
+import { t, tp, serverText, serverSentences, useLang, type Key } from '../../desktop/src/i18n.ts';
 
 /**
  * The phone.
@@ -36,7 +38,7 @@ import { setLang, t, tp, serverText, serverSentences, useLang, type Key } from '
  * that answer stated plainly at the top — a plan from four days ago and a plan from four minutes
  * ago must not look the same, because one of them is worth acting on.
  */
-type Screen = 'now' | 'cards' | 'practice' | 'results' | 'search' | 'study' | 'prepare' | 'exams' | 'possible' | 'progress' | 'inbox' | 'map' | 'calendar' | 'courses' | 'coach' | 'gym' | 'discover' | 'snap' | 'trip' | 'read' | 'desk' | 'bites' | 'paths' | 'play' | 'away' | 'share' | 'alone';
+type Screen = 'now' | 'cards' | 'practice' | 'results' | 'search' | 'study' | 'prepare' | 'exams' | 'possible' | 'progress' | 'inbox' | 'map' | 'calendar' | 'courses' | 'coach' | 'gym' | 'discover' | 'snap' | 'trip' | 'read' | 'desk' | 'bites' | 'paths' | 'play' | 'away' | 'share' | 'alone' | 'settings';
 
 function PairFirst() {
   return (
@@ -49,7 +51,7 @@ function PairFirst() {
 
 export function App() {
   // Drawn again when the language changes.
-  const lang = useLang();
+  useLang();
   const state = useSyncExternalStore(phone.subscribe, phone.get);
   const [screen, setScreen] = useState<Screen>('now');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -111,14 +113,19 @@ export function App() {
   // The native job that goes home with the app closed: kept supplied, and read back on opening.
   useEffect(() => keepHomeSyncSupplied(), []);
 
-  // Hand the alarms to whatever can ring them, every time the plan changes.
+  // Hand everything to whatever can ring it, every time the plan changes: the evening reminder,
+  // the reminders before classes and exams of the hours ahead, the journey's alarms, and anything
+  // new the desk decided to say. The phone rings them itself, with the app closed and away from home.
   useEffect(() => {
-    const alarms = state.bundle?.alarms ?? [];
-    const reminders = state.bundle ? studyReminders(state.bundle, reminder) : [];
-    if (alarms.length === 0 && reminders.length === 0) return;
-
-    void schedule([
-      ...reminders,
+    const bundle = state.bundle;
+    if (!bundle) return;
+    const alarms = bundle.alarms ?? [];
+    const fresh = freshNotices(bundle);
+    void (async () => {
+      const ringing = await schedule([
+      ...studyReminders(bundle, reminder),
+      ...(bundle.upcoming ?? []).map(upcomingAlarm),
+      ...fresh.map((n, i) => ({ key: `notice-${n.id}`, title: serverText(n.title), body: n.body ? serverText(n.body) : '', at: new Date(Date.now() + 3000 + i * 1500).toISOString() })),
       ...alarms.flatMap((alarm) => [
         {
           key: `${alarm.id}-wake`,
@@ -133,7 +140,10 @@ export function App() {
           at: alarm.departAt,
         },
       ]),
-    ]);
+      ]);
+      // Said once: a notice handed to the phone is not rung again at the next sync.
+      if (ringing === 'system' && (await permission()) === 'granted') rememberShown(fresh.map((n) => n.id));
+    })();
   }, [state.bundle, reminder]);
 
   return (
@@ -176,8 +186,9 @@ export function App() {
         {screen === 'possible' && (state.desk ? <PossibleScreen /> : <PairFirst />)}
         {screen === 'progress' && (state.desk ? <ProgressScreen /> : <PairFirst />)}
         {screen === 'inbox' && (state.desk ? <InboxScreen /> : <PairFirst />)}
-        {screen === 'desk' && (
-          <Desk
+        {screen === 'desk' && <Desk />}
+        {screen === 'settings' && (
+          <SettingsScreen
             reminder={reminder}
             onReminder={(hour) => {
               try {
@@ -222,13 +233,9 @@ export function App() {
             </button>}
             </Fragment>
           ))}
-          <div className="menu-lang" role="group" aria-label={t('m_nav.language')}>
-            {(['tr', 'en'] as const).map((l) => (
-              <button key={l} className={`menu-item${lang === l ? ' active' : ''}`} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
-            ))}
-          </div>
         </nav>
       )}
+      <FirstRunNotices go={(next) => { setScreen(next); setMenuOpen(false); }} />
       <MenuFab open={menuOpen} onToggle={() => setMenuOpen((v) => !v)} onSide={setFabLeft}>
         {menuOpen ? '×' : '☰'}
         {!menuOpen && state.queue.length > 0 && <span className="badge">{state.queue.length}</span>}
@@ -264,6 +271,7 @@ const SCREENS: readonly (readonly [Screen, string, string])[] = [
   ['discover', 'Discover', 'Find'],
   ['search', 'Search', 'Find'],
   ['share', 'Share', 'Find'],
+  ['settings', 'Settings', 'This phone'],
   ['inbox', 'Inbox', 'This phone'],
   ['desk', 'Desk', 'This phone'],
 ];
@@ -517,15 +525,13 @@ function Now({
 
 // --- the desk ----------------------------------------------------------------
 
-function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (hour: number | null) => void }) {
+function Desk() {
   const state = useSyncExternalStore(phone.subscribe, phone.get);
   const [url, setUrl] = useState(() => state.desk?.url ?? guessDeskUrl());
   const [code, setCode] = useState('');
   const [name, setName] = useState('Phone');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const alarmNote = useMemo(() => serverText(channelNote()), []);
 
   const connect = async () => {
     setBusy(true);
@@ -606,52 +612,7 @@ function Desk({ reminder, onReminder }: { reminder: number | null; onReminder: (
 
       {message && <Card title={t('m_app.what_happened')}>{message}</Card>}
 
-      <Card title={t('m_app.alarms')}>
-        <p className="small">{alarmNote}</p>
-        <div className="row">
-          <button
-            className="btn"
-            onClick={() =>
-              void askPermission().then((granted) =>
-                setMessage(granted ? t('m_app.phoneWillRing') : t('m_app.permissionRefused')),
-              )
-            }
-          >
-            {t('m_app.allow_notifications')}
-          </button>
-          <button
-            className="btn"
-            onClick={() =>
-              void schedule([
-                {
-                  key: 'test',
-                  title: 'ATLAS',
-                  body: t('m_app.alarmTestBody'),
-                  at: new Date(Date.now() + 5000).toISOString(),
-                },
-              ])
-            }
-          >
-            {t('m_app.test_in_5s')}
-          </button>
-        </div>
-        <p className="small muted">{t('m_app.channel', { channel: channel() })}</p>
-      </Card>
-
       {homeSyncAvailable() && state.desk && <BackgroundSync />}
-
-      <Card title={t('m_app.study_reminder')}>
-        <p className="small">
-          {t('m_app.one_notification_in_the_evening')}
-        </p>
-        <label className="field">
-          <span>{t('m_app.when')}</span>
-          <select className="input" value={reminder === null ? 'off' : String(reminder)} onChange={(e) => onReminder(e.target.value === 'off' ? null : Number(e.target.value))}>
-            <option value="off">{t('m_app.off')}</option>
-            {[17, 18, 19, 20, 21, 22].map((h) => <option key={h} value={h}>{h}:00</option>)}
-          </select>
-        </label>
-      </Card>
     </>
   );
 }
@@ -776,6 +737,49 @@ function Quests({ quests, go }: { quests: Bundle['quests']; go: (screen: Screen)
 }
 
 const REMINDER_KEY = 'atlas.phone.reminder';
+const SHOWN_KEY = 'atlas.phone.notices.shown';
+
+/** The desk's notices this phone has already rung: a notice is said once, not at every sync. */
+function shownNotices(): Set<string> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SHOWN_KEY) ?? '[]') as unknown;
+    return new Set(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function rememberShown(ids: readonly string[]): void {
+  if (ids.length === 0) return;
+  try {
+    localStorage.setItem(SHOWN_KEY, JSON.stringify([...shownNotices(), ...ids].slice(-300)));
+  } catch {
+    // Not kept: at worst one is said twice.
+  }
+}
+
+/**
+ * What the desk decided to say that this phone has not said yet — not the reminders, which come
+ * ahead of time in `upcoming` and ring at their own minute. A few at most: a phone that buzzes ten
+ * times after a sync is one whose notifications get switched off.
+ */
+function freshNotices(bundle: Bundle): Bundle['notices'] {
+  const shown = shownNotices();
+  return bundle.notices.filter((n) => n.kind !== 'reminder' && !shown.has(n.id)).slice(0, 3);
+}
+
+/** A reminder of the hours ahead, said the way a calendar says it. */
+function upcomingAlarm(u: NonNullable<Bundle['upcoming']>[number]): PlannedAlarm {
+  const minutes = Math.round((Date.parse(u.startsAt) - Date.parse(u.at)) / 60_000);
+  const when =
+    minutes >= 20 * 60
+      ? t('m_app.remind.tomorrow', { time: clock(u.startsAt) })
+      : minutes >= 60
+        ? t('m_app.remind.hours', { n: Math.round(minutes / 60), time: clock(u.startsAt) })
+        : t('m_app.remind.minutes', { n: Math.max(1, minutes), time: clock(u.startsAt) });
+  const title = u.kind === 'exam' ? t('m_app.remind.exam', { title: u.title }) : u.title;
+  return { key: u.key, title, body: when, at: u.at };
+}
 
 /** The hour of the evening reminder; null when it is switched off. Eight in the evening unless set. */
 function reminderHour(): number | null {

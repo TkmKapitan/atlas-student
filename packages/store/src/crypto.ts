@@ -75,7 +75,7 @@ export function encryptBundle(
 
     const header = Buffer.concat([MAGIC, Buffer.from([VERSION]), salt, iv]);
 
-    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
     // Authenticating the header means the salt and IV cannot be swapped for an attacker's own.
     cipher.setAAD(header);
     const body = Buffer.concat([cipher.update(plaintext), cipher.final()]);
@@ -120,7 +120,7 @@ function splitBundle(data: Uint8Array): Result<BundleParts, AtlasError> {
 
 function openWithKey(parts: BundleParts, key: Buffer): Result<Uint8Array, AtlasError> {
   try {
-    const decipher = createDecipheriv('aes-256-gcm', key, parts.iv);
+    const decipher = createDecipheriv('aes-256-gcm', key, parts.iv, { authTagLength: 16 });
     decipher.setAAD(parts.header);
     decipher.setAuthTag(parts.tag);
     return ok(new Uint8Array(Buffer.concat([decipher.update(parts.body), decipher.final()])));

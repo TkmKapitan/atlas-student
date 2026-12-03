@@ -406,6 +406,113 @@ export function deleteReminder(app: AtlasApp, id: string): Result<true, AtlasErr
   return isErr(removed) ? removed : ok(true);
 }
 
+const asRule = (rule: ReminderView): ReminderRule => ({
+  id: rule.id,
+  entityKind: rule.entityKind,
+  entityId: rule.entityId,
+  offsetMinutes: rule.offsetMinutes,
+  channel: rule.channel,
+  enabled: rule.enabled,
+});
+
+/**
+ * What there is to be reminded of, from today on: the same expansion the day view and the alarms
+ * use — a reminder that disagreed with the timetable on screen would be worse than no reminder.
+ */
+function reminderEvents(app: AtlasApp, days: number): ReminderEvent[] {
+  const events: ReminderEvent[] = [];
+  for (let d = 0; d < days; d++) {
+    for (const commitment of commitmentsOn(app, addDays(app.today, d))) {
+      // An optional class that gave way to another is not one to be reminded to leave for.
+      if (commitment.yieldsTo !== null) continue;
+      events.push({
+        // An event the student put in the calendar has reminders of its own, set when it was made.
+        entityKind: commitment.origin === 'event' ? 'calendar_event' : commitment.kind === 'exam' ? 'assessment' : 'class_meeting',
+        entityId: commitment.id,
+        title: commitment.title,
+        at: commitment.startsAt,
+      });
+    }
+  }
+  return events;
+}
+
+// --- what the phone rings by itself --------------------------------------------------------------
+
+/**
+ * How far ahead the phone is handed its reminders. The phone rings them itself (the operating
+ * system holds them), so a class tomorrow morning rings on time though the phone last saw the desk
+ * tonight — and away from home it still rings what it was given.
+ */
+export const PHONE_REMINDER_HOURS = 40;
+
+export interface PhoneReminder {
+  readonly key: string;
+  readonly kind: 'class' | 'exam' | 'event';
+  readonly title: string;
+  /** When to ring. */
+  readonly at: IsoInstant;
+  /** When the thing itself starts. */
+  readonly startsAt: IsoInstant;
+}
+
+/** Every reminder the student asked for, in the hours ahead, for the phone to ring on its own. */
+export function phoneReminders(app: AtlasApp): PhoneReminder[] {
+  const rules = listReminders(app)
+    .filter((rule) => rule.enabled && rule.channel === 'push')
+    .map(asRule);
+  if (rules.length === 0) return [];
+  // An offset of a day plus the hours ahead: four days of events reach every firing.
+  return remindersDue(rules, reminderEvents(app, 4), app.now, PHONE_REMINDER_HOURS * 60)
+    .slice(0, 64)
+    .map((firing) => ({
+      key: firing.dedupeKey,
+      kind: firing.event.entityKind === 'assessment' ? ('exam' as const) : firing.event.entityKind === 'calendar_event' ? ('event' as const) : ('class' as const),
+      title: firing.event.title,
+      at: firing.fireAt,
+      startsAt: firing.event.at,
+    }));
+}
+
+/**
+ * The two reminders most students want, as two switches: before every class (how many minutes),
+ * and before every exam (the day before and an hour before). Rules for one event stay as they are.
+ */
+export interface StandardReminders {
+  readonly classes: number | null;
+  readonly exams: boolean;
+}
+
+export const CLASS_REMINDER_MINUTES = [5, 10, 15, 30, 60] as const;
+const EXAM_REMINDER_MINUTES = [24 * 60, 60] as const;
+
+const standardInput = z
+  .object({
+    classes: z.union([z.null(), z.number().int().refine((n) => (CLASS_REMINDER_MINUTES as readonly number[]).includes(n))]),
+    exams: z.boolean(),
+  })
+  .strict();
+
+export function standardReminders(app: AtlasApp): StandardReminders {
+  const every = listReminders(app).filter((rule) => rule.entityId === '*' && rule.enabled);
+  const classes = every.find((rule) => rule.entityKind === 'class_meeting');
+  return { classes: classes ? classes.offsetMinutes : null, exams: every.some((rule) => rule.entityKind === 'assessment') };
+}
+
+export function setStandardReminders(app: AtlasApp, raw: unknown): Result<StandardReminders, AtlasError> {
+  const parsed = standardInput.safeParse(raw);
+  if (!parsed.success) return err(atlasError('validation_failed', 'choose when to be reminded before classes and exams'));
+  const { classes, exams } = parsed.data;
+  return app.store.transaction(() => {
+    for (const rule of listReminders(app)) {
+      if (rule.entityId === '*' && (rule.entityKind === 'class_meeting' || rule.entityKind === 'assessment')) deleteReminder(app, rule.id);
+    }
+    if (classes !== null) saveReminder(app, { entityKind: 'class_meeting', entityId: '*', offsetMinutes: classes, channel: 'push' });
+    if (exams) for (const offsetMinutes of EXAM_REMINDER_MINUTES) saveReminder(app, { entityKind: 'assessment', entityId: '*', offsetMinutes, channel: 'push' });
+    return ok(standardReminders(app));
+  });
+}
+
 // --- the sweep --------------------------------------------------------------------
 
 export interface SweepReport {
@@ -525,31 +632,11 @@ export function deliverDue(app: AtlasApp): { sent: number; held: number; expired
  * use — a reminder that disagreed with the timetable on screen would be worse than no reminder.
  */
 function materialiseReminders(app: AtlasApp): number {
-  const rules: ReminderRule[] = listReminders(app).map((rule) => ({
-    id: rule.id,
-    entityKind: rule.entityKind,
-    entityId: rule.entityId,
-    offsetMinutes: rule.offsetMinutes,
-    channel: rule.channel,
-    enabled: rule.enabled,
-  }));
+  const rules: ReminderRule[] = listReminders(app).map(asRule);
   if (rules.length === 0) return 0;
 
   // Today and tomorrow: an offset of a day plus a horizon of ninety minutes cannot reach further.
-  const events: ReminderEvent[] = [];
-  for (const date of [app.today, addDays(app.today, 1)]) {
-    for (const commitment of commitmentsOn(app, date)) {
-      // An optional class that gave way to another is not one to be reminded to leave for.
-      if (commitment.yieldsTo !== null) continue;
-      events.push({
-        // An event the student put in the calendar has reminders of its own, set when it was made.
-        entityKind: commitment.origin === 'event' ? 'calendar_event' : commitment.kind === 'exam' ? 'assessment' : 'class_meeting',
-        entityId: commitment.id,
-        title: commitment.title,
-        at: commitment.startsAt,
-      });
-    }
-  }
+  const events = reminderEvents(app, 2);
 
   const byId = new Map(listReminders(app).map((rule) => [rule.id, rule]));
   let raised = 0;

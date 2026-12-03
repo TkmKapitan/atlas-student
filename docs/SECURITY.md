@@ -22,6 +22,21 @@ fails loudly.
 | 10 | A `<script src>` or `<img src>` aimed at the local server carries **no Origin**, so the Origin check alone let it through. | medium | `Sec-Fetch-Site` rejected when cross-site. `security.spec.ts` → *fetch metadata* |
 | 11 | A transaction returning `err` still committed, persisting half a failed use-case. | medium | `txResult` converts a returned error into a rollback. |
 | 12 | An unclosed SQLite handle on a non-database file kept an OS lock on Windows, breaking the next restore. | low | Closed on every path, including constructor failure. |
+| 13 | AES-GCM decryption accepted whatever tag length it was handed, so a truncated tag would have been checked as given (Semgrep `gcm-no-tag-length`). | low | Every GCM cipher and decipher is created with `authTagLength: 16`: a shorter tag is refused. |
+| 14 | The workflows named actions by mutable tags — the vector of the March 2026 Trivy compromise, where 76 tags were force-pushed to credential-stealing code (Semgrep `github-actions-mutable-action-tag`). | medium | Every action is pinned to a full commit SHA; Dependabot proposes new pins, a week after release (`cooldown`). |
+| 15 | Nothing stopped a dependency release published minutes earlier, or one whose publishing lost its provenance, from being installed. | medium | `pnpm-workspace.yaml`: `minimumReleaseAge` (a day), `blockExoticSubdeps`, `trustPolicy: no-downgrade`; the lockfile is checked against them on every install, CI included. |
+
+**Scanned with Semgrep and Trivy (December 2026).** Semgrep 1.182.1 (TypeScript, JavaScript, React,
+Node.js, Java, secrets and OWASP rulesets; metrics off, nothing uploaded) and Trivy 0.76.2
+(dependencies, secrets, misconfiguration; telemetry off), both installed from their own releases with
+checksums checked, and a Trivy release from after the March 2026 incident. Findings 13–15 came from
+them. The rest were read and judged: `direct-response-write` flags Fastify replies of objects,
+which are serialised as JSON, not markup; the CORS finding is the phone's allowlisted origins
+(`applyAppCors`). Trivy found nothing in what ATLAS ships. It found advisories only in build and test
+tools — `tar`, `glob` and `minimatch` under electron-builder and the Capacitor CLI, `tinypool` under
+Vitest 3 — fixed only in new major lines their users have not adopted yet. They run on the developer's
+machine on trusted input (Electron's own checksummed archives, the repository's own tests), so they
+wait for those tools to move rather than being forced under them.
 
 ---
 
@@ -191,9 +206,14 @@ AI itself ("The phone on its own"). That needs the key on the phone, so it is th
 per key, off by default, on the AI screen — and only a cloud endpoint over https is offered; a model
 on this computer never is. The desk hands the key over `/api/mobile/ai`, which answers only a
 request whose sealed ticket opened (not even this computer's own window gets it), with the month's
-money left under the spending limit. On the phone the key sits in the app's private storage, and
-every request to the provider goes through the app's native HTTP to the https address the student
-gave, redirects refused. The phone notes each call and, back home, the desk records it once by its
+money left under the spending limit. On the phone the key never stays in the web page: it goes
+straight into a native vault (`VaultPlugin.java`) that encrypts it under an AES key generated
+inside Android's key store and never exportable, and that has no method to give it back. The page
+asks the vault for a request instead; the vault adds the key itself, only when the address is the
+https origin the key was kept with, redirects refused, the reply's text and nothing of the key
+returned. A script that somehow ran in the page could use the key while the app is open, but not
+read it, copy it or send it anywhere else; the encrypted copy is useless off the phone, and the app
+is excluded from Android's backups. The phone notes each call and, back home, the desk records it once by its
 id and counts its cost against the same limit; a cost the phone cannot read counts as the most a
 call may, never as free. Unticking the key takes it back the next time the phone is home;
 forgetting the desk on the phone drops it at once. A lost phone carrying a key means that key should be revoked at the

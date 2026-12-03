@@ -286,6 +286,7 @@ export const SERVER_TR: ReadonlyMap<string, string> = new Map([
   ['pick which keys the phone may use', 'Telefonun hangi anahtarları kullanabileceğini seç.'],
   ['that is not a check taken on the phone', 'Bu, telefonda yapılmış bir kontrol değil.'],
   ['no AI on this phone yet', 'Bu telefonda henüz AI yok.'],
+  ['choose when to be reminded before classes and exams', 'Derslerden ve sınavlardan ne kadar önce hatırlatılacağını seç.'],
   ['the phone sends a key over https only', 'Telefon anahtarı yalnızca https üzerinden gönderir.'],
   ['only photos and PDFs', 'yalnızca fotoğraf ve PDF'],
   ['larger than 50 MB', '50 MB’tan büyük'],

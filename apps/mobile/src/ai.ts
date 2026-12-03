@@ -4,9 +4,13 @@
  * When the student lets a key travel (the desk's AI screen, "The phone on its own"), the desk hands
  * it over sealed, with the month's money left under the spending limit. The phone then runs the
  * desk's own AI layer — the same orchestrator, router, budget and providers (packages/ai) — with
- * every request sent through the app's native HTTP, so a provider's web rules (CORS) do not stand
- * in the way and nothing but the provider sees it. The prompts are the desk's too
- * (services/away-tasks.ts).
+ * every request sent through the app's native side (VaultPlugin.java), so a provider's web rules
+ * (CORS) do not stand in the way and nothing but the provider sees it. The prompts are the desk's
+ * too (services/away-tasks.ts).
+ *
+ * The key itself never stays in this page. It is handed straight to the vault, which locks it with
+ * a key from Android's key store and adds it to a request itself — only to the provider's own
+ * address. The page keeps the list of endpoints without their keys, and has no way to read one back.
  *
  * Every call is noted here and handed to the desk when the phone is home, where it is counted
  * against the same monthly limit. A key the desk no longer lists is forgotten at the next visit.
@@ -25,59 +29,54 @@ const CONFIG_KEY = 'atlas.phone.ai.v1';
 const USAGE_KEY = 'atlas.phone.ai.usage.v1';
 /** The phone keeps at most this many unreported calls; past it, the oldest go (they cost nothing more). */
 const MAX_USAGE = 2000;
-const CONNECT_MS = 20_000;
 const READ_MS = 180_000;
+/** What the page hands a provider in place of a key: the vault puts the real one in. */
+const IN_THE_VAULT = 'atlas-vault';
 
-interface NativeHttp {
+interface Vault {
+  keep(options: { id: string; baseUrl: string; key: string }): Promise<void>;
+  keepOnly(options: { ids: string[] }): Promise<void>;
+  held(): Promise<{ ids: string[] }>;
   request(options: {
+    id: string;
     url: string;
     method: string;
-    headers?: Record<string, string>;
-    data?: unknown;
-    responseType?: 'text';
-    connectTimeout?: number;
-    readTimeout?: number;
-    disableRedirects?: boolean;
-  }): Promise<{ status: number; data: unknown; headers?: Record<string, string> }>;
+    headers: Record<string, string>;
+    body?: string;
+    timeoutMs: number;
+  }): Promise<{ status: number; data: string; headers?: Record<string, string> }>;
 }
 
-function nativeHttp(): NativeHttp | null {
-  const capacitor = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { CapacitorHttp?: NativeHttp } } }).Capacitor;
+function vault(): Vault | null {
+  const capacitor = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { AtlasVault?: Vault } } }).Capacitor;
   if (!capacitor?.isNativePlatform?.()) return null;
-  return capacitor.Plugins?.CapacitorHttp ?? null;
+  return capacitor.Plugins?.AtlasVault ?? null;
 }
 
 /**
- * `fetch`, through the app's native HTTP: what the providers are given. Redirects are refused (a
- * key is sent to the address the student named and nowhere else), and an abort ends the wait.
+ * `fetch` for one endpoint, through the vault: what its provider is given. The vault adds the key
+ * and refuses any address but the provider's own; redirects are refused; an abort ends the wait.
  */
-const nativeFetch: typeof fetch = async (input, init) => {
-  const http = nativeHttp();
-  if (!http) throw new Error('the phone app is needed for this');
+const vaultFetch =
+  (endpointId: string): typeof fetch =>
+  async (input, init) => {
+  const box = vault();
+  if (!box) throw new Error('the phone app is needed for this');
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   if (!url.startsWith('https://')) throw new Error('the phone sends a key over https only');
   const headers: Record<string, string> = {};
   new Headers(init?.headers).forEach((value, key) => {
-    headers[key] = value;
+    if (key.toLowerCase() !== 'authorization') headers[key] = value;
   });
-  let data: unknown;
-  if (typeof init?.body === 'string') {
-    try {
-      data = JSON.parse(init.body);
-    } catch {
-      data = init.body;
-    }
-  }
+  const method = (init?.method ?? 'GET').toUpperCase();
   const signal = init?.signal ?? null;
-  const asked = http.request({
+  const asked = box.request({
+    id: endpointId,
     url,
-    method: init?.method ?? 'GET',
+    method,
     headers,
-    ...(data !== undefined ? { data } : {}),
-    responseType: 'text',
-    connectTimeout: CONNECT_MS,
-    readTimeout: READ_MS,
-    disableRedirects: true,
+    ...(typeof init?.body === 'string' ? { body: init.body } : {}),
+    timeoutMs: READ_MS,
   });
   const res = signal
     ? await Promise.race([
@@ -115,6 +114,12 @@ function readConfig(): Stored {
     const raw = localStorage.getItem(CONFIG_KEY);
     const parsed = raw ? (JSON.parse(raw) as Partial<Stored>) : null;
     const config = parsed?.config && Array.isArray(parsed.config.endpoints) && parsed.config.endpoints.length > 0 ? parsed.config : null;
+    // A key written here by an earlier version is not trusted to the page: the list is dropped and
+    // comes back, keys in the vault, the next time the phone is home.
+    if (config?.endpoints.some((e) => e.apiKey && e.apiKey !== IN_THE_VAULT)) {
+      localStorage.removeItem(CONFIG_KEY);
+      return { config: null, fetchedAt: null };
+    }
     return { config, fetchedAt: parsed?.fetchedAt ?? null };
   } catch {
     return { config: null, fetchedAt: null };
@@ -123,16 +128,31 @@ function readConfig(): Stored {
 
 let built: { at: string | null; ai: Orchestrator } | null = null;
 
-/** Whether the phone can ask a model by itself: the app, and a key the desk let it carry. */
+/** Whether the phone can ask a model by itself: the app with its vault, and a key the desk let it carry. */
 export function aiOnPhone(): boolean {
-  return nativeHttp() !== null && readConfig().config !== null;
+  return vault() !== null && readConfig().config !== null;
 }
 
-/** At home: the keys the desk lets the phone carry now — and none, if it took them back. */
+/**
+ * At home: the keys the desk lets the phone carry now — and none, if it took them back. Each key
+ * goes straight into the vault; the page keeps the list without them.
+ */
 export async function refreshAi(): Promise<void> {
+  const box = vault();
+  if (!box) return;
   const got = await deskGet<PhoneAiConfigView>('/api/mobile/ai');
   if (!got.ok || !got.value) return;
-  const config = got.value.endpoints.length > 0 ? got.value : null;
+  const kept: PhoneAiConfigView['endpoints'] = [];
+  for (const e of got.value.endpoints) {
+    try {
+      await box.keep({ id: e.id, baseUrl: e.baseUrl, key: e.apiKey });
+      kept.push({ ...e, apiKey: IN_THE_VAULT });
+    } catch {
+      // A key the vault would not take (not https) is simply not carried.
+    }
+  }
+  await box.keepOnly({ ids: kept.map((e) => e.id) }).catch(() => undefined);
+  const config = kept.length > 0 ? { ...got.value, endpoints: kept } : null;
   try {
     localStorage.setItem(CONFIG_KEY, JSON.stringify({ config, fetchedAt: new Date().toISOString() } satisfies Stored));
   } catch {
@@ -144,6 +164,7 @@ export async function refreshAi(): Promise<void> {
 /** Forget every key (the phone was unpaired). */
 export function forgetAi(): void {
   localStorage.removeItem(CONFIG_KEY);
+  void vault()?.keepOnly({ ids: [] }).catch(() => undefined);
   built = null;
 }
 
@@ -221,14 +242,14 @@ export async function flushAiUsage(): Promise<void> {
 
 function orchestrator(): Orchestrator | null {
   const { config, fetchedAt } = readConfig();
-  if (!config || nativeHttp() === null) return null;
+  if (!config || vault() === null) return null;
   if (built && built.at === fetchedAt) return built.ai;
   const registry = new ProviderRegistry();
   for (const e of config.endpoints) {
     const provider =
       e.kind === 'openrouter'
-        ? new OpenRouterProvider({ id: e.id, apiKey: e.apiKey, allowPaid: config.allowPaid, fetchImpl: nativeFetch })
-        : new OpenAICompatibleProvider({ id: e.id, baseUrl: e.baseUrl, apiKey: e.apiKey, models: e.models, fetchImpl: nativeFetch });
+        ? new OpenRouterProvider({ id: e.id, apiKey: IN_THE_VAULT, allowPaid: config.allowPaid, fetchImpl: vaultFetch(e.id) })
+        : new OpenAICompatibleProvider({ id: e.id, baseUrl: e.baseUrl, apiKey: IN_THE_VAULT, models: e.models, fetchImpl: vaultFetch(e.id) });
     registry.register(provider, { priority: 5 });
   }
   // Free models only, unless the desk's limit allows paid ones — and then only what is left of it.

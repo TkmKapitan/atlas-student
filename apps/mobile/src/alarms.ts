@@ -24,6 +24,7 @@ export type AlarmChannel = 'system' | 'page' | 'none';
 
 interface LocalNotificationsPlugin {
   requestPermissions(): Promise<{ display: string }>;
+  checkPermissions(): Promise<{ display: string }>;
   schedule(options: {
     notifications: {
       id: number;
@@ -63,6 +64,22 @@ export function channelNote(): string {
     default:
       return 'This phone will not let anything ring. The times are still shown.';
   }
+}
+
+/**
+ * Whether the phone may show a notification now. Android 13 and later ask the student once; until
+ * they say yes every notification is dropped without a word — the usual reason "it never rings".
+ */
+export type Permission = 'granted' | 'denied' | 'prompt' | 'unsupported';
+
+export async function permission(): Promise<Permission> {
+  const native = plugin();
+  if (native) {
+    const state = await native.checkPermissions().catch(() => ({ display: 'prompt' }));
+    return state.display === 'granted' ? 'granted' : state.display === 'denied' ? 'denied' : 'prompt';
+  }
+  if (typeof Notification === 'undefined') return 'unsupported';
+  return Notification.permission === 'granted' ? 'granted' : Notification.permission === 'denied' ? 'denied' : 'prompt';
 }
 
 export async function askPermission(): Promise<boolean> {
@@ -115,17 +132,22 @@ export async function schedule(alarms: readonly PlannedAlarm[]): Promise<AlarmCh
       await native.cancel({ notifications: pending.notifications }).catch(() => undefined);
     }
 
+    if ((await permission()) !== 'granted') return 'none';
     if (future.length > 0) {
-      await native.schedule({
-        notifications: future.map((alarm) => ({
-          id: numericId(alarm.key),
-          title: alarm.title,
-          body: alarm.body,
-          // Android idles aggressively; without this the alarm arrives when the phone next wakes,
-          // which for a wake-up alarm is exactly too late.
-          schedule: { at: new Date(alarm.at), allowWhileIdle: true },
-        })),
-      });
+      try {
+        await native.schedule({
+          notifications: future.map((alarm) => ({
+            id: numericId(alarm.key),
+            title: alarm.title,
+            body: alarm.body,
+            // Android idles aggressively; without this the alarm arrives when the phone next wakes,
+            // which for a wake-up alarm is exactly too late.
+            schedule: { at: new Date(alarm.at), allowWhileIdle: true },
+          })),
+        });
+      } catch {
+        return 'none';
+      }
     }
     return 'system';
   }

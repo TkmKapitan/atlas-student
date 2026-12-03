@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CameraPlugin.class);
         // A friend's .atlas file: out through the share sheet, in through "Open with ATLAS".
         registerPlugin(SharePlugin.class);
+        // The AI keys the student lets the phone carry: in Android's key store, never back to the page.
+        registerPlugin(VaultPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

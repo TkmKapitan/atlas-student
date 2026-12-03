@@ -5,6 +5,17 @@ packages:
   # Packages the phone app in a build folder of its own (it installs its own dependencies there).
   - '!tools/phone-apk'
 
+# Supply-chain guards. A release must be a day old before it is resolved (poisoned releases are
+# usually found and pulled within hours); a dependency may not arrive from a git URL or a tarball
+# under another package; and a package whose publishing lost the trust evidence it had is refused.
+minimumReleaseAge: 1440
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # The 2023 backport of the ReDoS fix to the 6.x line (CVE-2022-25883), published by npm's own
+  # maintainers without the provenance the 7.x line carries: genuine, and what Babel still asks for.
+  - semver@6.3.1
+
 # esbuild is vitest's bundler; its install script links the prebuilt platform binary.
 # The list below is the complete set of packages allowed to run one.
 allowBuilds:

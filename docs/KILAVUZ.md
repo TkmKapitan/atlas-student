@@ -14,7 +14,8 @@ telefondan yedeklere kadar her şeyi kısaca anlatır. [English](GUIDE.md)
    bas: ATLAS ücretli bir kod imzalama sertifikasıyla imzalanmadığı için bu uyarı çıkar. Dosyanın
    doğru olduğunu Releases sayfasındaki `SHA256SUMS.txt` ile denetleyebilirsin.
 2. İlk açılışta **kurulum sihirbazı** dört adımda biter:
-   - **Dil** — Türkçe ya da English. Sonra menünün altından her zaman değiştirebilirsin.
+   - **Dil** — Türkçe ya da English. Sonra **Ayarlar → Genel**'den her zaman değiştirebilirsin; gece
+     ya da gündüz görünümü de oradan (sen değiştirmedikçe gece).
    - **Bölümün** — üniversiteni ve programını seç. Dönem tarihleri akademik takvimden okunur ve sen
      onaylayana kadar "henüz kontrol edilmedi" olarak gösterilir.
    - **Derslerin** — bu dönem aldığın dersleri işaretle. Alttan ya da üstten aldıkların için
@@ -75,6 +76,12 @@ ATLAS uygulamanın PDF'e aktarma düğmesinin nerede olduğunu söyler.
 1. Telefona **ATLAS-phone.apk** dosyasını kur.
 2. Bilgisayarda **Telefon** ekranını aç ve **Eşleştirme kodu göster**'e bas; bir adres ve kod görünür.
 3. Telefonda menüden **Masa**'yı aç, adresi ve kodu gir. Telefon ve bilgisayar aynı Wi-Fi'da olmalı.
+4. Telefon sorduğunda **bildirimlere izin ver**. Android, izin verene kadar hiçbir bildirim göstermez.
+
+**Bildirimler.** Telefon, uygulama kapalıyken ve evden uzaktayken de kendisi çalar: dersler ve
+sınavlar (iki taraftaki **Ayarlar**'dan açılır: her dersten önce, her sınavdan bir gün ve bir saat
+önce), akşam çalışma hatırlatması, yolculuk alarmları ve bilgisayarın söyleyecek yeni bir şeyi olursa
+o. Her eve gelişinde sonraki bir buçuk günün hatırlatmalarını alır.
 
 Bağlantı uçtan uca şifrelidir. Telefonda günün planı, kartlar, okuma, alıştırma, takvim ve
 yolculuk kaydı vardır. Birkaç günlüğüne uzaklaşacaksan evdeyken **Seyahat paketi**'ne dokun: bütün
