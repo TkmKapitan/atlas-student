@@ -160,7 +160,7 @@ export const LEVEL_PAGES: Readonly<Record<ProgrammeLevel, string>> = {
 export function parseProgrammeIndex(html: string, level: ProgrammeLevel): CatalogueProgramme[] {
   const found = new Map<string, CatalogueProgramme>();
 
-  for (const match of html.matchAll(/href="bolum_(\d+)_tr\.html"[^>]*>([\s\S]*?)<\/a>/gi)) {
+  for (const match of html.matchAll(/href="bolum_(\d+)_tr\.html"[^>]{0,400}>([\s\S]{0,2000}?)<\/a>/gi)) {
     const id = match[1];
     const name = textOf(match[2] ?? '');
     if (!id || name.length === 0) continue;

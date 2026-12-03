@@ -44,6 +44,13 @@ import {
 import { readJsonCapped, readJsonObjectCapped } from './read-capped.ts';
 import { tokenCount } from './usage.ts';
 
+/** Without its trailing slashes — a loop, as /\/+$/ is quadratic on a long run of them. */
+function withoutTrailingSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(0, end);
+}
+
 export interface OpenRouterOptions {
   readonly apiKey: string;
   readonly baseUrl?: string;
@@ -151,7 +158,7 @@ export class OpenRouterProvider implements Provider {
   constructor(options: OpenRouterOptions) {
     this.id = options.id ?? 'openrouter';
     this.#apiKey = options.apiKey;
-    this.#baseUrl = (options.baseUrl ?? DEFAULT_BASE).replace(/\/+$/, '');
+    this.#baseUrl = withoutTrailingSlashes(options.baseUrl ?? DEFAULT_BASE);
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.#allowPaid = options.allowPaid ?? false;
     this.#fetch = options.fetchImpl ?? fetch;

@@ -298,7 +298,8 @@ export function describeModel(provider: string, tag: OllamaTag, local = true): M
 function parseParams(text: string | undefined): number | undefined {
   // typeof too: a hostile tags reply can carry parameter_size as a number, and .match throws.
   if (!text || typeof text !== 'string') return undefined;
-  const m = text.match(/(\d+(?:\.\d+)?)\s*b/i);
+  // "7B", "70.6B": a short field — cut short, so a hostile long run of digits costs nothing.
+  const m = text.slice(0, 64).match(/(\d+(?:\.\d+)?)\s*b/i);
   return m ? Number(m[1]) : undefined;
 }
 

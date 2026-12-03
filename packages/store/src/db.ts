@@ -11,7 +11,7 @@
  */
 
 import Database from 'better-sqlite3-multiple-ciphers';
-import { mkdirSync, existsSync, openSync, readSync, closeSync } from 'node:fs';
+import { mkdirSync, openSync, readSync, closeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { type Result, ok, err, atlasError, type AtlasError } from '@atlas/contracts';
 
@@ -32,8 +32,13 @@ type Statement = Database.Statement;
 
 /** Whether a file is a plaintext SQLite database: its first sixteen bytes say so in the clear. */
 export function isPlaintextSqlite(path: string): boolean {
-  if (!existsSync(path)) return false;
-  const fd = openSync(path, 'r');
+  let fd: number;
+  try {
+    fd = openSync(path, 'r');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw e;
+  }
   try {
     const head = Buffer.alloc(16);
     const read = readSync(fd, head, 0, 16, 0);

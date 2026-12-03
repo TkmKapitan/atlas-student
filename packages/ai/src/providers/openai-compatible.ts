@@ -39,6 +39,13 @@ import {
 import { readJsonCapped, readJsonObjectCapped } from './read-capped.ts';
 import { tokenCount } from './usage.ts';
 
+/** Without its trailing slashes — a loop, as /\/+$/ is quadratic on a long run of them. */
+function withoutTrailingSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(0, end);
+}
+
 export interface OpenAICompatibleOptions {
   /** Stable id for the registry, e.g. `endpoint:lm-studio`. */
   readonly id: string;
@@ -115,7 +122,7 @@ export class OpenAICompatibleProvider implements Provider {
 
   constructor(options: OpenAICompatibleOptions) {
     this.id = options.id;
-    this.#baseUrl = options.baseUrl.replace(/\/+$/, '');
+    this.#baseUrl = withoutTrailingSlashes(options.baseUrl);
     this.#apiKey = options.apiKey?.trim() ? options.apiKey.trim() : null;
     this.#only = (options.models ?? []).map((m) => m.trim()).filter((m) => m.length > 0);
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;

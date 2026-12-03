@@ -10,7 +10,7 @@
  */
 
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync, rmSync, readdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync, rmSync, readdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { ok, err, atlasError, type Result, type AtlasError } from '@atlas/contracts';
 
@@ -22,6 +22,22 @@ export interface BlobRef {
 
 /** SHA-256 hex. Anything else is not a hash this store produced. */
 const HASH_RE = /^[0-9a-f]{64}$/;
+
+/**
+ * Written to a new file beside it, then renamed over it: a crash or a full disk mid-write leaves
+ * the old file (or none) in place, never half of one. That matters most when a blob is encrypted
+ * in place — the file being replaced is then the only copy.
+ */
+function writeWhole(path: string, bytes: Uint8Array): void {
+  const temp = `${path}.${randomBytes(6).toString('hex')}.tmp`;
+  try {
+    writeFileSync(temp, bytes, { flag: 'wx' });
+    renameSync(temp, path);
+  } catch (e) {
+    rmSync(temp, { force: true });
+    throw e;
+  }
+}
 
 /**
  * On disk a blob is `ATLB` + version + IV + ciphertext + tag (AES-256-GCM under the data key, the
@@ -89,7 +105,12 @@ export class BlobStore {
       const path = this.pathFor(hash);
       if (!existsSync(path)) {
         mkdirSync(join(this.root, hash.slice(0, 2)), { recursive: true });
-        writeFileSync(path, this.#seal(hash, data));
+        try {
+          writeWhole(path, this.#seal(hash, data));
+        } catch (e) {
+          // Another process stored the same bytes in the meantime: content-addressed, so that is it.
+          if (!existsSync(path)) throw e;
+        }
       }
       return ok({ hash, byteSize: data.byteLength, path });
     } catch (e) {
@@ -119,7 +140,7 @@ export class BlobStore {
       // Written before encryption: encrypted now that it has been read and found intact.
       if (legacy && this.#key) {
         try {
-          writeFileSync(path, this.#seal(hash, data));
+          writeWhole(path, this.#seal(hash, data));
         } catch {
           /* read-only or locked: it is encrypted on a later read */
         }
@@ -175,7 +196,7 @@ export class BlobStore {
         const stored = readFileSync(path);
         if (stored.subarray(0, MAGIC.length).equals(MAGIC)) continue;
         if (BlobStore.hash(stored) !== name) continue; // corrupt: left for the integrity check to report
-        writeFileSync(path, this.#seal(name, stored));
+        writeWhole(path, this.#seal(name, stored));
         encrypted++;
       }
     }

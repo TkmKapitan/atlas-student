@@ -188,7 +188,7 @@ function ensureCurated(app: AtlasApp): void {
 async function channelName(channelId: string): Promise<string | null> {
   const feed = await fetchText(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`);
   const title = feed === null ? null : /<title>([^<]{1,120})<\/title>/.exec(feed)?.[1];
-  return title ? title.replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').trim() : null;
+  return title ? title.replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim() : null;
 }
 
 /** An @handle to a channel id: with the key, by asking; without, by the channel page's canonical link. */

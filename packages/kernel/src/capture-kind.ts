@@ -100,9 +100,11 @@ const ORDINAL: Readonly<Record<string, number>> = {
 export function examLabelOf(folded: string, kind: ExamDate['kind']): string {
   const name = kind === null ? 'Exam' : kind === 'makeup' ? 'Make-up' : kind[0]!.toUpperCase() + kind.slice(1);
   if (kind !== 'quiz' && kind !== 'midterm') return name;
+  // Spaces collapsed first: runs of them between optional parts made these quadratic.
+  const flat = folded.replace(/\s+/g, ' ');
   const numbered =
-    folded.match(/\b(?:quiz|midterm|vize|kisa sinav)\s*[#-]?\s*(\d)\b/) ??
-    folded.match(/\b(\d)\s*\.?\s*(?:quiz|midterm|vize|kisa sinav)\b/);
+    flat.match(/\b(?:quiz|midterm|vize|kisa sinav) ?[#-]? ?(\d)\b/) ??
+    flat.match(/\b(\d) ?\.? ?(?:quiz|midterm|vize|kisa sinav)\b/);
   if (numbered) return `${name} ${numbered[1]}`;
   const ordinal = folded.match(/\b(first|second|third|fourth|1st|2nd|3rd|4th|birinci|ikinci|ucuncu|dorduncu)\s+(?:quiz|midterm|vize|kisa sinav)\b/);
   return ordinal ? `${name} ${ORDINAL[ordinal[1]!]}` : name;

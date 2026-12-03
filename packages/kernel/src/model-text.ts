@@ -35,5 +35,5 @@ export function leaked(text: string | null | undefined): boolean {
 
 /** `\lim_{xto c}` → `\lim_{x\to c}`, `x to infty` stays as is: only the glued form inside a subscript. */
 export function mendLatex(text: string): string {
-  return text.replace(/_\{\s*([A-Za-z])to\s*([^}]*)\}/g, '_{$1\\to $2}').replace(/\\infty\b/g, '\\infty');
+  return text.replace(/_\{\s*([A-Za-z])to\s*([^}]*)\}/g, '_{$1\\to $2}');
 }

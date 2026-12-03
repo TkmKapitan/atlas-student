@@ -19,6 +19,13 @@ import type { Store } from '@atlas/store';
 import type { AtlasApp } from './app.ts';
 import { discoverModels } from './models.ts';
 
+/** Without its trailing slashes — a loop, as /\/+$/ is quadratic on a long run of them. */
+function withoutTrailingSlashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 47) end--;
+  return s.slice(0, end);
+}
+
 export type EndpointKind = 'openai_compatible' | 'openrouter';
 
 export interface EndpointInput {
@@ -146,7 +153,7 @@ function checked(input: EndpointInput): Result<{ kind: EndpointKind; label: stri
     if (!apiKey) return err(atlasError('validation_failed', 'OpenRouter needs an API key'));
     return ok({ kind, label: 'OpenRouter (free models)', baseUrl: OPENROUTER_BASE, apiKey, models: [] });
   }
-  const raw = (input.baseUrl ?? '').trim().replace(/\/+$/, '');
+  const raw = withoutTrailingSlashes((input.baseUrl ?? '').trim());
   let url: URL;
   try {
     url = new URL(raw);

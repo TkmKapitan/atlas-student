@@ -40,7 +40,7 @@
 
 import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import { spawn, execFileSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { coreBinding, externalTarget, isSameApp } from './policy.js';
@@ -679,9 +679,22 @@ async function handShare(win, file) {
   /** @type {Uint8Array<ArrayBuffer>} */
   let data;
   try {
-    const size = statSync(file).size;
-    if (size > MAX_SHARE_BYTES) return shareProblem(win, file, 'big');
-    data = new Uint8Array(readFileSync(file));
+    // One handle: the size is checked on the very file that is read, so it cannot grow in between.
+    const fd = openSync(file, 'r');
+    try {
+      const size = fstatSync(fd).size;
+      if (size > MAX_SHARE_BYTES) return shareProblem(win, file, 'big');
+      const bytes = new Uint8Array(size);
+      let got = 0;
+      while (got < size) {
+        const n = readSync(fd, bytes, got, size - got, got);
+        if (n === 0) break;
+        got += n;
+      }
+      data = got === size ? bytes : bytes.slice(0, got);
+    } finally {
+      closeSync(fd);
+    }
   } catch {
     return shareProblem(win, file, 'read');
   }

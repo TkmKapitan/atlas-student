@@ -2061,7 +2061,7 @@ export function sourcesFor(
   );
   // Searched under the singular wording a page uses, with each piece of the week's line —
   // "Integrating factors; Bernoulli equations" is two things, each a heading.
-  const pieces = label.split(/[:.;,]|\s+(?:and|ve|&)\s+/i).map((p) => p.trim()).filter((p) => p.length >= 5);
+  const pieces = label.replace(/\s+/g, ' ').split(/[:.;,]| (?:and|ve|&) /i).map((p) => p.trim()).filter((p) => p.length >= 5);
   const subject = { label: singular(label), aliases: [...new Set([...aliases, label, ...pieces, ...pieces.map(singular)])] };
 
   const byDocument = documents.map((doc) => ({

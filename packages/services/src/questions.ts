@@ -306,7 +306,7 @@ export function screen(
   if (prompt.length < 20) return 'the prompt is too short to be a question';
   if (!/[?:.]/.test(prompt)) return 'the prompt does not read as a question or an instruction';
   // "Which of the following is true?" with nothing following: the choices went missing.
-  if (candidate.kind !== 'mcq' && /\b(which|one) of the following\b/i.test(prompt) && !/\n\s*(?:\(?[a-eA-E1-5][).]|[-•])\s/.test(prompt)) {
+  if (candidate.kind !== 'mcq' && /\b(which|one) of the following\b/i.test(prompt) && !/\n[ \t]*(?:\(?[a-eA-E1-5][).]|[-•])\s/.test(prompt)) {
     return 'it asks to choose from options it does not give';
   }
 

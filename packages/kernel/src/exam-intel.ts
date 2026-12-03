@@ -99,7 +99,9 @@ const HAS_DATE =
   /\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b|\b\d{1,2}(st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)\w*\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?\s+\d{1,2}\b/;
 
 /** The weeks a line names: "weeks 1-5", "week 3", "3. hafta", "ilk 4 hafta", "first 4 weeks". */
-export function weeksIn(folded: string): number[] {
+export function weeksIn(line: string): number[] {
+  // Spaces collapsed first: runs of them between optional parts made the second pattern quadratic.
+  const folded = line.replace(/\s+/g, ' ');
   const out = new Set<number>();
   const range = (a: number, b: number) => {
     if (a < 1 || b > 20 || b < a) return;
@@ -108,7 +110,7 @@ export function weeksIn(folded: string): number[] {
   for (const m of folded.matchAll(/\b(?:weeks?|haftalar?)\s*(\d{1,2})(?:\s*(?:-|–|to|through|ile|ve|and)\s*(\d{1,2}))?/g)) {
     range(Number(m[1]), Number(m[2] ?? m[1]));
   }
-  for (const m of folded.matchAll(/\b(\d{1,2})\s*\.?\s*(?:-|–)?\s*(?:(\d{1,2})\s*\.?\s*)?hafta/g)) {
+  for (const m of folded.matchAll(/\b(\d{1,2}) ?\.? ?(?:-|–)? ?(?:(\d{1,2}) ?\.? ?)?hafta/g)) {
     range(Number(m[1]), Number(m[2] ?? m[1]));
   }
   for (const m of folded.matchAll(/\b(?:first|ilk)\s+(\d{1,2})\s+(?:weeks|hafta)/g)) range(1, Number(m[1]));

@@ -568,6 +568,7 @@ export function parseCourseIndex(json: string): CatalogueEntry[] {
  * the student typed a code or a name.
  */
 export function normaliseCourseCode(raw: string): string | null {
+  if (raw.length > 40) return null;
   const found = /^\s*([A-Za-zÇĞİÖŞÜçğıöşü]{2,6})\s*[-_.]?\s*(\d{3,4}[A-Za-z]?)\s*$/.exec(raw);
   if (found === null) return null;
   return `${foldUpper(found[1] ?? '')} ${(found[2] ?? '').toUpperCase()}`;

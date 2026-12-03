@@ -132,7 +132,7 @@ export function termPattern(term: string): RegExp {
 }
 
 export const conceptKey = (term: string): string =>
-  fold(term).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  fold(term).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
 /** The ideas a text names, most specific first, at most `max`. */
 export function conceptsIn<T extends ConceptRef>(text: string, refs: readonly T[], max = 4): T[] {

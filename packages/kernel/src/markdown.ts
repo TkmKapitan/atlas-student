@@ -139,7 +139,7 @@ export function noteSlug(title: string): string {
       .replace(/[\u0300-\u036f]/gu, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
+      .replace(/^-|-$/g, '')
       .slice(0, 80) || 'note'
   );
 }
@@ -752,12 +752,25 @@ function parseList(lines: readonly string[], from: number, counters: Counters): 
 }
 
 function splitRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/\|$/, '')
-    .split('|')
-    .map((cell) => cell.trim());
+  let body = line.trim().replace(/^\|/, '');
+  if (body.endsWith('|') && !body.endsWith('\\|')) body = body.slice(0, -1);
+  // "\|" is a pipe inside a cell, as GitHub reads tables; the editor writes it that way.
+  const cells: string[] = [];
+  let cell = '';
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === '\\' && body[i + 1] === '|') {
+      cell += '|';
+      i++;
+    } else if (c === '|') {
+      cells.push(cell.trim());
+      cell = '';
+    } else {
+      cell += c;
+    }
+  }
+  cells.push(cell.trim());
+  return cells;
 }
 
 function parseTable(lines: readonly string[], from: number): [Block, number] {

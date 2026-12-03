@@ -43,11 +43,11 @@ export function parseDocx(data: Uint8Array): ParsedDocument {
  */
 function paragraphsFrom(xml: string): string {
   return mapTags(xml, (t) => (t.closing ? (t.name === 'w:p' ? '\n' : '') : t.name === 'w:tab' ? ' ' : t.name === 'w:br' ? '\n' : ''))
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'");
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
 }
 
 // --- PPTX -------------------------------------------------------------------
@@ -84,11 +84,11 @@ export function parsePptx(data: Uint8Array): ParsedDocument {
 /** `<a:p>` is a text paragraph inside a shape; `<a:t>` holds the runs. */
 function slideText(xml: string): string {
   return mapTags(xml, (t) => (t.closing ? (t.name === 'a:p' ? '\n' : '') : t.name === 'a:br' ? '\n' : ''))
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'");
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
 }
 
 const slideNumber = (name: string): number => Number(/slide(\d+)\.xml$/.exec(name)?.[1] ?? 0);

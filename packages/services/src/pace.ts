@@ -232,7 +232,7 @@ export function classPace(app: AtlasApp): CoursePace[] {
         nextClass,
         nextTopic,
         notesMode,
-        line: `${parts.join(' · ')}.`.replace('..', '.'),
+        line: `${parts.join(' · ').replace(/\.$/, '')}.`,
       };
     });
 }

@@ -104,6 +104,8 @@ export function scrub(
   return { text: out, pseudonyms: { map }, replaced: replaced + emails };
 }
 
-const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
+// Bounded (a local part is at most 64 characters, a label 63): unbounded, a long run of "+" or
+// "." with no "@" — dot leaders in a contents page — took quadratic time.
+const EMAIL_RE = /[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{1,190}/g;
 
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

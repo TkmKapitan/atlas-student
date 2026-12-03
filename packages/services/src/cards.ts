@@ -572,7 +572,7 @@ export function cardStats(app: AtlasApp): CardStats {
 
 /** The words of a back: Markdown taken off, pictures left out (not even their "clip" label). */
 function plainBack(back: string): string {
-  const withoutPictures = back.replace(/!\[[^\]\n]*\]\([^)\s]*\)/g, ' ');
+  const withoutPictures = back.replace(/!\[[^\]\n[]{0,500}\]\([^)\s]{0,4096}\)/g, ' ');
   return plainText(parseMarkdown(withoutPictures)).replace(/\s+/g, ' ').trim().slice(0, 20_000);
 }
 
