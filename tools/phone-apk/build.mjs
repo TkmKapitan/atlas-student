@@ -168,6 +168,32 @@ if (!manifest.includes('atlas-share-file')) {
 }
 
 /*
+ * A tablet's notes and photos for the desk's pile: "Share → ATLAS" from Samsung Notes, GoodNotes,
+ * the gallery or Files — a PDF, a JPEG or a PNG, one or several. Shared to ATLAS only (SEND), so
+ * ATLAS is never offered as the phone's PDF or photo viewer. Added once, by its own marker.
+ */
+if (!manifest.includes('atlas-notes-in')) {
+  const shareFile = /(<!-- atlas-share-file:)/;
+  if (!shareFile.test(manifest)) throw new Error('the manifest has no share-file filters to add the notes filters beside');
+  const types = ['application/pdf', 'image/jpeg', 'image/png'];
+  manifest = manifest.replace(
+    shareFile,
+    [
+      '<!-- atlas-notes-in: a tablet\'s notes (PDF) and photos, shared to ATLAS for the desk. -->',
+      '            <intent-filter>',
+      '                <action android:name="android.intent.action.SEND" />',
+      '                <action android:name="android.intent.action.SEND_MULTIPLE" />',
+      '                <category android:name="android.intent.category.DEFAULT" />',
+      ...types.map((t) => `                <data android:mimeType="${t}" />`),
+      '            </intent-filter>',
+      '',
+      '            $1',
+    ].join('\n'),
+  );
+  writeFileSync(manifestPath, manifest);
+}
+
+/*
  * No backup, no device-to-device transfer. The app holds the link to the desk and copies of the
  * student's notes; Android would otherwise copy them into a cloud backup or onto the next phone,
  * and `adb backup` would hand them to anyone with a cable. allowBackup alone no longer covers

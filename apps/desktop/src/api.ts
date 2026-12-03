@@ -1404,6 +1404,8 @@ export interface DocumentRow {
   createdAt: string;
   /** Came in with the class photos (it is under Class notes too). */
   fromPhotos?: boolean;
+  /** Notes written by hand: every page is read from its picture. */
+  handwritten?: boolean;
   /** Another document holds exactly the same file: its id. */
   sameFileAs?: string | null;
 }
@@ -2153,6 +2155,8 @@ export const api = {
     return upload<ImportResult>('/api/documents', form);
   },
   ocrStatus: (documentId: string) => get<OcrProgress>(`/api/documents/${documentId}/ocr`),
+  setHandwritten: (documentId: string, handwritten: boolean) =>
+    post<{ handwritten: boolean }>(`/api/documents/${encodeURIComponent(documentId)}/handwritten`, { handwritten }),
   setDocumentRole: (documentId: string, role: DocumentRole | null) =>
     post<{ role: DocumentRole | null }>(`/api/documents/${encodeURIComponent(documentId)}/role`, { role }),
   readPages: (documentId: string, limit = 1) =>

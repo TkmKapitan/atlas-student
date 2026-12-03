@@ -4,10 +4,11 @@ import { MenuFab, useClosedGroups } from './menu.tsx';
 import { cameraAvailable, takePhoto } from './camera.ts';
 import { PlayScreen } from './PlayScreen.tsx';
 import { ShareScreen, type ShareIn } from './ShareScreen.tsx';
-import { onIncoming, takeIncoming } from './share.ts';
+import { onIncoming, takeIncoming, isShareFile } from './share.ts';
+import { keepToSend, keptFiles, refusalOf, sendKept, type KeptFile } from './outbox.ts';
 import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { phone, type Bundle, type LinkState } from './store.ts';
-import { pair, ping, sync, snap } from './link.ts';
+import { pair, ping, sync, snap, unreachable as unreachableDesk } from './link.ts';
 import { connect, stayConnected } from './connection.ts';
 import { askPermission, channel, channelNote, schedule, type PlannedAlarm } from './alarms.ts';
 import { Read } from './Read.tsx';
@@ -56,20 +57,32 @@ export function App() {
   const [editingNote, setEditingNote] = useState<PhoneNote | 'new' | null>(null);
   const [reminder, setReminder] = useState<number | null>(reminderHour);
   // A friend's file the app was opened with ("Open with ATLAS" in WhatsApp or Files): straight to Share.
+  // A tablet's notes or photos shared to ATLAS ("Share → ATLAS" in Samsung Notes, GoodNotes…): to Snap.
   const [shareIn, setShareIn] = useState<ShareIn | null>(null);
+  const [snapIn, setSnapIn] = useState<SnapIn | null>(null);
   useEffect(() => {
-    const look = () => {
-      void takeIncoming()
-        .then((got) => {
-          if (!got) return;
+    const look = async () => {
+      const files: File[] = [];
+      const tooBig: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        const got = await takeIncoming().catch(() => null);
+        if (!got) break;
+        const name = 'file' in got ? got.file.name : got.tooBig;
+        if (isShareFile(name)) {
           setShareIn((prev) => ({ ...got, n: (prev?.n ?? 0) + 1 }));
           setScreen('share');
           setMenuOpen(false);
-        })
-        .catch(() => undefined);
+        } else if ('file' in got) files.push(got.file);
+        else tooBig.push(got.tooBig);
+      }
+      if (files.length > 0 || tooBig.length > 0) {
+        setSnapIn((prev) => ({ files, tooBig, n: (prev?.n ?? 0) + 1 }));
+        setScreen('snap');
+        setMenuOpen(false);
+      }
     };
-    look();
-    return onIncoming(look);
+    void look();
+    return onIncoming(() => void look());
   }, []);
 
   const doSync = useCallback(async () => {
@@ -141,7 +154,7 @@ export function App() {
         {screen === 'practice' && (state.desk ? <PracticeScreen /> : <PairFirst />)}
         {screen === 'results' && (state.desk ? <ResultsScreen /> : <PairFirst />)}
         {screen === 'search' && (state.desk ? <SearchScreen /> : <PairFirst />)}
-        {screen === 'snap' && <Snap paired={state.desk !== null} />}
+        {screen === 'snap' && <Snap paired={state.desk !== null} handed={snapIn} />}
         {screen === 'trip' && <TripScreen bundle={state.bundle} onLogged={() => setScreen('now')} />}
         {screen === 'read' &&
           (editingNote ? (
@@ -252,32 +265,64 @@ const SCREENS: readonly (readonly [Screen, string, string])[] = [
 
 // --- snap --------------------------------------------------------------------
 
+/** Files shared to ATLAS from another app (a tablet's notes, photos), for Snap to send. */
+type SnapIn = { files: File[]; tooBig: string[]; n: number };
+
 /**
- * A photo of the board, straight to the desk.
+ * A photo of the board — or a tablet's notes as a PDF — straight to the desk.
  *
- * The camera button opens the camera itself; the other picks from the gallery. Nothing else is
+ * The camera button opens the camera itself; the other picks photos or PDFs. Nothing else is
  * asked — which course, which week — because the desk works that out from the time the photo was
- * taken and what is written on it. If the desk cannot be reached the photos stay here, ready to
- * send again, for as long as the app is open.
+ * taken and what is written on it. A note app's "Share → ATLAS" lands here too. If the desk cannot
+ * be reached the files are kept on the phone and go by themselves the next time it is home.
  */
-function Snap({ paired }: { paired: boolean }) {
-  const [waiting, setWaiting] = useState<File[]>([]);
+function Snap({ paired, handed }: { paired: boolean; handed: SnapIn | null }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [kept, setKept] = useState<KeptFile[]>([]);
 
-  const send = async (files: File[]) => {
-    if (files.length === 0) return;
+  const refreshKept = useCallback(() => void keptFiles().then(setKept).catch(() => setKept([])), []);
+  useEffect(refreshKept, [refreshKept]);
+
+  const send = async (all: File[], tooBig: string[] = []) => {
+    const refused = [...tooBig.map((n) => `${n}: ${t('m_app.snapTooBig')}`)];
+    const files = all.filter((f) => {
+      const why = refusalOf(f);
+      if (why) refused.push(`${f.name}: ${serverText(why)}`);
+      return why === null;
+    });
+    if (files.length === 0) {
+      if (refused.length > 0) setMessage({ text: refused.join(' · '), ok: false });
+      return;
+    }
     setBusy(true);
     setMessage(null);
     const result = await snap(files);
-    setBusy(false);
     if (result.ok && result.value) {
-      setWaiting([]);
-      setMessage({ text: t('m_app.snapSent', { n: result.value.queued }), ok: true });
+      setMessage({ text: [t('m_app.snapSent', { n: result.value.queued }), ...refused].join(' · '), ok: refused.length === 0 });
+    } else if (unreachableDesk(result.message)) {
+      // Away: kept for home, and sent by themselves when the phone is next on the desk's Wi-Fi.
+      const k = await keepToSend(files);
+      setMessage({ text: [t('m_app.snapKept', { n: k.kept }), ...k.refused.map((n) => `${n}: ${t('m_app.snapFull')}`), ...refused].join(' · '), ok: k.kept > 0 });
+      refreshKept();
     } else {
-      setWaiting(files);
-      setMessage({ text: serverText(result.message), ok: false });
+      setMessage({ text: [serverText(result.message), ...refused].join(' · '), ok: false });
     }
+    setBusy(false);
+  };
+
+  // Shared to ATLAS from another app: sent at once (or kept for home).
+  useEffect(() => {
+    if (handed && paired) void send(handed.files, handed.tooBig);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handed?.n, paired]);
+
+  const sendKeptNow = async () => {
+    setBusy(true);
+    const n = await sendKept().catch(() => 0);
+    setBusy(false);
+    refreshKept();
+    setMessage(n > 0 ? { text: t('m_app.snapSent', { n }), ok: true } : { text: t('m_app.snapStillAway'), ok: false });
   };
 
   const pick = (list: FileList | null) => {
@@ -315,21 +360,26 @@ function Snap({ paired }: { paired: boolean }) {
         </label>
       )}
       <label className={`btn wide${busy ? ' disabled' : ''}`} style={{ marginTop: 10 }}>
-        {t('m_app.choose_from_the_gallery')}
-        <input type="file" accept="image/jpeg,image/png" multiple hidden disabled={busy} onChange={(e) => pick(e.target.files)} />
+        {t('m_app.snapChoose')}
+        <input type="file" accept="image/jpeg,image/png,application/pdf,.pdf" multiple hidden disabled={busy} onChange={(e) => pick(e.target.files)} />
       </label>
       {message && (
         <p className={message.ok ? 'ok' : 'warn'} style={{ marginTop: 12 }}>
           {message.text}
         </p>
       )}
-      {waiting.length > 0 && !busy && (
-        <button className="btn wide" style={{ marginTop: 8 }} onClick={() => void send(waiting)}>
-          {t('m_app.try_again', { waiting: waiting.length })}</button>
+      {kept.length > 0 && (
+        <div className="snap-kept" style={{ marginTop: 10 }}>
+          <p className="small" style={{ margin: '0 0 6px' }}>{t('m_app.snapWaiting', { n: kept.length })}</p>
+          <button className="btn wide" disabled={busy} onClick={() => void sendKeptNow()}>
+            {t('m_app.snapSendNow')}
+          </button>
+        </div>
       )}
       <p className="small muted" style={{ marginTop: 12 }}>
         {t('m_app.up_to_10_at_a')}
       </p>
+      <p className="small muted">{t('m_app.snapTablet')}</p>
     </Card>
   );
 }

@@ -695,7 +695,10 @@ describe('a paired phone', () => {
     expect(plain.status).toBe(400);
     expect((await fetch(`${base}/api/captures`, { method: 'POST', headers: { 'x-atlas-seal': plain.header }, body: form })).status).toBe(403);
 
-    expect((await phoneCall(device, '/api/mobile/captures', { bytes: new TextEncoder().encode('%PDF-1.4'), name: 'notes.pdf' })).status).toBe(400);
+    // A tablet's notes come as a PDF, shared to ATLAS from the note app; anything else is not taken.
+    const { makePdf } = await import('@atlas/ingestion/fixtures');
+    expect((await phoneCall(device, '/api/mobile/captures', { bytes: makePdf(['Week 3: sequences, written on the tablet']), name: 'notes.pdf' })).status).toBe(200);
+    expect((await phoneCall(device, '/api/mobile/captures', { bytes: new TextEncoder().encode('MZ'), name: 'notes.exe' })).status).toBe(400);
   });
 
   it('shares from the phone, sealed: a file made, and a file opened that is bigger than a photo', async () => {

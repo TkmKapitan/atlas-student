@@ -59,12 +59,13 @@ export function scansWaiting(app: AtlasApp): Waiting[] {
     if (pending > 0 && pending * 2 >= num(doc.pages)) out.push({ id: doc.id, filename: doc.filename, pending });
   }
 
-  // Slides with notes written over them, filed with the class photos: their text is
-  // the tablet's reading of the handwriting, not the slides, so their pages are read from pictures.
+  // Notes written on a tablet, and slides with notes written over them filed with the class
+  // photos: their text is the tablet's reading of the handwriting (or the slides under it), so
+  // their pages are read from pictures.
   for (const doc of app.store.db.all<{ id: string; filename: string }>(
     `SELECT d.id, d.filename FROM document d
-      WHERE d.deleted_at IS NULL AND d.role IS NOT NULL AND d.mime LIKE '%pdf%'
-        AND EXISTS (SELECT 1 FROM capture c WHERE c.document_id = d.id AND c.deleted_at IS NULL)
+      WHERE d.deleted_at IS NULL AND (d.handwritten = 1 OR (d.role IS NOT NULL AND d.mime LIKE '%pdf%'
+        AND EXISTS (SELECT 1 FROM capture c WHERE c.document_id = d.id AND c.deleted_at IS NULL)))
       ORDER BY d.created_at`,
   )) {
     if (out.some((o) => o.id === doc.id)) continue;

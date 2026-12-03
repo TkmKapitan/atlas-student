@@ -61,6 +61,13 @@ Add lecture notes, books, slides and photos of the board from **Library** or **C
 which course and week they belong to; an exam date it finds goes in the calendar, unconfirmed until
 you say so. Scanned pages are transcribed by a local vision model.
 
+**Notes taken on a tablet** (GoodNotes, Notability, Samsung Notes, OneNote…): export them as a PDF
+or as pictures and add them in **Library** (choose "Notes written on a tablet"), or on an Android
+tablet with the ATLAS app choose **Share → PDF → ATLAS** in the note app. A PDF a note app made is
+recognised by itself; every page is then read from its picture in the background, handwriting
+included (this needs a model that reads pictures). The app's own notebook files (.goodnotes, .note,
+.sdocx, .one) cannot be read — ATLAS says where the app's PDF export is.
+
 ## 5. The phone
 
 1. Install **ATLAS-phone.apk** on the phone.

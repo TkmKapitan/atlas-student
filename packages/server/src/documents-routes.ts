@@ -38,6 +38,7 @@ import {
   removeDocument,
   moveDocument,
   setDocumentRole,
+  setHandwritten,
 } from '@atlas/services';
 
 const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
@@ -107,6 +108,13 @@ export function registerDocumentRoutes(
     const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
     if (!params.success) return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
     return send(reply, setDocumentRole(app, params.data.id, request.body));
+  });
+
+  /** Notes written by hand: every page is read from its picture. */
+  server.post('/api/documents/:id/handwritten', async (request, reply) => {
+    const params = z.object({ id: z.string().regex(idPattern) }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
+    return send(reply, setHandwritten(app, params.data.id, request.body));
   });
 
   // --- OCR -----------------------------------------------------------------

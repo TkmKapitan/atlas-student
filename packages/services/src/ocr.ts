@@ -498,12 +498,16 @@ export function realTextLength(text: string, boilerplate: ReadonlySet<string>): 
     .trim().length;
 }
 
-/** A file the student marked (the lecturer's notes, say) that came in with the class photos. */
+/**
+ * Handwriting whose file text is not the page: notes written on a tablet (marked so when the PDF
+ * names a note-taking app, or by the student), or a file the student marked (the lecturer's notes,
+ * say) that came in with the class photos.
+ */
 export function isInkedNotes(app: AtlasApp, documentId: string): boolean {
   return (
     app.store.db.get<{ one: number }>(
-      `SELECT 1 AS one FROM document d WHERE d.id = ? AND d.role IS NOT NULL AND d.mime LIKE '%pdf%'
-          AND EXISTS (SELECT 1 FROM capture c WHERE c.document_id = d.id AND c.deleted_at IS NULL)`,
+      `SELECT 1 AS one FROM document d WHERE d.id = ? AND (d.handwritten = 1 OR (d.role IS NOT NULL AND d.mime LIKE '%pdf%'
+          AND EXISTS (SELECT 1 FROM capture c WHERE c.document_id = d.id AND c.deleted_at IS NULL)))`,
       [documentId],
     ) !== undefined
   );

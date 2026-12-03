@@ -533,6 +533,19 @@ export function setDocumentRole(app: AtlasApp, documentId: string, raw: unknown)
   return isErr(updated) ? updated : ok({ role: parsed.data.role });
 }
 
+/**
+ * Notes written by hand (on a tablet, usually): every page is then read from its picture, in the
+ * background, whatever text the file carries. Off again reads by the file's text as before; pages
+ * already read keep their reading.
+ */
+export function setHandwritten(app: AtlasApp, documentId: string, raw: unknown): Result<{ handwritten: boolean }, AtlasError> {
+  const parsed = z.object({ handwritten: z.boolean() }).safeParse(raw);
+  if (!parsed.success) return err(atlasError('validation_failed', 'say whether the notes are handwritten'));
+  if (!app.store.repo('document').findById(documentId)) return err(atlasError('not_found', 'document not found'));
+  const updated = app.store.repo('document').update(studentContext(app.now), documentId, { handwritten: parsed.data.handwritten ? 1 : 0 } as never);
+  return isErr(updated) ? updated : ok({ handwritten: parsed.data.handwritten });
+}
+
 export function listDocuments(app: AtlasApp, courseId?: string) {
   const repo = app.store.repo('document');
   const rows = courseId ? repo.findOrThrow({ course_id: courseId }) : repo.findAll();
@@ -565,6 +578,7 @@ export function listDocuments(app: AtlasApp, courseId?: string) {
         role: row.role === null || row.role === undefined ? null : (String(row.role) as DocumentRole),
         createdAt: String(row.created_at),
         fromPhotos: captured.has(String(row.id)),
+        handwritten: num(row.handwritten) === 1,
         sameFileAs: first !== undefined && first !== String(row.id) ? first : null,
       };
     })

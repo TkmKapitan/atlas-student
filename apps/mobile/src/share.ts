@@ -20,7 +20,7 @@ interface AtlasShare {
   begin(options: { name: string }): Promise<void>;
   append(options: { base64: string }): Promise<void>;
   send(options: { title: string }): Promise<void>;
-  incoming(): Promise<{ has: boolean; name?: string; size?: number; tooBig?: boolean }>;
+  incoming(): Promise<{ has: boolean; name?: string; size?: number; tooBig?: boolean; mime?: string }>;
   chunk(options: { offset: number; length: number }): Promise<{ base64: string }>;
   forget(): Promise<void>;
   addListener(event: 'shareFile', listener: (data: { name?: string }) => void): Promise<{ remove: () => Promise<void> }>;
@@ -93,13 +93,27 @@ export async function sendFile(bytes: Uint8Array<ArrayBuffer>, name: string, tit
   return 'saved';
 }
 
-/** A file the app was opened with ("Open with ATLAS"), read across, and let go on the native side. */
+/** The other app's name for the file, with the ending its type implies when the name has none. */
+function nameFor(name: string | null, mime: string | null): string {
+  const given = name && name.trim() !== '' ? name : 'shared';
+  if (/\.[A-Za-z0-9]{2,5}$/.test(given)) return given;
+  const ending = mime === 'application/pdf' ? '.pdf' : mime === 'image/jpeg' ? '.jpg' : mime === 'image/png' ? '.png' : '.atlas';
+  return given + ending;
+}
+
+/** A friend's share file, or a tablet's notes and photos for the desk's pile. */
+export const isShareFile = (name: string): boolean => !/\.(pdf|jpe?g|png)$/i.test(name);
+
+/**
+ * A file the app was opened with ("Open with ATLAS", or shared to ATLAS), read across, and let go
+ * on the native side. Several shared at once come one per call, in order.
+ */
 export async function takeIncoming(): Promise<{ file: File } | { tooBig: string } | null> {
   const p = plugin();
   if (!p) return null;
   const info = await p.incoming();
   if (!info.has) return null;
-  const name = info.name ?? 'shared.atlas';
+  const name = nameFor(info.name ?? null, info.mime ?? null);
   if (info.tooBig || (info.size ?? 0) > PHONE_SHARE_BYTES) {
     await p.forget();
     return { tooBig: name };

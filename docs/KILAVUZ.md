@@ -63,6 +63,13 @@ ekranından ekle. ATLAS hangi derse ve haftaya ait olduklarını okur; içinde s
 takvime ekler ama sen onaylayana kadar onaysız bırakır. Taranmış sayfalar yerel bir görme modeliyle
 yazıya dökülür.
 
+**Tablette alınan notlar** (GoodNotes, Notability, Samsung Notes, OneNote…): PDF ya da resim olarak
+dışa aktarıp **Kitaplık**'ta ekle ("Tablette alınmış not"u seç); ATLAS uygulaması kurulu bir Android
+tablette not uygulamasında **Paylaş → PDF → ATLAS** de. Bir not uygulamasının yaptığı PDF kendiliğinden
+tanınır; her sayfa arka planda resminden okunur, el yazısı dahil (bunun için resim okuyabilen bir
+model gerekir). Uygulamaların kendi defter dosyaları (.goodnotes, .note, .sdocx, .one) okunamaz;
+ATLAS uygulamanın PDF'e aktarma düğmesinin nerede olduğunu söyler.
+
 ## 5. Telefon
 
 1. Telefona **ATLAS-phone.apk** dosyasını kur.

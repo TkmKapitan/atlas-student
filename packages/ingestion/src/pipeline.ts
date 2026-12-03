@@ -132,6 +132,7 @@ export async function ingestFile(
     blob_hash: blob.value.hash,
     page_count: doc.pages.length,
     ingest_state: needsReview ? 'needs_review' : 'complete',
+    handwritten: doc.meta.handwritten === true ? 1 : 0,
   } as never);
   if (isErr(document)) return document;
   const documentId = String(document.value.id);
@@ -173,6 +174,9 @@ export async function ingestFile(
 function noteFor(doc: ParsedDocument, characters: number): string | null {
   if (doc.kind === 'image') {
     return 'This is an image, so it has no text to read yet. Local vision OCR can transcribe it.';
+  }
+  if (doc.meta.handwritten === true) {
+    return 'Notes written on a tablet: every page is read from its picture, in the background.';
   }
   if (characters === 0) {
     return 'This document contains no selectable text — it is almost certainly a scan. Nothing was lost; it needs OCR to become readable.';

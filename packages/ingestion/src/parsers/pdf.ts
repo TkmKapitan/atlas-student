@@ -74,6 +74,13 @@ export async function parsePdf(data: Uint8Array): Promise<ParsedDocument> {
 
     const meta = await doc.getMetadata().catch(() => null);
     const info = (meta?.info ?? {}) as Record<string, unknown>;
+    // Written on a tablet: whatever text the file carries is the slides underneath or the app's
+    // guess at the handwriting, so every page is read from its picture.
+    const handwritten = [info.Creator, info.Producer].some((v) => typeof v === 'string' && NOTE_APPS.test(v));
+    if (handwritten) {
+      needsOcr.splice(0, needsOcr.length, ...pages.map((p) => p.pageNo));
+      for (let i = 0; i < pages.length; i++) pages[i] = { ...pages[i]!, needsOcr: true };
+    }
 
     return {
       kind: 'pdf',
@@ -83,6 +90,7 @@ export async function parsePdf(data: Uint8Array): Promise<ParsedDocument> {
         pageCount: doc.numPages,
         author: typeof info.Author === 'string' ? info.Author : null,
         producer: typeof info.Producer === 'string' ? info.Producer : null,
+        handwritten,
       },
       pagesNeedingOcr: needsOcr,
     };
@@ -90,6 +98,10 @@ export async function parsePdf(data: Uint8Array): Promise<ParsedDocument> {
     await loadingTask.destroy();
   }
 }
+
+/** Note-taking apps, as they sign the PDFs they export (Creator or Producer). */
+export const NOTE_APPS =
+  /goodnotes|notability|samsung notes|noteshelf|flexcil|onenote|squid|remarkable|supernote|nebo\b|collanote|zoomnotes|notein|penultimate|kilonotes|xournal|notewise|fluid ?notes|boox|scribe/i;
 
 /**
  * Reassemble text items into lines.

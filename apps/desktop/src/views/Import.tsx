@@ -179,7 +179,7 @@ export function Import({
                 ref={inputRef}
                 type="file"
                 hidden
-                accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg"
+                accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.goodnotes,.note,.sdoc,.sdocx,.one,.heic,.heif"
                 onChange={(e) => void send(e.target.files)}
               />
               {busy ? (

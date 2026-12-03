@@ -441,10 +441,14 @@ async function processOne(app: AtlasApp, captureId: string): Promise<Outcome> {
     const status = ocrStatus(app, documentId);
     const pending = isErr(status) ? 0 : status.value.pages.filter((p) => p.state === 'pending').length;
     if (pending > MAX_OCR_PAGES) {
+      // A tablet's notes are read in the background, page by page; only the course is asked for.
+      const handwritten = num(document.handwritten) === 1;
       return settleRow(app, captureId, {
         state: 'needs_you',
         kind: 'book_page',
-        reason: `${pending} scanned pages — that is a book or a handout, not a photo. Open it in Notes to read it page by page.`,
+        reason: handwritten
+          ? 'notes written on a tablet — say which course they are for; their pages are read in the background'
+          : `${pending} scanned pages — that is a book or a handout, not a photo. Open it in Notes to read it page by page.`,
       });
     }
 

@@ -15,6 +15,7 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['rate limited; retry in {sec}s', 'hız sınırına takıldın; {sec} sn sonra tekrar dene'],
   ['too many attempts; retry in {sec}s', 'çok fazla deneme yaptın; {sec} sn sonra tekrar dene'],
   ['Nothing could be taken: {files}.', 'Hiçbir dosya alınamadı: {files}.'],
+  ['{file} (only photos and PDFs from the phone)', '{file} (telefondan yalnızca fotoğraf ve PDF gönderilir)'],
   ['ATLAS only reads course catalogues from {hosts}', 'ATLAS ders kataloglarını yalnızca şu adreslerden okur: {hosts}'],
   ['the catalogue answered {status}', 'katalog {status} yanıtını verdi'],
   ['could not download the feed: {reason}', 'akış indirilemedi: {reason}'],

@@ -43,6 +43,9 @@ const LIMITS: Record<CaptureOrigin, { fileBytes: number; files: number; totalByt
 };
 
 const PHOTO = /\.(jpe?g|png)$/i;
+/** From the phone: photos, and PDFs — a tablet's notes, shared to ATLAS from the note app. */
+const PHONE_FILE = /\.(jpe?g|png|pdf)$/i;
+export const PHONE_PDF_BYTES = 50 * 1024 * 1024;
 
 async function readFiles(
   request: FastifyRequest,
@@ -94,9 +97,10 @@ function sealedPhoto(request: FastifyRequest): { files: IncomingFile[]; tooLarge
     return { error: 'send each photo sealed, one at a time' };
   }
   const filename = sanitiseFilename(ticket.name ?? 'photo.jpg');
-  if (!PHOTO.test(filename)) return { files: [], tooLarge: [`${filename} (only photos from the phone)`] };
-  if (request.body.byteLength > LIMITS.phone.fileBytes) {
-    return { files: [], tooLarge: [`${filename} (larger than ${LIMITS.phone.fileBytes / 1024 / 1024} MB)`] };
+  if (!PHONE_FILE.test(filename)) return { files: [], tooLarge: [`${filename} (only photos and PDFs from the phone)`] };
+  const cap = /\.pdf$/i.test(filename) ? PHONE_PDF_BYTES : LIMITS.phone.fileBytes;
+  if (request.body.byteLength > cap) {
+    return { files: [], tooLarge: [`${filename} (larger than ${cap / 1024 / 1024} MB)`] };
   }
   return { files: [{ data: new Uint8Array(request.body), filename }], tooLarge: [] };
 }
@@ -146,7 +150,8 @@ export function registerCaptureRoutes(server: FastifyInstance, app: AtlasApp, se
   };
 
   server.post('/api/captures', upload('desk'));
-  server.post('/api/mobile/captures', upload('phone'));
+  // A tablet's notes as a PDF can be far larger than a photo: the route takes up to 50 MB sealed.
+  server.post('/api/mobile/captures', { bodyLimit: PHONE_PDF_BYTES + 64 * 1024 }, upload('phone'));
 
   server.get('/api/captures', async (request, reply) => {
     const query = z

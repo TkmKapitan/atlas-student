@@ -28,6 +28,32 @@ const IMAGE_MAGIC: readonly { bytes: readonly number[]; mime: string }[] = [
   { bytes: [0x42, 0x4d], mime: 'image/bmp' },
 ];
 
+/**
+ * A note-taking app's own notebook file. Those are the apps' private formats — ink kept as strokes
+ * in an encoding of their own — so the file is not read. Every one of these apps exports a PDF, and
+ * ATLAS reads that, handwriting included: the student is told where the button is.
+ */
+const NOTE_APP_FILES: readonly { ext: RegExp; message: string }[] = [
+  { ext: /\.goodnotes$/i, message: 'this is a GoodNotes notebook — in GoodNotes choose Share, then Export as PDF, and add that PDF' },
+  { ext: /\.note$/i, message: 'this is a Notability note — in Notability choose Share, then PDF, and add that PDF' },
+  { ext: /\.sdocx?$/i, message: 'this is a Samsung Notes file — in Samsung Notes choose Share, then PDF file, and add that PDF' },
+  { ext: /\.(one|onepkg|onetoc2)$/i, message: 'this is a OneNote notebook — in OneNote choose File, Export, PDF, and add that PDF' },
+  {
+    ext: /\.(noteshelf|nsa|nbk|flx|nebo|rm|xopp|zoomnotes|cnote|notein)$/i,
+    message: 'this is the notebook file of a note-taking app — export the notes from the app as a PDF, and add that PDF',
+  },
+];
+
+function noteAppRefusal(filename: string | undefined): string | null {
+  return NOTE_APP_FILES.find((f) => f.ext.test(filename ?? ''))?.message ?? null;
+}
+
+/** HEIC/HEIF (and AVIF): an ISO box whose brand is one of these. Nothing here decodes them. */
+function isHeif(data: Uint8Array): boolean {
+  if (data.length < 12 || String.fromCharCode(...data.subarray(4, 8)) !== 'ftyp') return false;
+  return /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1|avif)$/.test(String.fromCharCode(...data.subarray(8, 12)));
+}
+
 export function detectImage(data: Uint8Array): string | null {
   for (const { bytes, mime } of IMAGE_MAGIC) {
     if (bytes.every((b, i) => data[i] === b)) return mime;
@@ -62,7 +88,8 @@ export async function parseDocument(
           atlasError('unsupported', 'spreadsheets are not supported yet — export it as PDF'),
         );
       }
-      return err(atlasError('unsupported', 'this ZIP is not a Word or PowerPoint document'));
+      const app = noteAppRefusal(options.filename);
+      return err(atlasError('unsupported', app ?? 'this ZIP is not a Word or PowerPoint document'));
     }
 
     const imageMime = detectImage(data);
@@ -77,6 +104,14 @@ export async function parseDocument(
         pagesNeedingOcr: [1],
       });
     }
+
+    if (isHeif(data)) {
+      return err(
+        atlasError('unsupported', 'HEIC pictures cannot be read yet — share it as JPEG or PDF (on an iPhone or iPad: Settings, Camera, Formats, Most Compatible)'),
+      );
+    }
+    const appFile = noteAppRefusal(options.filename);
+    if (appFile) return err(atlasError('unsupported', appFile));
 
     if (looksLikeHtml(data)) return ok(parseHtml(data));
 

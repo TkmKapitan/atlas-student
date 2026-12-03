@@ -18,6 +18,7 @@ import { deskPost, onMobileData, ping, sync } from './link.ts';
 import { flushDiscover } from './discover.ts';
 import { syncCards } from './cards.ts';
 import { syncPractice } from './practice.ts';
+import { sendKept } from './outbox.ts';
 
 /** A quick question: a desk on the same Wi-Fi answers in milliseconds. */
 const PING_TIMEOUT_MS = 3000;
@@ -50,6 +51,8 @@ export function connect(force = false): Promise<boolean> {
     await syncCards().catch(() => undefined);
     // Causes, answers marked on paper, pages from memory, marks entered: then the desk's view of them.
     await syncPractice(true).catch(() => undefined);
+    // Photos and a tablet's notes that came while the desk was out of reach.
+    await sendKept().catch(() => undefined);
     return true;
   })().finally(() => {
     running = null;

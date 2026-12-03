@@ -32,7 +32,7 @@ const roleLabel = (role: DocumentRole | null | undefined): string => {
   return key ? t(key) : t('library.notSaid');
 };
 
-type Kind = DocumentRole | 'auto' | 'photos';
+type Kind = DocumentRole | 'auto' | 'photos' | 'handwritten';
 type Tab = 'files' | 'smart' | 'reading';
 
 const kb = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -311,7 +311,7 @@ function Files({
     const list = files ? [...files] : [];
     if (list.length === 0) return;
     const results: Outcome[] = [];
-    const roleToSet = kind !== 'auto' && kind !== 'photos' ? kind : null;
+    const roleToSet = kind === 'handwritten' ? 'student_notes' : kind !== 'auto' && kind !== 'photos' ? kind : null;
     try {
       if (kind === 'photos') {
         setBusy(tp('library.storing', list.length));
@@ -341,6 +341,7 @@ function Files({
               await api.setDocumentRole(documentId, roleToSet);
               text += ` as ${roleLabel(roleToSet).toLowerCase()}`;
             }
+            if (documentId && kind === 'handwritten') await api.setHandwritten(documentId, true);
             results.push({ filename: file.name, ok: true, text });
           } catch (e) {
             results.push({ filename: file.name, ok: false, text: e instanceof ApiError ? e.message : String(e) });
@@ -390,9 +391,11 @@ function Files({
                 <option key={r.value} value={r.value}>{t(r.labelKey)}</option>
               ))}
               <option value="photos">{t('library.photos_of_class_notes_the')}</option>
+              <option value="handwritten">{t('library.tabletNotes')}</option>
             </select>
           </label>
         </div>
+        <p className="small muted" style={{ marginTop: 0 }}>{t('library.tabletHint')}</p>
         <div
           className={`dropzone${dragging ? ' over' : ''}`}
           onDragOver={(e) => {
@@ -417,7 +420,7 @@ function Files({
             type="file"
             hidden
             multiple
-            accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.zip"
+            accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.zip,.goodnotes,.note,.sdoc,.sdocx,.one,.heic,.heif"
             onChange={(e) => {
               void add(e.target.files);
               e.target.value = '';
@@ -514,7 +517,8 @@ function Files({
                             <div className="small muted">
                               {d.pageCount !== null ? `${t('library.pages', { n: d.pageCount })} · ` : ''}{kb(d.byteSize)}{t('library.addedTail', { date: new Date(d.createdAt).toLocaleDateString() })}
                               {d.fromPhotos ? t('library.came_in_with_the_class') : ''}
-                              {d.state === 'needs_review' ? t('library.scanned_its_pages_are_read') : ''}
+                              {d.state === 'needs_review' && !d.handwritten ? t('library.scanned_its_pages_are_read') : ''}
+                              {d.handwritten ? t('library.handwrittenTail') : ''}
                             </div>
                             {issues.length > 0 && (
                               <div className="row wrap" style={{ gap: 4, marginTop: 4 }}>
@@ -546,6 +550,12 @@ function Files({
                             ))}
                             <option value="">{t('library.no_course')}</option>
                           </select>
+                          {d.state !== 'failed' && (d.mime.includes('pdf') || d.mime.startsWith('image/')) && (
+                            <label className="small row" style={{ gap: 4 }} title={t('library.handwrittenTitle')}>
+                              <input type="checkbox" checked={d.handwritten === true} onChange={(e) => void act(() => api.setHandwritten(d.id, e.target.checked))} />
+                              {t('library.handwritten')}
+                            </label>
+                          )}
                           {d.state === 'failed' && <Pill tone="danger">{t('library.failed')}</Pill>}
                           {d.state !== 'failed' && (
                             <button className="btn sm" onClick={() => setViewing(d)}>{t('library.open')}</button>

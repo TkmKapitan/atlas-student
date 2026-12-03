@@ -19,6 +19,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * A friend's share file (`.atlas`) in and out of the phone.
@@ -28,7 +30,8 @@ import java.io.RandomAccessFile;
  * to Android's share sheet — WhatsApp, mail, Drive, Bluetooth, whatever the phone has — through a
  * content link that only the app the student picks may read.
  *
- * In: "Open with ATLAS" from WhatsApp, Files or a mail app, or "Share" to ATLAS. The file is
+ * In: "Open with ATLAS" from WhatsApp, Files or a mail app, or "Share" to ATLAS — a friend's share
+ * file, or a tablet's notes (a PDF) and photos for the desk's pile, up to ten at once. Each file is
  * copied into the cache when the page asks for it (at most PHONE_LIMIT: a stranger's huge file
  * stops here), read by the page in pieces, and let go. Whatever it is, nothing is added until the
  * student says so, and the desk checks every byte of it first.
@@ -44,9 +47,14 @@ public class SharePlugin extends Plugin {
     private static final String TAKEN = "dev.atlas.phone.share-taken";
 
     private File outFile = null;
-    /** The file the app was last opened with, until the page has read it. */
+    /** At most this many files from one share. */
+    private static final int MAX_FILES = 10;
+
+    /** The files the app was last handed, in order; the first until the page has read it. */
+    private final List<Uri> waiting = new ArrayList<>();
     private Uri incoming = null;
     private String incomingName = null;
+    private String incomingMime = null;
     private File inFile = null;
     private boolean inTooBig = false;
 
@@ -69,21 +77,41 @@ public class SharePlugin extends Plugin {
     /** The file an intent carries, if it carries one. Each intent is taken once. */
     private synchronized boolean take(Intent intent) {
         if (intent == null || intent.getBooleanExtra(TAKEN, false)) return false;
-        Uri uri = null;
+        List<Uri> uris = new ArrayList<>();
         String action = intent.getAction();
-        if (Intent.ACTION_VIEW.equals(action)) uri = intent.getData();
-        else if (Intent.ACTION_SEND.equals(action)) uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-        if (uri == null) return false;
-        // Only what another app hands over through its own content link: a bare file:// path could
-        // name anything, and a link to this app's own files is not a friend's file.
-        if (!"content".equals(uri.getScheme())) return false;
+        if (Intent.ACTION_VIEW.equals(action)) uris.add(intent.getData());
+        else if (Intent.ACTION_SEND.equals(action)) uris.add(intent.getParcelableExtra(Intent.EXTRA_STREAM));
+        else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            ArrayList<Uri> many = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (many != null) uris.addAll(many);
+        }
         String own = getContext().getPackageName() + ".fileprovider";
-        if (own.equals(uri.getAuthority())) return false;
+        List<Uri> taken = new ArrayList<>();
+        for (Uri uri : uris) {
+            // Only what another app hands over through its own content link: a bare file:// path could
+            // name anything, and a link to this app's own files is not a friend's file.
+            if (uri == null || !"content".equals(uri.getScheme()) || own.equals(uri.getAuthority())) continue;
+            taken.add(uri);
+            if (taken.size() >= MAX_FILES) break;
+        }
+        if (taken.isEmpty()) return false;
         intent.putExtra(TAKEN, true);
-        forgetIncoming();
-        incoming = uri;
-        incomingName = displayName(uri);
+        forgetAll();
+        waiting.addAll(taken);
+        next();
         return true;
+    }
+
+    /** The next waiting file becomes the one the page reads. */
+    private void next() {
+        incoming = waiting.isEmpty() ? null : waiting.remove(0);
+        incomingName = incoming == null ? null : displayName(incoming);
+        String type = null;
+        try {
+            if (incoming != null) type = getContext().getContentResolver().getType(incoming);
+        } catch (Exception ignored) {
+        }
+        incomingMime = type;
     }
 
     private String displayName(Uri uri) {
@@ -92,7 +120,7 @@ public class SharePlugin extends Plugin {
             if (c != null && c.moveToFirst()) name = c.getString(0);
         } catch (Exception ignored) {
         }
-        if (name == null || name.trim().isEmpty()) name = "shared.atlas";
+        if (name == null || name.trim().isEmpty()) name = "shared";
         name = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
         return name.length() > 120 ? name.substring(name.length() - 120) : name;
     }
@@ -116,6 +144,7 @@ public class SharePlugin extends Plugin {
             }
             ret.put("has", true);
             ret.put("name", incomingName);
+            if (incomingMime != null) ret.put("mime", incomingMime);
             ret.put("tooBig", inTooBig);
             ret.put("size", inFile != null ? inFile.length() : 0);
         }
@@ -126,7 +155,7 @@ public class SharePlugin extends Plugin {
         File dir = new File(getContext().getCacheDir(), IN_DIR);
         clear(dir);
         if (!dir.mkdirs() && !dir.isDirectory()) throw new Exception("no room in the cache");
-        File out = new File(dir, "incoming.atlas");
+        File out = new File(dir, "incoming.bin");
         long total = 0;
         try (InputStream in = getContext().getContentResolver().openInputStream(incoming); FileOutputStream os = new FileOutputStream(out)) {
             if (in == null) throw new Exception("nothing to read");
@@ -181,19 +210,28 @@ public class SharePlugin extends Plugin {
         }
     }
 
-    /** The waiting file is read, or not wanted: let it go. */
+    /** The waiting file is read, or not wanted: let it go, and the next one shared with it is up. */
     @PluginMethod
     public void forget(PluginCall call) {
-        forgetIncoming();
+        synchronized (this) {
+            forgetIncoming();
+            next();
+        }
         call.resolve();
     }
 
     private synchronized void forgetIncoming() {
         incoming = null;
         incomingName = null;
+        incomingMime = null;
         inFile = null;
         inTooBig = false;
         clear(new File(getContext().getCacheDir(), IN_DIR));
+    }
+
+    private synchronized void forgetAll() {
+        waiting.clear();
+        forgetIncoming();
     }
 
     // --- out -------------------------------------------------------------------------------------
