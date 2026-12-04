@@ -1,6 +1,6 @@
 {
   "name": "@atlas/ai",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "Provider abstraction, capability router, budget governor, redaction, durable job queue, schema-validated structured output.",

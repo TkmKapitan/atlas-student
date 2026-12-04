@@ -23,7 +23,12 @@ interface AtlasShare {
   incoming(): Promise<{ has: boolean; name?: string; size?: number; tooBig?: boolean; mime?: string }>;
   chunk(options: { offset: number; length: number }): Promise<{ base64: string }>;
   forget(): Promise<void>;
-  addListener(event: 'shareFile', listener: (data: { name?: string }) => void): Promise<{ remove: () => Promise<void> }>;
+  /** The bridge's own object (Capacitor.Plugins) hands the handle back at once; registerPlugin's hands a promise. */
+  addListener(event: 'shareFile', listener: (data: { name?: string }) => void): ListenerHandle | Promise<ListenerHandle>;
+}
+
+interface ListenerHandle {
+  remove(): void | Promise<void>;
 }
 
 function plugin(): AtlasShare | null {
@@ -134,18 +139,29 @@ export async function takeIncoming(): Promise<{ file: File } | { tooBig: string 
 export function onIncoming(listener: () => void): () => void {
   const p = plugin();
   if (!p) return () => undefined;
-  let handle: { remove: () => Promise<void> } | null = null;
+  let handle: ListenerHandle | null = null;
   let gone = false;
-  void p
-    .addListener('shareFile', () => listener())
-    .then((h) => {
-      if (gone) void h.remove();
-      else handle = h;
-    })
-    .catch(() => undefined);
+  const drop = (h: ListenerHandle): void => {
+    try {
+      void Promise.resolve(h.remove()).catch(() => undefined);
+    } catch {
+      /* already gone */
+    }
+  };
+  try {
+    // Either shape (see AtlasShare.addListener): a missed "file arrived" must never stop the app drawing.
+    void Promise.resolve(p.addListener('shareFile', () => listener()))
+      .then((h) => {
+        if (gone) drop(h);
+        else handle = h;
+      })
+      .catch(() => undefined);
+  } catch {
+    return () => undefined;
+  }
   return () => {
     gone = true;
-    void handle?.remove();
+    if (handle) drop(handle);
   };
 }
 
