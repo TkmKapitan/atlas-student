@@ -1,7 +1,22 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+
+/*
+ * Every run gets a data folder and a guard registry of its own, under the system's temporary
+ * folder. Without them a test that opens the default store (Store.memory() keeps its blobs beside
+ * the default data folder) writes into the real ATLAS-data and the real ~/.atlas registry of
+ * whoever runs the tests — on a maintainer's machine, a student's actual data.
+ */
+const scratch = mkdtempSync(join(tmpdir(), 'atlas-test-run-'));
 
 export default defineConfig({
   test: {
+    env: {
+      ATLAS_DATA_DIR: join(scratch, 'data'),
+      ATLAS_REGISTRY_DIR: join(scratch, 'registry'),
+    },
     include: [
       'packages/*/src/**/*.spec.ts',
       'tools/*/src/**/*.spec.ts',

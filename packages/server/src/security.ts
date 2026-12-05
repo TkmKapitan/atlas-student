@@ -66,6 +66,13 @@ export interface SecurityOptions {
    * `phone-access.ts` in services). Absent means yes, as before.
    */
   readonly phoneAllowed?: () => boolean;
+  /**
+   * Whether this computer answers its other computers on the network at all (Nearby sync on, and a
+   * passphrase here). Absent means no.
+   */
+  readonly nearbyAllowed?: () => boolean;
+  /** Whether a request carries a fresh mark made with the group's key (see sync's nearby.ts). */
+  readonly nearbyAuthorize?: (request: FastifyRequest) => boolean;
 }
 
 /** Routes the phone uses. Everything under here is authenticated by a sealed ticket. */
@@ -85,6 +92,13 @@ export const isPairingPath = (url: string): boolean => path(url) === '/api/pair'
  * it answers only with proofs a stranger cannot use (see `deskProofs`).
  */
 export const isHelloPath = (url: string): boolean => path(url) === '/api/pair/hello';
+
+/**
+ * Where the student's other computers read this one's sealed outbox (Nearby sync). Read-only, and
+ * answered only to a request marked with the key every computer of the group derives from the
+ * sync passphrase — from this machine as much as from the network.
+ */
+export const isNearbyPath = (url: string): boolean => path(url).startsWith('/api/nearby/');
 
 /**
  * The path as the router reads it. Fastify decodes percent-escapes before it matches a route, so
@@ -282,6 +296,23 @@ export function guard(
     // Checked before anything else, phone or not: DNS rebinding turns an attacker's domain into
     // 127.0.0.1, and the Host header is the only thing that still distinguishes their page.
     return { ok: false, status: 403, message: 'host not allowed' };
+  }
+
+  /*
+   * The student's other computers, reading this one's outbox. Their own door: GET only, from this
+   * machine or a private network, at a pace of its own, and only with the group's mark — which no
+   * page in a browser can make, since it never has the passphrase. The phone switch does not open
+   * or close it; the Nearby switch does.
+   */
+  if (isNearbyPath(request.url)) {
+    if (/\.\.|%2e/i.test(path(request.url))) return { ok: false, status: 400, message: 'that is not a path this server answers' };
+    if (!isLoopbackAddress(request.ip) && !isPrivateAddress(request.ip)) return { ok: false, status: 403, message: 'only this computer can open the desk' };
+    if (!options.nearbyAllowed?.()) return { ok: false, status: 403, message: 'nearby sync is off on this computer' };
+    if (request.method !== 'GET') return { ok: false, status: 405, message: 'GET only' };
+    const rate = limiter.check(`nearby:${request.ip}`);
+    if (!rate.allowed) return { ok: false, status: 429, message: `rate limited; retry in ${rate.retryAfterSec}s` };
+    if (!options.nearbyAuthorize?.(request)) return { ok: false, status: 403, message: 'not a computer of this group' };
+    return { ok: true };
   }
 
   /*

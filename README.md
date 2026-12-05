@@ -6,7 +6,7 @@ universities and cities can be added.
 
 [Türkçe](README.tr.md)
 
-> **Status: test release (0.1.2).** Download it from [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest); the
+> **Status: test release (0.1.3).** Download it from [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest); the
 > [user guide](docs/GUIDE.md) shows the first steps ([Türkçe kılavuz](docs/KILAVUZ.md)). It is new:
 > expect rough edges, and please report them in [Issues](https://github.com/TkmKapitan/atlas-student/issues). Not an official DEÜ
 > application.
@@ -36,8 +36,8 @@ universities and cities can be added.
 
 - **Everything stays on your computer.** There is no ATLAS server and no account.
 - **Encrypted at rest.** The database, your files and the backups are encrypted; a copy of the data
-  folder is useless without its key, which is held by your Windows account (and, if you set one,
-  a recovery password).
+  folder is useless without its key, which is held for your account on the computer (by Windows,
+  the Mac's Keychain or the Linux desktop's keyring) and, if you set one, by a recovery password.
 - **AI on your terms.** ATLAS works best with a model running on your own computer (Ollama, LM
   Studio, llama.cpp…). You can also connect OpenRouter's free models or any OpenAI-compatible API
   with your own key (the AI screen shows step by step how to get a free NVIDIA or OpenRouter key),
@@ -45,15 +45,31 @@ universities and cities can be added.
   coursework, never your name or schedule. Or go without AI.
 - **Backups you control.** Every week an encrypted copy of everything goes to a folder you choose
   (OneDrive, Google Drive, a USB stick; the newest three kept), and the setup wizard brings it back on
-  a new computer with your password. Running from source, a private git remote can sync it too.
+  a new computer with your password.
+- **All your computers in step.** Windows, Mac and Linux, two computers or one with two systems: they
+  sync directly on the same Wi-Fi, through a shared folder, or through a private GitHub repository —
+  any of them, all sealed with a passphrase only your computers know.
 
 ## Getting started
 
 **Students:** the installers are on the [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest)
-page — a Windows setup program (recommended) and a portable zip, neither of which needs Node or a
-terminal — together with the Android app. ATLAS tells you when a new version is out. Neither is code-signed yet, so Windows SmartScreen will
-ask once whether to run it. Unzip the portable copy inside your own user folder (Documents, for
-example), not straight onto C:\ or a second drive, where other accounts on the computer could change it. Setup takes four screens: language, department, courses, AI.
+page, together with the Android app. None needs Node or a terminal, and ATLAS tells you when a new
+version is out.
+
+- **Windows:** the setup program (recommended) or a portable zip. Neither is code-signed yet, so
+  SmartScreen asks once whether to run it. Unzip the portable copy inside your own user folder
+  (Documents, for example), not straight onto C:\ or a second drive, where other accounts on the
+  computer could change it.
+- **Mac** (macOS 13.5 or later): the `.dmg` for your Mac — `arm64` for Apple silicon (M1 and
+  later), `x64` for Intel — then drag ATLAS into Applications. It is not notarized by Apple, so the
+  first time macOS will not open it: go to **System Settings → Privacy & Security** and press
+  **Open Anyway**.
+- **Linux** (Ubuntu, Debian, Mint…): the `.deb` package, installed with
+  `sudo apt install ./ATLAS-<version>-linux-amd64.deb`. **Arch** (Manjaro, EndeavourOS): a signed pacman
+  repository, so `pacman -Syu` keeps ATLAS current — five lines in the
+  [guide](docs/GUIDE.md) (key fingerprint `C54814BFDE4E9E81FC5C9549193B8C054EFC00BB`).
+
+Setup takes four screens: language, department, courses, AI.
 
 **Developers:**
 

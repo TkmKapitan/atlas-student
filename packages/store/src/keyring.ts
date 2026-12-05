@@ -7,21 +7,26 @@
  *
  * - **On Windows** it is sealed with DPAPI under the current Windows user, so the sealed copy in
  *   `atlas.key` opens on this account on this machine and nowhere else. A data folder copied to
- *   another computer — or opened by another Windows user — is unreadable bytes.
+ *   another computer — or opened by another Windows user — is unreadable bytes. (The same holds for the two below.)
  * - **With a recovery password** a second sealed copy is kept beside it, under a key derived from
  *   the student's own password (scrypt). That is how the data comes back on a new computer.
  *
- * Elsewhere (Linux, macOS — not yet a supported desktop) the key is stored in a file only the
- * user can read, and the app says so; tests use a key kept in the file on purpose, so that every
- * test still runs against an encrypted database without calling Windows.
+ * - **On macOS** it is kept in the user's login Keychain, and `atlas.key` names the item.
+ * - **On Linux** it is kept in the desktop's Secret Service (GNOME Keyring, KWallet) through
+ *   `secret-tool`, and `atlas.key` names the item.
+ *
+ * Where none of these is there (a Linux without a keyring, a Keychain that refuses) the key is
+ * stored in a file only the user can read, and the app says so; tests use a key kept in the file
+ * on purpose, so that every test still runs against an encrypted database without calling the
+ * system's key store.
  */
 
-import { execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ok, err, atlasError, type Result, type AtlasError } from '@atlas/contracts';
+import { openSecret, sealSecret, type SecretHolder } from './os-secret.ts';
 
 export const KEY_FILE = 'atlas.key';
 
@@ -35,8 +40,11 @@ interface Sealed {
 interface KeyFile {
   readonly v: 1;
   /** How the key is held on this machine. */
-  readonly holder: 'dpapi' | 'file' | 'test';
-  /** DPAPI-sealed key (base64), or the key itself (hex) for `file`/`test`. */
+  readonly holder: SecretHolder | 'test';
+  /**
+   * DPAPI-sealed key (base64); for `keychain`/`secret-service` the name of the item the key is
+   * kept under (never the key); the key itself (hex) for `file`/`test`.
+   */
   readonly held: string;
   /** The key sealed under the student's recovery password, when one has been set. */
   readonly recovery?: Sealed;
@@ -55,24 +63,6 @@ const isTest = (dataDir: string): boolean => {
   const inside = relative(resolve(tmpdir()), resolve(dataDir));
   return inside.length > 0 && !inside.startsWith('..') && !isAbsolute(inside);
 };
-
-function powershell(): string {
-  return `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
-}
-
-/** Seal or open bytes with DPAPI under the current Windows user. The value travels in the environment, never on a command line. */
-function dpapi(direction: 'protect' | 'unprotect', base64: string): string {
-  const script =
-    direction === 'protect'
-      ? "Add-Type -AssemblyName System.Security; [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Convert]::FromBase64String($env:ATLAS_DPAPI_IN), $null, 'CurrentUser'))"
-      : "Add-Type -AssemblyName System.Security; [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($env:ATLAS_DPAPI_IN), $null, 'CurrentUser'))";
-  return execFileSync(powershell(), ['-NoProfile', '-NonInteractive', '-Command', script], {
-    encoding: 'utf8',
-    env: { ...process.env, ATLAS_DPAPI_IN: base64 },
-    windowsHide: true,
-    timeout: 30_000,
-  }).trim();
-}
 
 function readKeyFile(dataDir: string): KeyFile | null {
   const path = join(dataDir, KEY_FILE);
@@ -94,13 +84,14 @@ function writeKeyFile(dataDir: string, file: KeyFile): void {
 
 function hold(dataDir: string, key: Buffer): Pick<KeyFile, 'holder' | 'held'> {
   if (isTest(dataDir)) return { holder: 'test', held: key.toString('hex') };
-  if (process.platform === 'win32') return { holder: 'dpapi', held: dpapi('protect', key.toString('base64')) };
-  return { holder: 'file', held: key.toString('hex') };
+  // No store that works here (no keyring running, a Keychain that refused) comes back as `file`:
+  // kept in atlas.key, which only this user can read. The Data screen says which one holds it.
+  return sealSecret('data-key', key);
 }
 
 function release(file: KeyFile): Buffer {
-  if (file.holder === 'dpapi') return Buffer.from(dpapi('unprotect', file.held), 'base64');
-  return Buffer.from(file.held, 'hex');
+  if (file.holder === 'test') return Buffer.from(file.held, 'hex');
+  return openSecret('data-key', { holder: file.holder, held: file.held });
 }
 
 /**
@@ -123,7 +114,7 @@ export function dataKey(dataDir: string): Result<{ key: Buffer; created: boolean
       return err(
         atlasError(
           'forbidden',
-          'this data folder was locked on another computer or by another Windows user — unlock it with your recovery password',
+          'this data folder was locked on another computer or by another user account — unlock it with your recovery password',
           { cause: e, details: { reason: 'key_unavailable' } },
         ),
       );

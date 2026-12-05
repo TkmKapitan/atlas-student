@@ -1,4 +1,5 @@
 import { AiKeyGuide } from './AiKeys.tsx';
+import { SyncCard } from './SyncCard.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
@@ -379,6 +380,10 @@ export function Setup({
                     <span className="small dim">{t('setup.lang.capacityHint')}</span>
                   </label>
                 </div>
+              </details>
+              <details className="advanced" style={{ marginTop: 10 }}>
+                <summary>{t('sync.joinTitle')}</summary>
+                <SyncCard join notify={notify} />
               </details>
               <MoveIn />
               <div className="row" style={{ marginTop: 20 }}>

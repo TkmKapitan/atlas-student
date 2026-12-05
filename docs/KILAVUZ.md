@@ -6,13 +6,36 @@ telefondan yedeklere kadar her şeyi kısaca anlatır. [English](GUIDE.md)
 
 ## 1. Kurulum
 
-1. [Releases](https://github.com/TkmKapitan/atlas-student/releases) sayfasından **ATLAS-Setup**
-   dosyasını indir ve çalıştır. (Zip sürümü kurulumsuz çalışır; onu kendi kullanıcı klasörüne,
-   örneğin Belgeler'e aç — herkesin değiştirebildiği bir klasöre değil.)
+1. Bilgisayarına uygun ATLAS'ı [Releases](https://github.com/TkmKapitan/atlas-student/releases)
+   sayfasından indir. Her dosyayı oradaki `SHA256SUMS.txt` ile denetleyebilirsin.
 
-   Windows "Windows bilgisayarınızı korudu" (SmartScreen) derse **Ek bilgi → Yine de çalıştır**'a
-   bas: ATLAS ücretli bir kod imzalama sertifikasıyla imzalanmadığı için bu uyarı çıkar. Dosyanın
-   doğru olduğunu Releases sayfasındaki `SHA256SUMS.txt` ile denetleyebilirsin.
+   - **Windows:** **ATLAS-Setup**'ı çalıştır. (Zip sürümü kurulumsuz çalışır; onu kendi kullanıcı
+     klasörüne, örneğin Belgeler'e aç — herkesin değiştirebildiği bir klasöre değil.) Windows
+     "Windows bilgisayarınızı korudu" (SmartScreen) derse **Ek bilgi → Yine de çalıştır**'a bas: ATLAS
+     ücretli bir kod imzalama sertifikasıyla imzalanmadığı için bu uyarı çıkar.
+   - **Mac** (macOS 13.5 ve sonrası): Mac'ine uygun `.dmg`'yi aç — Apple çipli (M1 ve sonrası) için
+     `arm64`, Intel için `x64` (hangisi olduğunu Apple menüsü → Bu Mac Hakkında söyler) — ve ATLAS'ı
+     **Uygulamalar** klasörüne sürükle. Oradan aç. ATLAS Apple onayından (notarization) geçmediği için
+     macOS ilk seferde açılamayacağını söyler: **Bitti**'ye bas, **Sistem Ayarları → Gizlilik ve
+     Güvenlik**'e gir, aşağı kaydır, ATLAS'ın yanındaki **Yine de Aç**'a bas ve onayla. (macOS 13 ve
+     14'te ATLAS'a sağ tıklayıp **Aç → Aç** demek de olur.)
+   - **Linux** (Ubuntu, Debian, Mint ve Debian tabanlı diğerleri): `.deb`'i
+     `sudo apt install ./ATLAS-<sürüm>-linux-amd64.deb` ile kur, sonra ATLAS'ı uygulamalarından aç.
+   - **Arch Linux** (ve Manjaro, EndeavourOS): ATLAS deposunu bir kez ekle; ondan sonra
+     `sudo pacman -Syu` ATLAS'ı sisteminin geri kalanıyla birlikte günceller.
+
+     ```bash
+     curl -fsSLO https://github.com/TkmKapitan/atlas-student/releases/download/arch/atlas.asc
+     sudo pacman-key --add atlas.asc
+     sudo pacman-key --lsign-key C54814BFDE4E9E81FC5C9549193B8C054EFC00BB
+     printf '\n[atlas]\nServer = https://github.com/TkmKapitan/atlas-student/releases/download/arch\n' | sudo tee -a /etc/pacman.conf
+     sudo pacman -Syu atlas
+     ```
+
+     Üçüncü satır yalnızca bu parmak izine sahip anahtara, yalnızca paketler için güvenir: buradakiyle
+     karşılaştır. Her paket ve depo dizini bununla imzalıdır; pacman imzasız olanı reddeder.
+     (İndirilmiş bir `.pacman` da `sudo pacman -U ./ATLAS-<sürüm>-linux-x64.pacman` ile kurulur,
+     ama o zaman kendiliğinden güncellenmez.)
 2. İlk açılışta **kurulum sihirbazı** dört adımda biter:
    - **Dil** — Türkçe ya da English. Sonra **Ayarlar → Genel**'den her zaman değiştirebilirsin; gece
      ya da gündüz görünümü de oradan (sen değiştirmedikçe gece).
@@ -114,8 +137,9 @@ bir model indir; ATLAS onu kendisi bulur. Bulut için **Yapay zekâ** ekranında
 
 **Veri güvenliği** ekranında:
 
-- Veri klasörün **şifrelidir**; anahtarını Windows hesabın tutar.
-- Bir **kurtarma parolası** belirle. Verileri başka bir bilgisayara ya da Windows kullanıcısına
+- Veri klasörün **şifrelidir**; anahtarı bu bilgisayardaki hesabın için saklanır (Windows'ta, Mac'in
+  Anahtar Zinciri'nde ya da Linux anahtarlığında — ekran hangisi olduğunu yazar).
+- Bir **kurtarma parolası** belirle. Verileri başka bir bilgisayara ya da kullanıcı hesabına
   taşıdığında klasör bu parolayla açılır (ATLAS açılışta sorar).
 - **Bu bilgisayarın dışında bir kopya** — OneDrive, Google Drive ya da bir USB bellekte bir klasör ve
   bir yedek parolası seç. ATLAS oraya hemen, sonra her hafta şifreli bir kopya koyar ve en yeni üçünü
@@ -137,6 +161,58 @@ bir model indir; ATLAS onu kendisi bulur. Bulut için **Yapay zekâ** ekranında
 1. Yeni bilgisayara ATLAS'ı kur.
 2. Kurulum sihirbazının ilk ekranında **"Başka bir bilgisayardan mı geliyorsun? Çalışmanı getir"**i aç.
 3. Yedek klasöründeki (`ATLAS Backups`) en yeni `atlas-….atlasbundle` dosyasını seç ve yedek parolanı yaz.
+
+## 10. Bilgisayarların arasında eşitleme
+
+Hangi bilgisayarında çalışırsan çalış, diğerleri geride kalmaz: Windows, Mac ve Linux her
+karışımda; iki ayrı bilgisayar ya da Windows veya Linux ile açılan tek bir bilgisayar. İlkinde
+**Veri → Diğer bilgisayarların** bölümünü aç:
+
+1. **Eşitleme parolası.** **Benim için oluştur**'a bas (ya da en az 12 karakterlik kendi parolanı
+   yaz) ve bir yere yaz. Bütün bilgisayarların aynı parolayı kullanır; taşınan her şeyi mühürler ve o
+   olmadan hiçbir şey okunamaz — ne klasör, ne GitHub, ne de ağdaki biri.
+2. **Nasıl buluşsunlar** — bir ya da birkaçı:
+   - **Doğrudan, aynı ağ üzerinden.** Evde aynı Wi-Fi'dayken bilgisayarlar birbirini bulur ve
+     değişenleri arada hiçbir şey olmadan takas eder. İlk seferde Windows (ya da Mac) ATLAS'ın ağı
+     kullanıp kullanamayacağını sorar: **özel** ağlarda izin ver. Birbirlerini bulamazlarsa (bazı
+     modemler cihazları ayırır), anahtarın altında görünen diğer bilgisayarın adresini yaz.
+   - **Ortak bir klasör** — OneDrive, Dropbox ya da Google Drive, USB bellek, ağ paylaşımı. ATLAS
+     seçtiğin klasörün içinde kendi klasörünü (`ATLAS-sync`) açar. Oraya yalnızca mühürlü dosyalar gider.
+   - **Özel bir GitHub deposu.** Boş, **özel** bir depo oluştur ve adresini yapıştır
+     (`https://github.com/sen/atlas-sync.git`). Git kurulu olmalı ve bir kez GitHub'a giriş yapmış
+     olmalı (GitHub Desktop ya da Git Credential Manager bunu yapar). Adrese asla token yazma.
+3. Diğer bilgisayarda kurulum sihirbazının ilk ekranında **"ATLAS'ı başka bir bilgisayarda zaten
+   kullanıyor musun? Ona katıl"** bölümünü aç (zaten kuruluysa Veri → Diğer bilgisayarların), aynı
+   parolayı ve aynı yolu gir, **Katıl**'a bas. Çalışman gelir.
+
+Klasör ve ağ her dakika, depo her 10 dakikada bir kontrol edilir; ATLAS kapanırken son değişiklikler
+gönderilir. **Şimdi eşitle** bunu hemen yapar. İki bilgisayar aynı şeyi değiştirdiyse yeni olan
+kazanır, diğeri saklanır (ekran bunları sayar).
+
+**Veri klasörünü kopyaladın mı?** Bu da olur: kopya başka bir bilgisayarda olduğunu fark eder ve
+kendine ayrı bir kimlik alır; ikisi birbirinin üzerine yazmaz.
+
+### Tek bilgisayar, iki sistem (dual boot)
+
+ATLAS için iki sistem iki ayrı bilgisayardır; her birinin kendi veri klasörü vardır. Onları **ikisinin
+de açabildiği bir bölümdeki ortak klasörle** buluştur — en kolayı exFAT (Windows, Linux ve Mac'in
+hepsi okuyup yazar). Ya da bulut klasörü veya depo kullan; bunlar ortak bölüm olmadan da çalışır.
+
+- **Windows Hızlı Başlatma** Windows bölümünü kilitli bırakır ve Linux onu salt okunur açar: ATLAS
+  klasöre yazamadığını söyler. Hızlı Başlatma'yı kapat (Denetim Masası → Güç Seçenekleri → "Güç
+  düğmelerinin yapacağını seçin") ya da klasörü exFAT bir bölümde tut.
+- **Saat.** Windows donanım saatini yerel saatte, Linux UTC'de tutar; geçişten sonra saat, ağ
+  düzeltene kadar saatlerce kayık olabilir — ve hangi değişikliğin yeni olduğuna saat karar verir.
+  İkisini uzlaştır: Linux'ta `timedatectl set-local-rtc 1`, ya da Windows'ta `RealTimeIsUniversal`.
+  İkisi de sisteminin ayarıdır; ATLAS bunu değiştirmez.
+- Diğer sisteme geçmek için yeniden başlatmadan önce bir dakika bekle ya da **Şimdi eşitle**'ye bas.
+
+### Oturum açınca başlat
+
+**Ayarlar → Oturum açtığında** ATLAS'ı kendiliğinden başlatır — arka planda ya da penceresiyle —
+Windows, Mac ve Linux'ta. Eşitleme, telefon ve haftalık kopya yalnızca ATLAS çalışırken olur.
+Linux'ta masaüstünün otomatik başlatmasını kullanır (GNOME, KDE, Xfce, Cinnamon…); i3, Sway ya da
+Hyprland gibi yalın bir pencere yöneticisi onu okumaz — `atlas --background`'ı onun ayarından başlat.
 
 ## Gizlilik
 

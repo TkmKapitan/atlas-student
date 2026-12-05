@@ -90,6 +90,39 @@ describe('a request from another machine on the network', () => {
     expect(local.ok).toBe(true);
   });
 
+  it('lets the student’s other computers read the outbox — GET only, with the group’s mark, when Nearby is on', () => {
+    const marked = (r: FastifyRequest) => r.headers['x-atlas-nearby'] === 'good-mark';
+    const ask = (url: string, opts: { allowed?: boolean; mark?: string; method?: string; ip?: string } = {}) =>
+      guard(
+        {
+          ip: opts.ip ?? '192.168.1.50',
+          url,
+          method: opts.method ?? 'GET',
+          headers: { host: '192.168.1.5:4317', ...(opts.mark ? { 'x-atlas-nearby': opts.mark } : {}) },
+        } as unknown as FastifyRequest,
+        { ...options, nearbyAllowed: () => opts.allowed ?? true, nearbyAuthorize: marked, phoneAllowed: () => false },
+        new RateLimiter(),
+      );
+    // With the mark, even with the phone switch off: the switches are separate.
+    expect(ask('/api/nearby/batches', { mark: 'good-mark' }).ok).toBe(true);
+    // Without it, with a wrong one, or with Nearby off: no.
+    expect(ask('/api/nearby/batches').ok).toBe(false);
+    expect(ask('/api/nearby/batches', { mark: 'guess' }).ok).toBe(false);
+    expect(ask('/api/nearby/batches', { mark: 'good-mark', allowed: false }).ok).toBe(false);
+    // Read-only, and never from the open internet, and no walking out of the path.
+    expect(ask('/api/nearby/batches', { mark: 'good-mark', method: 'POST' }).ok).toBe(false);
+    expect(ask('/api/nearby/batches', { mark: 'good-mark', ip: '8.8.8.8' }).ok).toBe(false);
+    expect(ask('/api/nearby/../session', { mark: 'good-mark' }).ok).toBe(false);
+    expect(ask('/api/nearby/%2e%2e/session', { mark: 'good-mark' }).ok).toBe(false);
+    // Absent options mean off.
+    const bare = guard(
+      { ip: '192.168.1.50', url: '/api/nearby/batches', method: 'GET', headers: { host: '192.168.1.5:4317', 'x-atlas-nearby': 'good-mark' } } as unknown as FastifyRequest,
+      options,
+      new RateLimiter(),
+    );
+    expect(bare.ok).toBe(false);
+  });
+
   it('may load the phone’s page, redeem a code, and use the phone’s routes with a ticket', () => {
     expect(from('/mobile/').ok).toBe(true);
     expect(from('/mobile/index.html').ok).toBe(true);

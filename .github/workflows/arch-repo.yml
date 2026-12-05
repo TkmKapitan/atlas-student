@@ -1,0 +1,189 @@
+name: Arch repository
+
+# The pacman repository an Arch user adds once, so that `pacman -S atlas` installs ATLAS and
+# `pacman -Syu` keeps it current together with the rest of the system:
+#
+#   [atlas]
+#   Server = https://github.com/TkmKapitan/atlas-student/releases/download/arch
+#
+# It changes when a person PUBLISHES a release (the draft the Release workflow leaves), never on a
+# tag alone: what reaches `pacman -Syu` is only what somebody read and chose to publish. It takes that
+# release's .pacman, checks it against the release's SHA256SUMS.txt and against the tag, signs the
+# package and the repository index with the Arch signing key, and replaces the files of the `arch`
+# release, which holds nothing but the repository. pacman refuses an unsigned package or one signed
+# by a key the user has not trusted (docs/GUIDE.md: Arch Linux).
+#
+#   ATLAS_ARCH_SIGNING_KEY   the signing key, ASCII-armoured (its public half:
+#                            tools/package/arch-signing-key.asc, also in the `arch` release)
+#
+# On a pull request that touches this, a REHEARSAL: the newest Linux package the Release workflow
+# built for that branch, signed with a throwaway key (the real one is never given to a pull request),
+# indexed, and installed by pacman from the result exactly as a user's computer would. Nothing is
+# published.
+#
+# By hand (Actions → Arch repository → Run workflow): the tag of a published release, to rebuild the
+# repository from it.
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - .github/workflows/arch-repo.yml
+      - tools/package/**
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of a published release (v0.1.3)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arch-repository-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
+jobs:
+  repository:
+    name: Sign and index the Arch package
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    container:
+      # repo-add and pacman's own signing come with Arch; pinned, then brought up to date inside.
+      image: archlinux:base@sha256:2c5ac1ad1892a11f26b77c0de62d15556ab4b11e97c166db9706f13e35ab77a7
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REHEARSAL: ${{ github.event_name == 'pull_request' && '1' || '' }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      HEAD_BRANCH: ${{ github.head_ref }}
+    steps:
+      - name: Tools
+        run: |
+          pacman -Sy --noconfirm --needed archlinux-keyring
+          pacman -Su --noconfirm --needed github-cli
+
+      - name: The Arch package, as published (or, in a rehearsal, as last built)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p in repo
+          if [ -n "$REHEARSAL" ]; then
+            run=$(gh run list --workflow release.yml --branch "$HEAD_BRANCH" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run" ] || { echo "no successful Release run for $HEAD_BRANCH to rehearse with"; exit 1; }
+            echo "rehearsing with Release run $run"
+            gh run download "$run" --name linux --dir in
+            sums=in/SHA256SUMS-linux.txt
+          else
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag: $TAG"; exit 1; }
+            state=$(gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')
+            [ "$state" = false ] || { echo "$TAG is a draft or a pre-release: not for pacman -Syu"; exit 1; }
+            gh release download "$TAG" --dir in --pattern '*.pacman' --pattern SHA256SUMS.txt
+            sums=in/SHA256SUMS.txt
+          fi
+          shopt -s nullglob
+          found=(in/*.pacman)
+          [ "${#found[@]}" -eq 1 ] || { echo "expected one .pacman, found ${#found[@]}"; exit 1; }
+          src="${found[0]}"
+          # Exactly the file the release lists, by name and by sum.
+          grep -q "  $(basename "$src")\$" "$sums" || { echo "$(basename "$src") is not in $(basename "$sums")"; exit 1; }
+          (cd in && sha256sum --check --ignore-missing --strict "$(basename "$sums")")
+          # xz, as electron-builder writes it; the name below says so and pacman reads it by the name.
+          [ "$(head -c 6 "$src" | od -An -tx1 | tr -d ' \n')" = fd377a585a00 ] || { echo "not an xz package"; exit 1; }
+          info=$(bsdtar -xOf "$src" .PKGINFO)
+          name=$(sed -n 's/^pkgname = //p' <<<"$info")
+          ver=$(sed -n 's/^pkgver = //p' <<<"$info")
+          arch=$(sed -n 's/^arch = //p' <<<"$info")
+          [ "$name" = atlas ] && [ "$arch" = x86_64 ] || { echo "unexpected package: $name $arch"; exit 1; }
+          if [ -z "$REHEARSAL" ]; then
+            [ "$ver" = "${TAG#v}-1" ] || { echo "package $ver does not match $TAG"; exit 1; }
+          fi
+          cp "$src" "repo/$name-$ver-$arch.pkg.tar.xz"
+          ls -l repo
+
+      - name: Sign the package and the index
+        shell: bash
+        env:
+          # Never handed to a pull request: a rehearsal signs with a key made for it and thrown away.
+          SIGNING_KEY: ${{ github.event_name != 'pull_request' && secrets.ATLAS_ARCH_SIGNING_KEY || '' }}
+        run: |
+          set -euo pipefail
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
+          if [ -n "$REHEARSAL" ]; then
+            gpg --batch --quiet --passphrase '' --quick-generate-key "ATLAS rehearsal (throwaway)" ed25519 sign 1d
+          else
+            [ -n "$SIGNING_KEY" ] || { echo "ATLAS_ARCH_SIGNING_KEY is not set"; exit 1; }
+            printf '%s\n' "$SIGNING_KEY" | gpg --batch --quiet --import
+          fi
+          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
+          [ -n "$fpr" ] || { echo "no secret key"; exit 1; }
+          echo "signing with $fpr"
+          cd repo
+          pkg=$(ls ./*.pkg.tar.xz)
+          pkg=${pkg#./}
+          gpg --batch --yes --local-user "$fpr" --detach-sign --output "$pkg.sig" "$pkg"
+          gpg --batch --verify "$pkg.sig" "$pkg"
+          repo-add --sign --key "$fpr" atlas.db.tar.gz "$pkg"
+          # repo-add names the index by links; a release holds plain files.
+          for part in db files; do
+            rm -f "atlas.$part" "atlas.$part.sig"
+            cp "atlas.$part.tar.gz" "atlas.$part"
+            cp "atlas.$part.tar.gz.sig" "atlas.$part.sig"
+          done
+          gpg --batch --armor --export "$fpr" > atlas.asc
+          echo "$pkg" > ../package-name
+          echo "$fpr" > ../signing-fingerprint
+          ls -l
+
+      - name: Rehearsal — pacman installs it the way a user's computer would
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          fpr=$(cat signing-fingerprint)
+          pacman-key --init > /dev/null
+          pacman-key --add repo/atlas.asc
+          pacman-key --lsign-key "$fpr"
+          printf '\n[atlas]\nServer = file://%s/repo\n' "$PWD" >> /etc/pacman.conf
+          # The default SigLevel stays: Required for packages, so this proves the signatures hold.
+          grep -E '^SigLevel' /etc/pacman.conf
+          pacman -Sy --noconfirm atlas
+          pacman -Qi atlas | grep -E '^(Name|Version|Depends On|Validated By)'
+          test -x /opt/ATLAS/atlas
+          test "$(readlink -f /usr/bin/atlas)" = /opt/ATLAS/atlas
+          test -f /usr/share/applications/atlas.desktop
+          # Tampering is refused: the same package with one byte changed, the signature unchanged.
+          pkg=$(cat package-name)
+          cp "repo/$pkg" /tmp/tampered.pkg.tar.xz
+          printf 'x' | dd of=/tmp/tampered.pkg.tar.xz bs=1 seek=4096 conv=notrunc status=none
+          if gpg --homedir /etc/pacman.d/gnupg --batch --verify "repo/$pkg.sig" /tmp/tampered.pkg.tar.xz 2>/dev/null; then
+            echo "a changed package passed its signature"; exit 1
+          fi
+          echo "rehearsal: signed, indexed, installed; a changed package is refused"
+
+      - name: Into the repository
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg=$(cat package-name)
+          if ! gh release view arch > /dev/null 2>&1; then
+            gh release create arch --prerelease --latest=false --target main \
+              --title "Arch Linux repository (pacman)" \
+              --notes "Not a release of its own: the files pacman reads, signed. Add the [atlas] repository as docs/GUIDE.md (Arch Linux) shows, then pacman -S atlas installs ATLAS and pacman -Syu keeps it current. Each published release replaces these files."
+          fi
+          old=$(gh release view arch --json assets --jq '.assets[].name' \
+            | grep -E '^atlas-.*\.pkg\.tar\.(xz|zst)(\.sig)?$' | grep -v -x -F -e "$pkg" -e "$pkg.sig" || true)
+          cd repo
+          # The package before the index that names it, so the index never points at nothing.
+          gh release upload arch --clobber "$pkg" "$pkg.sig" atlas.asc
+          gh release upload arch --clobber atlas.db atlas.db.sig atlas.files atlas.files.sig
+          for asset in $old; do gh release delete-asset arch "$asset" --yes; done
+          echo "pacman -Syu now offers $pkg"

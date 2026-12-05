@@ -34,6 +34,35 @@ export interface StandardRemindersView {
   exams: boolean;
 }
 
+export interface SyncRun {
+  at: string;
+  ok: boolean;
+  line: string;
+}
+
+/** Syncing with the student's other computers (see the core's sync-control.ts). */
+export interface SyncView {
+  available: boolean;
+  on?: boolean;
+  needsPassphrase?: boolean;
+  folder?: { dir: string; last: SyncRun | null } | null;
+  git?: { url: string; last: SyncRun | null } | null;
+  nearby?: { last: SyncRun | null; peers: { address: string; manual: boolean; seenSecondsAgo: number | null }[]; listening: boolean } | null;
+  everyMinutes?: number;
+  running?: boolean;
+  gitFound?: boolean;
+  here?: { addresses: string[]; port: number };
+  conflicts?: number;
+}
+
+export interface SyncSetupBody {
+  passphrase?: string;
+  folder: string | null;
+  git: string | null;
+  nearby: boolean;
+  peers: string[];
+}
+
 /** The copy kept outside this computer: where, when last, and the cloud folders found. */
 export interface OffsiteView {
   folder: string | null;
@@ -2162,13 +2191,19 @@ export const api = {
     ),
 
   backups: () => get<BackupList>('/api/backups'),
-  encryption: () => get<{ encrypted: boolean; holder: 'dpapi' | 'file' | 'test' | null; recovery: boolean }>('/api/data/encryption'),
+  encryption: () => get<{ encrypted: boolean; holder: 'dpapi' | 'keychain' | 'secret-service' | 'file' | 'test' | null; recovery: boolean }>('/api/data/encryption'),
   setRecoveryPassword: (password: string) => post<{ recovery: boolean }>('/api/data/recovery-password', { password }),
   createBackup: () => post<{ file: string; byteSize: number }>('/api/backups'),
   offsite: () => get<OffsiteView>('/api/backup/offsite'),
   setOffsite: (folder: string, password: string | null) => post<OffsiteView>('/api/backup/offsite', { folder, ...(password ? { password } : {}) }),
   offsiteCopy: () => post<OffsiteView>('/api/backup/offsite/copy'),
   offsiteStop: () => del<OffsiteView>('/api/backup/offsite'),
+  sync: () => get<SyncView>('/api/sync'),
+  setSync: (body: SyncSetupBody) => post<SyncView>('/api/sync/setup', body),
+  syncNow: () => post<SyncView>('/api/sync/now'),
+  syncOff: () => del<SyncView>('/api/sync'),
+  loginStart: () => get<{ available: boolean; mode: 'off' | 'background' | 'window' }>('/api/login-start'),
+  setLoginStart: (mode: 'off' | 'background' | 'window') => post<{ available: boolean; mode: 'off' | 'background' | 'window' }>('/api/login-start', { mode }),
   updates: () => get<UpdateView>('/api/updates'),
   standardReminders: () => get<StandardRemindersView>('/api/reminders/standard'),
   setStandardReminders: (body: StandardRemindersView) => post<StandardRemindersView>('/api/reminders/standard', body),

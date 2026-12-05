@@ -1,6 +1,6 @@
 {
   "name": "@atlas/ingestion",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Source ingestion: parse, OCR, chunk, extract facts with provenance.",

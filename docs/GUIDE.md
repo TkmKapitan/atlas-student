@@ -6,13 +6,36 @@ from installing to the phone and backups. [Türkçe](KILAVUZ.md)
 
 ## 1. Installing
 
-1. Download **ATLAS-Setup** from the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
-   page and run it. (The zip runs without installing; unzip it into your own user folder, such as
-   Documents — not a folder every account can change.)
+1. Download ATLAS for your computer from the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
+   page. You can check any file against `SHA256SUMS.txt` there.
 
-   If Windows says "Windows protected your PC" (SmartScreen), press **More info → Run anyway**: ATLAS
-   is not signed with a paid code-signing certificate, so this warning appears. You can check the file
-   against `SHA256SUMS.txt` on the Releases page.
+   - **Windows:** run **ATLAS-Setup**. (The zip runs without installing; unzip it into your own user
+     folder, such as Documents — not a folder every account can change.) If Windows says "Windows
+     protected your PC" (SmartScreen), press **More info → Run anyway**: ATLAS is not signed with a
+     paid code-signing certificate, so this warning appears.
+   - **Mac** (macOS 13.5 or later): open the `.dmg` for your Mac — `arm64` for Apple silicon (M1
+     and later), `x64` for Intel (Apple menu → About This Mac tells you which) — and drag ATLAS into
+     **Applications**. Open it from there. ATLAS is not notarized by Apple, so the first time macOS
+     says it cannot be opened: press **Done**, go to **System Settings → Privacy & Security**, scroll
+     down, press **Open Anyway** next to ATLAS and confirm. (On macOS 13 and 14, right-click ATLAS
+     → **Open** → **Open** also works.)
+   - **Linux** (Ubuntu, Debian, Mint and other Debian-based systems): install the `.deb` with
+     `sudo apt install ./ATLAS-<version>-linux-amd64.deb`, then open ATLAS from your applications.
+   - **Arch Linux** (and Manjaro, EndeavourOS): add the ATLAS repository once; from then on
+     `sudo pacman -Syu` updates ATLAS together with the rest of your system.
+
+     ```bash
+     curl -fsSLO https://github.com/TkmKapitan/atlas-student/releases/download/arch/atlas.asc
+     sudo pacman-key --add atlas.asc
+     sudo pacman-key --lsign-key C54814BFDE4E9E81FC5C9549193B8C054EFC00BB
+     printf '\n[atlas]\nServer = https://github.com/TkmKapitan/atlas-student/releases/download/arch\n' | sudo tee -a /etc/pacman.conf
+     sudo pacman -Syu atlas
+     ```
+
+     The third line trusts only the key with this fingerprint, and only for packages: compare it
+     with the one here. Every package and the repository index are signed with it, and pacman
+     refuses anything that is not. (A downloaded `.pacman` also installs with
+     `sudo pacman -U ./ATLAS-<version>-linux-x64.pacman`, but then it is not updated by itself.)
 2. On first start the **setup wizard** takes four steps:
    - **Language** — Türkçe or English; change it any time under **Settings → General**, with the
      night or day look (night unless you choose otherwise).
@@ -111,8 +134,9 @@ screen; it shows step by step how to get a free key.
 
 On the **Data** screen:
 
-- Your data folder is **encrypted**; its key is held by your Windows account.
-- Set a **recovery password**. Moved to another computer or Windows user, the folder opens with it
+- Your data folder is **encrypted**; its key is held for your account on this computer (by Windows,
+  the Mac's Keychain or the Linux keyring — the screen says which).
+- Set a **recovery password**. Moved to another computer or user account, the folder opens with it
   (ATLAS asks when it starts).
 - **A copy outside this computer** — choose a folder on OneDrive, Google Drive or a USB stick and a
   backup password. ATLAS puts an encrypted copy there at once and then every week, keeping the newest
@@ -134,6 +158,58 @@ On the **Data** screen:
 1. Install ATLAS on the new computer.
 2. On the setup wizard's first screen open **"Moving from another computer? Bring your work"**.
 3. Pick the newest `atlas-….atlasbundle` in your backup folder (`ATLAS Backups`) and type the backup password.
+
+## 10. Sync between your computers
+
+Work on any of your computers and the others catch up: Windows, Mac and Linux in any mix, two
+separate computers or one computer that starts either Windows or Linux. Open **Data → Your other
+computers** on the first one:
+
+1. **A sync passphrase.** Press **Make one for me** (or type your own, at least 12 characters) and
+   write it down. Every computer of yours uses the same one; it seals everything that travels, and
+   without it nothing can be read — not by the folder, not by GitHub, not by anyone on the network.
+2. **How they meet** — one or more:
+   - **Directly, on the same network.** At home on the same Wi-Fi the computers find each other and
+     swap what changed, with nothing in between. The first time, Windows (or the Mac) asks whether
+     ATLAS may use the network: allow it on **private** networks. If they do not find each other
+     (some routers keep devices apart), type the other computer's address, shown under the switch.
+   - **A shared folder** — OneDrive, Dropbox or Google Drive, a USB stick, a network share. ATLAS makes
+     a folder of its own, `ATLAS-sync`, inside the one you choose. Only sealed files go there.
+   - **A private GitHub repository.** Make an empty **private** repository and paste its address
+     (`https://github.com/you/atlas-sync.git`). Git must be installed and signed in to GitHub once
+     (GitHub Desktop or the Git Credential Manager does that). Never put a token in the address.
+3. On the other computer, on the setup wizard's first screen open **"Already using ATLAS on another
+   computer? Join it"** (or Data → Your other computers if it is already set up), enter the same
+   passphrase and the same way, and press **Join**. Your work comes across.
+
+The folder and the network are looked at every minute and the repository every 10 minutes, and the
+last changes go out when ATLAS closes. **Sync now** does it at once. When two computers changed the
+same thing, the newer change wins and the other is kept (the screen counts them).
+
+**Copied the data folder instead?** That works too: the copy notices it is on another computer and
+takes an identity of its own, so the two never overwrite each other.
+
+### One computer, two systems (dual boot)
+
+The two systems are two computers to ATLAS, each with its own data folder. Meet them through a
+**shared folder on a partition both can open** — exFAT is the simplest (Windows, Linux and the Mac all
+read and write it). Or use a cloud folder or a repository, which also works with no shared partition.
+
+- **Windows Fast Startup** leaves the Windows partition locked, and Linux then opens it read-only:
+  ATLAS will say it cannot write in the folder. Turn Fast Startup off (Control Panel → Power Options →
+  "Choose what the power buttons do"), or keep the folder on an exFAT partition.
+- **The clock.** Windows keeps the hardware clock in local time and Linux in UTC, so after switching
+  the time can be off by hours until the network corrects it — and the newer change is decided by the
+  time. Make them agree: on Linux, `timedatectl set-local-rtc 1`; or on Windows, set
+  `RealTimeIsUniversal`. Either is a setting of your system; ATLAS does not change it.
+- Before restarting into the other system, wait a minute or press **Sync now**.
+
+### Start when you sign in
+
+**Settings → When you sign in** starts ATLAS by itself — in the background, or with its window — on
+Windows, the Mac and Linux. Syncing, the phone and the weekly copy only happen while ATLAS runs.
+On Linux it uses the desktop's autostart (GNOME, KDE, Xfce, Cinnamon…); a bare window manager such as
+i3, Sway or Hyprland does not read it — start `atlas --background` from its own config instead.
 
 ## Privacy
 

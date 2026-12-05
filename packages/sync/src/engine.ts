@@ -45,6 +45,7 @@ import {
 } from './batch.ts';
 import type { Remote } from './remote.ts';
 import { syncBlobs, type BlobSyncResult } from './blobs.ts';
+import { installHome } from './identity.ts';
 
 export interface SyncOptions {
   readonly passphrase: string;
@@ -70,26 +71,40 @@ const DEFAULT_MAX_EVENTS = 5000;
  * This install's device id, created once and stored in settings.
  *
  * Every event is attributed to it, which is what makes a merged log de-duplicable and lets
- * "which device changed this?" have an answer.
+ * "which device changed this?" have an answer. Kept with a mark of where it was issued (see
+ * identity.ts): a data folder copied to another computer, account or folder takes a new one, so
+ * the copy and the original never write batches under the same name.
  */
 export function deviceId(store: Store): string {
-  const row = store.db.get<{ value_json: string }>(
-    "SELECT value_json FROM setting WHERE key = 'device_id'",
-  );
-  if (row) {
+  const read = (key: string): string | null => {
+    const row = store.db.get<{ value_json: string }>('SELECT value_json FROM setting WHERE key = ?', [key]);
+    if (!row) return null;
     try {
       const parsed = JSON.parse(row.value_json) as unknown;
-      if (typeof parsed === 'string' && parsed.length > 0) return parsed;
+      return typeof parsed === 'string' && parsed.length > 0 ? parsed : null;
     } catch {
-      // fall through and reissue
+      return null;
     }
+  };
+  const write = (key: string, value: string): void => {
+    store.db.run(
+      `INSERT INTO setting (key, value_json, scope, updated_at) VALUES (?, ?, 'device', ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+      [key, JSON.stringify(value), instant(Date.now())],
+    );
+  };
+
+  const home = installHome(store.dataDir);
+  const existing = read('device_id');
+  const issuedAt = read('device_home');
+  if (existing && (issuedAt === null || issuedAt === home)) {
+    // An id from before the mark was kept is taken as this computer's: it is where it was made.
+    if (issuedAt === null) write('device_home', home);
+    return existing;
   }
   const id = newId<'StudentId'>().replace(/-/g, '').slice(0, 24);
-  store.db.run(
-    `INSERT INTO setting (key, value_json, scope, updated_at) VALUES ('device_id', ?, 'device', ?)
-     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
-    [JSON.stringify(id), instant(Date.now())],
-  );
+  write('device_id', id);
+  write('device_home', home);
   return id;
 }
 
@@ -142,7 +157,7 @@ function writeState(
 // --- building a batch --------------------------------------------------------
 
 /** Tables a batch may carry: everything classified, minus the local-only set. */
-function syncableTables(store: Store): string[] {
+export function syncableTables(store: Store): string[] {
   return store.db
     .tableNames()
     .filter(
@@ -549,14 +564,38 @@ export async function sync(
     .map(parseBatchName)
     .filter((r): r is NonNullable<typeof r> => r !== null)
     .filter((r) => r.deviceId !== device)
-    .sort((a, b) => a.fromSeq - b.fromSeq);
+    // Two batches that start at the same place (a device that pushed again after a new passphrase,
+    // say, beside the old one it could not remove): the longer first, and the other if it fails.
+    .sort((a, b) => a.fromSeq - b.fromSeq || b.toSeq - a.toSeq);
 
   let decodeFailures = 0;
   let bytesRead = 0;
+  /*
+   * A device's batches are merged in order, or not at all for this run. Its batches follow each
+   * other without gaps (each starts one after the last one's end), and the cursor for a device is
+   * the end of the last batch merged. So a batch is merged only if it starts at or before the
+   * place the cursor stands: when one cannot be read, opened or merged — a computer on the same
+   * network that went to sleep half-way, a file still arriving in a shared folder — the cursor does
+   * not move, and the rest of that device's batches wait for the next run. Merging them anyway
+   * would move the cursor past the missing one, and it would never be read again. Another batch
+   * that starts at the same place is still tried: it may be the readable copy.
+   */
+  const waiting = new Set<string>();
+  const hold = (deviceId: string): void => {
+    waiting.add(deviceId);
+  };
 
   for (const ref of refs) {
     const state = readState(store, remote.name, ref.deviceId);
-    if (state && ref.toSeq <= state.pulled_seq) continue; // already merged
+    const pulledTo = state?.pulled_seq ?? 0;
+    if (ref.toSeq <= pulledTo) continue; // already merged
+    if (ref.fromSeq > pulledTo + 1) {
+      // One before it is not here (yet), or could not be merged: wait for it rather than skip it.
+      // Said once per device, not once per batch left waiting behind it.
+      if (!waiting.has(ref.deviceId)) warnings.push(`waiting for an earlier batch from ${ref.deviceId} on ${remote.name}`);
+      hold(ref.deviceId);
+      continue;
+    }
 
     // Unchanged since it last failed to open: not read again (reading and hashing a planted
     // file costs the core as much as opening it did).
@@ -564,6 +603,7 @@ export async function sync(
     const stampKey = stamp === null ? null : stampCacheKey(remote.name, ref.file, stamp, options.passphrase);
     if (stampKey !== null && failedOpens.has(stampKey)) {
       warnings.push(`could not open ${ref.file}: it already failed to open`);
+      hold(ref.deviceId);
       continue;
     }
     if (bytesRead >= MAX_PULL_BYTES_PER_RUN) {
@@ -575,6 +615,7 @@ export async function sync(
     if (!isErr(raw)) bytesRead += raw.value.length;
     if (isErr(raw)) {
       warnings.push(`could not read ${ref.file}: ${raw.error.message}`);
+      hold(ref.deviceId);
       continue;
     }
 
@@ -582,6 +623,7 @@ export async function sync(
     // the run's budget — otherwise a remote full of garbage could starve the real batches.
     if (openFailedBefore(raw.value, options.passphrase)) {
       warnings.push(`could not open ${ref.file}: it already failed to open`);
+      hold(ref.deviceId);
       continue;
     }
 
@@ -589,6 +631,7 @@ export async function sync(
     if (isErr(decoded)) {
       if (stampKey !== null) rememberFailedOpen(stampKey);
       warnings.push(`could not open ${ref.file}: ${decoded.error.message}`);
+      hold(ref.deviceId);
       decodeFailures++;
       if (decodeFailures >= MAX_DECODE_FAILURES_PER_RUN) {
         warnings.push(`too many unreadable batches on ${remote.name}; the rest were left for a later run`);
@@ -597,9 +640,20 @@ export async function sync(
       continue;
     }
 
+    // The name is the remote's to choose; the sealed contents are the device's. A batch whose
+    // contents say another device or another range than its name does is not merged — the cursor
+    // moves by the name, and a renamed file would otherwise move it past batches never read.
+    const inside = decoded.value;
+    if (inside.deviceId !== ref.deviceId || inside.fromSeq !== ref.fromSeq || inside.toSeq !== ref.toSeq) {
+      warnings.push(`could not merge ${ref.file}: its contents do not match its name`);
+      hold(ref.deviceId);
+      continue;
+    }
+
     const applied = applyBatch(store, decoded.value, remote.name);
     if (isErr(applied)) {
       warnings.push(`could not merge ${ref.file}: ${applied.error.message}`);
+      hold(ref.deviceId);
       continue;
     }
 
@@ -613,6 +667,29 @@ export async function sync(
   // --- push ---
   const own = readState(store, remote.name, device);
   let cursor = own?.pushed_seq ?? 0;
+
+  /*
+   * What the remote still holds of ours. A shared folder emptied by hand, a repository made again
+   * under the same address, files a cloud folder lost: a cursor that says "sent" for batches no
+   * longer there would never send them again, and a computer that joins later would never see
+   * that work. So the cursor goes back to the end of what is really there, without gaps, and the
+   * rest is sent again (a computer that already has it skips it by its range).
+   */
+  if (cursor > 0) {
+    const mine = listed.value
+      .map(parseBatchName)
+      .filter((r): r is NonNullable<typeof r> => r !== null && r.deviceId === device)
+      .sort((a, b) => a.fromSeq - b.fromSeq || b.toSeq - a.toSeq);
+    let present = 0;
+    for (const r of mine) {
+      if (r.fromSeq > present + 1) break;
+      present = Math.max(present, r.toSeq);
+    }
+    if (present < cursor) {
+      warnings.push(`${remote.name} no longer holds everything this computer sent; sending it again`);
+      cursor = present;
+    }
+  }
   let pushedBatches = 0;
   let pushedEvents = 0;
 

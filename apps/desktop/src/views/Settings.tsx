@@ -132,11 +132,25 @@ export function Settings({ notify }: { notify: Notify }) {
   const [list, setList] = useState<Checklist | null>(null);
   const [reminders, setReminders] = useState<StandardRemindersView | null>(null);
   const [busy, setBusy] = useState(false);
+  const [login, setLogin] = useState<{ available: boolean; mode: 'off' | 'background' | 'window' } | null>(null);
 
   const refresh = useCallback(() => {
     void readChecklist().then(setList);
     void api.standardReminders().then(setReminders).catch(() => setReminders(null));
+    void api.loginStart().then(setLogin).catch(() => setLogin(null));
   }, []);
+
+  const chooseLogin = async (mode: 'off' | 'background' | 'window') => {
+    setBusy(true);
+    try {
+      setLogin(await api.setLoginStart(mode));
+      notify(t('settings.saved'));
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    } finally {
+      setBusy(false);
+    }
+  };
   useEffect(refresh, [refresh]);
 
   const saveReminders = async (next: StandardRemindersView) => {
@@ -212,6 +226,20 @@ export function Settings({ notify }: { notify: Notify }) {
           <p className="small">…</p>
         )}
       </Card>
+
+      {login?.available && (
+        <Card title={t('settings.login.card')}>
+          <p className="small muted" style={{ marginTop: 0 }}>{t('settings.login.note')}</p>
+          <div className="col" style={{ gap: 6 }}>
+            {(['off', 'background', 'window'] as const).map((mode) => (
+              <label key={mode} className="row" style={{ gap: 8 }}>
+                <input type="radio" name="login-start" disabled={busy} checked={login.mode === mode} onChange={() => void chooseLogin(mode)} />
+                {t(`settings.login.${mode}`)}
+              </label>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card title={t('settings.safety')}>
         <div className="col" style={{ gap: 12 }}>
