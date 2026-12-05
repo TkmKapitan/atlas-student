@@ -1084,11 +1084,16 @@ if (!app.requestSingleInstanceLock()) {
     if (!up && INSTALLED && !locked && (await offerRestore())) up = await startCore();
 
     while (!up) {
+      // What the core said, when it refused to start (its data missing, say): that, and not a guess
+      // about ports, is what the student needs to read.
+      const why = INSTALLED ? startFailure() : '';
       const choice = await dialog.showMessageBox({
         type: 'warning',
         title: 'ATLAS',
         message: say('The ATLAS core is not running.', 'ATLAS çekirdeği çalışmıyor.'),
-        detail: INSTALLED
+        detail: why
+          ? `${why}\n\n${say('ATLAS has changed nothing.', 'ATLAS hiçbir şeyi değiştirmedi.')}`
+          : INSTALLED
           ? say(
               `Nothing answered on ${ORIGIN}, and the core could not be started.\n\n` +
                 'Try again in a moment. If it keeps happening, another program may be using port ' +
