@@ -6,13 +6,21 @@ telefondan yedeklere kadar her şeyi kısaca anlatır. [English](GUIDE.md)
 
 ## 1. Kurulum
 
-1. [Releases](https://github.com/TkmKapitan/atlas-student/releases) sayfasından **ATLAS-Setup**
-   dosyasını indir ve çalıştır. (Zip sürümü kurulumsuz çalışır; onu kendi kullanıcı klasörüne,
-   örneğin Belgeler'e aç — herkesin değiştirebildiği bir klasöre değil.)
+1. Bilgisayarına uygun ATLAS'ı [Releases](https://github.com/TkmKapitan/atlas-student/releases)
+   sayfasından indir. Her dosyayı oradaki `SHA256SUMS.txt` ile denetleyebilirsin.
 
-   Windows "Windows bilgisayarınızı korudu" (SmartScreen) derse **Ek bilgi → Yine de çalıştır**'a
-   bas: ATLAS ücretli bir kod imzalama sertifikasıyla imzalanmadığı için bu uyarı çıkar. Dosyanın
-   doğru olduğunu Releases sayfasındaki `SHA256SUMS.txt` ile denetleyebilirsin.
+   - **Windows:** **ATLAS-Setup**'ı çalıştır. (Zip sürümü kurulumsuz çalışır; onu kendi kullanıcı
+     klasörüne, örneğin Belgeler'e aç — herkesin değiştirebildiği bir klasöre değil.) Windows
+     "Windows bilgisayarınızı korudu" (SmartScreen) derse **Ek bilgi → Yine de çalıştır**'a bas: ATLAS
+     ücretli bir kod imzalama sertifikasıyla imzalanmadığı için bu uyarı çıkar.
+   - **Mac** (macOS 13.5 ve sonrası): Mac'ine uygun `.dmg`'yi aç — Apple çipli (M1 ve sonrası) için
+     `arm64`, Intel için `x64` (hangisi olduğunu Apple menüsü → Bu Mac Hakkında söyler) — ve ATLAS'ı
+     **Uygulamalar** klasörüne sürükle. Oradan aç. ATLAS Apple onayından (notarization) geçmediği için
+     macOS ilk seferde açılamayacağını söyler: **Bitti**'ye bas, **Sistem Ayarları → Gizlilik ve
+     Güvenlik**'e gir, aşağı kaydır, ATLAS'ın yanındaki **Yine de Aç**'a bas ve onayla. (macOS 13 ve
+     14'te ATLAS'a sağ tıklayıp **Aç → Aç** demek de olur.)
+   - **Linux** (Ubuntu, Debian, Mint ve Debian tabanlı diğerleri): `.deb`'i
+     `sudo apt install ./ATLAS-<sürüm>-linux-x64.deb` ile kur, sonra ATLAS'ı uygulamalarından aç.
 2. İlk açılışta **kurulum sihirbazı** dört adımda biter:
    - **Dil** — Türkçe ya da English. Sonra **Ayarlar → Genel**'den her zaman değiştirebilirsin; gece
      ya da gündüz görünümü de oradan (sen değiştirmedikçe gece).
@@ -114,8 +122,9 @@ bir model indir; ATLAS onu kendisi bulur. Bulut için **Yapay zekâ** ekranında
 
 **Veri güvenliği** ekranında:
 
-- Veri klasörün **şifrelidir**; anahtarını Windows hesabın tutar.
-- Bir **kurtarma parolası** belirle. Verileri başka bir bilgisayara ya da Windows kullanıcısına
+- Veri klasörün **şifrelidir**; anahtarı bu bilgisayardaki hesabın için saklanır (Windows'ta, Mac'in
+  Anahtar Zinciri'nde ya da Linux anahtarlığında — ekran hangisi olduğunu yazar).
+- Bir **kurtarma parolası** belirle. Verileri başka bir bilgisayara ya da kullanıcı hesabına
   taşıdığında klasör bu parolayla açılır (ATLAS açılışta sorar).
 - **Bu bilgisayarın dışında bir kopya** — OneDrive, Google Drive ya da bir USB bellekte bir klasör ve
   bir yedek parolası seç. ATLAS oraya hemen, sonra her hafta şifreli bir kopya koyar ve en yeni üçünü

@@ -6,13 +6,21 @@ from installing to the phone and backups. [Türkçe](KILAVUZ.md)
 
 ## 1. Installing
 
-1. Download **ATLAS-Setup** from the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
-   page and run it. (The zip runs without installing; unzip it into your own user folder, such as
-   Documents — not a folder every account can change.)
+1. Download ATLAS for your computer from the [Releases](https://github.com/TkmKapitan/atlas-student/releases)
+   page. You can check any file against `SHA256SUMS.txt` there.
 
-   If Windows says "Windows protected your PC" (SmartScreen), press **More info → Run anyway**: ATLAS
-   is not signed with a paid code-signing certificate, so this warning appears. You can check the file
-   against `SHA256SUMS.txt` on the Releases page.
+   - **Windows:** run **ATLAS-Setup**. (The zip runs without installing; unzip it into your own user
+     folder, such as Documents — not a folder every account can change.) If Windows says "Windows
+     protected your PC" (SmartScreen), press **More info → Run anyway**: ATLAS is not signed with a
+     paid code-signing certificate, so this warning appears.
+   - **Mac** (macOS 13.5 or later): open the `.dmg` for your Mac — `arm64` for Apple silicon (M1
+     and later), `x64` for Intel (Apple menu → About This Mac tells you which) — and drag ATLAS into
+     **Applications**. Open it from there. ATLAS is not notarized by Apple, so the first time macOS
+     says it cannot be opened: press **Done**, go to **System Settings → Privacy & Security**, scroll
+     down, press **Open Anyway** next to ATLAS and confirm. (On macOS 13 and 14, right-click ATLAS
+     → **Open** → **Open** also works.)
+   - **Linux** (Ubuntu, Debian, Mint and other Debian-based systems): install the `.deb` with
+     `sudo apt install ./ATLAS-<version>-linux-x64.deb`, then open ATLAS from your applications.
 2. On first start the **setup wizard** takes four steps:
    - **Language** — Türkçe or English; change it any time under **Settings → General**, with the
      night or day look (night unless you choose otherwise).
@@ -111,8 +119,9 @@ screen; it shows step by step how to get a free key.
 
 On the **Data** screen:
 
-- Your data folder is **encrypted**; its key is held by your Windows account.
-- Set a **recovery password**. Moved to another computer or Windows user, the folder opens with it
+- Your data folder is **encrypted**; its key is held for your account on this computer (by Windows,
+  the Mac's Keychain or the Linux keyring — the screen says which).
+- Set a **recovery password**. Moved to another computer or user account, the folder opens with it
   (ATLAS asks when it starts).
 - **A copy outside this computer** — choose a folder on OneDrive, Google Drive or a USB stick and a
   backup password. ATLAS puts an encrypted copy there at once and then every week, keeping the newest

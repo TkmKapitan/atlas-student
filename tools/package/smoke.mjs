@@ -88,6 +88,9 @@ try {
   const key = JSON.parse(readFileSync(join(dataDir, 'atlas.key'), 'utf8'));
   console.log(`  data key held by: ${key.holder}`);
   if (key.holder === 'test') throw new Error('the packaged core held its key the way only tests may');
+  // The release workflow names the holder it expects where it has made one available (a Keychain, a keyring).
+  const expected = process.env.ATLAS_SMOKE_EXPECT_HOLDER?.trim();
+  if (expected && key.holder !== expected) throw new Error(`the key went to "${key.holder}", not "${expected}"`);
 } catch (e) {
   failure = e;
 } finally {

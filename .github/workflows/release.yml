@@ -114,10 +114,17 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: node tools/package/build.mjs
 
-      - name: Smoke test (the packaged core starts and answers)
+      - name: Smoke test (the packaged core starts, answers, and keeps its key in the Keychain)
         env:
           ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}/atlas-desktop-build
+          ATLAS_SMOKE_EXPECT_HOLDER: keychain
         run: node tools/package/smoke.mjs
+
+      # An ad hoc signature that does not cover every file is what macOS reports as "damaged".
+      - name: The signature covers the whole application
+        run: |
+          app=$(find "$RUNNER_TEMP/atlas-desktop-build/out" -maxdepth 2 -name 'ATLAS.app' -type d | head -1)
+          codesign --verify --deep --strict --verbose=2 "$app"
 
       - name: Checksums
         run: (cd release && shasum -a 256 *.dmg > SHA256SUMS-mac-${{ matrix.arch }}.txt)
@@ -154,10 +161,20 @@ jobs:
           ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}/atlas-desktop-build
         run: node tools/package/build.mjs
 
-      - name: Smoke test (the packaged core starts and answers)
+      - name: Smoke test (the packaged core starts and answers; no keyring, so the key file)
         env:
           ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}/atlas-desktop-build
+          ATLAS_SMOKE_EXPECT_HOLDER: file
         run: node tools/package/smoke.mjs
+
+      - name: Smoke test with a desktop keyring (the key goes to the Secret Service)
+        env:
+          ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}/atlas-desktop-build
+          ATLAS_SMOKE_EXPECT_HOLDER: secret-service
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsecret-tools gnome-keyring dbus-x11 > /dev/null
+          dbus-run-session -- sh -c 'printf "" | gnome-keyring-daemon --unlock --components=secrets > /dev/null && node tools/package/smoke.mjs'
 
       - name: Checksums
         run: (cd release && sha256sum *.deb > SHA256SUMS-linux.txt)

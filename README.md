@@ -36,8 +36,8 @@ universities and cities can be added.
 
 - **Everything stays on your computer.** There is no ATLAS server and no account.
 - **Encrypted at rest.** The database, your files and the backups are encrypted; a copy of the data
-  folder is useless without its key, which is held by your Windows account (and, if you set one,
-  a recovery password).
+  folder is useless without its key, which is held for your account on the computer (by Windows,
+  the Mac's Keychain or the Linux desktop's keyring) and, if you set one, by a recovery password.
 - **AI on your terms.** ATLAS works best with a model running on your own computer (Ollama, LM
   Studio, llama.cpp…). You can also connect OpenRouter's free models or any OpenAI-compatible API
   with your own key (the AI screen shows step by step how to get a free NVIDIA or OpenRouter key),
@@ -50,10 +50,21 @@ universities and cities can be added.
 ## Getting started
 
 **Students:** the installers are on the [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest)
-page — a Windows setup program (recommended) and a portable zip, neither of which needs Node or a
-terminal — together with the Android app. ATLAS tells you when a new version is out. Neither is code-signed yet, so Windows SmartScreen will
-ask once whether to run it. Unzip the portable copy inside your own user folder (Documents, for
-example), not straight onto C:\ or a second drive, where other accounts on the computer could change it. Setup takes four screens: language, department, courses, AI.
+page, together with the Android app. None needs Node or a terminal, and ATLAS tells you when a new
+version is out.
+
+- **Windows:** the setup program (recommended) or a portable zip. Neither is code-signed yet, so
+  SmartScreen asks once whether to run it. Unzip the portable copy inside your own user folder
+  (Documents, for example), not straight onto C:\ or a second drive, where other accounts on the
+  computer could change it.
+- **Mac** (macOS 13.5 or later): the `.dmg` for your Mac — `arm64` for Apple silicon (M1 and
+  later), `x64` for Intel — then drag ATLAS into Applications. It is not notarized by Apple, so the
+  first time macOS will not open it: go to **System Settings → Privacy & Security** and press
+  **Open Anyway**.
+- **Linux** (Ubuntu, Debian, Mint…): the `.deb` package, installed with
+  `sudo apt install ./ATLAS-<version>-linux-x64.deb`.
+
+Setup takes four screens: language, department, courses, AI.
 
 **Developers:**
 

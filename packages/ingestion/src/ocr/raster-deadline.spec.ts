@@ -63,8 +63,9 @@ describe('a page whose images never arrive', () => {
     // Step the clock until the page gives up. Each step also turns the real event loop,
     // which the module import needs; the measurement starts at the first scheduled wait,
     // so the import's turns are not counted against the page's budget.
+    // Bounded by turns, not by the page: on a busy runner the import alone can take a few hundred.
     let started: number | null = null;
-    for (let i = 0; i < 300 && !settled; i++) {
+    for (let i = 0; i < 3000 && !settled; i++) {
       await vi.advanceTimersByTimeAsync(1_000);
       if (started === null && vi.getTimerCount() > 0) started = Date.now();
     }
