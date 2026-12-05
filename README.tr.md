@@ -65,7 +65,8 @@ terminal istemez; yeni sürüm çıkınca ATLAS haber verir.
   (notarization) geçmediği için macOS ilk seferde açmaz: **Sistem Ayarları → Gizlilik ve Güvenlik**'e
   gir ve **Yine de Aç**'a bas.
 - **Linux** (Ubuntu, Debian, Mint…): `.deb` paketi;
-  `sudo apt install ./ATLAS-<sürüm>-linux-x64.deb` ile kurulur.
+  `sudo apt install ./ATLAS-<sürüm>-linux-x64.deb` ile kurulur. **Arch** (Manjaro, EndeavourOS):
+  `.pacman` paketi; `sudo pacman -U ./ATLAS-<sürüm>-linux-x64.pacman`.
 
 Kurulum dört ekrandır: dil, bölüm, dersler, yapay zekâ.
 

@@ -1,7 +1,7 @@
 name: Release
 
 # Builds what a student downloads: the Windows installer and portable zip, the Mac disk images
-# (Apple silicon and Intel), the Linux package, and the phone app. Each desktop package's core is
+# (Apple silicon and Intel), the Linux packages (.deb and Arch's pacman), and the phone app. Each desktop package's core is
 # started once from the build (tools/package/smoke.mjs) before it is kept.
 # Runs on a version tag (v0.1.0, …) or by hand from the Actions tab. A tag run ends in a DRAFT
 # release with the files and their SHA-256 sums attached; a person reads it and publishes it.
@@ -138,7 +138,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Linux package (.deb)
+    name: Linux packages (.deb, pacman)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -155,6 +155,11 @@ jobs:
 
       - name: Install dependencies (lockfile only)
         run: pnpm install --frozen-lockfile
+
+      - name: Tools for the Arch package (bsdtar writes its file list)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libarchive-tools > /dev/null
 
       - name: Package
         env:
@@ -179,13 +184,14 @@ jobs:
           dbus-run-session -- sh -c 'printf "atlas-ci-throwaway" | gnome-keyring-daemon --unlock --components=secrets > /dev/null && node tools/package/smoke.mjs'
 
       - name: Checksums
-        run: (cd release && sha256sum *.deb > SHA256SUMS-linux.txt)
+        run: (cd release && sha256sum *.deb *.pacman > SHA256SUMS-linux.txt)
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: linux
           path: |
             release/*.deb
+            release/*.pacman
             release/SHA256SUMS-linux.txt
           if-no-files-found: error
 
@@ -264,4 +270,4 @@ jobs:
           rm dist/SHA256SUMS-*.txt
           gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
             --title "ATLAS $GITHUB_REF_NAME" \
-            --notes "Windows: run ATLAS-Setup (recommended) or unzip the portable zip into your own user folder. Mac: open the .dmg for your Mac (arm64 = Apple silicon, x64 = Intel) and drag ATLAS into Applications. Linux: install the .deb. Phone: install ATLAS-phone.apk, then pair it from the Phone screen on the computer. Check the files against SHA256SUMS.txt."
+            --notes "Windows: run ATLAS-Setup (recommended) or unzip the portable zip into your own user folder. Mac: open the .dmg for your Mac (arm64 = Apple silicon, x64 = Intel) and drag ATLAS into Applications. Linux: install the .deb (Debian, Ubuntu, Mint) or, on Arch, the .pacman with pacman -U. Phone: install ATLAS-phone.apk, then pair it from the Phone screen on the computer. Check the files against SHA256SUMS.txt."

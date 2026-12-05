@@ -21,6 +21,8 @@ telefondan yedeklere kadar her şeyi kısaca anlatır. [English](GUIDE.md)
      14'te ATLAS'a sağ tıklayıp **Aç → Aç** demek de olur.)
    - **Linux** (Ubuntu, Debian, Mint ve Debian tabanlı diğerleri): `.deb`'i
      `sudo apt install ./ATLAS-<sürüm>-linux-x64.deb` ile kur, sonra ATLAS'ı uygulamalarından aç.
+   - **Arch Linux** (ve Manjaro, EndeavourOS): `.pacman`'ı
+     `sudo pacman -U ./ATLAS-<sürüm>-linux-x64.pacman` ile kur.
 2. İlk açılışta **kurulum sihirbazı** dört adımda biter:
    - **Dil** — Türkçe ya da English. Sonra **Ayarlar → Genel**'den her zaman değiştirebilirsin; gece
      ya da gündüz görünümü de oradan (sen değiştirmedikçe gece).
@@ -196,6 +198,8 @@ hepsi okuyup yazar). Ya da bulut klasörü veya depo kullan; bunlar ortak bölü
 
 **Ayarlar → Oturum açtığında** ATLAS'ı kendiliğinden başlatır — arka planda ya da penceresiyle —
 Windows, Mac ve Linux'ta. Eşitleme, telefon ve haftalık kopya yalnızca ATLAS çalışırken olur.
+Linux'ta masaüstünün otomatik başlatmasını kullanır (GNOME, KDE, Xfce, Cinnamon…); i3, Sway ya da
+Hyprland gibi yalın bir pencere yöneticisi onu okumaz — `atlas --background`'ı onun ayarından başlat.
 
 ## Gizlilik
 

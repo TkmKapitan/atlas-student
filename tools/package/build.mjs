@@ -5,8 +5,9 @@
  *   Windows   `ATLAS-Setup-<v>.exe` and a portable `ATLAS-<v>-win-x64.zip`
  *   macOS     `ATLAS-<v>-mac-<arch>.dmg` (arm64 on Apple silicon, x64 on Intel), signed ad hoc:
  *             not notarized, so the first open goes through System Settings → Privacy & Security
- *   Linux     `ATLAS-<v>-linux-x64.deb`. Not an AppImage: the core outlives the window, and an
- *             AppImage's files vanish when its window closes.
+ *   Linux     `ATLAS-<v>-linux-x64.deb` (Debian, Ubuntu, Mint…) and `ATLAS-<v>-linux-x64.pacman`
+ *             (Arch, Manjaro, EndeavourOS: `pacman -U`). Not an AppImage: the core outlives the
+ *             window, and an AppImage's files vanish when its window closes.
  *
  * Nobody who downloads ATLAS should need Node, pnpm or a terminal. So the installed application
  * carries everything the repository otherwise borrows from the machine:
@@ -382,6 +383,12 @@ const config = {
     // secret-tool keeps the data key in the desktop's keyring (packages/store/src/keyring.ts).
     recommends: ['libsecret-tools'],
   },
+  pacman: {
+    // Named here, not left to electron-builder: its own list still holds packages Arch has dropped
+    // (http-parser, libappindicator-gtk3), and pacman refuses a package whose dependency it cannot
+    // find. What the bundled Electron links against, all in core/extra; libsecret carries secret-tool.
+    depends: ['gtk3', 'nss', 'alsa-lib', 'mesa', 'libnotify', 'libxss', 'libxtst', 'xdg-utils', 'at-spi2-core', 'util-linux-libs', 'libsecret'],
+  },
   publish: null,
 };
 
@@ -391,7 +398,7 @@ const ARCH = process.arch === 'arm64' ? builder.Arch.arm64 : builder.Arch.x64;
 const TARGETS = {
   win32: { platform: builder.Platform.WINDOWS, kinds: ['nsis', 'zip'], files: /\.(exe|zip)$/i },
   darwin: { platform: builder.Platform.MAC, kinds: ['dmg'], files: /\.dmg$/i },
-  linux: { platform: builder.Platform.LINUX, kinds: ['deb'], files: /\.deb$/i },
+  linux: { platform: builder.Platform.LINUX, kinds: ['deb', 'pacman'], files: /\.(deb|pacman)$/i },
 }[PLATFORM];
 if (PLATFORM === 'win32' && process.arch !== 'x64') throw new Error('the Windows package is built on x64');
 const made = await builder.build({

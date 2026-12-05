@@ -21,6 +21,8 @@ from installing to the phone and backups. [Türkçe](KILAVUZ.md)
      → **Open** → **Open** also works.)
    - **Linux** (Ubuntu, Debian, Mint and other Debian-based systems): install the `.deb` with
      `sudo apt install ./ATLAS-<version>-linux-x64.deb`, then open ATLAS from your applications.
+   - **Arch Linux** (and Manjaro, EndeavourOS): install the `.pacman` with
+     `sudo pacman -U ./ATLAS-<version>-linux-x64.pacman`.
 2. On first start the **setup wizard** takes four steps:
    - **Language** — Türkçe or English; change it any time under **Settings → General**, with the
      night or day look (night unless you choose otherwise).
@@ -193,6 +195,8 @@ read and write it). Or use a cloud folder or a repository, which also works with
 
 **Settings → When you sign in** starts ATLAS by itself — in the background, or with its window — on
 Windows, the Mac and Linux. Syncing, the phone and the weekly copy only happen while ATLAS runs.
+On Linux it uses the desktop's autostart (GNOME, KDE, Xfce, Cinnamon…); a bare window manager such as
+i3, Sway or Hyprland does not read it — start `atlas --background` from its own config instead.
 
 ## Privacy
 
