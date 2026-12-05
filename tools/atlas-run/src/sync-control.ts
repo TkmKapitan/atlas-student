@@ -286,16 +286,18 @@ function localAddresses(): string[] {
 
 /**
  * Whether the passphrase opens what the other computers already left there. Tried on a few of
- * their batches, newest first; a target with none of theirs yet has nothing to say.
+ * their batches, newest first; a target with none of theirs yet has nothing to say. Answers how
+ * many other computers have left work there.
  */
-async function opensWhatIsThere(remote: Remote, passphrase: string, me: string): Promise<Result<true, AtlasError>> {
+async function opensWhatIsThere(remote: Remote, passphrase: string, me: string): Promise<Result<number, AtlasError>> {
   const listed = await remote.list();
   if (isErr(listed)) return listed;
   const theirs = listed.value
     .map(parseBatchName)
     .filter((r): r is NonNullable<typeof r> => r !== null && r.deviceId !== me)
     .sort((a, b) => b.toSeq - a.toSeq);
-  if (theirs.length === 0) return ok(true);
+  if (theirs.length === 0) return ok(0);
+  const devices = new Set(theirs.map((r) => r.deviceId)).size;
   // One per device first: an old batch left by one computer says nothing about the others.
   const tried = new Set<string>();
   const picks = [...theirs.filter((r) => !tried.has(r.deviceId) && tried.add(r.deviceId)), ...theirs].slice(0, 5);
@@ -303,7 +305,7 @@ async function opensWhatIsThere(remote: Remote, passphrase: string, me: string):
     const raw = await remote.get(ref.file);
     if (isErr(raw)) continue;
     const opened = await decodeBatch(raw.value, passphrase);
-    if (!isErr(opened)) return ok(true);
+    if (!isErr(opened)) return ok(devices);
   }
   return invalid('that passphrase does not open what your other computer left there — it must be exactly the one set on that computer');
 }
@@ -662,9 +664,11 @@ export class SyncControl implements SyncPort {
 
     // The passphrase must open what is already there, before anything is kept.
     const me = deviceId(this.#store);
+    let others = 0;
     if (folder && (newGroup || folder.name !== old?.folder?.name)) {
       const opened = await opensWhatIsThere(new FolderRemote(folder.dir, folder.name), passphrase, me);
       if (isErr(opened)) return opened;
+      others = Math.max(others, opened.value);
     }
     if (git && (newGroup || git.name !== old?.git?.name)) {
       let remote: GitRemote;
@@ -685,6 +689,19 @@ export class SyncControl implements SyncPort {
         rmSync(join(this.#dataDir, 'sync', git.name), { recursive: true, force: true });
         return opened;
       }
+      others = Math.max(others, opened.value);
+    }
+
+    // Two computers that each set up a semester of their own, joined, hold two of everything: two
+    // terms, two of each course. Nothing marks them as the same, so nothing could put them together
+    // afterwards. Said before anything is kept, the first time this computer joins a group whose
+    // other computers have work of their own (on the network alone, nothing can be seen yet: the
+    // guide says it instead).
+    const firstJoin = !old || newGroup;
+    const ownSemester = this.#store.repo('academic_term').count() > 0 || this.#store.repo('course').count() > 0;
+    if (firstJoin && others > 0 && ownSemester && input.together !== true) {
+      if (git && git.name !== old?.git?.name) this.#removeClone(git.name);
+      return err(atlasError('conflict', "this computer already has its own semester, and your other computer has one too: joined, you would have two of each. To bring the other computer’s work here, start ATLAS on this computer fresh and join from its first screen — or keep both"));
     }
 
     const kept = this.#store.secrets.set(SECRET, passphrase);

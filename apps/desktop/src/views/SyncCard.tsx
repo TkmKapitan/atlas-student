@@ -44,6 +44,8 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
   const [peers, setPeers] = useState('');
   const [busy, setBusy] = useState(false);
   const [joining, setJoining] = useState(false);
+  /** Both computers set up a semester of their own: what the core said, until kept or cancelled. */
+  const [both, setBoth] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<{ label: string; path: string }[]>([]);
   const poll = useRef<number | null>(null);
 
@@ -98,8 +100,9 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
   const passOk = firstTime || view.needsPassphrase ? passphrase.trim().length >= 12 && (!needAgain || passphrase === again) : passphrase.length === 0 || passphrase.trim().length >= 12;
   const anyWay = folder.trim().length > 0 || git.trim().length > 0 || nearby;
 
-  const save = async () => {
+  const save = async (together = false) => {
     setBusy(true);
+    setBoth(null);
     try {
       const next = await api.setSync({
         ...(passphrase.trim().length > 0 ? { passphrase: passphrase.trim() } : {}),
@@ -110,6 +113,7 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
           .split(/[,\s]+/)
           .map((p) => p.trim())
           .filter((p) => p.length > 0),
+        ...(together ? { together: true } : {}),
       });
       fill(next);
       setPassphrase('');
@@ -119,7 +123,9 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
       notify(t('sync.saved'));
       if (join) setJoining(true);
     } catch (e) {
-      notify(e instanceof ApiError ? e.message : String(e), true);
+      // Both computers set up a semester of their own: said here, with the way on, not as a toast.
+      if (e instanceof ApiError && e.kind === 'conflict' && !together) setBoth(e.message);
+      else notify(e instanceof ApiError ? e.message : String(e), true);
     } finally {
       setBusy(false);
     }
@@ -255,6 +261,21 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
       </label>
 
       <p className="small dim">{t('sync.dualBoot')}</p>
+      {firstTime && !join && <p className="small dim">{t('sync.secondHint')}</p>}
+
+      {both && (
+        <div className="card" style={{ borderColor: 'var(--warn)', margin: '8px 0' }}>
+          <p className="small" style={{ margin: 0 }}>{both}</p>
+          <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+            <button className="btn ghost" disabled={busy} onClick={() => setBoth(null)}>
+              {t('sync.both.cancel')}
+            </button>
+            <button className="btn" disabled={busy} onClick={() => void save(true)}>
+              {t('sync.both.keep')}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="row wrap" style={{ gap: 8 }}>
         <button className="btn primary" disabled={busy || !passOk || !anyWay} onClick={() => void save()}>

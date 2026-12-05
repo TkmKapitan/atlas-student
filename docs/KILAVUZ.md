@@ -183,7 +183,8 @@ karışımda; iki ayrı bilgisayar ya da Windows veya Linux ile açılan tek bir
      olmalı (GitHub Desktop ya da Git Credential Manager bunu yapar). Adrese asla token yazma.
 3. Diğer bilgisayarda kurulum sihirbazının ilk ekranında **"ATLAS'ı başka bir bilgisayarda zaten
    kullanıyor musun? Ona katıl"** bölümünü aç (zaten kuruluysa Veri → Diğer bilgisayarların), aynı
-   parolayı ve aynı yolu gir, **Katıl**'a bas. Çalışman gelir.
+   parolayı ve aynı yolu gir, **Katıl**'a bas. Çalışman gelir. **Sıfırdan açılan** bir ATLAS'tan katıl:
+   önce kendi dönemini kuran bir bilgisayarda ikisi birden olur, her şeyden iki tane (ATLAS ondan önce sorar).
 
 Klasör ve ağ her dakika, depo her 10 dakikada bir kontrol edilir; ATLAS kapanırken son değişiklikler
 gönderilir. **Şimdi eşitle** bunu hemen yapar. İki bilgisayar aynı şeyi değiştirdiyse yeni olan

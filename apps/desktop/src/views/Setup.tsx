@@ -779,6 +779,7 @@ function NoAi({ onBack, onConfirmed }: { onBack: () => void; onConfirmed: () => 
     frame.current = requestAnimationFrame(tick);
   };
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const holding = progress > 0 && progress < 1;
 
   return (
     <div className="center-screen">
@@ -797,12 +798,20 @@ function NoAi({ onBack, onConfirmed }: { onBack: () => void; onConfirmed: () => 
           <div className="row" style={{ marginTop: 20, gap: 8 }}>
             <button className="btn ghost" onClick={onBack}>{t('noai.back')}</button>
             <div className="spacer" />
+            {/* The pointer is held by the button until it is let go: the label changes as the hold
+                starts, and a button that changed width under the pointer used to count as left. Both
+                labels share one cell, so the width does not change either. */}
             <button
               className="btn hold-btn"
               style={{ ['--hold' as string]: `${Math.round(progress * 100)}%` }}
-              onPointerDown={begin}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                begin();
+              }}
               onPointerUp={stop}
-              onPointerLeave={stop}
+              onPointerCancel={stop}
+              onLostPointerCapture={stop}
               onKeyDown={(e) => {
                 if (e.key === ' ' || e.key === 'Enter') {
                   e.preventDefault();
@@ -810,8 +819,12 @@ function NoAi({ onBack, onConfirmed }: { onBack: () => void; onConfirmed: () => 
                 }
               }}
               onKeyUp={stop}
+              onBlur={stop}
             >
-              {progress > 0 && progress < 1 ? t('noai.holding') : t('noai.hold')}
+              <span className="hold-label">
+                <span aria-hidden={holding}>{t('noai.hold')}</span>
+                <span aria-hidden={!holding}>{t('noai.holding')}</span>
+              </span>
             </button>
           </div>
         </div>

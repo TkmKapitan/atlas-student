@@ -61,6 +61,8 @@ export interface SyncSetupBody {
   git: string | null;
   nearby: boolean;
   peers: string[];
+  /** Join although both computers set up a semester of their own: both kept, two of each. */
+  together?: boolean;
 }
 
 /** The copy kept outside this computer: where, when last, and the cloud folders found. */

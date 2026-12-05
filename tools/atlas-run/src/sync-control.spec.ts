@@ -140,6 +140,7 @@ describe('two computers and a shared folder', () => {
       expect(isErr(wrong)).toBe(true);
       expect(existsSync(configPath(join(dir, 'linux')))).toBe(false);
 
+
       const joined = await b.control.setup({ passphrase: PASS, folder: join(shared, FOLDER_NAME), git: null, nearby: false, peers: [] });
       if (isErr(joined)) throw new Error(joined.error.message);
       await b.control.now();
@@ -149,6 +150,20 @@ describe('two computers and a shared folder', () => {
       await b.control.now();
       await a.control.now();
       expect(a.store.repo('course').count()).toBe(2);
+
+      // A computer that set up a semester of its own is told first: joined, two of each.
+      const c = computer('mac');
+      try {
+        addCourse(c.store, 'Calculus I', 'MATH101');
+        const both = await c.control.setup({ passphrase: PASS, folder: shared, git: null, nearby: false, peers: [] });
+        expect(isErr(both) && both.error.kind).toBe('conflict');
+        expect(existsSync(configPath(join(dir, 'mac')))).toBe(false);
+        const kept = await c.control.setup({ passphrase: PASS, folder: shared, git: null, nearby: false, peers: [], together: true });
+        expect(isErr(kept)).toBe(false);
+      } finally {
+        await c.control.close();
+        c.store.close();
+      }
     } finally {
       await a.control.close();
       await b.control.close();

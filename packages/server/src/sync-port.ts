@@ -55,6 +55,11 @@ export interface SyncSetup {
   /** Computers typed in, as "192.168.1.50" or "192.168.1.50:4317". */
   readonly peers: readonly string[];
   readonly everyMinutes?: number;
+  /**
+   * Join even though this computer set up a semester of its own and the others have theirs: both
+   * are kept, side by side. Without it, that case is refused and explained (two of each).
+   */
+  readonly together?: boolean;
 }
 
 export interface SyncPort {

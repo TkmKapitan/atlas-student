@@ -180,7 +180,8 @@ computers** on the first one:
      (GitHub Desktop or the Git Credential Manager does that). Never put a token in the address.
 3. On the other computer, on the setup wizard's first screen open **"Already using ATLAS on another
    computer? Join it"** (or Data → Your other computers if it is already set up), enter the same
-   passphrase and the same way, and press **Join**. Your work comes across.
+   passphrase and the same way, and press **Join**. Your work comes across. Join from a **fresh** ATLAS: a
+   computer that set up its own semester first would hold both, two of each (ATLAS asks before that).
 
 The folder and the network are looked at every minute and the repository every 10 minutes, and the
 last changes go out when ATLAS closes. **Sync now** does it at once. When two computers changed the
