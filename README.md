@@ -65,7 +65,7 @@ version is out.
   first time macOS will not open it: go to **System Settings → Privacy & Security** and press
   **Open Anyway**.
 - **Linux** (Ubuntu, Debian, Mint…): the `.deb` package, installed with
-  `sudo apt install ./ATLAS-<version>-linux-x64.deb`. **Arch** (Manjaro, EndeavourOS): the `.pacman`
+  `sudo apt install ./ATLAS-<version>-linux-amd64.deb`. **Arch** (Manjaro, EndeavourOS): the `.pacman`
   package, `sudo pacman -U ./ATLAS-<version>-linux-x64.pacman`.
 
 Setup takes four screens: language, department, courses, AI.

@@ -20,7 +20,7 @@ telefondan yedeklere kadar her şeyi kısaca anlatır. [English](GUIDE.md)
      Güvenlik**'e gir, aşağı kaydır, ATLAS'ın yanındaki **Yine de Aç**'a bas ve onayla. (macOS 13 ve
      14'te ATLAS'a sağ tıklayıp **Aç → Aç** demek de olur.)
    - **Linux** (Ubuntu, Debian, Mint ve Debian tabanlı diğerleri): `.deb`'i
-     `sudo apt install ./ATLAS-<sürüm>-linux-x64.deb` ile kur, sonra ATLAS'ı uygulamalarından aç.
+     `sudo apt install ./ATLAS-<sürüm>-linux-amd64.deb` ile kur, sonra ATLAS'ı uygulamalarından aç.
    - **Arch Linux** (ve Manjaro, EndeavourOS): `.pacman`'ı
      `sudo pacman -U ./ATLAS-<sürüm>-linux-x64.pacman` ile kur.
 2. İlk açılışta **kurulum sihirbazı** dört adımda biter:

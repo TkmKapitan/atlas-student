@@ -5,7 +5,7 @@
  *   Windows   `ATLAS-Setup-<v>.exe` and a portable `ATLAS-<v>-win-x64.zip`
  *   macOS     `ATLAS-<v>-mac-<arch>.dmg` (arm64 on Apple silicon, x64 on Intel), signed ad hoc:
  *             not notarized, so the first open goes through System Settings → Privacy & Security
- *   Linux     `ATLAS-<v>-linux-x64.deb` (Debian, Ubuntu, Mint…) and `ATLAS-<v>-linux-x64.pacman`
+ *   Linux     `ATLAS-<v>-linux-amd64.deb` (Debian, Ubuntu, Mint…) and `ATLAS-<v>-linux-x64.pacman`
  *             (Arch, Manjaro, EndeavourOS: `pacman -U`). Not an AppImage: the core outlives the
  *             window, and an AppImage's files vanish when its window closes.
  *

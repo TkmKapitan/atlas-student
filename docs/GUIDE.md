@@ -20,7 +20,7 @@ from installing to the phone and backups. [Türkçe](KILAVUZ.md)
      down, press **Open Anyway** next to ATLAS and confirm. (On macOS 13 and 14, right-click ATLAS
      → **Open** → **Open** also works.)
    - **Linux** (Ubuntu, Debian, Mint and other Debian-based systems): install the `.deb` with
-     `sudo apt install ./ATLAS-<version>-linux-x64.deb`, then open ATLAS from your applications.
+     `sudo apt install ./ATLAS-<version>-linux-amd64.deb`, then open ATLAS from your applications.
    - **Arch Linux** (and Manjaro, EndeavourOS): install the `.pacman` with
      `sudo pacman -U ./ATLAS-<version>-linux-x64.pacman`.
 2. On first start the **setup wizard** takes four steps:
