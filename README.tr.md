@@ -66,7 +66,8 @@ terminal istemez; yeni sürüm çıkınca ATLAS haber verir.
   gir ve **Yine de Aç**'a bas.
 - **Linux** (Ubuntu, Debian, Mint…): `.deb` paketi;
   `sudo apt install ./ATLAS-<sürüm>-linux-amd64.deb` ile kurulur. **Arch** (Manjaro, EndeavourOS):
-  `.pacman` paketi; `sudo pacman -U ./ATLAS-<sürüm>-linux-x64.pacman`.
+  imzalı bir pacman deposu, böylece `pacman -Syu` ATLAS'ı güncel tutar — [kılavuzda](docs/KILAVUZ.md)
+  beş satır (anahtar parmak izi `C54814BFDE4E9E81FC5C9549193B8C054EFC00BB`).
 
 Kurulum dört ekrandır: dil, bölüm, dersler, yapay zekâ.
 

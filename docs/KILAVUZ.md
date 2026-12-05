@@ -21,8 +21,21 @@ telefondan yedeklere kadar her şeyi kısaca anlatır. [English](GUIDE.md)
      14'te ATLAS'a sağ tıklayıp **Aç → Aç** demek de olur.)
    - **Linux** (Ubuntu, Debian, Mint ve Debian tabanlı diğerleri): `.deb`'i
      `sudo apt install ./ATLAS-<sürüm>-linux-amd64.deb` ile kur, sonra ATLAS'ı uygulamalarından aç.
-   - **Arch Linux** (ve Manjaro, EndeavourOS): `.pacman`'ı
-     `sudo pacman -U ./ATLAS-<sürüm>-linux-x64.pacman` ile kur.
+   - **Arch Linux** (ve Manjaro, EndeavourOS): ATLAS deposunu bir kez ekle; ondan sonra
+     `sudo pacman -Syu` ATLAS'ı sisteminin geri kalanıyla birlikte günceller.
+
+     ```bash
+     curl -fsSLO https://github.com/TkmKapitan/atlas-student/releases/download/arch/atlas.asc
+     sudo pacman-key --add atlas.asc
+     sudo pacman-key --lsign-key C54814BFDE4E9E81FC5C9549193B8C054EFC00BB
+     printf '\n[atlas]\nServer = https://github.com/TkmKapitan/atlas-student/releases/download/arch\n' | sudo tee -a /etc/pacman.conf
+     sudo pacman -Syu atlas
+     ```
+
+     Üçüncü satır yalnızca bu parmak izine sahip anahtara, yalnızca paketler için güvenir: buradakiyle
+     karşılaştır. Her paket ve depo dizini bununla imzalıdır; pacman imzasız olanı reddeder.
+     (İndirilmiş bir `.pacman` da `sudo pacman -U ./ATLAS-<sürüm>-linux-x64.pacman` ile kurulur,
+     ama o zaman kendiliğinden güncellenmez.)
 2. İlk açılışta **kurulum sihirbazı** dört adımda biter:
    - **Dil** — Türkçe ya da English. Sonra **Ayarlar → Genel**'den her zaman değiştirebilirsin; gece
      ya da gündüz görünümü de oradan (sen değiştirmedikçe gece).

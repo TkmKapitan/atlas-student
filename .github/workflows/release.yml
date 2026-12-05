@@ -270,4 +270,4 @@ jobs:
           rm dist/SHA256SUMS-*.txt
           gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
             --title "ATLAS $GITHUB_REF_NAME" \
-            --notes "Windows: run ATLAS-Setup (recommended) or unzip the portable zip into your own user folder. Mac: open the .dmg for your Mac (arm64 = Apple silicon, x64 = Intel) and drag ATLAS into Applications. Linux: install the .deb (Debian, Ubuntu, Mint) or, on Arch, the .pacman with pacman -U. Phone: install ATLAS-phone.apk, then pair it from the Phone screen on the computer. Check the files against SHA256SUMS.txt."
+            --notes "Windows: run ATLAS-Setup (recommended) or unzip the portable zip into your own user folder. Mac: open the .dmg for your Mac (arm64 = Apple silicon, x64 = Intel) and drag ATLAS into Applications. Linux: install the .deb (Debian, Ubuntu, Mint); on Arch, add the signed [atlas] pacman repository (docs/GUIDE.md) and pacman -Syu keeps it current. Phone: install ATLAS-phone.apk, then pair it from the Phone screen on the computer. Check the files against SHA256SUMS.txt."

@@ -163,6 +163,18 @@ with a mark of where it was issued), and a restored backup forgets its id, so tw
 write batches under the same name. A git address with a password or token in it, a local path,
 `file://` or `ext::` is refused.
 
+## The Arch repository
+
+Arch users install and update ATLAS through a pacman repository kept in the `arch` release
+(`.github/workflows/arch-repo.yml`). It changes only when a person publishes a release, never on a
+tag alone; the workflow checks the release's `.pacman` against its `SHA256SUMS.txt`, its name,
+version and architecture against the tag, then signs the package and the index with a key used for
+nothing else (Ed25519, fingerprint `C54814BFDE4E9E81FC5C9549193B8C054EFC00BB`; public half in
+`tools/package/arch-signing-key.asc`). pacman's default `SigLevel` requires that signature from a
+key the user trusted by that fingerprint, so a file replaced in the release, or an index pointing
+elsewhere, is refused on the user's computer. The private key lives only in the repository's secrets
+and an offline copy with the maintainer; a revocation certificate is kept beside it.
+
 ## Known limitations, stated plainly
 
 1. **A local process can read the data.** Anything running as this user can open `atlas.db`

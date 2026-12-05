@@ -21,8 +21,21 @@ from installing to the phone and backups. [Türkçe](KILAVUZ.md)
      → **Open** → **Open** also works.)
    - **Linux** (Ubuntu, Debian, Mint and other Debian-based systems): install the `.deb` with
      `sudo apt install ./ATLAS-<version>-linux-amd64.deb`, then open ATLAS from your applications.
-   - **Arch Linux** (and Manjaro, EndeavourOS): install the `.pacman` with
-     `sudo pacman -U ./ATLAS-<version>-linux-x64.pacman`.
+   - **Arch Linux** (and Manjaro, EndeavourOS): add the ATLAS repository once; from then on
+     `sudo pacman -Syu` updates ATLAS together with the rest of your system.
+
+     ```bash
+     curl -fsSLO https://github.com/TkmKapitan/atlas-student/releases/download/arch/atlas.asc
+     sudo pacman-key --add atlas.asc
+     sudo pacman-key --lsign-key C54814BFDE4E9E81FC5C9549193B8C054EFC00BB
+     printf '\n[atlas]\nServer = https://github.com/TkmKapitan/atlas-student/releases/download/arch\n' | sudo tee -a /etc/pacman.conf
+     sudo pacman -Syu atlas
+     ```
+
+     The third line trusts only the key with this fingerprint, and only for packages: compare it
+     with the one here. Every package and the repository index are signed with it, and pacman
+     refuses anything that is not. (A downloaded `.pacman` also installs with
+     `sudo pacman -U ./ATLAS-<version>-linux-x64.pacman`, but then it is not updated by itself.)
 2. On first start the **setup wizard** takes four steps:
    - **Language** — Türkçe or English; change it any time under **Settings → General**, with the
      night or day look (night unless you choose otherwise).
