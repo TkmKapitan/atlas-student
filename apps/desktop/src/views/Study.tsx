@@ -27,6 +27,7 @@ import { FocusMusicCard } from './FocusMusic.tsx';
 import { ConceptPrimer } from './ConceptPrimer.tsx';
 import { MathText } from '../math.tsx';
 import { TopicSummaryPane } from './TopicSummary.tsx';
+import { FailedCheckCard } from './Courage.tsx';
 import { t, serverText, dateLocale, type Key } from '../i18n.ts';
 
 type Mastery = Awaited<ReturnType<typeof api.mastery>>;
@@ -1610,6 +1611,7 @@ function MarkedPaper({
           <strong>{result.gate.passed ? t('study.learned') : t('study.not_learned_yet_2')}</strong> {serverText(result.gate.reason)}
         </div>
       )}
+      {result?.gate && !result.gate.passed && <FailedCheckCard />}
       <Card title={t('study.how_that_went')}>
         <div className="row wrap" style={{ gap: 18, marginBottom: 10 }}>
           <div>

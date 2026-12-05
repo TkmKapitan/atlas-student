@@ -8,10 +8,24 @@
  * try counts for the stars, so trying again is free.
  *
  * Shared by the desk and the phone (which plays lessons offline), so checking an answer is here.
+ *
+ * Some explanations come in a form memory holds better than plain text (`look`): a **story** to
+ * open on, a **picture** — a familiar thing mapped onto the idea part by part, and where the
+ * comparison stops working — and a **memory** hook, a short cue tied to the meaning. An explanation
+ * without a look, or a player that does not know one, shows the text as before.
  */
 
+export type ExplainLook = 'story' | 'picture' | 'memory';
+
+export interface AnalogyPair {
+  /** The part of the familiar thing… */
+  readonly familiar: string;
+  /** …and what it stands for in the topic. */
+  readonly idea: string;
+}
+
 export type LessonStep =
-  | { readonly type: 'explain'; readonly text: string }
+  | { readonly type: 'explain'; readonly text: string; readonly look?: ExplainLook; readonly pairs?: readonly AnalogyPair[]; readonly cue?: string }
   | { readonly type: 'choice'; readonly question: string; readonly options: readonly { readonly text: string; readonly right: boolean; readonly feedback: string }[]; readonly explain: string }
   | { readonly type: 'number'; readonly question: string; readonly answer: string; readonly hint: string; readonly explain: string }
   | { readonly type: 'order'; readonly question: string; readonly items: readonly string[]; readonly explain: string }

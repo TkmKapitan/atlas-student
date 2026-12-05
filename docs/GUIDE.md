@@ -77,7 +77,14 @@ space to add an event or a day off.
   it. The AI asks the plain questions a child would, shows where you got stuck and what to reread,
   and then you explain again, simpler, with an everyday comparison.
 - **Practice** — questions like the ones your course asks, and the marks you lost, tried again.
-- **Play** — short interactive lessons (Paths), quick recall (Bites) and reflex drills (Gym).
+- **Play** — short interactive lessons (Paths), quick recall (Bites) and reflex drills (Gym). A lesson
+  opens on a story, asks you to guess before telling (nothing is graded), pictures the idea with an
+  everyday analogy and ends with a memory hook you can keep as a card. Older lessons have a
+  **Write it again with a story** button.
+- **When a check is not passed** — it is shown as a map, not a grade: what to read again, and the
+  topics you failed first and passed later. **Exams** has a folded card, open in the week before a
+  dated paper, against exam nerves: read the racing heart as readiness, ten minutes of writing the
+  worries down (never saved), and your own record.
 - **Prepare** — what the next class most likely covers, and what to look at first.
 - **Coach** — the week's review and the biggest gaps.
 - **Focus** — pick what the session is for. The time guard is quiet by default; choose **Visible

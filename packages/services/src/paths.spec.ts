@@ -38,4 +38,21 @@ describe('tidySteps', () => {
     ]);
     expect(steps.map((s) => s.type)).toEqual(['explain', 'explain', 'truefalse']);
   });
+
+  it('keeps a story, a picture and a memory hook as explanations with their look', () => {
+    const steps = tidySteps([
+      { type: 'story', text: 'In 1854 a doctor in London counted the dead street by street. Why that pump?' },
+      { type: 'choice', question: 'Guess first: which?', options: [{ text: 'a', right: true, feedback: 'Yes.' }, { text: 'b', right: false, feedback: 'No.' }] },
+      { type: 'picture', text: 'A derivative is a speedometer; it stops working where the road has a corner.', pairs: [{ familiar: 'the needle', idea: 'the derivative' }, { familiar: 'the road', idea: 'the function' }] },
+      { type: 'truefalse', statement: 'A statement.', truth: true, explain: 'Why.' },
+      { type: 'picture', text: 'One pair is not a mapping.', pairs: [{ familiar: 'only', idea: 'one' }] },
+      { type: 'memory', cue: 'SOH-CAH-TOA', text: 'Sine is opposite over hypotenuse.' },
+      { type: 'memory', text: '' },
+      { type: 'number', question: 'What is 3 squared?', answer: '9' },
+    ]);
+    expect(steps.map((s) => (s.type === 'explain' ? s.look ?? 'explain' : s.type))).toEqual(['story', 'choice', 'picture', 'truefalse', 'picture', 'memory', 'number']);
+    expect(steps[2]).toMatchObject({ look: 'picture', pairs: [{ familiar: 'the needle' }, { familiar: 'the road' }] });
+    expect(steps[4]).not.toHaveProperty('pairs');
+    expect(steps[5]).toMatchObject({ look: 'memory', cue: 'SOH-CAH-TOA' });
+  });
 });

@@ -4,6 +4,7 @@ import { Card, Bar, Pill, Empty, pct, toneForRisk } from '../ui.tsx';
 import { ExamRoom } from './ExamRoom.tsx';
 import { PastQuestions } from './PastQuestions.tsx';
 import { GradesCard } from './Grades.tsx';
+import { ExamCalm } from './Courage.tsx';
 import { t, serverSentences } from '../i18n.ts';
 
 /** An instant as the value a datetime-local input shows: the student's own clock, to the minute. */
@@ -158,6 +159,8 @@ export function Exams({
           <div className="page-sub">{t('exams.dates_are_optional_add_them')}</div>
         </div>
       </div>
+
+      <ExamCalm soon={assessments.some((a) => a.scheduledAt !== null && Date.parse(a.scheduledAt) > Date.now() && Date.parse(a.scheduledAt) - Date.now() < 7 * 86_400_000)} />
 
       <div className="grid cols-2">
         <div className="grid">

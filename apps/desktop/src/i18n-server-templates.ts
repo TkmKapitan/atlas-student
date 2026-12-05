@@ -117,6 +117,14 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ],
   // The verdict is the first sentence plus at most one more; the joined forms come first.
   [
+    '{full} of {outOf} fully right, {pct}% overall. {n} you were sure about were wrong. Being confidently wrong is the state that does the damage in an exam, so those come first. Corrected now, confident mistakes are the ones most likely to be remembered right from here on.',
+    '{outOf} sorudan {full} tanesi tamamen doğru, genel %{pct}. Emin olduğun {n} soru yanlıştı. Sınavda asıl zarar veren, emin olarak yanlış yapmaktır; bu yüzden önce onlar gelir. Şimdi düzeltilen emin yanlışlar, bundan sonra en iyi doğru hatırlanacak olanlardır.',
+  ],
+  [
+    '{full} of {outOf} fully right, {pct}% overall. One you were sure about was wrong — that is the gap worth going back to first, because it is the kind that survives revision. Looked at now, a confident mistake is the one most likely to be remembered right from here on.',
+    '{outOf} sorudan {full} tanesi tamamen doğru, genel %{pct}. Emin olduğun bir soru yanlıştı — önce dönülmesi gereken boşluk bu, çünkü tekrarla bile geçmeyen türden. Şimdi bakılırsa, emin olarak yapılan bir yanlış bundan sonra en iyi doğru hatırlanacak olandır.',
+  ],
+  [
     '{full} of {outOf} fully right, {pct}% overall. {n} you were sure about were wrong. Being confidently wrong is the state that does the damage in an exam, so those come first.',
     '{outOf} sorudan {full} tanesi tamamen doğru, genel %{pct}. Emin olduğun {n} soru yanlıştı. Sınavda asıl zarar veren, emin olarak yanlış yapmaktır; bu yüzden önce onlar gelir.',
   ],

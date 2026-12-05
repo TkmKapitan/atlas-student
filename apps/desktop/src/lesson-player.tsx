@@ -11,6 +11,11 @@ import { t } from './i18n.ts';
  * what it gets wrong and is taken off, and the student tries again. Only the first try counts for
  * the stars, so a wrong guess costs nothing but a star. A streak of first tries shows as a flame.
  * Keys: Enter goes on, 1–4 picks an option, ←/→ false/true.
+ *
+ * Explanations with a look are drawn as what they are: a story as a story, an analogy as the
+ * familiar thing and the idea side by side, a memory hook with its cue large (and, on the desk, a
+ * button that keeps it as a card, so spacing does the rest). The opening screen says plainly that a
+ * guess costs nothing — the fear of being wrong is what stops people trying, and trying is the work.
  */
 
 export interface PlayableLesson {
@@ -32,6 +37,8 @@ export function LessonPlayer({
   onFinish,
   onClose,
   saved,
+  onKeep,
+  onRewrite,
 }: {
   lesson: PlayableLesson;
   /** Called once, at the end; what it resolves to (XP, best stars) is shown on the last screen. */
@@ -39,6 +46,10 @@ export function LessonPlayer({
   onClose: () => void;
   /** Shown under the result when the answer could not reach the desk yet. */
   saved?: string | null;
+  /** Keeps a memory hook as a card (the desk; the phone plays offline and has none). */
+  onKeep?: (front: string, back: string) => Promise<boolean>;
+  /** Writes the lesson again with the story, picture and hook — offered when it has none of them. */
+  onRewrite?: () => void;
 }) {
   const [index, setIndex] = useState(-1);
   const [firstTry, setFirstTry] = useState(0);
@@ -74,7 +85,14 @@ export function LessonPlayer({
           <h2 className="lp-title"><MathText text={lesson.title} /></h2>
           {lesson.hook && <p className="lp-hook"><MathText text={lesson.hook} /></p>}
           <p className="lp-meta">{t('lp.steps_questions_about_min', { steps: steps.length, asked: asked, steps2: Math.max(4, Math.round(steps.length * 0.9)) })}</p>
-          <Go label={t('lp.start')} onGo={() => setIndex(0)} />
+          <p className="lp-safe">{t('lp.guessFree')}</p>
+          <div className="lp-row">
+            {onRewrite && !steps.some((s) => s.type === 'explain' && s.look) && (
+              <button className="btn ghost" onClick={onRewrite} title={t('lp.rewriteWhy')}>{t('lp.rewrite')}</button>
+            )}
+            <div style={{ flex: 1 }} />
+            <Go label={t('lp.start')} onGo={() => setIndex(0)} />
+          </div>
         </div>
       </div>
     );
@@ -105,7 +123,48 @@ export function LessonPlayer({
         <div className="lp-bar"><i style={{ width: `${(index / steps.length) * 100}%` }} /></div>
         <span className={`lp-streak${streak >= 2 ? ' on' : ''}`}>🔥 {streak}</span>
       </div>
-      {step && <StepView key={index} step={step} seed={index * 31 + lesson.id.length} onAnswered={answered} onNext={next} />}
+      {step && <StepView key={index} step={step} seed={index * 31 + lesson.id.length} onAnswered={answered} onNext={next} onKeep={onKeep ? (cue, text) => onKeep(`${lesson.topic} — ${cue}`, text) : undefined} />}
+    </div>
+  );
+}
+
+/** A story, a picture or a memory hook: an explanation in the form memory holds. */
+function LookStep({ step, onNext, onKeep }: { step: Extract<LessonStep, { type: 'explain' }>; onNext: () => void; onKeep?: (cue: string, text: string) => Promise<boolean> }) {
+  const [kept, setKept] = useState<'no' | 'busy' | 'yes'>('no');
+  const kicker = step.look === 'story' ? t('lp.look.story') : step.look === 'picture' ? t('lp.look.picture') : t('lp.look.memory');
+  const keep = async () => {
+    if (!onKeep || kept !== 'no') return;
+    setKept('busy');
+    setKept((await onKeep(step.cue ?? step.text.slice(0, 60), step.text)) ? 'yes' : 'no');
+  };
+  return (
+    <div className={`lp-card lp-look ${step.look ?? ''}`}>
+      <div className="lp-look-k">{kicker}</div>
+      {step.look === 'memory' && step.cue && <div className="lp-cue"><MathText text={step.cue} /></div>}
+      <div className="lp-text"><MathText question text={step.text} /></div>
+      {step.look === 'picture' && step.pairs && step.pairs.length > 0 && (
+        <div className="lp-pairs">
+          <div className="lp-pairs-h">{t('lp.look.familiar')}</div>
+          <div />
+          <div className="lp-pairs-h">{t('lp.look.idea')}</div>
+          {step.pairs.map((p, i) => (
+            <div key={i} className="lp-pair">
+              <span><MathText text={p.familiar} /></span>
+              <span className="lp-pair-arrow" aria-hidden>⟷</span>
+              <span><MathText text={p.idea} /></span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="lp-row">
+        {step.look === 'memory' && onKeep && (
+          <button className="btn" disabled={kept !== 'no'} onClick={() => void keep()}>
+            {kept === 'yes' ? t('lp.kept') : t('lp.keepCard')}
+          </button>
+        )}
+        <div style={{ flex: 1 }} />
+        <Go label={t('lp.continue')} onGo={onNext} />
+      </div>
     </div>
   );
 }
@@ -124,7 +183,7 @@ function Go({ label, onGo, disabled }: { label: string; onGo: () => void; disabl
   return <button className="btn primary lp-go" disabled={disabled} onClick={onGo}>{label}</button>;
 }
 
-function StepView({ step, seed, onAnswered, onNext }: { step: LessonStep; seed: number; onAnswered: (atFirst: boolean) => void; onNext: () => void }) {
+function StepView({ step, seed, onAnswered, onNext, onKeep }: { step: LessonStep; seed: number; onAnswered: (atFirst: boolean) => void; onNext: () => void; onKeep?: (cue: string, text: string) => Promise<boolean> }) {
   const [tries, setTries] = useState(0);
   const [solved, setSolved] = useState(false);
   const [said, setSaid] = useState<{ tone: 'right' | 'wrong'; text: string } | null>(null);
@@ -148,10 +207,11 @@ function StepView({ step, seed, onAnswered, onNext }: { step: LessonStep; seed: 
 
   let body: ReactNode = null;
   if (step.type === 'explain') {
+    if (step.look) return <LookStep step={step} onNext={onNext} onKeep={onKeep} />;
     return (
       <div className="lp-card">
         <div className="lp-text"><MathText question text={step.text} /></div>
-        <Go label="Continue" onGo={onNext} />
+        <Go label={t('lp.continue')} onGo={onNext} />
       </div>
     );
   }
@@ -430,6 +490,21 @@ export const LESSON_CSS = `
 .lp-kicker { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent, #8b7cff); }
 .lp-title { margin: 0; font-size: 26px; line-height: 1.25; }
 .lp-hook { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted, #a3abc2); }
+.lp-safe { margin: 0; font-size: 14px; line-height: 1.5; padding: 10px 12px; border-radius: 10px; background: rgba(61, 220, 151, 0.08); color: var(--text, #eef1f8); }
+.lp-look-k { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent, #8b7cff); font-weight: 600; }
+.lp-look.story { border-color: rgba(255, 200, 87, 0.35); }
+.lp-look.story .lp-look-k { color: var(--gold, #ffc857); }
+.lp-look.story .lp-text { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; font-size: 19px; line-height: 1.7; }
+.lp-look.picture { border-color: rgba(139, 124, 255, 0.4); }
+.lp-look.memory { border-color: rgba(61, 220, 151, 0.4); }
+.lp-look.memory .lp-look-k { color: var(--ok, #3ddc97); }
+.lp-cue { font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: .01em; text-align: center; padding: 14px 10px; border-radius: 12px; background: rgba(61, 220, 151, 0.08); }
+.lp-pairs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.lp-pairs-h { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim, #6f7891); }
+.lp-pair { display: contents; }
+.lp-pair > span:not(.lp-pair-arrow) { padding: 10px 12px; border-radius: 10px; background: rgba(148, 163, 214, 0.07); font-size: 15px; line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.lp-pair > span:last-child { background: rgba(139, 124, 255, 0.12); }
+.lp-pair-arrow { color: var(--accent, #8b7cff); font-size: 18px; text-align: center; }
 .lp-meta { margin: 0; font-size: 13px; color: var(--dim, #6f7891); }
 .lp-text, .lp-q { font-size: 18px; line-height: 1.6; }
 .lp-options { display: flex; flex-direction: column; gap: 10px; }

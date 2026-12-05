@@ -75,6 +75,21 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
               return null;
             }
           }}
+          onKeep={async (front, back) => {
+            try {
+              await api.createCard({ front, back, origin: 'manual', nodeId: lesson.nodeId });
+              notify(say('lp.keptNote'));
+              return true;
+            } catch (e) {
+              fail(e);
+              return false;
+            }
+          }}
+          onRewrite={() => {
+            const about = { title: lesson.topic, course: lesson.course ?? '', weekNo: null };
+            setLesson(null);
+            void write(lesson.nodeId, about);
+          }}
         />
       </>
     );

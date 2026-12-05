@@ -23,6 +23,7 @@ import {
   searchAll,
   questBoard,
   weekRace,
+  courage,
   webGraph,
   bitePack,
   bitesToday,
@@ -67,6 +68,7 @@ export function registerLearnRoutes(server: FastifyInstance, app: AtlasApp, send
     /** The day's quests, done or not as the record says, and the boss. */
     server.get(`${api}/quests`, async () => questBoard(app));
     server.get(`${api}/week-race`, async () => weekRace(app));
+    server.get(`${api}/courage`, async () => courage(app));
 
     /** Every course, topic and note, and what connects them: the knowledge web. */
     server.get(`${api}/web-graph`, async () => webGraph(app));

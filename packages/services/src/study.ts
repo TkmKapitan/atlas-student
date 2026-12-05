@@ -1350,9 +1350,9 @@ function verdictFor(app: AtlasApp, sessionId: string, scored: number, outOf: num
     parts.push(
       overconfident === 1
         ? 'One you were sure about was wrong — that is the gap worth going back to first, because ' +
-          'it is the kind that survives revision.'
+          'it is the kind that survives revision. Looked at now, a confident mistake is the one most likely to be remembered right from here on.'
         : `${overconfident} you were sure about were wrong. Being confidently wrong is the state ` +
-          'that does the damage in an exam, so those come first.',
+          'that does the damage in an exam, so those come first. Corrected now, confident mistakes are the ones most likely to be remembered right from here on.',
     );
   } else if (pct >= 0.85) {
     parts.push('The next check will be a rung harder.');

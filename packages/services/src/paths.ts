@@ -118,7 +118,13 @@ export function pathsView(app: AtlasApp): PathsView {
 const bounded = z.number().finite().min(-1e6).max(1e6);
 const text = (max: number) => z.string().max(max);
 const storedStep = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('explain'), text: text(2000) }),
+  z.object({
+    type: z.literal('explain'),
+    text: text(2000),
+    look: z.enum(['story', 'picture', 'memory']).optional(),
+    pairs: z.array(z.object({ familiar: text(300), idea: text(300) })).min(2).max(5).optional(),
+    cue: text(80).optional(),
+  }),
   z.object({ type: z.literal('choice'), question: text(1000), options: z.array(z.object({ text: text(500), right: z.boolean(), feedback: text(800) })).min(2).max(6), explain: text(1200) }),
   z.object({ type: z.literal('number'), question: text(1000), answer: text(60), hint: text(600), explain: text(1200) }),
   z.object({ type: z.literal('order'), question: text(1000), items: z.array(text(500)).min(2).max(8), explain: text(1200) }),
@@ -237,7 +243,7 @@ export function finishLesson(app: AtlasApp, raw: unknown, device: string | null 
 // --- writing a lesson -------------------------------------------------------------------------------
 
 const stepSchema = z.object({
-  type: z.enum(['explain', 'choice', 'number', 'order', 'truefalse', 'explore']),
+  type: z.enum(['story', 'explain', 'picture', 'memory', 'choice', 'number', 'order', 'truefalse', 'explore']),
   fn: z.string().max(200).nullish(),
   ref: z.string().max(200).nullish(),
   params: z.array(z.object({ name: z.string().max(3), min: z.number(), max: z.number(), step: z.number().nullish(), start: z.number().nullish() })).max(3).nullish(),
@@ -254,12 +260,14 @@ const stepSchema = z.object({
   statement: z.string().max(400).nullish(),
   truth: z.boolean().nullish(),
   explain: z.string().max(600).nullish(),
+  pairs: z.array(z.object({ familiar: z.string().max(200), idea: z.string().max(200) })).max(5).nullish(),
+  cue: z.string().max(80).nullish(),
 });
 
 const lessonSchema = z.object({
   title: z.string().min(3).max(90),
   hook: z.string().min(3).max(300),
-  steps: z.array(stepSchema).min(4).max(14),
+  steps: z.array(stepSchema).min(4).max(15),
 });
 
 const clean = (s: string | null | undefined): string | null => {
@@ -274,6 +282,20 @@ export function tidySteps(raw: z.infer<typeof lessonSchema>['steps']): LessonSte
     if (s.type === 'explain') {
       const text = clean(s.text ?? s.explain);
       if (text) out.push({ type: 'explain', text });
+    } else if (s.type === 'story') {
+      const text = clean(s.text ?? s.explain);
+      if (text) out.push({ type: 'explain', look: 'story', text });
+    } else if (s.type === 'picture') {
+      const text = clean(s.text ?? s.explain);
+      const pairs = (s.pairs ?? []).map((p) => ({ familiar: clean(p.familiar), idea: clean(p.idea) }));
+      if (!text) continue;
+      const whole = pairs.filter((p): p is { familiar: string; idea: string } => p.familiar !== null && p.idea !== null);
+      out.push(whole.length >= 2 ? { type: 'explain', look: 'picture', text, pairs: whole.slice(0, 5) } : { type: 'explain', look: 'picture', text });
+    } else if (s.type === 'memory') {
+      const text = clean(s.text ?? s.explain);
+      const cue = clean(s.cue);
+      if (!text) continue;
+      out.push(cue && cue.length <= 60 ? { type: 'explain', look: 'memory', text, cue } : { type: 'explain', look: 'memory', text });
     } else if (s.type === 'choice') {
       const question = clean(s.question);
       const options = (s.options ?? []).map((o) => ({ text: clean(o.text), right: o.right, feedback: clean(o.feedback) ?? (o.right ? 'Right.' : 'Not this one.') }));
@@ -380,7 +402,9 @@ async function checkSteps(app: AtlasApp, topic: string, steps: LessonStep[]): Pr
           'Check each step as a mathematician would. keep=false when the step states anything false (a wrong',
           'interval, a dropped hypothesis, a wrong formula), when a choice marks a wrong option right or a right one',
           'wrong, when a number step\'s answer is wrong, when an order step\'s items (given in their intended order) are',
-          'not really in that order or include a step that does not belong, or when a true-or-false has the wrong truth.',
+          'not really in that order or include a step that does not belong, when a true-or-false has the wrong truth,',
+          'or when a story, analogy ("pairs") or memory hook ("cue") would teach something false. An analogy may be',
+          'imperfect when it says where it stops working; a story may be imagined, but its mathematics must be true.',
           'Otherwise keep=true. Say the problem in a line when keep=false. Give a verdict for every step, by its number.',
           '',
           shown,
@@ -409,18 +433,34 @@ export async function writeLesson(app: AtlasApp, nodeId: string): Promise<Result
         content: [
           `Write a short interactive lesson (about ten minutes) for a university student on "${topic.title}"`,
           `(${topic.course}, week ${topic.weekNo ?? '?'}), in the style of the best interactive-course apps: the student learns`,
-          'by answering, not by reading. Use ONLY what the material below teaches, and its notation.',
+          'by answering, not by reading — and taught so that it is not forgotten. Use ONLY what the material below',
+          'teaches, and its notation.',
           '',
           'How it goes:',
-          '- Open with a question the student can try before being told anything — an intuition, a small case, a',
-          '  prediction. Then explain, briefly, what the answer shows.',
+          '- Open with a "story": a short scene — a person, a real use, a moment in history, a puzzle — with a problem',
+          '  this topic solves, ending on a question the student wants answered. Then a question they can try before',
+          '  being told anything (an intuition, a small case, a prediction): a wrong guess still makes the answer stick.',
+          '- Concrete before abstract: a small case with real numbers first, then the general rule.',
           '- One small idea per step. Build up to the topic\'s main definition or theorem, then use it once on a',
           '  concrete exam-style example, then one step that catches the usual mistake.',
-          '- 8 to 12 steps; at least two thirds of them ask something. Never three "explain" steps in a row; never end',
+          '- One "picture": a visual analogy that maps something familiar onto the idea, part by part, and says in a',
+          '  line where the comparison stops working. Something the student can see in their mind.',
+          '- At least one question that asks WHY the rule must be so, not only what it is.',
+          '- One "memory" hook before the last questions: a vivid, slightly unusual image, a short rhyme or an',
+          '  acronym, tied to the meaning (never arbitrary), that the student could call up in the exam.',
+          '- End on questions that ask for the main idea back without showing it; one of them answered with the hook.',
+          '- The story may be imagined, but everything in it that is mathematics or fact is true and follows the',
+          '  material. An analogy or a hook never teaches something false.',
+          '- 10 to 13 steps; at least six of them ask something. Never three non-question steps in a row; never end',
           '  on one.',
           '',
           'Step types (fill only the fields of the type):',
+          '- story: "text" — 2 to 4 sentences: the scene, the person, the problem, ending on a question. Once, first.',
           '- explain: "text" — at most 3 short sentences.',
+          '- picture: "text" — the analogy in one or two sentences, then where it stops working; "pairs" — 2 to 4',
+          '  {"familiar": a part of the familiar thing, "idea": what it stands for in the topic}. Once.',
+          '- memory: "cue" — the hook in a few words (an acronym, a rhyme, an image\'s name); "text" — the picture to',
+          '  see and how it carries the meaning, at most 3 sentences. Once, before the last questions.',
           '- choice: "question", 2 to 4 "options", exactly one with right=true, every option with its own "feedback"',
           '  saying why it is right or what exactly it gets wrong; "explain" — one line said after the right answer.',
           '- number: "question" with a single numeric answer; "answer" the number (or a fraction like 3/4); "hint" for',
@@ -437,7 +477,7 @@ export async function writeLesson(app: AtlasApp, nodeId: string): Promise<Result
           '  step, start}. "xmin","xmax","ymin","ymax" — the window. "question" with a numeric "answer" the student',
           '  finds by moving the sliders; "hint"; "explain".',
           '',
-          '"title": a short inviting name for the lesson. "hook": one sentence on why this matters.',
+          '"title": a short inviting name for the lesson. "hook": one sentence on why this matters to the student.',
           'Every field holds only finished text for the student: no working, no second thoughts, no notes to yourself.',
           'Mathematics in LaTeX between single dollar signs. Write in the language of the material.',
           '',

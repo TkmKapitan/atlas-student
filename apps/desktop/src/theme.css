@@ -402,6 +402,14 @@ select, label.field select, label.field input { max-width: 100%; min-width: 0; }
 .guard-clock strong { font-family: var(--mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: 15px; }
 .guard-clock-line { color: var(--muted); font-size: 12.5px; }
 
+/* Against the fear of the exam: folded away until a paper is near. */
+.exam-calm { margin-bottom: 16px; }
+.exam-calm > summary { cursor: pointer; list-style: revert; }
+.exam-calm-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 22px; margin-top: 12px; }
+.exam-calm-body section { min-width: 0; }
+.exam-calm-body h4 { margin: 0 0 6px; font-size: 14px; }
+.exam-calm-body textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+
 /* The week against yourself, and the mirror of method. */
 .race-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 0 0 16px; }
 @media (max-width: 1100px) { .race-grid { grid-template-columns: 1fr; } }

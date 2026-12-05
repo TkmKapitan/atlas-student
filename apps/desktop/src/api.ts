@@ -941,6 +941,14 @@ export interface Quest {
   action: { view: string; nodeId: string | null; mode: 'read' | 'test' | null };
 }
 
+/** The record set against the fear of failing (services/courage.ts). */
+export interface Courage {
+  comebacks: number;
+  recent: { topic: string; course: string | null; tries: number; learnedAt: string }[];
+  checksPassed: number;
+  rightAnswers: number;
+}
+
 /** The week against yourself, and how it was studied (services/week-race.ts). */
 export interface WeekRace {
   weekStart: string;
@@ -2159,6 +2167,7 @@ export const api = {
     get<{ seq: number; counts: Record<string, number> }>(`/api/phone/activity${since === null ? '' : `?since=${since}`}`),
   quests: () => get<QuestBoard>('/api/quests'),
   weekRace: () => get<WeekRace>('/api/week-race'),
+  courage: () => get<Courage>('/api/courage'),
   paths: () => get<PathsView>('/api/paths'),
   lesson: (nodeId: string) => get<LessonData>(`/api/paths/lesson/${nodeId}`),
   writeLesson: (nodeId: string) => post<LessonData>(`/api/paths/lesson/${nodeId}/write`, {}),

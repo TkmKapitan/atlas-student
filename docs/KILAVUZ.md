@@ -78,7 +78,13 @@ gösterir. Boş bir yere tıklayarak etkinlik ya da boş gün ekleyebilirsin.
   yerleri gösterir; sonra daha sade, günlük hayattan bir benzetmeyle yeniden anlatırsın.
 - **Alıştırma** — dersin sınavlarına benzeyen sorular ve kaybettiğin puanların tekrarı.
 - **Oyna** — kısa etkileşimli dersler (Patikalar), hızlı hatırlama (Lokmalar) ve refleks
-  alıştırmaları (Antrenman).
+  alıştırmaları (Antrenman). Bir ders bir hikâyeyle açılır, anlatmadan önce tahmin etmeni ister
+  (not yok), fikri gündelik bir benzetmeyle gözünde canlandırır ve kart olarak saklayabileceğin bir
+  hafıza kancasıyla biter. Eski derslerde **Hikâyeyle yeniden yaz** düğmesi vardır.
+- **Bir kontrolü geçemeyince** — sonuç bir not olarak değil, bir harita olarak gösterilir: neyi
+  yeniden okuyacağın ve önce kalıp sonra geçtiğin konular. **Sınavlar** ekranında, tarihli bir
+  sınavdan önceki hafta kendiliğinden açılan bir sınav korkusu kartı vardır: hızlanan kalbi hazırlık
+  diye okumak, endişeleri on dakika yazmak (asla kaydedilmez) ve kendi kaydın.
 - **Hazırlan** — bir sonraki derste büyük olasılıkla ne işleneceği ve önceden bakılacaklar.
 - **Koç** — haftanın değerlendirmesi ve en büyük eksikler.
 - **Odak** — oturumun ne için olduğunu seç. Zaman bekçisi varsayılan olarak sessizdir; **Görünür
