@@ -120,6 +120,59 @@ async function coreState(timeoutMs = 1500) {
 const coreIsUp = async (timeoutMs) => (await coreState(timeoutMs)) === 'up';
 
 /**
+ * Whether the process with this id is an installed ATLAS core (by its own name, `atlas-core`), so
+ * a number read from a port is never enough to stop some other program.
+ *
+ * @param {number} pid
+ */
+function isCoreProcess(pid) {
+  try {
+    if (process.platform === 'win32') {
+      const out = execFileSync(
+        join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tasklist.exe'),
+        ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'],
+        { encoding: 'utf8', windowsHide: true, timeout: 10_000 },
+      );
+      return /^"atlas-core\.exe"/i.test(out.trim());
+    }
+    const out = execFileSync('/bin/ps', ['-p', String(pid), '-o', 'comm='], { encoding: 'utf8', timeout: 10_000 }).trim();
+    return basename(out) === 'atlas-core';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A core still running from the version before this one, stopped so this version's starts.
+ *
+ * The core outlives the window, so an update can leave the old one answering. Setup on Windows
+ * stops it by name; a Mac's drag into Applications and a Linux package do not, and a window would
+ * then show the new pages over an old core. It is asked to stop the way a log-out asks (SIGTERM:
+ * it closes the database cleanly), and only when it says it is an installed core of another
+ * version and its process is called what an ATLAS core is called.
+ */
+async function retireOlderCore() {
+  /** @type {{ installed?: unknown; version?: unknown; pid?: unknown } | null} */
+  let session = null;
+  try {
+    const response = await fetch(`${ORIGIN}/api/session`, { signal: AbortSignal.timeout(1500) });
+    session = response.ok ? await response.json() : null;
+  } catch {
+    return;
+  }
+  if (!session || session.installed !== true || typeof session.version !== 'string' || session.version === app.getVersion()) return;
+  const pid = Number(session.pid);
+  if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid || !isCoreProcess(pid)) return;
+  try {
+    process.kill(pid, 'SIGTERM');
+  } catch {
+    return;
+  }
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline && (await coreState(800)) !== 'down') await new Promise((done) => setTimeout(done, 300));
+}
+
+/**
  * Where Node is.
  *
  * `process.execPath` inside Electron is Electron, not Node, so it cannot be used to run the
@@ -156,7 +209,7 @@ function coreCommand() {
     return {
       data: join(res, 'core', 'atlas-data.mjs'),
       // Its own name, so an installer can stop exactly this process and no other Node.
-      node: join(res, 'runtime', 'atlas-core.exe'),
+      node: join(res, 'runtime', process.platform === 'win32' ? 'atlas-core.exe' : 'atlas-core'),
       entry: join(res, 'core', 'atlas-core.mjs'),
       cwd: join(res, 'core'),
       env: {
@@ -458,7 +511,7 @@ async function unlockFolder(recovery) {
  * @param {string} dir
  */
 function othersCanChange(dir) {
-  if (process.platform !== 'win32') return false;
+  if (process.platform !== 'win32') return othersCanChangeUnix(dir);
   // Rules read as SIDs (no name lookups, which can fail or hang); any right that writes, deletes or
   // changes permissions or owner counts; the owner counts too (an owner can always change the
   // permissions). Trusted: this account, SYSTEM, Administrators, CREATOR OWNER, TrustedInstaller.
@@ -484,6 +537,34 @@ function othersCanChange(dir) {
   } catch {
     // A check that could not run is not a reason to say the folder is safe.
     return true;
+  }
+}
+
+/**
+ * The same question on a Mac or Linux: the folder and every folder above it must belong to this
+ * user or to root, and none may be writable by everyone (a sticky folder like /tmp still lets
+ * anyone add a folder there, so it counts too) or by a group other than the administrators' (a
+ * Mac's /Applications is writable by "admin", who can change anything on the computer anyway).
+ * Above the program too, because a folder that can be renamed away can be replaced.
+ *
+ * @param {string} dir
+ */
+function othersCanChangeUnix(dir) {
+  const me = typeof process.getuid === 'function' ? process.getuid() : -1;
+  const adminGroup = (gid) => gid === 0 || (process.platform === 'darwin' && gid === 80);
+  let at = resolve(dir);
+  for (;;) {
+    try {
+      const st = statSync(at);
+      if (st.uid !== me && st.uid !== 0) return true;
+      if ((st.mode & 0o002) !== 0) return true;
+      if ((st.mode & 0o020) !== 0 && !adminGroup(st.gid)) return true;
+    } catch {
+      return true;
+    }
+    const up = dirname(at);
+    if (up === at) return false;
+    at = up;
   }
 }
 
@@ -621,20 +702,42 @@ const MAX_SHARE_BYTES = 200 * 1024 * 1024;
 
 /**
  * A share file named on a command line: how Windows starts ATLAS for a double-clicked `.atlas`
- * file, `ATLAS.exe "<path>"`. Only a full path to a file that is there, ending in .atlas; the
- * switches Chromium adds to a second launch's line are not paths and are passed over.
+ * file, `ATLAS.exe "<path>"`, and Linux too (`atlas <path>`, or a `file://` address from a file
+ * manager). Only a full path to a file that is there, ending in .atlas; the switches Chromium adds
+ * to a second launch's line are not paths and are passed over.
  *
  * @param {readonly string[]} argv
  * @returns {string | null}
  */
 function shareFileIn(argv) {
   for (const arg of argv.slice(1)) {
-    if (typeof arg !== 'string' || !/\.atlas$/i.test(arg) || !isAbsolute(arg)) continue;
+    const file = asShareFile(arg);
+    if (file) return file;
+  }
+  return null;
+}
+
+/**
+ * One path (or `file://` address) as a share file that is there, or null.
+ *
+ * @param {unknown} arg
+ * @returns {string | null}
+ */
+function asShareFile(arg) {
+  if (typeof arg !== 'string') return null;
+  let path = arg;
+  if (/^file:\/\//i.test(path)) {
     try {
-      if (statSync(arg).isFile()) return arg;
+      path = fileURLToPath(path);
     } catch {
-      // Gone since it was clicked: nothing to open.
+      return null;
     }
+  }
+  if (!/\.atlas$/i.test(path) || !isAbsolute(path)) return null;
+  try {
+    if (statSync(path).isFile()) return path;
+  } catch {
+    // Gone since it was clicked: nothing to open.
   }
   return null;
 }
@@ -779,6 +882,15 @@ if (!app.requestSingleInstanceLock()) {
   /** A share file named before the window was there (this launch's, or a second one's): shown once it is. */
   let waitingShare = shareFileIn(process.argv);
 
+  // A Mac hands a double-clicked file to the running application as an event, not on a command line.
+  app.on('open-file', (event, path) => {
+    event.preventDefault();
+    const file = asShareFile(path);
+    if (!file) return;
+    if (mainWindow) void handShare(mainWindow, file);
+    else waitingShare = file;
+  });
+
   app.on('second-instance', (_event, argv) => {
     const file = shareFileIn(argv);
     if (!mainWindow) {
@@ -814,14 +926,24 @@ if (!app.requestSingleInstanceLock()) {
         type: 'warning',
         title: 'ATLAS',
         message: say('Other accounts on this computer can change this copy of ATLAS.', 'Bu bilgisayardaki başka hesaplar ATLAS’ın bu kopyasını değiştirebilir.'),
-        detail: say(
-          `It is in ${dirname(process.resourcesPath)}, a folder every signed-in account may change — so another ` +
-            'account could change the program that opens your data. Install ATLAS with Setup, or move this folder ' +
-            'into your own user folder (for example Documents), and open it from there.',
-          `${dirname(process.resourcesPath)} klasöründe; oturum açan her hesap bu klasörü değiştirebilir — yani başka bir ` +
-            'hesap verilerini açan programı değiştirebilir. ATLAS’ı Setup ile kur ya da bu klasörü kendi kullanıcı ' +
-            'klasörüne (örneğin Belgeler) taşıyıp oradan aç.',
-        ),
+        detail:
+          process.platform === 'win32'
+            ? say(
+                `It is in ${dirname(process.resourcesPath)}, a folder every signed-in account may change — so another ` +
+                  'account could change the program that opens your data. Install ATLAS with Setup, or move this folder ' +
+                  'into your own user folder (for example Documents), and open it from there.',
+                `${dirname(process.resourcesPath)} klasöründe; oturum açan her hesap bu klasörü değiştirebilir — yani başka bir ` +
+                  'hesap verilerini açan programı değiştirebilir. ATLAS’ı Setup ile kur ya da bu klasörü kendi kullanıcı ' +
+                  'klasörüne (örneğin Belgeler) taşıyıp oradan aç.',
+              )
+            : say(
+                `It is in ${dirname(process.resourcesPath)}, where another account on this computer may change it — and so ` +
+                  'change the program that opens your data. On a Mac, drag ATLAS into Applications and open it from there; ' +
+                  'on Linux, install the .deb package.',
+                `${dirname(process.resourcesPath)} klasöründe; bu bilgisayardaki başka bir hesap orayı değiştirebilir — yani ` +
+                  'verilerini açan programı da. Mac’te ATLAS’ı Uygulamalar klasörüne sürükleyip oradan aç; Linux’ta .deb ' +
+                  'paketini kur.',
+              ),
         buttons: [say('Quit', 'Çık'), say('Open it anyway', 'Yine de aç')],
         defaultId: 0,
         cancelId: 0,
@@ -853,6 +975,7 @@ if (!app.requestSingleInstanceLock()) {
       }
     }
 
+    if (INSTALLED) await retireOlderCore();
     let up = await coreIsUp();
     if (!up) up = await startCore();
     // A folder locked to another computer is not a broken database: it wants its recovery

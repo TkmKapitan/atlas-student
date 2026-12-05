@@ -27,11 +27,21 @@ async function answers(baseUrl: string): Promise<boolean> {
   }
 }
 
-/** Where the Windows installer puts Ollama, or null when it is not there. */
-export function ollamaExecutable(env: NodeJS.ProcessEnv = process.env): string | null {
-  if (process.platform !== 'win32' || !env.LOCALAPPDATA) return null;
-  const exe = join(env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe');
-  return existsSync(exe) ? exe : null;
+/**
+ * Where Ollama's own installer puts it, or null when it is not there: under the account on Windows,
+ * the app in /Applications on a Mac, the system's bin folders on Linux. Fixed places only — never a
+ * search of the PATH, where anybody's program could answer to the name.
+ */
+export function ollamaExecutable(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string | null {
+  const candidates =
+    platform === 'win32'
+      ? env.LOCALAPPDATA
+        ? [join(env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe')]
+        : []
+      : platform === 'darwin'
+        ? ['/Applications/Ollama.app/Contents/Resources/ollama', '/usr/local/bin/ollama', '/opt/homebrew/bin/ollama']
+        : ['/usr/local/bin/ollama', '/usr/bin/ollama'];
+  return candidates.find((exe) => existsSync(exe)) ?? null;
 }
 
 export async function keepLocalModelsUp(): Promise<string> {
@@ -56,6 +66,8 @@ export async function keepLocalModelsUp(): Promise<string> {
  * --headless` is a console with no window: the server and every helper it starts share it.
  */
 export function serveCommand(exe: string, env: NodeJS.ProcessEnv = process.env): [string, string[]] {
+  // Only Windows opens a console window for a program started without one.
+  if (process.platform !== 'win32') return [exe, ['serve']];
   const conhost = join(env.SystemRoot ?? env.windir ?? 'C:\\Windows', 'System32', 'conhost.exe');
   return existsSync(conhost) ? [conhost, ['--headless', exe, 'serve']] : [exe, ['serve']];
 }

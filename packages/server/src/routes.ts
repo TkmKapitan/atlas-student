@@ -314,6 +314,10 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
     // The installed window attaches only to an installed core, never to a copy run from source
     // that happens to hold the same port.
     installed: process.env.ATLAS_PACKAGED === '1',
+    // So a window of a newer version can tell this core is the one before it and stop it (by id,
+    // after checking the process is an ATLAS core). Loopback only, like the token beside it.
+    version: process.env.ATLAS_APP_VERSION ?? null,
+    pid: process.pid,
   }));
 
   server.get('/api/health', async () => {

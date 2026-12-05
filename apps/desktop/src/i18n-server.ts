@@ -365,7 +365,7 @@ export const SERVER_TR: ReadonlyMap<string, string> = new Map([
   ['this data folder has no key yet', 'bu veri klasörünün henüz anahtarı yok'],
   ['this data folder has no recovery copy of its key', 'bu veri klasörünün anahtarının kurtarma kopyası yok'],
   ['this data folder is not encrypted, so it has no key to keep a copy of', 'bu veri klasörü şifreli değil, kopyası saklanacak bir anahtarı yok'],
-  ['this data folder was locked on another computer or by another Windows user — unlock it with your recovery password', 'bu veri klasörü başka bir bilgisayarda ya da başka bir Windows kullanıcısı tarafından kilitlenmiş — kurtarma parolanla aç'],
+  ['this data folder was locked on another computer or by another user account — unlock it with your recovery password', 'bu veri klasörü başka bir bilgisayarda ya da başka bir kullanıcı hesabında kilitlenmiş — kurtarma parolanla aç'],
   ['this device is not paired', 'bu cihaz eşleşmemiş'],
   ['this document is already being read — wait for the current page to finish', 'bu belge zaten okunuyor — şu anki sayfanın bitmesini bekle'],
   ['this file is not an encrypted ATLAS bundle', 'bu dosya şifreli bir ATLAS paketi değil'],

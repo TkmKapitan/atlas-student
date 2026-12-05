@@ -2162,7 +2162,7 @@ export const api = {
     ),
 
   backups: () => get<BackupList>('/api/backups'),
-  encryption: () => get<{ encrypted: boolean; holder: 'dpapi' | 'file' | 'test' | null; recovery: boolean }>('/api/data/encryption'),
+  encryption: () => get<{ encrypted: boolean; holder: 'dpapi' | 'keychain' | 'secret-service' | 'file' | 'test' | null; recovery: boolean }>('/api/data/encryption'),
   setRecoveryPassword: (password: string) => post<{ recovery: boolean }>('/api/data/recovery-password', { password }),
   createBackup: () => post<{ file: string; byteSize: number }>('/api/backups'),
   offsite: () => get<OffsiteView>('/api/backup/offsite'),

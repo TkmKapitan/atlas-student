@@ -103,7 +103,15 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
               <div className="list-row">
                 <span className="muted small">{t('data.enc.keyBy')}</span>
                 <div className="spacer" />
-                <span className="small">{enc?.holder === 'dpapi' ? t('data.enc.windows') : enc?.holder === 'file' ? t('data.enc.file') : '—'}</span>
+                <span className="small">{enc?.holder === 'dpapi'
+                    ? t('data.enc.windows')
+                    : enc?.holder === 'keychain'
+                      ? t('data.enc.keychain')
+                      : enc?.holder === 'secret-service'
+                        ? t('data.enc.secret')
+                        : enc?.holder === 'file'
+                          ? t('data.enc.file')
+                          : '—'}</span>
               </div>
               <div className="list-row">
                 <span className="muted small">{t('data.enc.recovery')}</span>

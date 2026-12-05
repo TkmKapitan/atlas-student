@@ -1,6 +1,8 @@
 name: Release
 
-# Builds what a student downloads: the Windows installer and portable zip, and the phone app.
+# Builds what a student downloads: the Windows installer and portable zip, the Mac disk images
+# (Apple silicon and Intel), the Linux package, and the phone app. Each desktop package's core is
+# started once from the build (tools/package/smoke.mjs) before it is kept.
 # Runs on a version tag (v0.1.0, …) or by hand from the Actions tab. A tag run ends in a DRAFT
 # release with the files and their SHA-256 sums attached; a person reads it and publishes it.
 #
@@ -54,6 +56,11 @@ jobs:
           ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}\atlas-desktop-build
         run: node tools/package/build.mjs
 
+      - name: Smoke test (the packaged core starts and answers)
+        env:
+          ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}\atlas-desktop-build
+        run: node tools/package/smoke.mjs
+
       - name: Checksums
         shell: pwsh
         # LF line endings and no byte-order mark, so `sha256sum -c SHA256SUMS.txt` reads it on any
@@ -71,6 +78,96 @@ jobs:
             release/*.exe
             release/*.zip
             release/SHA256SUMS-windows.txt
+          if-no-files-found: error
+
+  mac:
+    name: Mac disk image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-26-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        run: npm install --global pnpm@11.25.0 --ignore-scripts
+
+      - name: Install dependencies (lockfile only)
+        run: pnpm install --frozen-lockfile
+
+      - name: Package
+        env:
+          ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}/atlas-desktop-build
+          # Signed ad hoc only (tools/package/build.mjs): never a certificate the runner happens to have.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: node tools/package/build.mjs
+
+      - name: Smoke test (the packaged core starts and answers)
+        env:
+          ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}/atlas-desktop-build
+        run: node tools/package/smoke.mjs
+
+      - name: Checksums
+        run: (cd release && shasum -a 256 *.dmg > SHA256SUMS-mac-${{ matrix.arch }}.txt)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mac-${{ matrix.arch }}
+          path: |
+            release/*.dmg
+            release/SHA256SUMS-mac-${{ matrix.arch }}.txt
+          if-no-files-found: error
+
+  linux:
+    name: Linux package (.deb)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        run: npm install --global pnpm@11.25.0 --ignore-scripts
+
+      - name: Install dependencies (lockfile only)
+        run: pnpm install --frozen-lockfile
+
+      - name: Package
+        env:
+          ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}/atlas-desktop-build
+        run: node tools/package/build.mjs
+
+      - name: Smoke test (the packaged core starts and answers)
+        env:
+          ATLAS_DESKTOP_BUILD_DIR: ${{ runner.temp }}/atlas-desktop-build
+        run: node tools/package/smoke.mjs
+
+      - name: Checksums
+        run: (cd release && sha256sum *.deb > SHA256SUMS-linux.txt)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: linux
+          path: |
+            release/*.deb
+            release/SHA256SUMS-linux.txt
           if-no-files-found: error
 
   android:
@@ -128,7 +225,7 @@ jobs:
 
   draft:
     name: Draft release
-    needs: [windows, android]
+    needs: [windows, mac, linux, android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -145,6 +242,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cat dist/SHA256SUMS-*.txt > dist/SHA256SUMS.txt
+          rm dist/SHA256SUMS-*.txt
           gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
             --title "ATLAS $GITHUB_REF_NAME" \
-            --notes "Windows: run ATLAS-Setup (recommended) or unzip the portable zip into your own user folder. Phone: install ATLAS-phone.apk, then pair it from the Phone screen on the computer. Check the files against SHA256SUMS.txt."
+            --notes "Windows: run ATLAS-Setup (recommended) or unzip the portable zip into your own user folder. Mac: open the .dmg for your Mac (arm64 = Apple silicon, x64 = Intel) and drag ATLAS into Applications. Linux: install the .deb. Phone: install ATLAS-phone.apk, then pair it from the Phone screen on the computer. Check the files against SHA256SUMS.txt."

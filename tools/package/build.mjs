@@ -1,6 +1,12 @@
 /**
- * `node tools/package/build.mjs` — ATLAS as something a student installs: `ATLAS-Setup-<v>.exe`
- * and a portable `ATLAS-<v>-win-x64.zip`, in `release/` at the repository root.
+ * `node tools/package/build.mjs` — ATLAS as something a student installs, for the system it runs on,
+ * in `release/` at the repository root:
+ *
+ *   Windows   `ATLAS-Setup-<v>.exe` and a portable `ATLAS-<v>-win-x64.zip`
+ *   macOS     `ATLAS-<v>-mac-<arch>.dmg` (arm64 on Apple silicon, x64 on Intel), signed ad hoc:
+ *             not notarized, so the first open goes through System Settings → Privacy & Security
+ *   Linux     `ATLAS-<v>-linux-x64.deb`. Not an AppImage: the core outlives the window, and an
+ *             AppImage's files vanish when its window closes.
  *
  * Nobody who downloads ATLAS should need Node, pnpm or a terminal. So the installed application
  * carries everything the repository otherwise borrows from the machine:
@@ -10,7 +16,7 @@
  *   resources/core/node_modules/    the two packages that cannot be bundled: the encrypted
  *                                   database engine (a native Node-API module) and pdf.js (it
  *                                   loads its worker, fonts and maps from its own folder)
- *   resources/runtime/atlas-core.exe   the Node runtime this repository is tested on, renamed so
+ *   resources/runtime/atlas-core(.exe) the Node runtime this repository is tested on, renamed so
  *                                   an installer stops exactly this process and no other Node
  *   resources/ui/desktop, ui/phone  the built pages the core serves
  *
@@ -20,12 +26,12 @@
  * `<home>/atlas-student-build/desktop`; set ATLAS_DESKTOP_BUILD_DIR to change it), so a build
  * never leaves generated files beside the source. Only the two finished files are copied back.
  *
- *   --dir     stop after the unpacked application (resources and ATLAS.exe), no installer or zip
+ *   --dir     stop after the unpacked application (resources and the window), no installer
  *   --skip-ui use the pages already built in apps/desktop/dist and apps/mobile/dist
  */
 
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -36,6 +42,11 @@ const require = createRequire(join(ROOT, 'package.json'));
 const args = new Set(process.argv.slice(2));
 
 const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const PLATFORM = process.platform;
+if (!['win32', 'darwin', 'linux'].includes(PLATFORM)) throw new Error(`no package for ${PLATFORM}`);
+if (!['x64', 'arm64'].includes(process.arch)) throw new Error(`no package for ${process.arch}`);
+/** The core's runtime, by its own name (see apps/shell/src/main.js, which starts it). */
+const RUNTIME = PLATFORM === 'win32' ? 'atlas-core.exe' : 'atlas-core';
 const VERSION = rootPkg.version;
 const BUILD = resolve(process.env.ATLAS_DESKTOP_BUILD_DIR?.trim() || join(homedir(), 'atlas-student-build', 'desktop'));
 const STAGE = join(BUILD, 'stage');
@@ -150,7 +161,9 @@ const sqlite = packageDir('better-sqlite3-multiple-ciphers', join(ROOT, 'package
 const sqliteTo = join(mods, 'better-sqlite3-multiple-ciphers');
 for (const part of ['package.json', 'LICENSE', 'lib']) cpSync(join(sqlite, part), join(sqliteTo, part), { recursive: true });
 mkdirSync(join(sqliteTo, 'prebuilds'), { recursive: true });
-copyFileSync(join(sqlite, 'prebuilds', 'win32-x64.node'), join(sqliteTo, 'prebuilds', 'win32-x64.node'));
+// Only the one this package runs on: `<platform>-<arch>.node`, as the package names them.
+const prebuild = `${PLATFORM}-${process.arch}.node`;
+copyFileSync(join(sqlite, 'prebuilds', prebuild), join(sqliteTo, 'prebuilds', prebuild));
 
 const pdfjs = packageDir('pdfjs-dist', join(ROOT, 'packages', 'ingestion'));
 const pdfjsTo = join(mods, 'pdfjs-dist');
@@ -216,10 +229,11 @@ writeFileSync(join(stub, 'index.js'), "throw new Error('not shipped with ATLAS: 
 
 step(`Copying the Node runtime (${process.version})`);
 mkdirSync(join(RES, 'runtime'), { recursive: true });
-copyFileSync(process.execPath, join(RES, 'runtime', 'atlas-core.exe'));
+copyFileSync(process.execPath, join(RES, 'runtime', RUNTIME));
+if (PLATFORM !== 'win32') chmodSync(join(RES, 'runtime', RUNTIME), 0o755);
 writeFileSync(
   join(RES, 'runtime', 'NOTICE.txt'),
-  `atlas-core.exe is Node.js ${process.version} (https://nodejs.org), renamed.
+  `${RUNTIME} is Node.js ${process.version} (https://nodejs.org), renamed.
 
 Node.js is licensed under the MIT license:
 
@@ -245,7 +259,7 @@ https://github.com/nodejs/node/blob/${process.version}/LICENSE
 `,
 );
 copyFileSync(join(ROOT, 'LICENSE'), join(RES, 'LICENSE.txt'));
-copyFileSync(join(ROOT, 'apps', 'shell', 'assets', 'atlas.ico'), join(RES, 'atlas.ico'));
+if (PLATFORM === 'win32') copyFileSync(join(ROOT, 'apps', 'shell', 'assets', 'atlas.ico'), join(RES, 'atlas.ico'));
 
 // --- 5. the window ----------------------------------------------------------------
 
@@ -294,7 +308,8 @@ const config = {
   // A friend's share file opens in ATLAS on a double-click. Setup registers `.atlas` for this account
   // only (under HKCU, no administrator), and takes it away again on uninstall; the window opens
   // the file it is started with (apps/shell/src/main.js). The portable zip registers nothing.
-  fileAssociations: [{ ext: 'atlas', name: 'ATLAS.Share', description: 'ATLAS share file', role: 'Editor' }],
+  // On a Mac the same comes from the application's Info.plist; on Linux from the package's MIME type.
+  fileAssociations: [{ ext: 'atlas', name: 'ATLAS.Share', description: 'ATLAS share file', role: 'Editor', mimeType: 'application/x-atlas-share' }],
   asar: true,
   // Nothing native in the window itself; the database engine is the core's, prebuilt.
   npmRebuild: false,
@@ -332,24 +347,66 @@ const config = {
     deleteAppDataOnUninstall: false,
     include: join(ROOT, 'tools', 'package', 'installer.nsh'),
   },
+  mac: {
+    icon: join(APP, 'assets', 'atlas.png'),
+    category: 'public.app-category.education',
+    // Node 24, which the core runs on, needs macOS 13.5.
+    minimumSystemVersion: '13.5',
+    darkModeSupport: true,
+    // Signed ad hoc ("-"): every binary inside is sealed, so a changed file is refused, but there is
+    // no Apple developer identity and no notarization. The hardened runtime is left off: it buys
+    // nothing without notarization and would stop the core's JavaScript engine from compiling.
+    identity: '-',
+    hardenedRuntime: false,
+    gatekeeperAssess: false,
+    notarize: false,
+    extendInfo: {
+      NSLocalNetworkUsageDescription: 'ATLAS lets your own phone reach this computer on your home network.',
+    },
+    artifactName: '${productName}-${version}-mac-${arch}.${ext}',
+  },
+  dmg: {
+    artifactName: '${productName}-${version}-mac-${arch}.${ext}',
+    writeUpdateInfo: false,
+  },
+  linux: {
+    icon: join(APP, 'assets', 'atlas.png'),
+    category: 'Education',
+    executableName: 'atlas',
+    synopsis: 'A free, local-first study system for university students',
+    description: 'A free, local-first study system for university students.',
+    maintainer: 'ATLAS contributors <https://github.com/TkmKapitan/atlas-student>',
+    artifactName: '${productName}-${version}-linux-${arch}.${ext}',
+  },
+  deb: {
+    // secret-tool keeps the data key in the desktop's keyring (packages/store/src/keyring.ts).
+    recommends: ['libsecret-tools'],
+  },
   publish: null,
 };
 
 step('Building with electron-builder');
 const builder = require('electron-builder');
+const ARCH = process.arch === 'arm64' ? builder.Arch.arm64 : builder.Arch.x64;
+const TARGETS = {
+  win32: { platform: builder.Platform.WINDOWS, kinds: ['nsis', 'zip'], files: /\.(exe|zip)$/i },
+  darwin: { platform: builder.Platform.MAC, kinds: ['dmg'], files: /\.dmg$/i },
+  linux: { platform: builder.Platform.LINUX, kinds: ['deb'], files: /\.deb$/i },
+}[PLATFORM];
+if (PLATFORM === 'win32' && process.arch !== 'x64') throw new Error('the Windows package is built on x64');
 const made = await builder.build({
-  targets: builder.Platform.WINDOWS.createTarget(args.has('--dir') ? ['dir'] : ['nsis', 'zip'], builder.Arch.x64),
+  targets: TARGETS.platform.createTarget(args.has('--dir') ? ['dir'] : TARGETS.kinds, ARCH),
   config,
   publish: 'never',
 });
 
 if (args.has('--dir')) {
-  console.log(`\n  Unpacked: ${join(OUT, 'win-unpacked')}\n`);
+  console.log(`\n  Unpacked: ${OUT}\n`);
 } else {
   const release = join(ROOT, 'release');
   mkdirSync(release, { recursive: true });
   for (const file of made) {
-    if (!/\.(exe|zip)$/i.test(file) || /__uninstaller/i.test(file)) continue;
+    if (!TARGETS.files.test(file) || /__uninstaller/i.test(file)) continue;
     const to = join(release, file.split(/[\\/]/).pop());
     copyFileSync(file, to);
     console.log(`  ${to}  (${Math.round(statSync(to).size / 1048576)} MB)`);

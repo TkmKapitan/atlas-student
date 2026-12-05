@@ -7,13 +7,18 @@
  *
  * - **On Windows** it is sealed with DPAPI under the current Windows user, so the sealed copy in
  *   `atlas.key` opens on this account on this machine and nowhere else. A data folder copied to
- *   another computer — or opened by another Windows user — is unreadable bytes.
+ *   another computer — or opened by another Windows user — is unreadable bytes. (The same holds for the two below.)
  * - **With a recovery password** a second sealed copy is kept beside it, under a key derived from
  *   the student's own password (scrypt). That is how the data comes back on a new computer.
  *
- * Elsewhere (Linux, macOS — not yet a supported desktop) the key is stored in a file only the
- * user can read, and the app says so; tests use a key kept in the file on purpose, so that every
- * test still runs against an encrypted database without calling Windows.
+ * - **On macOS** it is kept in the user's login Keychain, and `atlas.key` names the item.
+ * - **On Linux** it is kept in the desktop's Secret Service (GNOME Keyring, KWallet) through
+ *   `secret-tool`, and `atlas.key` names the item.
+ *
+ * Where none of these is there (a Linux without a keyring, a Keychain that refuses) the key is
+ * stored in a file only the user can read, and the app says so; tests use a key kept in the file
+ * on purpose, so that every test still runs against an encrypted database without calling the
+ * system's key store.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -35,8 +40,11 @@ interface Sealed {
 interface KeyFile {
   readonly v: 1;
   /** How the key is held on this machine. */
-  readonly holder: 'dpapi' | 'file' | 'test';
-  /** DPAPI-sealed key (base64), or the key itself (hex) for `file`/`test`. */
+  readonly holder: 'dpapi' | 'keychain' | 'secret-service' | 'file' | 'test';
+  /**
+   * DPAPI-sealed key (base64); for `keychain`/`secret-service` the name of the item the key is
+   * kept under (never the key); the key itself (hex) for `file`/`test`.
+   */
   readonly held: string;
   /** The key sealed under the student's recovery password, when one has been set. */
   readonly recovery?: Sealed;
@@ -74,6 +82,56 @@ function dpapi(direction: 'protect' | 'unprotect', base64: string): string {
   }).trim();
 }
 
+/** The service every ATLAS data key is kept under in the Keychain and the Secret Service. */
+const KEY_SERVICE = 'dev.atlas.desktop.data-key';
+const SECURITY = '/usr/bin/security';
+/** Only the system's own copy: a `secret-tool` found on the PATH could be anybody's. */
+const SECRET_TOOL = ['/usr/bin/secret-tool', '/bin/secret-tool'].find((p) => existsSync(p)) ?? null;
+/** An item name: letters and digits only, so it is safe inside the commands below. */
+const ITEM = /^[0-9a-f]{24}$/;
+
+/**
+ * Keep the key in the login Keychain, under `item`. `security -i` reads its command from
+ * standard input, so the key never appears in a process listing; it reports failure by text, not
+ * by exit code, so the key is read back to be sure it is there.
+ */
+function keychainPut(item: string, hex: string): void {
+  execFileSync(SECURITY, ['-i'], {
+    input: `add-generic-password -U -s ${KEY_SERVICE} -a ${item} -l ATLAS -w ${hex}\n`,
+    stdio: ['pipe', 'ignore', 'ignore'],
+    timeout: 60_000,
+  });
+  if (keychainGet(item) !== hex) throw new Error('the Keychain did not keep the key');
+}
+
+function keychainGet(item: string): string {
+  return execFileSync(SECURITY, ['find-generic-password', '-s', KEY_SERVICE, '-a', item, '-w'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: 60_000,
+  }).trim();
+}
+
+/** Keep the key in the Secret Service, under `item`; `secret-tool store` takes it on standard input. */
+function secretPut(item: string, hex: string): void {
+  if (!SECRET_TOOL) throw new Error('secret-tool is not installed');
+  execFileSync(SECRET_TOOL, ['store', '--label=ATLAS data key', 'service', KEY_SERVICE, 'account', item], {
+    input: hex,
+    stdio: ['pipe', 'ignore', 'ignore'],
+    timeout: 60_000,
+  });
+  if (secretGet(item) !== hex) throw new Error('the Secret Service did not keep the key');
+}
+
+function secretGet(item: string): string {
+  if (!SECRET_TOOL) throw new Error('secret-tool is not installed');
+  return execFileSync(SECRET_TOOL, ['lookup', 'service', KEY_SERVICE, 'account', item], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: 60_000,
+  }).trim();
+}
+
 function readKeyFile(dataDir: string): KeyFile | null {
   const path = join(dataDir, KEY_FILE);
   if (!existsSync(path)) return null;
@@ -95,11 +153,32 @@ function writeKeyFile(dataDir: string, file: KeyFile): void {
 function hold(dataDir: string, key: Buffer): Pick<KeyFile, 'holder' | 'held'> {
   if (isTest(dataDir)) return { holder: 'test', held: key.toString('hex') };
   if (process.platform === 'win32') return { holder: 'dpapi', held: dpapi('protect', key.toString('base64')) };
-  return { holder: 'file', held: key.toString('hex') };
+  const hex = key.toString('hex');
+  const item = randomBytes(12).toString('hex');
+  try {
+    if (process.platform === 'darwin') {
+      keychainPut(item, hex);
+      return { holder: 'keychain', held: item };
+    }
+    if (process.platform === 'linux' && SECRET_TOOL) {
+      secretPut(item, hex);
+      return { holder: 'secret-service', held: item };
+    }
+  } catch {
+    // No key store that works here (no keyring running, a Keychain that refused): the file below,
+    // which only this user can read. The Data screen says which one holds it.
+  }
+  return { holder: 'file', held: hex };
 }
 
 function release(file: KeyFile): Buffer {
   if (file.holder === 'dpapi') return Buffer.from(dpapi('unprotect', file.held), 'base64');
+  if (file.holder === 'keychain' || file.holder === 'secret-service') {
+    if (!ITEM.test(file.held)) throw new Error('the key file names no item ATLAS made');
+    const hex = file.holder === 'keychain' ? keychainGet(file.held) : secretGet(file.held);
+    if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error('the key store did not give the key back');
+    return Buffer.from(hex, 'hex');
+  }
   return Buffer.from(file.held, 'hex');
 }
 
@@ -123,7 +202,7 @@ export function dataKey(dataDir: string): Result<{ key: Buffer; created: boolean
       return err(
         atlasError(
           'forbidden',
-          'this data folder was locked on another computer or by another Windows user — unlock it with your recovery password',
+          'this data folder was locked on another computer or by another user account — unlock it with your recovery password',
           { cause: e, details: { reason: 'key_unavailable' } },
         ),
       );
