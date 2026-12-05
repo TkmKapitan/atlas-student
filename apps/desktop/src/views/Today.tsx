@@ -1,4 +1,5 @@
 import { QuestPanel } from './Quests.tsx';
+import { WeekRacePanel } from './WeekRace.tsx';
 import { useEffect, useState } from 'react';
 import { api, ApiError, type Dashboard, type MissionTask, type Runway, type RunwayCourse, type RunwayStep } from '../api.ts';
 import { Card, Stat, Bar, Tier, Pill, Empty, pct, toneForStatus, STATUS_LABEL, titleCase } from '../ui.tsx';
@@ -120,6 +121,7 @@ export function Today({
       </section>
 
       <QuestPanel notify={notify} onOpen={onOpen} onStudy={onStudy} stamp={runway} />
+      <WeekRacePanel onOpen={onOpen} stamp={runway} />
 
       <div className="grid cols-4" style={{ marginBottom: 16 }}>
         <Stat

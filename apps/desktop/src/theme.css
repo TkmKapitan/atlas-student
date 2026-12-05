@@ -398,6 +398,41 @@ select, label.field select, label.field input { max-width: 100%; min-width: 0; }
   border-radius: 10px; font-size: 13px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); }
 .guard-strip.break { color: var(--text); border-color: var(--accent); }
 .guard-strip.over { color: var(--text); border-color: var(--warn, #d9a441); }
+.guard-clock { display: inline-flex; align-items: baseline; gap: 14px; flex-wrap: wrap; color: var(--text); }
+.guard-clock strong { font-family: var(--mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: 15px; }
+.guard-clock-line { color: var(--muted); font-size: 12.5px; }
+
+/* The week against yourself, and the mirror of method. */
+.race-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 0 0 16px; }
+@media (max-width: 1100px) { .race-grid { grid-template-columns: 1fr; } }
+.race-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.race-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.race-score { font-family: var(--font-display); font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.race-lanes { display: grid; gap: 6px; }
+.race-lane { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr) 3.2em; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.race-lane .mono { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.race-track { height: 10px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
+.race-track i { display: block; height: 100%; border-radius: 999px; transition: width 0.6s ease; }
+.race-track i.you { background: var(--accent); }
+.race-track i.ghost { background: var(--line-strong); }
+.race-verdict { font-weight: 600; font-size: 13.5px; color: var(--muted); }
+.race-verdict.ahead { color: var(--ok); }
+.race-verdict.behind { color: var(--gold); }
+.race-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.race-record { color: var(--gold); font-weight: 700; }
+.race-weeks { display: flex; align-items: flex-end; gap: 4px; height: 44px; }
+.race-weeks i { flex: 1; min-height: 3px; border-radius: 3px 3px 0 0; background: var(--line-strong); }
+.race-weeks i.now { background: var(--accent); }
+.mirror-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--accent-soft); }
+.mirror-bar i { display: block; height: 100%; transition: width 0.6s ease; }
+.mirror-bar i.read, .dot.read { background: var(--line-strong); }
+.mirror-bar i.recall, .dot.recall { background: var(--ok); }
+.mirror-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); }
+.mirror-legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.mirror-verdict { margin: 0; font-size: 13.5px; }
+.mirror-verdict.reading { color: var(--gold); }
+.mirror-verdict.good { color: var(--ok); }
+.mirror-tips { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
 
 /* Bites: one card at a time on the left, the run's record on the right. */
 .bites-today { color: var(--muted); font-size: 14px; }

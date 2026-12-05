@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { timeGuard } from '@atlas/kernel/time-guard';
+import { timeGuard, countdown, clockFace, breakFor } from '@atlas/kernel/time-guard';
 import { api, type FocusSession } from '../api.ts';
 import { t, serverText } from '../i18n.ts';
 
@@ -12,12 +12,43 @@ import { t, serverText } from '../i18n.ts';
  * whether something is stuck. Either can be waved away for ten minutes. A break, if taken, is the
  * one thing that counts down, so it ends.
  *
- * The block length and when the last break ended are per-window conveniences, kept in this
- * browser's storage; the session and its breaks are the server's.
+ * Or, if the student asks for it, a visible timer: the block and the box counting down, against
+ * Parkinson's law. It says on its face what it is for — keeping the time in hand — and that the
+ * session is measured by what it finishes, never by the minutes (see the kernel's header).
+ *
+ * The mode, the block length and when the last break ended are per-window conveniences, kept in
+ * this browser's storage; the session and its breaks are the server's.
  */
 
 const BLOCKS = [25, 50, 0] as const;
-const BREAK_MINUTES = 5;
+
+/** Said by the Focus screen when the student picks a mode or a block, so the strip follows at once. */
+export const GUARD_EVENT = 'atlas-guard';
+
+export type GuardMode = 'quiet' | 'timer';
+
+export function readGuardMode(): GuardMode {
+  try {
+    return localStorage.getItem('atlas.guard.mode') === 'timer' ? 'timer' : 'quiet';
+  } catch {
+    return 'quiet';
+  }
+}
+
+export function readGuardBlock(): number {
+  const n = readNumber('atlas.guard.block', 50);
+  return (BLOCKS as readonly number[]).includes(n) ? n : 50;
+}
+
+export function saveGuard(mode: GuardMode, block: number): void {
+  try {
+    localStorage.setItem('atlas.guard.mode', mode);
+  } catch {
+    /* storage refused: this window only */
+  }
+  write('atlas.guard.block', (BLOCKS as readonly number[]).includes(block) ? block : 50);
+  window.dispatchEvent(new Event(GUARD_EVENT));
+}
 
 function readNumber(key: string, fallback: number): number {
   try {
@@ -41,7 +72,8 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
   const [session, setSession] = useState<FocusSession | null>(null);
   const [pace, setPace] = useState(1);
   const [now, setNow] = useState(() => Date.now());
-  const [block, setBlock] = useState(() => readNumber('atlas.guard.block', 50));
+  const [block, setBlock] = useState(readGuardBlock);
+  const [mode, setMode] = useState<GuardMode>(readGuardMode);
   const [, bump] = useState(0);
 
   const load = useCallback(async () => {
@@ -57,12 +89,23 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
   useEffect(() => {
     void load();
     const poll = window.setInterval(() => void load(), 60_000);
-    const tick = window.setInterval(() => setNow(Date.now()), 15_000);
+    const follow = () => {
+      setMode(readGuardMode());
+      setBlock(readGuardBlock());
+      void load();
+    };
+    window.addEventListener(GUARD_EVENT, follow);
     return () => {
       window.clearInterval(poll);
-      window.clearInterval(tick);
+      window.removeEventListener(GUARD_EVENT, follow);
     };
   }, [load]);
+
+  // A visible clock ticks each second; the quiet line needs no more than four times a minute.
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), mode === 'timer' && session ? 1000 : 15_000);
+    return () => window.clearInterval(tick);
+  }, [mode, session]);
 
   const started = session ? Date.parse(session.startedAt) : NaN;
   const key = session ? `atlas.guard.${session.id}` : '';
@@ -70,6 +113,7 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
   const workFrom = session ? Math.max(started, readNumber(`${key}.workFrom`, started)) : 0;
   const snoozeTo = session ? readNumber(`${key}.snooze`, 0) : 0;
   const onBreak = breakEnds > now;
+  const breakMinutes = breakFor(block);
 
   // Said once when a break runs out, as a notification the window may be behind.
   const [announced, setAnnounced] = useState(0);
@@ -94,10 +138,11 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
     plannedMinutes: planned,
     pace,
     snoozedUntilMinutes: snoozeTo > 0 ? minutes(snoozeTo - started) : undefined,
+    breakMinutes,
   });
 
   const takeBreak = async () => {
-    const ends = Date.now() + BREAK_MINUTES * 60_000;
+    const ends = Date.now() + breakMinutes * 60_000;
     write(`${key}.breakEnds`, ends);
     write(`${key}.workFrom`, ends);
     bump((n) => n + 1);
@@ -116,15 +161,29 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
 
   const cycleBlock = () => {
     const next = BLOCKS[(BLOCKS.indexOf(block as (typeof BLOCKS)[number]) + 1) % BLOCKS.length] ?? 50;
-    setBlock(next);
-    write('atlas.guard.block', next);
+    saveGuard(mode, next);
   };
+
+  const toggleMode = () => saveGuard(mode === 'timer' ? 'quiet' : 'timer', block);
+
+  const clock = countdown({
+    elapsedSeconds: (now - started) / 1000,
+    sinceBreakSeconds: onBreak ? 0 : (now - workFrom) / 1000,
+    blockMinutes: block,
+    budgetMinutes: state.budgetMinutes,
+  });
 
   if (onBreak) {
     const left = Math.max(0, Math.ceil(minutes(breakEnds - now)));
     return (
       <div className="guard-strip break">
-        <span>{t('timeguard.break_min_left_stand_up', { left: left })}</span>
+        {mode === 'timer' ? (
+          <span className="guard-clock" title={t('timer.principle')}>
+            <span>{t('timer.break')} <strong>{clockFace((breakEnds - now) / 1000)}</strong></span>
+          </span>
+        ) : (
+          <span>{t('timeguard.break_min_left_stand_up', { left: left })}</span>
+        )}
         <div className="spacer" />
         <button className="btn sm" onClick={() => { write(`${key}.breakEnds`, Date.now()); write(`${key}.workFrom`, Date.now()); bump((n) => n + 1); }}>
           {t('timeguard.back_now')}
@@ -135,12 +194,27 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
 
   return (
     <div className={`guard-strip ${state.kind}`}>
-      <span>{serverText(state.line)}</span>
+      {mode === 'timer' ? (
+        <span className="guard-clock" title={t('timer.principle')}>
+          {clock.blockLeft !== null && (
+            <span>{t('timer.block')} <strong>{clockFace(clock.blockLeft)}</strong></span>
+          )}
+          <span>
+            {clock.boxLeft >= 0 ? t('timer.box') : t('timer.boxOver')} <strong>{clockFace(clock.boxLeft)}</strong>
+          </span>
+          {state.kind !== 'fine' && <span className="guard-clock-line">{serverText(state.line)}</span>}
+        </span>
+      ) : (
+        <span>{serverText(state.line)}</span>
+      )}
       <div className="spacer" />
       {state.kind === 'break' && (
-        <button className="btn sm primary" onClick={() => void takeBreak()}>{t('timeguard.take_min', { BREAK_MINUTES: BREAK_MINUTES })}</button>
+        <button className="btn sm primary" onClick={() => void takeBreak()}>{t('timeguard.take_min', { BREAK_MINUTES: breakMinutes })}</button>
       )}
       {state.kind !== 'fine' && <button className="btn sm" onClick={later}>{t('timeguard.10_more_minutes')}</button>}
+      <button className="btn sm ghost" title={t('timer.principle')} aria-pressed={mode === 'timer'} onClick={toggleMode}>
+        {mode === 'timer' ? t('timer.hide') : t('timer.show')}
+      </button>
       <button className="btn sm ghost" title={t('timeguard.how_long_a_block_of')} onClick={cycleBlock}>
         {block === 0 ? t('timeguard.no_break_reminders') : t('timeguard.blocks', { n: block })}
       </button>

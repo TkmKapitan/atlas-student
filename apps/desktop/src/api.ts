@@ -941,6 +941,25 @@ export interface Quest {
   action: { view: string; nodeId: string | null; mode: 'read' | 'test' | null };
 }
 
+/** The week against yourself, and how it was studied (services/week-race.ts). */
+export interface WeekRace {
+  weekStart: string;
+  score: number;
+  parts: { answers: number; cards: number; bites: number; lessons: number; pages: number };
+  ghost: number;
+  lastWeek: number;
+  best: number;
+  usual: number | null;
+  weeks: number[];
+  method: {
+    readMinutes: number;
+    recallMinutes: number;
+    pages: number;
+    share: number | null;
+    verdict: 'early' | 'reading' | 'close' | 'good';
+  };
+}
+
 export interface QuestBoard {
   date: string;
   quests: Quest[];
@@ -2139,6 +2158,7 @@ export const api = {
   phoneActivity: (since: number | null) =>
     get<{ seq: number; counts: Record<string, number> }>(`/api/phone/activity${since === null ? '' : `?since=${since}`}`),
   quests: () => get<QuestBoard>('/api/quests'),
+  weekRace: () => get<WeekRace>('/api/week-race'),
   paths: () => get<PathsView>('/api/paths'),
   lesson: (nodeId: string) => get<LessonData>(`/api/paths/lesson/${nodeId}`),
   writeLesson: (nodeId: string) => post<LessonData>(`/api/paths/lesson/${nodeId}/write`, {}),

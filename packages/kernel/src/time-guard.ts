@@ -15,6 +15,16 @@
  *   another way in, or leave it for the plan to take back.
  *
  * Pure arithmetic; the screen hands in the minutes.
+ *
+ * **The visible timer** (`countdown`) is for those who ask for one, and it is a fence, not a
+ * score. Parkinson's law — work expands to fill the time available for it — is why an open-ended
+ * evening of study turns into three hours on one page. So the timer shows two things counting
+ * down: the block (25 or 50 minutes, then a break) and the box, which is the plan for the session
+ * at the student's own pace, so the work has an edge to finish against. Neither ends anything,
+ * and neither is ever added up into a result: what a session achieved is the outcomes it finished.
+ * In a classroom study, students given fixed breaks finished the same tasks as students who chose
+ * their own breaks, in less time and with less fatigue (Biwer et al. 2023) — which is what a fence
+ * is for.
  */
 
 export interface TimeGuardInput {
@@ -30,6 +40,8 @@ export interface TimeGuardInput {
   readonly pace: number;
   /** Minutes the student asked for when they last chose to keep going; the reminder waits that long. */
   readonly snoozedUntilMinutes?: number;
+  /** How long the suggested break is; five unless said otherwise. */
+  readonly breakMinutes?: number;
 }
 
 export type TimeGuardState =
@@ -51,7 +63,7 @@ export function timeGuard(input: TimeGuardInput): TimeGuardState {
     return {
       kind: 'break',
       budgetMinutes: budget,
-      line: `${Math.round(since)} minutes without a break. Five minutes away from the screen now keeps the next block sharp.`,
+      line: `${Math.round(since)} minutes without a break. ${breakFor(input.blockMinutes, input.breakMinutes)} minutes away from the screen now keeps the next block sharp.`,
     };
   }
   if (!snoozed && elapsed >= budget * OVER_BUDGET) {
@@ -69,4 +81,52 @@ export function timeGuard(input: TimeGuardInput): TimeGuardState {
     budgetMinutes: budget,
     line: left > 0 ? `About ${Math.round(left)} of ${budget} planned minutes left at your pace.` : `Around the ${budget} planned minutes.`,
   };
+}
+
+/** The break that goes with a block: five after 25 minutes, ten after 50. */
+export function breakFor(blockMinutes: number, asked?: number): number {
+  if (asked !== undefined && Number.isFinite(asked) && asked >= 1) return Math.min(30, Math.round(asked));
+  return blockMinutes >= 50 ? 10 : 5;
+}
+
+export interface CountdownInput {
+  /** Seconds since the session began. */
+  readonly elapsedSeconds: number;
+  /** Seconds of work since the last break ended (or since the start). */
+  readonly sinceBreakSeconds: number;
+  /** 25, 50, or 0 for no blocks. */
+  readonly blockMinutes: number;
+  /** The box: the session's plan at the student's pace (`TimeGuardState.budgetMinutes`). */
+  readonly budgetMinutes: number;
+}
+
+export interface Countdown {
+  /** Seconds left in this block, never below zero (a block ends in a suggested break, not a debt); null with no blocks. */
+  readonly blockLeft: number | null;
+  /** Seconds left in the box; below zero once past it, so the screen can say by how much. */
+  readonly boxLeft: number;
+}
+
+/** What the visible timer shows. Nothing here is a measure of the session; see the header. */
+export function countdown(input: CountdownInput): Countdown {
+  const whole = (n: number) => (Number.isFinite(n) ? Math.floor(n) : 0);
+  const elapsed = Math.max(0, whole(input.elapsedSeconds));
+  const since = Math.max(0, whole(input.sinceBreakSeconds));
+  const box = Math.max(5, whole(input.budgetMinutes)) * 60;
+  return {
+    blockLeft: input.blockMinutes > 0 ? Math.max(0, whole(input.blockMinutes) * 60 - since) : null,
+    boxLeft: box - elapsed,
+  };
+}
+
+/** Seconds as a clock face: "18:42", "1:02:05"; past zero, "+3:10". */
+export function clockFace(seconds: number): string {
+  const s = Number.isFinite(seconds) ? Math.round(seconds) : 0;
+  const a = Math.abs(s);
+  const h = Math.floor(a / 3600);
+  const m = Math.floor((a % 3600) / 60);
+  const sec = a % 60;
+  const two = (n: number) => String(n).padStart(2, '0');
+  const face = h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
+  return s < 0 ? `+${face}` : face;
 }

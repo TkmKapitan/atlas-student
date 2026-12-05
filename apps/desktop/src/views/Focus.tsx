@@ -9,17 +9,20 @@ import {
 } from '../api.ts';
 import { Card, Bar, Pill, Empty } from '../ui.tsx';
 import { t as say, tp, serverText, serverSentences, type Key } from '../i18n.ts';
+import { readGuardMode, readGuardBlock, saveGuard, type GuardMode } from './TimeGuard.tsx';
 
 /**
  * Focus mode (§35, §45).
  *
  * Three things this screen deliberately does not have.
  *
- * **No countdown.** Not a Pomodoro, not an elapsed clock in large type. A session ends when the
- * work does. Putting a clock at the top would make the clock the goal, and §35 exists to stop
- * exactly that — the number that grows is the outcomes. What watches the time is the guard
- * (TimeGuard.tsx): one quiet line that speaks up only when a block has gone on without a break or
- * the work has run a quarter past its plan.
+ * **No countdown unless asked for.** A session ends when the work does. A clock made the goal is
+ * what §35 exists to stop — the number that grows is the outcomes. What watches the time is the
+ * guard (TimeGuard.tsx): by default one quiet line that speaks up only when a block has gone on
+ * without a break or the work has run a quarter past its plan. A student who works better against
+ * a visible clock can have one (Pomodoro blocks and the session's box, against Parkinson's law);
+ * the choice says, where it is made, that the clock only keeps the time in hand and that success
+ * is never counted in minutes, only in what was done.
  *
  * **No claim to block anything.** A web page cannot stop anyone opening another tab, and saying
  * otherwise would be the first lie the system told. What it does instead is ask what you meant
@@ -153,6 +156,8 @@ export function Focus({
         )}
       </Card>
 
+      <TimerChoice />
+
       <Card title={say('focus.what_are_you_staying_off')}>
         <p className="small muted" style={{ marginTop: 0 }}>
           {say('focus.atlas_cannot_block_any_of')}
@@ -173,6 +178,52 @@ export function Focus({
 
       {pace && <Pace pace={pace} />}
     </>
+  );
+}
+
+// --- the clock, if wanted ----------------------------------------------------
+
+const BLOCK_CHOICES: readonly { n: number; label: Key }[] = [
+  { n: 25, label: 'timer.block25' },
+  { n: 50, label: 'timer.block50' },
+  { n: 0, label: 'timer.blockNone' },
+];
+
+/**
+ * Quiet guard or visible timer, and the block length. Kept where the strip keeps them, so the
+ * choice made here is the one the strip shows during the session (and can be changed there).
+ */
+function TimerChoice() {
+  const [mode, setMode] = useState<GuardMode>(readGuardMode);
+  const [block, setBlock] = useState(readGuardBlock);
+  const pick = (m: GuardMode, b: number) => {
+    setMode(m);
+    setBlock(b);
+    saveGuard(m, b);
+  };
+  return (
+    <Card title={say('timer.title')}>
+      <p className="small" style={{ marginTop: 0 }}><strong>{say('timer.principle')}</strong></p>
+      <p className="small muted">{say('timer.parkinson')}</p>
+      <div className="row wrap" style={{ marginBottom: 10 }}>
+        <button className={`btn sm${mode === 'quiet' ? ' primary' : ''}`} aria-pressed={mode === 'quiet'} onClick={() => pick('quiet', block)}>
+          {say('timer.quiet')}
+        </button>
+        <button className={`btn sm${mode === 'timer' ? ' primary' : ''}`} aria-pressed={mode === 'timer'} onClick={() => pick('timer', block)}>
+          {say('timer.visible')}
+        </button>
+      </div>
+      <div className="row wrap">
+        {BLOCK_CHOICES.map((c) => (
+          <button key={c.n} className={`btn sm${block === c.n ? ' primary' : ' ghost'}`} aria-pressed={block === c.n} onClick={() => pick(mode, c.n)}>
+            {say(c.label)}
+          </button>
+        ))}
+      </div>
+      <p className="small muted" style={{ marginBottom: 0 }}>
+        {mode === 'timer' ? say('timer.visibleWhat') : say('timer.quietWhat')}
+      </p>
+    </Card>
   );
 }
 
@@ -330,6 +381,7 @@ function Debrief({ report }: { report: FocusReport }) {
         </div>
       </div>
       <p className="small muted">{serverSentences(s.rationale.summary)}</p>
+      <p className="small muted">{say('timer.debrief', { done: s.completed, of: s.committed })}</p>
 
       {report.held.length > 0 && (
         <>

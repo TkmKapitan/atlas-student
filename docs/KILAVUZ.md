@@ -54,6 +54,12 @@ telefondan yedeklere kadar her şeyi kısaca anlatır. [English](GUIDE.md)
 - **Şimdi bunu yap** — sıradaki tek adım (kart tekrarı, bir haftaya başlama, yarım kalan okuma)
   ve ardından gelenler.
 - **Bugünün görevleri** — gün için küçük hedefler; her biri XP kazandırır.
+- **Kendinle yarış** — bu hafta hafızadan doğru verdiğin cevaplar; geçen haftanın aynı anındaki
+  sana, rekor haftana ve olağan haftana karşı. Yalnızca gösterdiğin sayılır, dakikalar asla;
+  başka öğrencilerle sıralama yok, kaydın bilgisayarından çıkmaz.
+- **Bu hafta nasıl çalıştın** — okumaya giden dakikalar ile hatırlamaya (kontrol, soru, kart)
+  giden dakikalar. En iyi işleyenler kendini test etmek ve arayla tekrar; en az işleyenler tekrar
+  okumak ve altını çizmek. Hedef: zamanın yarıdan fazlası hatırlamaya.
 - **Derslerin** — her dersin haftaları renkli kutular olarak: öğrenildi, başlandı, henüz değil.
 - **Sınavlar**, **en zayıf konular** ve **gelişim** — neyin yaklaştığı ve nerede eksik olduğun.
 
@@ -75,6 +81,10 @@ gösterir. Boş bir yere tıklayarak etkinlik ya da boş gün ekleyebilirsin.
   alıştırmaları (Antrenman).
 - **Hazırlan** — bir sonraki derste büyük olasılıkla ne işleneceği ve önceden bakılacaklar.
 - **Koç** — haftanın değerlendirmesi ve en büyük eksikler.
+- **Odak** — oturumun ne için olduğunu seç. Zaman bekçisi varsayılan olarak sessizdir; **Görünür
+  sayaç** seçilirse Pomodoro blokları (25 + 5 ya da 50 + 10) ve kutu (oturumun senin hızına göre
+  planı) Parkinson yasasına karşı geri sayar. Sayaç yalnızca zamanını kontrol altında tutar:
+  başarın asla harcadığın zamanla değil, her zaman gösterdiğin başarıyla ölçülür.
 - **Sınavlar** ve **Olası sınav** — sınav tarihleri ve ağırlıkları, hazırlık durumu ve dersin
   çıkmış sorularına göre kurulan bir deneme sınavı.
 

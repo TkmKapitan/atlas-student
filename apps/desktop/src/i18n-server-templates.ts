@@ -229,7 +229,7 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['A mixed set, or {n} open mistakes tried again on paper.', 'Karışık bir set ya da açık {n} hatanın kâğıt üzerinde yeniden denenmesi.'],
   ['Next up: {course} — {title}', 'Sıradaki: {course} — {title}'],
   ['One run of Bites ({n})', 'Bir tur Lokmalar ({n})'],
-  ['{n} minutes without a break. Five minutes away from the screen now keeps the next block sharp.', '{n} dakikadır mola vermedin. Şimdi ekrandan beş dakika uzaklaşmak, bir sonraki bloğu keskin tutar.'],
+  ['{n} minutes without a break. {m} minutes away from the screen now keeps the next block sharp.', '{n} dakikadır mola vermedin. Şimdi ekrandan {m} dakika uzaklaşmak, bir sonraki bloğu keskin tutar.'],
   ['Planned for about {budget} minutes at your pace, now at {n}. If something is stuck, ask the tutor or try another way in; or leave it, and the plan takes it back.', 'Senin hızınla yaklaşık {budget} dakika planlanmıştı, şimdi {n} dakikadasın. Takıldığın bir şey varsa öğretmene sor ya da başka bir yoldan dene; ya da bırak, plan onu geri alır.'],
   ['About {n} of {budget} planned minutes left at your pace.', 'Senin hızınla planlanan {budget} dakikanın yaklaşık {n} dakikası kaldı.'],
   ['Around the {budget} planned minutes.', 'Planlanan {budget} dakika civarındasın.'],

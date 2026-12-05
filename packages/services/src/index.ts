@@ -77,6 +77,7 @@ export * from './jobs.ts';
 export * from './grades.ts';
 export * from './recall.ts';
 export * from './quests.ts';
+export * from './week-race.ts';
 export * from './card-harvest.ts';
 export * from './summaries.ts';
 export * from './web-graph.ts';

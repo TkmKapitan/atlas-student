@@ -54,6 +54,12 @@ from installing to the phone and backups. [Türkçe](KILAVUZ.md)
 - **Do this now** — the single next step (cards to review, a week to start, a reading left halfway)
   and what follows it.
 - **Today's quests** — small goals for the day, each worth XP.
+- **Race yourself** — this week's answers right from memory against last week's you at the same
+  moment, your record week and your usual week. Only what you show counts, never minutes, and
+  there is no ranking against other students: your record stays on your computer.
+- **How you studied this week** — minutes of reading against minutes of getting it back out
+  (checks, questions, cards). Testing yourself and spacing it out work best; rereading and
+  highlighting least. Aim for more than half on recall.
 - **Your courses** — each course's weeks as coloured boxes: learned, started, not yet.
 - **Exams**, **weakest topics** and **improvement** — what is coming and where the gaps are.
 
@@ -74,6 +80,10 @@ space to add an event or a day off.
 - **Play** — short interactive lessons (Paths), quick recall (Bites) and reflex drills (Gym).
 - **Prepare** — what the next class most likely covers, and what to look at first.
 - **Coach** — the week's review and the biggest gaps.
+- **Focus** — pick what the session is for. The time guard is quiet by default; choose **Visible
+  timer** for Pomodoro blocks (25 + 5 or 50 + 10) and a box (the session's plan at your pace)
+  counting down, against Parkinson's law. The timer only keeps your time in hand: success is never
+  measured by the time spent, always by what you achieve.
 - **Exams** and **Possible exam** — dates and weights, readiness, and a mock paper built from the
   course's past papers.
 
