@@ -12,6 +12,7 @@ import {
   type TermProposalView,
 } from '../api.ts';
 import { Pill } from '../ui.tsx';
+import { PasswordInput } from '../password-input.tsx';
 import { setLang, t, useLang, serverText, type Lang } from '../i18n.ts';
 
 /**
@@ -862,7 +863,7 @@ function MoveIn() {
       <p className="small dim" style={{ margin: '6px 0' }}>{t('setup.move.note')}</p>
       <div className="grid" style={{ gap: 8 }}>
         <input type="file" accept=".atlasbundle" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        <input type="password" autoComplete="off" value={passphrase} maxLength={512} placeholder={t('setup.move.passphrase')} onChange={(e) => setPassphrase(e.target.value)} />
+        <PasswordInput autoComplete="off" value={passphrase} maxLength={512} placeholder={t('setup.move.passphrase')} onChange={(e) => setPassphrase(e.target.value)} />
         <button className="btn" disabled={!file || passphrase.length < 10 || busy} onClick={() => void bring()}>
           {busy ? t('setup.move.busy') : t('setup.move.go')}
         </button>

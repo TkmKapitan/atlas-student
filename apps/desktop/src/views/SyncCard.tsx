@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, type SyncRun, type SyncView } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
 import { t, dateLocale, serverText } from '../i18n.ts';
+import { PasswordInput } from '../password-input.tsx';
 
 /** Letters and digits that cannot be mistaken for one another when copied by hand. */
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -185,9 +186,9 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
       <label className="field">
         {firstTime || view.needsPassphrase ? t('sync.passphrase') : t('sync.passphraseKeep')}
         <div className="row" style={{ gap: 6 }}>
-          <input
+          <PasswordInput
             className={`input${made ? ' mono' : ''}`}
-            type={made ? 'text' : 'password'}
+            reveal={made}
             value={passphrase}
             maxLength={256}
             autoComplete="off"
@@ -217,7 +218,7 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
       {needAgain && (
         <label className="field">
           {t('sync.again')}
-          <input className="input" type="password" value={again} maxLength={256} autoComplete="off" onChange={(e) => setAgain(e.target.value)} />
+          <PasswordInput className="input" value={again} maxLength={256} autoComplete="off" onChange={(e) => setAgain(e.target.value)} />
         </label>
       )}
       {needAgain && again.length > 0 && passphrase !== again && <p className="small" style={{ color: 'var(--danger)' }}>{t('sync.mismatch')}</p>}

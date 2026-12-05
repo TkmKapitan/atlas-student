@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError, type OffsiteView } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
 import { t, dateLocale } from '../i18n.ts';
+import { PasswordInput } from '../password-input.tsx';
 
 /**
  * A copy outside this computer: pick a folder (OneDrive, Google Drive, a USB stick), a password
@@ -90,12 +91,12 @@ export function OffsiteCard({ notify }: { notify: (text: string, danger?: boolea
           <p className="small muted" style={{ marginTop: 4 }}>{t('offsite.folderHint')}</p>
           <label className="field">
             {needPassword ? t('offsite.password') : t('offsite.passwordKeep')}
-            <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('data.enc.min')} autoComplete="new-password" />
+            <PasswordInput className="input" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('data.enc.min')} autoComplete="new-password" />
           </label>
           {(needPassword || password.length > 0) && (
             <label className="field">
               {t('offsite.again')}
-              <input className="input" type="password" value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" />
+              <PasswordInput className="input" value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" />
             </label>
           )}
           {password.length > 0 && again.length > 0 && password !== again && <p className="small" style={{ color: 'var(--danger)' }}>{t('offsite.mismatch')}</p>}

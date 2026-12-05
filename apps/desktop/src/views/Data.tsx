@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Session, type BackupList, type AiStatusView } from '../api.ts';
 import { Card, Pill, Empty } from '../ui.tsx';
 import { t } from '../i18n.ts';
+import { PasswordInput } from '../password-input.tsx';
 import { OffsiteCard } from './Offsite.tsx';
 import { SyncCard } from './SyncCard.tsx';
 import { UpdatesCard } from './Updates.tsx';
@@ -128,12 +129,12 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
             <div className="grid cols-2" style={{ gap: 8 }}>
               <label className="field">
                 {enc?.recovery ? t('data.enc.new') : t('data.enc.recovery')}
-                <input type="password" autoComplete="new-password" value={recovery} minLength={10} maxLength={512}
+                <PasswordInput autoComplete="new-password" value={recovery} minLength={10} maxLength={512}
                        onChange={(e) => setRecovery(e.target.value)} placeholder={t('data.enc.min')} />
               </label>
               <label className="field">
                 {t('data.enc.again')}
-                <input type="password" autoComplete="new-password" value={recoveryAgain} minLength={10} maxLength={512}
+                <PasswordInput autoComplete="new-password" value={recoveryAgain} minLength={10} maxLength={512}
                        onChange={(e) => setRecoveryAgain(e.target.value)} />
               </label>
             </div>
@@ -163,7 +164,7 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
 
             <label className="field" style={{ marginBottom: 12 }}>
               {t('data.export.passphrase')}
-              <input type="password" value={passphrase} minLength={10} maxLength={512}
+              <PasswordInput value={passphrase} minLength={10} maxLength={512}
                      onChange={(e) => setPassphrase(e.target.value)}
                      placeholder={t('data.enc.min')} />
               <span className="small" style={{ color: 'var(--dim)' }}>

@@ -34,6 +34,8 @@ const PATHS: Record<string, string> = {
   sword: 'M14.5 3H21v6.5L10 20.5 3.5 14zM5 17l-2 4 4-2M13 7l4 4',
   check: 'M5 12l4 4 10-10',
   star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  eyeOff: 'M3 3l18 18M10.6 6.1A10.6 10.6 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2',
 };
 
 export function Icon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {

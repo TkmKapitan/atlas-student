@@ -654,9 +654,71 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   win.on('close', () => rememberBounds(win));
 
+  // The page could not load (its core gone — Electron then shows an empty window) or its renderer
+  // died: bring the core back and load the page again, rather than leave a blank window.
+  win.webContents.on('did-fail-load', (_event, code, _description, url, isMainFrame) => {
+    // -3 is a load that another navigation replaced: nothing failed.
+    if (!isMainFrame || code === -3 || !isThisApp(url)) return;
+    void recover(win);
+  });
+  win.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason !== 'clean-exit') void recover(win);
+  });
+
   harden(win);
   void win.loadURL(ORIGIN);
   return win;
+}
+
+/** The core, up: started again if it went away. One attempt at a time, however many ask. */
+/** @type {Promise<boolean> | null} */
+let ensuring = null;
+function ensureCore() {
+  ensuring ??= (async () => (await coreIsUp()) || (await startCore()))().finally(() => {
+    ensuring = null;
+  });
+  return ensuring;
+}
+
+/** When the window last recovered: a page that keeps failing with its core up is not retried forever. */
+/** @type {number[]} */
+let recoveries = [];
+
+/**
+ * A window whose core went away behind it — stopped from a terminal, killed at sign-out, crashed.
+ * Electron shows a page that cannot load as an empty window, and opening ATLAS again only raises
+ * that window; so the core is started again and the page loaded again. If that cannot be done, the
+ * student is told so, with a way to try again, and never left with a blank window.
+ *
+ * @param {BrowserWindow} win
+ */
+async function recover(win) {
+  const now = Date.now();
+  recoveries = [...recoveries.filter((at) => now - at < 60_000), now];
+  let up = recoveries.length <= 3 && (await ensureCore());
+  while (!up) {
+    if (win.isDestroyed()) return;
+    const choice = await dialog.showMessageBox(win, {
+      type: 'warning',
+      title: 'ATLAS',
+      message: say('The ATLAS core is not running.', 'ATLAS çekirdeği çalışmıyor.'),
+      detail: say(
+        `Nothing answered on ${ORIGIN}, and the core could not be started again. Try again in a moment.`,
+        `${ORIGIN} adresinde hiçbir şey cevap vermedi ve çekirdek yeniden başlatılamadı. Biraz sonra yeniden dene.`,
+      ),
+      buttons: [say('Try again', 'Yeniden dene'), say('Quit', 'Çık')],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (choice.response === 1) {
+      app.quit();
+      return;
+    }
+    recoveries = [];
+    up = await ensureCore();
+  }
+  if (!win.isDestroyed()) void win.loadURL(ORIGIN);
 }
 
 /**
@@ -912,6 +974,11 @@ if (!app.requestSingleInstanceLock()) {
     }
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
+    // Opened again over a window whose core went away: bring the core and the page back.
+    const win = mainWindow;
+    void coreState().then((state) => {
+      if (state === 'down' && !win.isDestroyed()) void recover(win);
+    });
     if (file) void handShare(mainWindow, file);
   });
 

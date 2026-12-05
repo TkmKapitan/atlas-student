@@ -1408,6 +1408,11 @@ kbd { font: 11px var(--mono); border: 1px solid var(--line); border-bottom-width
 .link-btn { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 2px; font: inherit; }
 .noai-list { margin: 14px 0; padding-left: 18px; line-height: 1.7; }
 .hold-btn { position: relative; overflow: hidden; background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 45%, transparent) var(--hold, 0%), transparent var(--hold, 0%)); user-select: none; touch-action: none; }
+.password-input { position: relative; display: block; }
+.password-input > input { width: 100%; box-sizing: border-box; padding-right: 34px; }
+.password-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; padding: 4px; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }
+.password-eye:hover { color: var(--text); }
+.password-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .hold-label { display: grid; }
 .hold-label > span { grid-area: 1 / 1; }
 .hold-label > [aria-hidden="true"] { visibility: hidden; }
