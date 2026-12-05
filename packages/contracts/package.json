@@ -1,6 +1,6 @@
 {
   "name": "@atlas/contracts",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Shared vocabulary: branded IDs, Result, domain enums, zod schemas, AI task envelopes.",

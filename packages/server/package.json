@@ -1,6 +1,6 @@
 {
   "name": "@atlas/server",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Local HTTP API. Binds to localhost, validates every input, serves the desktop client.",
