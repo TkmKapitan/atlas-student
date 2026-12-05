@@ -3,6 +3,7 @@ import { api, ApiError, type Session, type BackupList, type AiStatusView } from 
 import { Card, Pill, Empty } from '../ui.tsx';
 import { t } from '../i18n.ts';
 import { OffsiteCard } from './Offsite.tsx';
+import { SyncCard } from './SyncCard.tsx';
 import { UpdatesCard } from './Updates.tsx';
 
 /**
@@ -194,6 +195,8 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
         </div>
 
         <div className="grid">
+          <SyncCard notify={notify} />
+
           <OffsiteCard notify={notify} />
 
           <UpdatesCard notify={notify} />

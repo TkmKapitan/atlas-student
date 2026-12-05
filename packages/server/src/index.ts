@@ -19,6 +19,9 @@ import { AtlasApp, repairTopicNodes, type AppOptions,
 import { discoverModels, defineStandardJobs, registerTasks, Scheduler } from '@atlas/services';
 import { openSeal, registerSeal } from './link-seal.ts';
 import { registerRoutes } from './routes.ts';
+import { registerSyncRoutes } from './sync-routes.ts';
+import type { SyncPort, SyncPortFactory } from './sync-port.ts';
+import { NEARBY_REQUEST_HEADER } from './sync-port.ts';
 import {
   guard,
   applyAppCors,
@@ -38,6 +41,8 @@ export interface ServerOptions extends AppOptions {
   /** Directory holding the built phone client, served under /mobile/. */
   readonly phoneDir?: string;
   readonly logger?: boolean;
+  /** Syncing with the student's other computers, made once the application is open. */
+  readonly sync?: SyncPortFactory;
 }
 
 export interface RunningServer {
@@ -45,6 +50,7 @@ export interface RunningServer {
   readonly app: AtlasApp;
   readonly url: string;
   readonly token: string;
+  readonly sync: SyncPort | null;
   close(): Promise<void>;
 }
 
@@ -94,7 +100,16 @@ export async function createServer(
    */
   setLanExposure(host, port);
 
+  // Made now, started only once this copy holds the port: a second copy that cannot bind must
+  // not sync, push or announce anything.
+  const syncPort = options.sync ? options.sync(app) : null;
+
   const security: SecurityOptions = {
+    nearbyAllowed: () => syncPort?.nearby.allowed() ?? false,
+    nearbyAuthorize: (request) => {
+      const mark = request.headers[NEARBY_REQUEST_HEADER];
+      return syncPort?.nearby.authorize(request.method, request.url, typeof mark === 'string' ? mark : undefined) ?? false;
+    },
     port,
     // Read at request time: the machine's address can change under a running server.
     get allowLanHosts() {
@@ -208,6 +223,7 @@ export async function createServer(
   });
 
   registerRoutes(server, app);
+  registerSyncRoutes(server, syncPort);
 
   const clientDir = resolveClientDir(options.clientDir);
   if (clientDir && existsSync(clientDir)) {
@@ -247,6 +263,8 @@ export async function createServer(
     };
   }
 
+  syncPort?.start();
+
   return {
     ok: true,
     value: {
@@ -254,10 +272,13 @@ export async function createServer(
       app,
       url: `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`,
       token: sessionToken,
+      sync: syncPort,
       close: async () => {
         clearInterval(sweeper);
         scheduler.stop();
         await server.close();
+        // The last changes go out before the database closes.
+        await syncPort?.close().catch(() => undefined);
         app.close();
       },
     },
@@ -299,3 +320,5 @@ export { sessionToken, SESSION_TOKEN_HEADER };
 export { bannerLines } from './banner.ts';
 export { unlockFromTerminal } from './unlock.ts';
 export type { SecurityOptions };
+export type { SyncPort, SyncPortFactory, SyncView, SyncSetup, SyncRunView } from './sync-port.ts';
+export { NEARBY_REQUEST_HEADER, NEARBY_ANSWER_HEADER } from './sync-port.ts';

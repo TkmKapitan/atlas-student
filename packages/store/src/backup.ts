@@ -249,6 +249,22 @@ export function restoreBackup(dataDir: string, backupPath: string): Result<Resto
     return err(atlasError('storage_failure', 'restore failed while replacing the database', { cause: e }));
   }
 
+  /*
+   * A restored database numbers its new events from where the backup stopped — numbers this
+   * install has already used in batches its other computers have read. Under the same device id
+   * those new events would go out under names the others have already merged, and never arrive.
+   * So the restored copy takes a new device id the first time it syncs (see sync's deviceId).
+   */
+  let restored: Db | null = null;
+  try {
+    restored = openDb({ path: live, wal: false, key });
+    restored.run("DELETE FROM setting WHERE key IN ('device_id', 'device_home')");
+  } catch {
+    /* an older backup without the setting table: there is no id to forget */
+  } finally {
+    closeQuietly(restored);
+  }
+
   return ok({ restoredFrom: backupPath, eventHead, schemaVersion, previousBackedUpTo });
 }
 

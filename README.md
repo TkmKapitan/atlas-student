@@ -45,7 +45,10 @@ universities and cities can be added.
   coursework, never your name or schedule. Or go without AI.
 - **Backups you control.** Every week an encrypted copy of everything goes to a folder you choose
   (OneDrive, Google Drive, a USB stick; the newest three kept), and the setup wizard brings it back on
-  a new computer with your password. Running from source, a private git remote can sync it too.
+  a new computer with your password.
+- **All your computers in step.** Windows, Mac and Linux, two computers or one with two systems: they
+  sync directly on the same Wi-Fi, through a shared folder, or through a private GitHub repository —
+  any of them, all sealed with a passphrase only your computers know.
 
 ## Getting started
 

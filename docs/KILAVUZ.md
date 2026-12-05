@@ -147,6 +147,56 @@ bir model indir; ATLAS onu kendisi bulur. Bulut için **Yapay zekâ** ekranında
 2. Kurulum sihirbazının ilk ekranında **"Başka bir bilgisayardan mı geliyorsun? Çalışmanı getir"**i aç.
 3. Yedek klasöründeki (`ATLAS Backups`) en yeni `atlas-….atlasbundle` dosyasını seç ve yedek parolanı yaz.
 
+## 10. Bilgisayarların arasında eşitleme
+
+Hangi bilgisayarında çalışırsan çalış, diğerleri geride kalmaz: Windows, Mac ve Linux her
+karışımda; iki ayrı bilgisayar ya da Windows veya Linux ile açılan tek bir bilgisayar. İlkinde
+**Veri → Diğer bilgisayarların** bölümünü aç:
+
+1. **Eşitleme parolası.** **Benim için oluştur**'a bas (ya da en az 12 karakterlik kendi parolanı
+   yaz) ve bir yere yaz. Bütün bilgisayarların aynı parolayı kullanır; taşınan her şeyi mühürler ve o
+   olmadan hiçbir şey okunamaz — ne klasör, ne GitHub, ne de ağdaki biri.
+2. **Nasıl buluşsunlar** — bir ya da birkaçı:
+   - **Doğrudan, aynı ağ üzerinden.** Evde aynı Wi-Fi'dayken bilgisayarlar birbirini bulur ve
+     değişenleri arada hiçbir şey olmadan takas eder. İlk seferde Windows (ya da Mac) ATLAS'ın ağı
+     kullanıp kullanamayacağını sorar: **özel** ağlarda izin ver. Birbirlerini bulamazlarsa (bazı
+     modemler cihazları ayırır), anahtarın altında görünen diğer bilgisayarın adresini yaz.
+   - **Ortak bir klasör** — OneDrive, Dropbox ya da Google Drive, USB bellek, ağ paylaşımı. ATLAS
+     seçtiğin klasörün içinde kendi klasörünü (`ATLAS-sync`) açar. Oraya yalnızca mühürlü dosyalar gider.
+   - **Özel bir GitHub deposu.** Boş, **özel** bir depo oluştur ve adresini yapıştır
+     (`https://github.com/sen/atlas-sync.git`). Git kurulu olmalı ve bir kez GitHub'a giriş yapmış
+     olmalı (GitHub Desktop ya da Git Credential Manager bunu yapar). Adrese asla token yazma.
+3. Diğer bilgisayarda kurulum sihirbazının ilk ekranında **"ATLAS'ı başka bir bilgisayarda zaten
+   kullanıyor musun? Ona katıl"** bölümünü aç (zaten kuruluysa Veri → Diğer bilgisayarların), aynı
+   parolayı ve aynı yolu gir, **Katıl**'a bas. Çalışman gelir.
+
+Klasör ve ağ her dakika, depo her 10 dakikada bir kontrol edilir; ATLAS kapanırken son değişiklikler
+gönderilir. **Şimdi eşitle** bunu hemen yapar. İki bilgisayar aynı şeyi değiştirdiyse yeni olan
+kazanır, diğeri saklanır (ekran bunları sayar).
+
+**Veri klasörünü kopyaladın mı?** Bu da olur: kopya başka bir bilgisayarda olduğunu fark eder ve
+kendine ayrı bir kimlik alır; ikisi birbirinin üzerine yazmaz.
+
+### Tek bilgisayar, iki sistem (dual boot)
+
+ATLAS için iki sistem iki ayrı bilgisayardır; her birinin kendi veri klasörü vardır. Onları **ikisinin
+de açabildiği bir bölümdeki ortak klasörle** buluştur — en kolayı exFAT (Windows, Linux ve Mac'in
+hepsi okuyup yazar). Ya da bulut klasörü veya depo kullan; bunlar ortak bölüm olmadan da çalışır.
+
+- **Windows Hızlı Başlatma** Windows bölümünü kilitli bırakır ve Linux onu salt okunur açar: ATLAS
+  klasöre yazamadığını söyler. Hızlı Başlatma'yı kapat (Denetim Masası → Güç Seçenekleri → "Güç
+  düğmelerinin yapacağını seçin") ya da klasörü exFAT bir bölümde tut.
+- **Saat.** Windows donanım saatini yerel saatte, Linux UTC'de tutar; geçişten sonra saat, ağ
+  düzeltene kadar saatlerce kayık olabilir — ve hangi değişikliğin yeni olduğuna saat karar verir.
+  İkisini uzlaştır: Linux'ta `timedatectl set-local-rtc 1`, ya da Windows'ta `RealTimeIsUniversal`.
+  İkisi de sisteminin ayarıdır; ATLAS bunu değiştirmez.
+- Diğer sisteme geçmek için yeniden başlatmadan önce bir dakika bekle ya da **Şimdi eşitle**'ye bas.
+
+### Oturum açınca başlat
+
+**Ayarlar → Oturum açtığında** ATLAS'ı kendiliğinden başlatır — arka planda ya da penceresiyle —
+Windows, Mac ve Linux'ta. Eşitleme, telefon ve haftalık kopya yalnızca ATLAS çalışırken olur.
+
 ## Gizlilik
 
 ATLAS'ın bağlandığı her yer, ne için ve ne zaman bağlandığı [SECURITY.md](SECURITY.md#what-atlas-connects-to)

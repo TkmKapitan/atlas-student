@@ -21,12 +21,12 @@
  * system's key store.
  */
 
-import { execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ok, err, atlasError, type Result, type AtlasError } from '@atlas/contracts';
+import { openSecret, sealSecret, type SecretHolder } from './os-secret.ts';
 
 export const KEY_FILE = 'atlas.key';
 
@@ -40,7 +40,7 @@ interface Sealed {
 interface KeyFile {
   readonly v: 1;
   /** How the key is held on this machine. */
-  readonly holder: 'dpapi' | 'keychain' | 'secret-service' | 'file' | 'test';
+  readonly holder: SecretHolder | 'test';
   /**
    * DPAPI-sealed key (base64); for `keychain`/`secret-service` the name of the item the key is
    * kept under (never the key); the key itself (hex) for `file`/`test`.
@@ -64,74 +64,6 @@ const isTest = (dataDir: string): boolean => {
   return inside.length > 0 && !inside.startsWith('..') && !isAbsolute(inside);
 };
 
-function powershell(): string {
-  return `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
-}
-
-/** Seal or open bytes with DPAPI under the current Windows user. The value travels in the environment, never on a command line. */
-function dpapi(direction: 'protect' | 'unprotect', base64: string): string {
-  const script =
-    direction === 'protect'
-      ? "Add-Type -AssemblyName System.Security; [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Convert]::FromBase64String($env:ATLAS_DPAPI_IN), $null, 'CurrentUser'))"
-      : "Add-Type -AssemblyName System.Security; [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($env:ATLAS_DPAPI_IN), $null, 'CurrentUser'))";
-  return execFileSync(powershell(), ['-NoProfile', '-NonInteractive', '-Command', script], {
-    encoding: 'utf8',
-    env: { ...process.env, ATLAS_DPAPI_IN: base64 },
-    windowsHide: true,
-    timeout: 30_000,
-  }).trim();
-}
-
-/** The service every ATLAS data key is kept under in the Keychain and the Secret Service. */
-const KEY_SERVICE = 'dev.atlas.desktop.data-key';
-const SECURITY = '/usr/bin/security';
-/** Only the system's own copy: a `secret-tool` found on the PATH could be anybody's. */
-const SECRET_TOOL = ['/usr/bin/secret-tool', '/bin/secret-tool'].find((p) => existsSync(p)) ?? null;
-/** An item name: letters and digits only, so it is safe inside the commands below. */
-const ITEM = /^[0-9a-f]{24}$/;
-
-/**
- * Keep the key in the login Keychain, under `item`. `security -i` reads its command from
- * standard input, so the key never appears in a process listing; it reports failure by text, not
- * by exit code, so the key is read back to be sure it is there.
- */
-function keychainPut(item: string, hex: string): void {
-  execFileSync(SECURITY, ['-i'], {
-    input: `add-generic-password -U -s ${KEY_SERVICE} -a ${item} -l ATLAS -w ${hex}\n`,
-    stdio: ['pipe', 'ignore', 'ignore'],
-    timeout: 60_000,
-  });
-  if (keychainGet(item) !== hex) throw new Error('the Keychain did not keep the key');
-}
-
-function keychainGet(item: string): string {
-  return execFileSync(SECURITY, ['find-generic-password', '-s', KEY_SERVICE, '-a', item, '-w'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: 60_000,
-  }).trim();
-}
-
-/** Keep the key in the Secret Service, under `item`; `secret-tool store` takes it on standard input. */
-function secretPut(item: string, hex: string): void {
-  if (!SECRET_TOOL) throw new Error('secret-tool is not installed');
-  execFileSync(SECRET_TOOL, ['store', '--label=ATLAS data key', 'service', KEY_SERVICE, 'account', item], {
-    input: hex,
-    stdio: ['pipe', 'ignore', 'ignore'],
-    timeout: 60_000,
-  });
-  if (secretGet(item) !== hex) throw new Error('the Secret Service did not keep the key');
-}
-
-function secretGet(item: string): string {
-  if (!SECRET_TOOL) throw new Error('secret-tool is not installed');
-  return execFileSync(SECRET_TOOL, ['lookup', 'service', KEY_SERVICE, 'account', item], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-    timeout: 60_000,
-  }).trim();
-}
-
 function readKeyFile(dataDir: string): KeyFile | null {
   const path = join(dataDir, KEY_FILE);
   if (!existsSync(path)) return null;
@@ -152,34 +84,14 @@ function writeKeyFile(dataDir: string, file: KeyFile): void {
 
 function hold(dataDir: string, key: Buffer): Pick<KeyFile, 'holder' | 'held'> {
   if (isTest(dataDir)) return { holder: 'test', held: key.toString('hex') };
-  if (process.platform === 'win32') return { holder: 'dpapi', held: dpapi('protect', key.toString('base64')) };
-  const hex = key.toString('hex');
-  const item = randomBytes(12).toString('hex');
-  try {
-    if (process.platform === 'darwin') {
-      keychainPut(item, hex);
-      return { holder: 'keychain', held: item };
-    }
-    if (process.platform === 'linux' && SECRET_TOOL) {
-      secretPut(item, hex);
-      return { holder: 'secret-service', held: item };
-    }
-  } catch {
-    // No key store that works here (no keyring running, a Keychain that refused): the file below,
-    // which only this user can read. The Data screen says which one holds it.
-  }
-  return { holder: 'file', held: hex };
+  // No store that works here (no keyring running, a Keychain that refused) comes back as `file`:
+  // kept in atlas.key, which only this user can read. The Data screen says which one holds it.
+  return sealSecret('data-key', key);
 }
 
 function release(file: KeyFile): Buffer {
-  if (file.holder === 'dpapi') return Buffer.from(dpapi('unprotect', file.held), 'base64');
-  if (file.holder === 'keychain' || file.holder === 'secret-service') {
-    if (!ITEM.test(file.held)) throw new Error('the key file names no item ATLAS made');
-    const hex = file.holder === 'keychain' ? keychainGet(file.held) : secretGet(file.held);
-    if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error('the key store did not give the key back');
-    return Buffer.from(hex, 'hex');
-  }
-  return Buffer.from(file.held, 'hex');
+  if (file.holder === 'test') return Buffer.from(file.held, 'hex');
+  return openSecret('data-key', { holder: file.holder, held: file.held });
 }
 
 /**

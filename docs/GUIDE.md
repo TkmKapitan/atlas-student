@@ -144,6 +144,56 @@ On the **Data** screen:
 2. On the setup wizard's first screen open **"Moving from another computer? Bring your work"**.
 3. Pick the newest `atlas-….atlasbundle` in your backup folder (`ATLAS Backups`) and type the backup password.
 
+## 10. Sync between your computers
+
+Work on any of your computers and the others catch up: Windows, Mac and Linux in any mix, two
+separate computers or one computer that starts either Windows or Linux. Open **Data → Your other
+computers** on the first one:
+
+1. **A sync passphrase.** Press **Make one for me** (or type your own, at least 12 characters) and
+   write it down. Every computer of yours uses the same one; it seals everything that travels, and
+   without it nothing can be read — not by the folder, not by GitHub, not by anyone on the network.
+2. **How they meet** — one or more:
+   - **Directly, on the same network.** At home on the same Wi-Fi the computers find each other and
+     swap what changed, with nothing in between. The first time, Windows (or the Mac) asks whether
+     ATLAS may use the network: allow it on **private** networks. If they do not find each other
+     (some routers keep devices apart), type the other computer's address, shown under the switch.
+   - **A shared folder** — OneDrive, Dropbox or Google Drive, a USB stick, a network share. ATLAS makes
+     a folder of its own, `ATLAS-sync`, inside the one you choose. Only sealed files go there.
+   - **A private GitHub repository.** Make an empty **private** repository and paste its address
+     (`https://github.com/you/atlas-sync.git`). Git must be installed and signed in to GitHub once
+     (GitHub Desktop or the Git Credential Manager does that). Never put a token in the address.
+3. On the other computer, on the setup wizard's first screen open **"Already using ATLAS on another
+   computer? Join it"** (or Data → Your other computers if it is already set up), enter the same
+   passphrase and the same way, and press **Join**. Your work comes across.
+
+The folder and the network are looked at every minute and the repository every 10 minutes, and the
+last changes go out when ATLAS closes. **Sync now** does it at once. When two computers changed the
+same thing, the newer change wins and the other is kept (the screen counts them).
+
+**Copied the data folder instead?** That works too: the copy notices it is on another computer and
+takes an identity of its own, so the two never overwrite each other.
+
+### One computer, two systems (dual boot)
+
+The two systems are two computers to ATLAS, each with its own data folder. Meet them through a
+**shared folder on a partition both can open** — exFAT is the simplest (Windows, Linux and the Mac all
+read and write it). Or use a cloud folder or a repository, which also works with no shared partition.
+
+- **Windows Fast Startup** leaves the Windows partition locked, and Linux then opens it read-only:
+  ATLAS will say it cannot write in the folder. Turn Fast Startup off (Control Panel → Power Options →
+  "Choose what the power buttons do"), or keep the folder on an exFAT partition.
+- **The clock.** Windows keeps the hardware clock in local time and Linux in UTC, so after switching
+  the time can be off by hours until the network corrects it — and the newer change is decided by the
+  time. Make them agree: on Linux, `timedatectl set-local-rtc 1`; or on Windows, set
+  `RealTimeIsUniversal`. Either is a setting of your system; ATLAS does not change it.
+- Before restarting into the other system, wait a minute or press **Sync now**.
+
+### Start when you sign in
+
+**Settings → When you sign in** starts ATLAS by itself — in the background, or with its window — on
+Windows, the Mac and Linux. Syncing, the phone and the weekly copy only happen while ATLAS runs.
+
 ## Privacy
 
 Every place ATLAS connects to, what for and when, is listed in [SECURITY.md](SECURITY.md#what-atlas-connects-to).

@@ -9,7 +9,8 @@
  * stick or an S3 bucket without any of them being a security decision.
  */
 
-import { mkdirSync, readdirSync, writeFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, writeFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { open } from 'node:fs/promises';
 import { delimiter, isAbsolute } from 'node:path';
@@ -270,11 +271,17 @@ export class FolderRemote implements Remote {
   async put(file: string, data: Uint8Array): Promise<Result<true, AtlasError>> {
     const path = safeJoin(this.#root, file);
     if (!path) return err(atlasError('validation_failed', `unsafe remote filename: ${file.slice(0, 64)}`));
+    // Written whole, under a name no reader takes, then renamed: another computer reading the
+    // folder (the other system of a dual boot, a cloud client uploading it, a computer nearby
+    // asking for it) never sees half a batch.
+    const partial = `${path}.${randomBytes(6).toString('hex')}.partial`;
     try {
       mkdirSync(this.#root, { recursive: true });
-      writeFileSync(path, data);
+      writeFileSync(partial, data, { flag: 'wx' });
+      renameSync(partial, path);
       return ok(true);
     } catch (e) {
+      rmSync(partial, { force: true });
       return err(atlasError('storage_failure', `could not write ${file} to ${this.name}`, { cause: e }));
     }
   }

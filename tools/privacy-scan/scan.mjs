@@ -29,7 +29,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SELF = 'tools/privacy-scan/';
 
-const ALLOWED_EMAILS = [/^atlas\.student\.app@gmail\.com$/i, /@example\.(com|org|net|edu)$/i, /^noreply@/i, /@users\.noreply\.github\.com$/i];
+// git@github.com is the SSH address of every repository; token@ and pw@ are refused examples in the sync tests.
+const ALLOWED_EMAILS = [/^atlas\.student\.app@gmail\.com$/i, /@example\.(com|org|net|edu)$/i, /^noreply@/i, /@users\.noreply\.github\.com$/i, /^(git|token|pw)@github\.com$/i];
 
 const RULES = [
   { id: 'email', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, allow: (m) => ALLOWED_EMAILS.some((a) => a.test(m)) },

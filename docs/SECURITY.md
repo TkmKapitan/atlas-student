@@ -133,12 +133,35 @@ and only within the sensitivity rules in the router.
 | Open course material (`ocw.mit.edu`, `open.umn.edu`, `www.quantamagazine.org`, `plus.maths.org`) | Notes, books and reading for the topics reached | Discover sweep |
 | Puzzle sources (`atcoder.jp`, `kenkoooo.com`, `api.stackexchange.com`) | Problems for the Puzzles screen | Puzzle refresh |
 | GitHub (`api.github.com`) | Whether a newer ATLAS is out | Weekly, installed copies only; off with one tick on the Data page |
-| A git remote the student set up (from source only) | Encrypted sync batches and files | Each sync |
+| A private git repository the student set up (Data → Your other computers) | Sealed sync batches and files | Every 10 minutes and on closing, while set up |
+| The student's other computers on the same private network (Nearby sync) | A short UDP announcement on port 4318 (`atlas`, a keyed group tag that names nothing, the port); HTTP to port 4317 of a computer that announced the same tag, for its sealed outbox | Every minute while Nearby is on; only private addresses are announced to, heard from or asked |
 
 Backups to a folder (OneDrive, Google Drive, a USB stick) are written to that folder on this computer; any
 upload is the folder's own client's doing, of a file that is already encrypted.
 
 ---
+
+## Syncing between the student's computers
+
+Three ways, any together, all carrying the same thing: event batches and files sealed under the
+sync passphrase (scrypt, then AES-256-GCM). The passphrase is kept in the data folder's sealed
+secrets, never in the settings file. The folder, the repository and the network only ever see
+ciphertext, and every batch is opened and checked against its own name before anything is merged;
+a device's batches are merged in order, so a missing or unreadable one makes the rest wait rather
+than be skipped.
+
+**Nearby** (same network, no folder in between) adds its own door to the core, separate from the
+phone's: `GET /api/nearby/…` only, from this machine or a private address, rate-limited, and only
+with a fresh HMAC mark made from a key derived from the passphrase over the method, path, time and
+a single-use nonce. Answers carry an HMAC too, over the request's mark and the bytes sent: an
+announcement overheard and repeated from another address gets that address ignored for ten
+minutes, since it cannot mark its answers. Files are asked for by a keyed name that does not say
+which file, sealed for the way back, and kept only if their hash is the one the row names.
+
+A data folder copied to another computer, account or path takes a new device id (the id is kept
+with a mark of where it was issued), and a restored backup forgets its id, so two installs never
+write batches under the same name. A git address with a password or token in it, a local path,
+`file://` or `ext::` is refused.
 
 ## Known limitations, stated plainly
 

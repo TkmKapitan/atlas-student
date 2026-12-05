@@ -46,7 +46,10 @@ kuruludur.
   asla değil. Ya da yapay zekâ olmadan devam edebilirsin.
 - **Yedekler senin kontrolünde.** Her hafta her şeyin şifreli bir kopyası seçtiğin klasöre gider
   (OneDrive, Google Drive, USB bellek; en yeni üçü saklanır) ve kurulum sihirbazı onu yeni bir
-  bilgisayarda parolanla geri getirir. Kaynak koddan çalıştırırken özel bir git deposuyla da eşitlenebilir.
+  bilgisayarda parolanla geri getirir.
+- **Bütün bilgisayarların aynı yerde.** Windows, Mac ve Linux; iki bilgisayar ya da iki sistemli tek
+  bir bilgisayar: aynı Wi-Fi'da doğrudan, ortak bir klasörle ya da özel bir GitHub deposuyla eşitlenir —
+  hangisini seçersen, hepsi yalnızca senin bilgisayarlarının bildiği bir parolayla mühürlü.
 
 ## Başlarken
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, rmSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, readdirSync, readFileSync, writeFileSync, mkdirSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { instant, isErr } from '@atlas/contracts';
@@ -61,6 +61,29 @@ describe('device identity', () => {
     expect(deviceId(laptop)).toBe(first);
     // Two installs are genuinely distinct, which is what makes a merged log attributable.
     expect(deviceId(desktop)).not.toBe(first);
+  });
+
+  it('gives a copied data folder an id of its own, so the copy never writes under the original’s names', () => {
+    const open = (dir: string) => {
+      const r = Store.open({ dataDir: dir, wal: false, skipGuard: true });
+      if (isErr(r)) throw new Error(r.error.message);
+      return r.value;
+    };
+    const original = open(join(root, 'original'));
+    const id = deviceId(original);
+    original.close();
+    cpSync(join(root, 'original'), join(root, 'copy'), { recursive: true });
+
+    const copy = open(join(root, 'copy'));
+    const again = open(join(root, 'original'));
+    try {
+      expect(deviceId(copy)).not.toBe(id);
+      expect(deviceId(copy)).toBe(deviceId(copy));
+      expect(deviceId(again)).toBe(id);
+    } finally {
+      copy.close();
+      again.close();
+    }
   });
 });
 
@@ -387,7 +410,8 @@ describe('a batch from a compromised peer', () => {
 describe('a remote full of garbage', () => {
   it('bounds how many unreadable batches one run will try', async () => {
     for (let i = 0; i < MAX_DECODE_FAILURES_PER_RUN + 8; i++) {
-      writeFileSync(join(remoteDir, batchFileName('evildevice', 1, i + 1)), `not a bundle ${i}`);
+      // One device each: a device's later batches wait behind its first unreadable one anyway.
+      writeFileSync(join(remoteDir, batchFileName(`evildevice${i}`, 1, 1)), `not a bundle ${i}`);
     }
     const r = await sync(desktop, remote(), { passphrase: PASS });
     expect(r.ok).toBe(true);
@@ -395,6 +419,38 @@ describe('a remote full of garbage', () => {
       expect(r.value.warnings.filter((w) => w.startsWith('could not open')).length).toBe(MAX_DECODE_FAILURES_PER_RUN);
       expect(r.value.warnings.join(' ')).toMatch(/left for a later run/);
     }
+  });
+
+  it('merges a device in order: a later batch waits behind one that is missing or unreadable', async () => {
+    // Batch 1-3 is not there; 4-6 is. Merging 4-6 would move the cursor past 1-3 for good.
+    writeFileSync(join(remoteDir, batchFileName('otherdevice', 4, 6)), 'never read');
+    // Batch 1-1 cannot be opened; 2-2 behind it must not be tried in the same run.
+    writeFileSync(join(remoteDir, batchFileName('thirddevice', 1, 1)), 'not a bundle');
+    writeFileSync(join(remoteDir, batchFileName('thirddevice', 2, 2)), 'not a bundle either');
+    const r = await sync(desktop, remote(), { passphrase: PASS });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.warnings.join(' ')).toMatch(/waiting for an earlier batch from otherdevice/);
+      expect(r.value.warnings.filter((w) => w.includes('thirddevice')).length).toBe(1);
+      expect(r.value.pulled.batches).toBe(0);
+    }
+  });
+
+  it('tries another batch that starts at the same place when the first cannot be opened', async () => {
+    // A batch sealed under an old passphrase, left in the folder beside the new one: it must not
+    // hold the device back for good.
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    const pushed = await sync(laptop, remote(), { passphrase: PASS });
+    expect(pushed.ok).toBe(true);
+    const real = readdirSync(remoteDir).map(parseBatchName).find((r) => r !== null);
+    if (!real) throw new Error('no batch pushed');
+    const old = Buffer.concat([Buffer.from('ATLASENC'), Buffer.from([1]), randomBytes(80)]);
+    writeFileSync(join(remoteDir, batchFileName(real.deviceId, real.fromSeq, real.toSeq + 50)), old);
+
+    const pulled = await sync(desktop, remote(), { passphrase: PASS });
+    expect(pulled.ok).toBe(true);
+    if (pulled.ok) expect(pulled.value.pulled.batches).toBe(1);
+    expect(desktop.repo('course').count()).toBe(1);
   });
 
   it('does not pay for the same unreadable batch twice', async () => {

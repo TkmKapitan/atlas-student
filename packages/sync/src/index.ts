@@ -21,3 +21,27 @@ export {
   NON_SYNCED_TABLES,
 } from './batch.ts';
 export type { Batch, BatchRef, SyncEvent, SyncRow } from './batch.ts';
+
+export {
+  NearbyRemote,
+  NearbyBeacon,
+  NonceMemory,
+  nearbyKeys,
+  markRequest,
+  checkRequest,
+  isPrivateV4,
+  parsePeerAddress,
+  nearbyFileName,
+  nearbyFileNames,
+  sealNearbyFile,
+  fetchNearbyFiles,
+  NEARBY_PORT,
+  NEARBY_HEADER,
+  NEARBY_ANSWER_HEADER,
+  markAnswer,
+  checkAnswer,
+} from './nearby.ts';
+export type { NearbyKeys, Peer, NearbyFilesResult, Distrust } from './nearby.ts';
+export { installHome, machineIdentity } from './identity.ts';
+export { syncableTables } from './engine.ts';
+export { resolveGit } from './remote.ts';

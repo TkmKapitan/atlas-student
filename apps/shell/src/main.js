@@ -214,6 +214,8 @@ function coreCommand() {
       cwd: join(res, 'core'),
       env: {
         ATLAS_PACKAGED: '1',
+        // So the core can register this program to start at sign-in (login-start.ts).
+        ATLAS_SHELL_EXE: process.execPath,
         ATLAS_CLIENT_DIR: join(res, 'ui', 'desktop'),
         ATLAS_PHONE_DIR: join(res, 'ui', 'phone'),
       },
@@ -872,6 +874,13 @@ function installMenu() {
 
 // --- lifecycle -----------------------------------------------------------------------
 
+/**
+ * Started at sign-in (login-start.ts in the server): bring the core up and leave without a window.
+ * Anything that would need the student — a lock, a warning, a core that will not start — is left
+ * for the next time they open ATLAS themselves, rather than put in front of them at sign-in.
+ */
+const BACKGROUND = process.argv.includes('--background');
+
 // One ATLAS. A second launch raises the window that is already open rather than opening a
 // second view of the same database.
 if (!app.requestSingleInstanceLock()) {
@@ -879,6 +888,9 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   /** @type {import('electron').BrowserWindow | null} */
   let mainWindow = null;
+  /** Opened by the student while a sign-in start was still bringing the core up: show the window. */
+  let wanted = !BACKGROUND;
+  if (BACKGROUND && process.platform === 'darwin') app.dock?.hide();
   /** A share file named before the window was there (this launch's, or a second one's): shown once it is. */
   let waitingShare = shareFileIn(process.argv);
 
@@ -895,6 +907,7 @@ if (!app.requestSingleInstanceLock()) {
     const file = shareFileIn(argv);
     if (!mainWindow) {
       if (file) waitingShare = file;
+      if (!argv.includes('--background')) wanted = true;
       return;
     }
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -921,6 +934,10 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(permission === 'notifications'));
     session.defaultSession.setPermissionCheckHandler((_contents, permission) => permission === 'notifications');
 
+    if (BACKGROUND && INSTALLED && othersCanChange(process.resourcesPath)) {
+      app.quit();
+      return;
+    }
     if (INSTALLED && othersCanChange(process.resourcesPath)) {
       const choice = await dialog.showMessageBox({
         type: 'warning',
@@ -955,6 +972,10 @@ if (!app.requestSingleInstanceLock()) {
       }
     }
 
+    if (BACKGROUND && (await coreState()) === 'foreign') {
+      app.quit();
+      return;
+    }
     while ((await coreState()) === 'foreign') {
       const choice = await dialog.showMessageBox({
         type: 'warning',
@@ -978,6 +999,11 @@ if (!app.requestSingleInstanceLock()) {
     if (INSTALLED) await retireOlderCore();
     let up = await coreIsUp();
     if (!up) up = await startCore();
+    // Started at sign-in: the core is up (or will be asked for again when the student opens ATLAS).
+    if (BACKGROUND && !wanted) {
+      app.quit();
+      return;
+    }
     // A folder locked to another computer is not a broken database: it wants its recovery
     // password, not a backup (which would be locked the same way).
     let locked = false;

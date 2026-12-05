@@ -1,28 +1,25 @@
 /**
  * `pnpm start` — bring ATLAS up the way a machine that gets switched off needs it up.
  *
- * Three things happen in order, and the order is the whole point:
+ *   1. **Serve.** Exactly the application `packages/server` has always started.
+ *   2. **Sync, at once and then all the time.** With the student's other computers — through a
+ *      shared folder, a private repository, or directly on the same network (sync-control.ts).
+ *      The first exchange goes out as soon as the core is up, not before: a window waiting for a
+ *      large first download would give up on the core and say it will not start.
+ *   3. **Push on the way down.** A computer that gets shut down and unplugged and carried off
+ *      does not get to finish a graceful backup, so nothing depends on one: the folder and the
+ *      network are looked at every minute, the repository every few.
  *
- *   1. **Pull.** Before a single page is served, whatever the remote has that this machine does
- *      not is fetched and merged. On a machine that was off yesterday that is usually nothing; on
- *      a new disk it is everything.
- *   2. **Serve.** Exactly the application `packages/server` has always started.
- *   3. **Push, and keep pushing.** On a timer, and again on the way down. A computer that gets
- *      shut down and unplugged and carried off does not get to finish a graceful backup, so the
- *      backup cannot depend on one.
- *
- * With no sync configured this is just the server with a banner. `pnpm sync:setup` is what turns
- * the rest on.
+ * With no sync set up this is just the server with a banner. The Data screen (or
+ * `pnpm sync:setup`) is what turns the rest on.
  */
 
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { isErr } from '@atlas/contracts';
-import { defaultDataDir } from '@atlas/store';
 import { loadEnvFile } from '@atlas/services';
 import { createServer, bannerLines, unlockFromTerminal } from '@atlas/server';
-import { readConfig, readPassphrase } from './config.ts';
-import { everyInterval, pullBeforeServing, remoteFor } from './sync-loop.ts';
+import { syncControl } from './sync-control.ts';
 
 /**
  * Before anything reads a setting.
@@ -45,35 +42,25 @@ const flag = (name: string): string | undefined => {
 };
 
 // One data directory for both halves. Without this, `--data-dir` would move the sync and leave
-// the server serving somewhere else — two databases, one of them quietly ignored.
+// the server serving somewhere else — two databases, one of them quietly ignored. The sync
+// reads the folder from the opened store, so it is the same one.
 const chosenDir = flag('--data-dir');
 if (chosenDir) process.env.ATLAS_DATA_DIR = chosenDir;
 
-const dataDir = chosenDir ?? defaultDataDir();
 const host = flag('--bind') ?? process.env.ATLAS_BIND ?? '127.0.0.1';
 const port = Number(flag('--port') ?? process.env.ATLAS_PORT ?? 4317);
 
-const config = readConfig(dataDir);
-const passphrase = config ? readPassphrase(dataDir) : null;
-
 console.log('');
 
-// --- 1. what the remote has that this machine does not -----------------------
+// --- the application, and syncing with the student's other computers -----------
 
-if (config && passphrase) {
-  process.stdout.write('  Checking the backup...');
-  const pulled = await pullBeforeServing(dataDir, config, passphrase);
-  console.log(`\r  Backup    ${pulled.line}${' '.repeat(20)}`);
-} else if (config) {
-  console.log('  Backup    configured, but the passphrase is not available on this machine');
-  console.log('            run "pnpm sync:setup" again, or set ATLAS_SYNC_PASSPHRASE');
-}
+// Reachable from the others only when the core listens past this computer.
+const exposed = host !== '127.0.0.1' && host !== 'localhost' && host !== '::1';
+const sync = syncControl({ port, exposed, log: (line) => console.log(line) });
 
-// --- 2. the application ------------------------------------------------------
-
-let running = await createServer({ port, host });
+let running = await createServer({ port, host, sync });
 // A data folder locked to another computer or Windows user: its recovery password opens it here.
-if (isErr(running) && (await unlockFromTerminal(running.error))) running = await createServer({ port, host });
+if (isErr(running) && (await unlockFromTerminal(running.error))) running = await createServer({ port, host, sync });
 
 if (isErr(running)) {
   console.error(`\n  ATLAS could not start\n\n  ${running.error.message}\n`);
@@ -86,25 +73,12 @@ if (isErr(running)) {
 const { app, url, close } = running.value;
 for (const line of bannerLines({ url, app, envFile })) console.log(line);
 
-// --- 3. keep the copy current ------------------------------------------------
-
-const loop =
-  config && passphrase
-    ? everyInterval({
-        store: app.store,
-        remote: remoteFor(config, dataDir),
-        passphrase,
-        minutes: config.everyMinutes,
-        log: (line) => console.log(line),
-      })
-    : null;
-
-if (loop) {
-  console.log(`    Backup      every ${config?.everyMinutes} min to ${config?.remote}, and on exit`);
+const syncing = running.value.sync?.view();
+if (syncing?.on) {
+  const ways = [syncing.folder ? 'a shared folder' : null, syncing.git ? 'a private repository' : null, syncing.nearby ? 'this network' : null].filter(Boolean);
+  console.log(`    Sync        with your other computers through ${ways.join(', ')}`);
+  if (syncing.needsPassphrase) console.log('                the passphrase is not available here: enter it again on the Data screen');
   console.log('');
-  // The first push goes out now rather than at the end of the first interval: the most likely
-  // moment for this machine to be switched off again is soon after it was switched on.
-  void loop.now();
 }
 
 let shuttingDown = false;
@@ -113,12 +87,7 @@ const shutdown = async (signal: string): Promise<void> => {
   shuttingDown = true;
   console.log(`\n  ${signal} — closing cleanly, your data is being checkpointed...`);
 
-  if (loop) {
-    loop.stop();
-    const last = await loop.now();
-    console.log(`  Backup    ${last.line}`);
-  }
-
+  // Closing pushes the last changes first (see sync-control.ts).
   await close();
   console.log('  Done.\n');
   process.exit(0);
