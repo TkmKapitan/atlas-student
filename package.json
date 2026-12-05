@@ -1,6 +1,6 @@
 {
   "name": "atlas",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "description": "ATLAS — a free, local-first study system for university students.",
