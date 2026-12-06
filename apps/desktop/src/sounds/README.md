@@ -1,0 +1,16 @@
+# Sounds
+
+The five short sounds the client plays (see `../sound.ts` for when, and why never for a wrong answer).
+
+| File | When | What it is |
+| --- | --- | --- |
+| `right.ogg` | a right answer, a problem ticked off on paper | a soft rising figure on a felt piano, 0.7 s |
+| `partly.ogg` | half right | one soft plucked note, 1.2 s |
+| `done.ogg` | a lesson finished, a check passed, a focus session ended, the paper target reached | a quick rising major arpeggio on a felt piano, 1.2 s |
+| `tick.ogg` | a card put away | a soft tick, 0.04 s |
+| `notify.ogg` | a break is over | two soft notes on a felt piano, 1.2 s |
+
+Made for ATLAS with [earshot](https://github.com/Leonxlnx/earshot) 1.0.0 (`earshot make --spec`, levelled
+together at −21 to −26 LUFS). earshot's licence says what it renders belongs to whoever rendered it, free for any
+use; its instrument notes are modelled on public-domain (CC0) recordings credited in earshot's own `CREDITS.md`
+files. These files are released with the rest of ATLAS under its licence.

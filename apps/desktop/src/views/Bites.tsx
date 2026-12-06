@@ -7,6 +7,7 @@ import { planBiteRun, biteRef, RUN_LENGTH, type BiteSlot } from '@atlas/kernel/b
 import { reflexDrill, reflexCorrect, type ReflexItem } from '@atlas/kernel/reflex';
 import { clozeFront, clozeFull } from '@atlas/kernel/cloze';
 import { t } from '../i18n.ts';
+import { play, runPitch } from '../sound.ts';
 
 /**
  * Bites: a run of twelve quick things, each over in seconds, each marked on the spot.
@@ -116,6 +117,7 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
   const record = async (d: Dealt, correct: boolean, ms: number, recap: boolean) => {
     const label = labelOf(d);
     setLog((l) => [...l, { dealt: d, label, correct, recap }]);
+    if (correct) play('right', { pitch: runPitch(combo + 1) });
     setCombo((c) => {
       const next = correct ? c + 1 : 0;
       setBest((b) => Math.max(b, next));

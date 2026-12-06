@@ -93,6 +93,9 @@ gösterir. Boş bir yere tıklayarak etkinlik ya da boş gün ekleyebilirsin.
   başarın asla harcadığın zamanla değil, her zaman gösterdiğin başarıyla ölçülür. Kâğıtta
   çalışıyorsan her soruyu bitirince üstteki ✓ ½ ✗ ile işaretle: anında karşılık verir ve haftana
   sayılır.
+- **Sesler** — doğru cevapta, biten ders ya da kontrolde, kâğıtta işaretlenen soruda, kaldırılan
+  kartta ve mola bitince kısa, kısık bir ses; yanlış cevapta asla. **Ayarlar → Görünüm ve dil**'den
+  (ya da zaman şeridindeki 🔊 ile) kapatılır. Telefonda başta kapalı.
 - **Sınavlar** ve **Olası sınav** — sınav tarihleri ve ağırlıkları, hazırlık durumu ve dersin
   çıkmış sorularına göre kurulan bir deneme sınavı.
 
@@ -106,10 +109,10 @@ takvime ekler ama sen onaylayana kadar onaysız bırakır. Taranmış sayfalar y
 yazıya dökülür.
 
 **Kitaplık → Takip** neler eklediğini gösterir: bütün dersler bir arada (her tür için bir sütun —
-hoca notları, kitap, çıkmış sınavlar, kendi notların, ders fotoğrafları — eksikler işaretli, ve
+hoca notları, kitap, çıkmış sınavlar, kendi notların, ders fotoğrafları — eksikler işaretli; her
+dosya türü için bir sütun — PDF, fotoğraf, Word, sunum, metin, web sayfası, not uygulaması; ve
 ulaşılan haftaların kaçında fotoğraf ya da not olduğu) ya da tek bir ders: haftaları kutucuk olarak
-(dolu, ulaşılmış ama boş, henüz gelmedi) ve dosyaları, türe ve biçime (PDF, fotoğraf, belge, sunum)
-göre süzülmüş.
+(dolu, ulaşılmış ama boş, henüz gelmedi) ve dosyaları, ne olduğuna ve dosya türüne göre süzülmüş.
 
 **Tablette alınan notlar** (GoodNotes, Notability, Samsung Notes, OneNote…): PDF ya da resim olarak
 dışa aktarıp **Kitaplık**'ta ekle ("Tablette alınmış not"u seç); ATLAS uygulaması kurulu bir Android

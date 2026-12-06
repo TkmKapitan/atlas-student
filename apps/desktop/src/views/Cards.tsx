@@ -8,6 +8,7 @@ import { firstPicture, MaskedPicture } from '../card-masks.tsx';
 import { HarvestPanel } from './CardHarvest.tsx';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
 import { t, tp, dateLocale, serverText, type Key } from '../i18n.ts';
+import { play } from '../sound.ts';
 
 /**
  * Flashcards: the decks (a course, its topics), the review, and the cards themselves.
@@ -260,6 +261,7 @@ function Review({ scope, notify, onDone }: { scope: Scope; notify: (text: string
     if (!current) return;
     try {
       const after = await api.reviewCard(current.id, rating, Date.now() - shownAt.current);
+      if (rating !== 'again') play('tick');
       setLast({ id: current.id, rating });
       setDone((n) => n + 1);
       setQueue((q) => {

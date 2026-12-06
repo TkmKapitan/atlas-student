@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.ts';
 import { t } from '../i18n.ts';
+import { play, runPitch, setSoundOn, soundOn, SOUND_EVENT } from '../sound.ts';
 
 /**
  * Working on paper, one tap a problem — solved, partly, stuck — and an answer on screen at once:
  * the count jumps, the run of solved ones grows, the bar fills toward the set's target, and (if
- * the sound is on) a soft tick. services/paper-tally.ts says why: a game answers every move, a sheet
- * of paper answers none, and the work goes where the answers are.
+ * sounds are on) a short note that climbs with the run. services/paper-tally.ts says why: a game
+ * answers every move, a sheet of paper answers none, and the work goes where the answers are.
  *
  * Lives in the time guard's strip, so it is at hand on every screen while a session is open. The
  * session's tally is this window's convenience (browser storage); each tap is also kept by the core.
@@ -46,42 +47,24 @@ const isTally = (v: unknown): v is Tally =>
     return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < 100_000;
   });
 const isTarget = (v: unknown): v is number => typeof v === 'number' && (TARGETS as readonly number[]).includes(v);
-const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
-
-/** A soft tick, made on the spot: no file, nothing fetched. Louder and higher for a run. */
-function tick(run: number): void {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = 660 + Math.min(run, 10) * 40;
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.2);
-    osc.onended = () => void ctx.close();
-  } catch {
-    /* no sound here */
-  }
-}
 
 export function PaperTally({ sessionId, notify }: { sessionId: string; notify: (text: string, danger?: boolean) => void }) {
   const key = `atlas.paper.${sessionId}`;
   const [tally, setTally] = useState<Tally>(() => read(key, EMPTY, isTally));
   const [target, setTarget] = useState<number>(() => read('atlas.paper.target', 10, isTarget));
-  const [sound, setSound] = useState<boolean>(() => read('atlas.paper.sound', true, isBool));
+  const [sound, setSound] = useState<boolean>(soundOn);
   const [said, setSaid] = useState<{ text: string; tone: 'up' | 'stuck' } | null>(null);
   const [pop, setPop] = useState(0);
   const quiet = useRef<number | null>(null);
 
   useEffect(() => setTally(read(key, EMPTY, isTally)), [key]);
-  useEffect(() => () => {
-    if (quiet.current !== null) window.clearTimeout(quiet.current);
+  useEffect(() => {
+    const follow = () => setSound(soundOn());
+    window.addEventListener(SOUND_EVENT, follow);
+    return () => {
+      window.removeEventListener(SOUND_EVENT, follow);
+      if (quiet.current !== null) window.clearTimeout(quiet.current);
+    };
   }, []);
 
   const say = useCallback((text: string, tone: 'up' | 'stuck') => {
@@ -106,13 +89,18 @@ export function PaperTally({ sessionId, notify }: { sessionId: string; notify: (
     save(key, next);
     setPop((n) => n + 1);
 
-    if (verdict === 'right') {
-      if (sound) tick(next.run);
-      const done = next.right + next.partly;
-      if (done === target) say(t('paper.target', { n: target }), 'up');
-      else if ([3, 5, 10, 15, 20].includes(next.run)) say(t('paper.run', { n: next.run }), 'up');
-      else if (next.run === next.best && next.best >= 3 && next.run > 3) say(t('paper.best', { n: next.best }), 'up');
-    } else if (verdict === 'wrong') {
+    const done = next.right + next.partly;
+    const hitTarget = verdict !== 'wrong' && done === target;
+    if (hitTarget) {
+      play('done');
+      say(t('paper.target', { n: target }), 'up');
+    } else if (verdict === 'right') {
+      play('right', { pitch: runPitch(next.run) });
+      if ([3, 5, 10, 15, 20].includes(next.run)) say(t('paper.run', { n: next.run }), 'up');
+      else if (next.run === next.best && next.best > 3) say(t('paper.best', { n: next.best }), 'up');
+    } else if (verdict === 'partly') {
+      play('partly');
+    } else {
       say(t('paper.stuck'), 'stuck');
     }
 
@@ -138,7 +126,7 @@ export function PaperTally({ sessionId, notify }: { sessionId: string; notify: (
         <span>{done}/{target}</span>
       </button>
       {tally.run >= 2 && <span className="paper-run">🔥 {tally.run}</span>}
-      <button className="paper-sound" onClick={() => { setSound(!sound); save('atlas.paper.sound', !sound); }} aria-pressed={sound} title={sound ? t('paper.soundOff') : t('paper.soundOn')}>
+      <button className="paper-sound" onClick={() => setSoundOn(!sound)} aria-pressed={sound} title={sound ? t('sound.off') : t('sound.on')}>
         {sound ? '🔊' : '🔇'}
       </button>
       {said && <span className={`paper-say ${said.tone}`} role="status">{said.text}</span>}

@@ -1,2 +1,7 @@
 apps/shell/assets/atlas.ico
 apps/shell/assets/atlas.png
+apps/desktop/src/sounds/done.ogg
+apps/desktop/src/sounds/notify.ogg
+apps/desktop/src/sounds/partly.ogg
+apps/desktop/src/sounds/right.ogg
+apps/desktop/src/sounds/tick.ogg

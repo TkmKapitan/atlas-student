@@ -29,6 +29,7 @@ import { MathText } from '../math.tsx';
 import { TopicSummaryPane } from './TopicSummary.tsx';
 import { FailedCheckCard } from './Courage.tsx';
 import { t, serverText, dateLocale, type Key } from '../i18n.ts';
+import { play } from '../sound.ts';
 
 type Mastery = Awaited<ReturnType<typeof api.mastery>>;
 
@@ -176,6 +177,7 @@ export function Study({
       const marked = await api.submitCheck(session.id);
       setResult(marked);
       setSession(marked.session);
+      if (marked.gate?.passed) play('done');
       if (trial) {
         // The trial measured this study block, so it closes with it. A trial left open would
         // score whatever the student did next instead.

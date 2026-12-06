@@ -441,6 +441,10 @@ select, label.field select, label.field input { max-width: 100%; min-width: 0; }
 .track-week.filled { background: rgba(61, 220, 151, 0.16); border-color: var(--ok); color: var(--text); }
 .track-week.empty { background: rgba(255, 93, 115, 0.12); border-color: var(--danger); color: var(--text); }
 .track-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.track-table .track-split { border-left: 1px solid var(--line); }
+.track-table tr.track-groups th { border-bottom: none; padding-bottom: 0; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+.track-formats { font-size: 13px; color: var(--dim); }
+.track-formats strong { color: var(--text); }
 
 /* Against the fear of the exam: folded away until a paper is near. */
 .exam-calm { margin-bottom: 16px; }

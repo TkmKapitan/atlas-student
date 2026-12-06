@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type StandardRemindersView } from '../api.ts';
 import { Card, Pill, goTo } from '../ui.tsx';
 import { t, setLang, useLang } from '../i18n.ts';
+import { setSoundOn, soundOn, SOUND_EVENT } from '../sound.ts';
 import { setTheme, useTheme, type ThemeChoice } from '../theme.ts';
 
 /**
@@ -133,6 +134,12 @@ export function Settings({ notify }: { notify: Notify }) {
   const [reminders, setReminders] = useState<StandardRemindersView | null>(null);
   const [busy, setBusy] = useState(false);
   const [login, setLogin] = useState<{ available: boolean; mode: 'off' | 'background' | 'window' } | null>(null);
+  const [sound, setSound] = useState(soundOn);
+  useEffect(() => {
+    const follow = () => setSound(soundOn());
+    window.addEventListener(SOUND_EVENT, follow);
+    return () => window.removeEventListener(SOUND_EVENT, follow);
+  }, []);
 
   const refresh = useCallback(() => {
     void readChecklist().then(setList);
@@ -194,6 +201,15 @@ export function Settings({ notify }: { notify: Notify }) {
               </button>
             ))}
           </div>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ minWidth: 90 }}>{t('settings.sound')}</span>
+            {([[true, t('settings.soundOn')], [false, t('settings.soundOff')]] as const).map(([value, label]) => (
+              <button key={label} className={`btn small${sound === value ? ' primary' : ''}`} aria-pressed={sound === value} onClick={() => setSoundOn(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>{t('settings.soundWhy')}</p>
         </div>
       </Card>
 

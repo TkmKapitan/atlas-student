@@ -3,6 +3,7 @@ import { numberRight, orderRight, shuffled, starsFor, type LessonStep } from '@a
 import { MathText } from './math.tsx';
 import { compileExpr } from '@atlas/kernel/expr';
 import { t } from './i18n.ts';
+import { play } from './sound.ts';
 
 /**
  * A lesson played one screen at a time — shared by the desk and the phone (which imports this file).
@@ -66,6 +67,7 @@ export function LessonPlayer({
       return;
     }
     setFinished(true);
+    play('done');
     void onFinish({ firstTry, asked }).then((r) => setDone(r ?? { xp: 0, stars: starsFor(firstTry, asked) }));
   };
 
@@ -193,6 +195,7 @@ function StepView({ step, seed, onAnswered, onNext, onKeep }: { step: LessonStep
     if (right) {
       setSolved(true);
       if (tries === 0) onAnswered(true);
+      play('right');
       setSaid({ tone: 'right', text: reply });
     } else {
       if (tries === 0) onAnswered(false);

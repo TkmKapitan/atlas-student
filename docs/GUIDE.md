@@ -92,6 +92,9 @@ space to add an event or a day off.
   counting down, against Parkinson's law. The timer only keeps your time in hand: success is never
   measured by the time spent, always by what you achieve. Working on paper, tap ✓ ½ ✗ at the top
   for each problem as you finish it: it answers at once and counts in your week.
+- **Sounds** — a short, quiet sound for a right answer, a lesson or check finished, a problem
+  ticked off on paper, a card put away and the end of a break; never for a wrong answer. Turn them
+  off under **Settings → Look and language** (or with 🔊 in the time guard). Off by default on a phone.
 - **Exams** and **Possible exam** — dates and weights, readiness, and a mock paper built from the
   course's past papers.
 
@@ -104,10 +107,10 @@ which course and week they belong to; an exam date it finds goes in the calendar
 you say so. Scanned pages are transcribed by a local vision model.
 
 **Library → Track** shows what you have added: every course at once (a column per kind — the
-lecturer's notes, the book, past papers, your notes, class photos — with the missing ones marked,
-and how many reached weeks have photos or notes), or one course with its weeks as boxes (filled,
-reached but empty, not yet) and its files, filtered by kind and by format (PDF, photo, document,
-slides).
+lecturer's notes, the book, past papers, your notes, class photos — with the missing ones marked;
+a column per file type — PDF, photo, Word, slides, text, web page, notes app; and how many reached
+weeks have photos or notes), or one course with its weeks as boxes (filled, reached but empty, not
+yet) and its files, filtered by kind and by file type.
 
 **Notes taken on a tablet** (GoodNotes, Notability, Samsung Notes, OneNote…): export them as a PDF
 or as pictures and add them in **Library** (choose "Notes written on a tablet"), or on an Android

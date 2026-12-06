@@ -9,6 +9,7 @@ import {
 } from '../api.ts';
 import { Card, Bar, Pill, Empty } from '../ui.tsx';
 import { t as say, tp, serverText, serverSentences, type Key } from '../i18n.ts';
+import { play } from '../sound.ts';
 import { readGuardMode, readGuardBlock, saveGuard, type GuardMode } from './TimeGuard.tsx';
 
 /**
@@ -102,6 +103,7 @@ export function Focus({
   const end = () =>
     void act(async () => {
       setReport(await api.endFocus(null));
+      play('done');
       setPicked([]);
     });
 

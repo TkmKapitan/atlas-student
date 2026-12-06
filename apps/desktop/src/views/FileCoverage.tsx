@@ -5,7 +5,7 @@ import { t, tp, type Key } from '../i18n.ts';
 
 /**
  * What has been put in, and what has not — every course at once, or one course alone, by what each
- * file is (the lecturer's notes, the book, past papers…) and by its format (PDF, photo, document,
+ * file is (the lecturer's notes, the book, past papers…) and by its file type (PDF, photo, Word,
  * slides).
  *
  * All courses: one row per course, a column per kind; an empty cell in a kind a course should have
@@ -17,7 +17,7 @@ import { t, tp, type Key } from '../i18n.ts';
  */
 
 type KindKey = 'lecturer_notes' | 'book' | 'past_paper' | 'student_notes' | 'photos' | 'other' | 'unsaid';
-type Format = 'pdf' | 'image' | 'document' | 'slides' | 'other';
+type Format = 'pdf' | 'image' | 'word' | 'slides' | 'text' | 'web' | 'notesApp' | 'other';
 
 const KINDS: readonly { key: KindKey; label: Key }[] = [
   { key: 'lecturer_notes', label: 'library.role.lecturer_notes' },
@@ -34,20 +34,29 @@ const EXPECTED: ReadonlySet<KindKey> = new Set(['lecturer_notes', 'book', 'past_
 const FORMATS: readonly { key: Format; label: Key }[] = [
   { key: 'pdf', label: 'track.format.pdf' },
   { key: 'image', label: 'track.format.image' },
-  { key: 'document', label: 'track.format.document' },
+  { key: 'word', label: 'track.format.word' },
   { key: 'slides', label: 'track.format.slides' },
+  { key: 'text', label: 'track.format.text' },
+  { key: 'web', label: 'track.format.web' },
+  { key: 'notesApp', label: 'track.format.notesApp' },
   { key: 'other', label: 'track.format.other' },
 ];
+/** Columns the all-courses table always shows; the other file types only once some file is one. */
+const ALWAYS: ReadonlySet<Format> = new Set(['pdf', 'image']);
 
 const kindOf = (d: DocumentRow): KindKey => d.role ?? (d.fromPhotos ? 'photos' : 'unsaid');
 
 export function formatOf(d: Pick<DocumentRow, 'mime' | 'filename'>): Format {
   const mime = d.mime.toLowerCase();
   const ext = (/\.([a-z0-9]{1,8})$/i.exec(d.filename)?.[1] ?? '').toLowerCase();
+  // A handwriting app's export keeps its own name even when the core stored it read as a PDF.
+  if (['goodnotes', 'note', 'sdoc', 'sdocx', 'one'].includes(ext)) return 'notesApp';
   if (mime === 'application/pdf' || ext === 'pdf') return 'pdf';
-  if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'heic', 'gif', 'bmp', 'tif', 'tiff'].includes(ext)) return 'image';
+  if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'heic', 'heif', 'gif', 'bmp', 'tif', 'tiff'].includes(ext)) return 'image';
   if (mime.includes('presentation') || mime.includes('powerpoint') || ['ppt', 'pptx', 'odp', 'key'].includes(ext)) return 'slides';
-  if (mime.startsWith('text/') || mime.includes('word') || mime.includes('opendocument.text') || ['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'tex', 'html', 'htm'].includes(ext)) return 'document';
+  if (mime.includes('word') || mime.includes('opendocument.text') || ['doc', 'docx', 'odt', 'rtf'].includes(ext)) return 'word';
+  if (mime === 'text/html' || ['html', 'htm'].includes(ext)) return 'web';
+  if (mime.startsWith('text/') || ['txt', 'md', 'tex'].includes(ext)) return 'text';
   return 'other';
 }
 
@@ -78,6 +87,11 @@ export function FileCoverage({ documents, courses }: { documents: DocumentRow[];
     [inScope, kind, format],
   );
   const count = (docs: readonly DocumentRow[], k: KindKey) => docs.filter((d) => kindOf(d) === k).length;
+  const countFormat = (docs: readonly DocumentRow[], f: Format) => docs.filter((d) => formatOf(d) === f).length;
+  const formatCols = FORMATS.filter((f) => ALWAYS.has(f.key) || documents.some((d) => formatOf(d) === f.key));
+  // The kinds a course should have always get a column; the others only once some course has one.
+  const filed = documents.filter((d) => d.courseId !== null);
+  const kindCols = KINDS.filter((k) => EXPECTED.has(k.key) || filed.some((d) => kindOf(d) === k.key));
   const course = courses.find((c) => c.id === scope);
   const unfiled = documents.filter((d) => d.courseId === null).length;
 
@@ -108,10 +122,17 @@ export function FileCoverage({ documents, courses }: { documents: DocumentRow[];
           <div className="track-table-wrap">
             <table className="track-table">
               <thead>
+                <tr className="track-groups">
+                  <th />
+                  <th colSpan={kindCols.length}>{t('track.what')}</th>
+                  <th colSpan={formatCols.length} className="track-split">{t('track.fileType')}</th>
+                  <th className="track-split" />
+                </tr>
                 <tr>
                   <th>{t('track.course')}</th>
-                  {KINDS.map((k) => <th key={k.key}>{t(k.label)}</th>)}
-                  <th title={t('track.weeksWhy')}>{t('track.weeks')}</th>
+                  {kindCols.map((k) => <th key={k.key}>{t(k.label)}</th>)}
+                  {formatCols.map((f, i) => <th key={f.key} className={i === 0 ? 'track-split' : ''}>{t(f.label)}</th>)}
+                  <th className="track-split" title={t('track.weeksWhy')}>{t('track.weeks')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -123,7 +144,7 @@ export function FileCoverage({ documents, courses }: { documents: DocumentRow[];
                   return (
                     <tr key={c.id} onClick={() => setScope(c.id)} className="track-row">
                       <th scope="row">{courseLabel(c)}</th>
-                      {KINDS.map((k) => {
+                      {kindCols.map((k) => {
                         const n = count(docs, k.key);
                         const missing = n === 0 && EXPECTED.has(k.key);
                         return (
@@ -132,7 +153,15 @@ export function FileCoverage({ documents, courses }: { documents: DocumentRow[];
                           </td>
                         );
                       })}
-                      <td className={reached.length > 0 && filled < reached.length ? 'gap' : ''}>
+                      {formatCols.map((f, i) => {
+                        const n = countFormat(docs, f.key);
+                        return (
+                          <td key={f.key} className={[i === 0 ? 'track-split' : '', n === 0 ? 'zero' : ''].join(' ').trim()}>
+                            {n === 0 ? '·' : n}
+                          </td>
+                        );
+                      })}
+                      <td className={`track-split${reached.length > 0 && filled < reached.length ? ' gap' : ''}`}>
                         {reached.length === 0 ? '·' : `${filled}/${reached.length}`}
                       </td>
                     </tr>
@@ -155,6 +184,18 @@ export function FileCoverage({ documents, courses }: { documents: DocumentRow[];
                 );
               })}
             </div>
+            {inScope.length > 0 && (
+              <div className="track-kinds track-formats" aria-label={t('track.fileType')}>
+                {FORMATS.map((f) => {
+                  const n = countFormat(inScope, f.key);
+                  return n === 0 ? null : (
+                    <span key={f.key} className="track-kind">
+                      <strong>{n}</strong> {t(f.label)}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
             {course && (() => {
               const w = weeksOf.get(course.id);
               if (!w || w.weeks.length === 0) return <p className="small muted">{t('track.noWeeks')}</p>;

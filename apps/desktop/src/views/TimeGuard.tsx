@@ -3,6 +3,7 @@ import { timeGuard, countdown, clockFace, breakFor } from '@atlas/kernel/time-gu
 import { api, type FocusSession } from '../api.ts';
 import { t, serverText } from '../i18n.ts';
 import { PaperTally } from './PaperTally.tsx';
+import { play } from '../sound.ts';
 
 /**
  * The time guard, across the top of every screen while a focus session is open (the work itself
@@ -121,6 +122,7 @@ export function TimeGuardStrip({ notify }: { notify: (text: string, danger?: boo
   useEffect(() => {
     if (!session || breakEnds === 0 || breakEnds > now || announced === breakEnds) return;
     setAnnounced(breakEnds);
+    play('notify');
     try {
       if ('Notification' in window && Notification.permission === 'granted') new Notification('ATLAS', { body: t('timeguard.breakOver') });
     } catch {
