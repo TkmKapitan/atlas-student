@@ -503,6 +503,16 @@ function listToMarkdown(list: HTMLElement, depth: string): string[] {
   return lines;
 }
 
+/** The nearest box that scrolls on its own around a node — short of the screen (`.main`) itself. */
+function ownScroller(node: HTMLElement): HTMLElement | null {
+  for (let el = node.parentElement; el; el = el.parentElement) {
+    if (el.classList.contains('main')) return null;
+    const overflow = getComputedStyle(el).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && el.scrollHeight > el.clientHeight) return el;
+  }
+  return null;
+}
+
 function blocksToMarkdown(container: Node): string[] {
   const out: string[] = [];
   let loose: Run[] = [];
@@ -777,7 +787,8 @@ export function RichEditor({
   const restore = (): boolean => {
     const root = rootRef.current;
     if (!root) return false;
-    root.focus();
+    // Focused where it is: the screen stays on the page the student is clipping from.
+    root.focus({ preventScroll: true });
     const range = saved.current;
     const sel = document.getSelection();
     if (!sel) return false;
@@ -1012,7 +1023,16 @@ export function RichEditor({
   const showInserted = (nodes: readonly Node[]) => {
     const last = [...nodes].reverse().find((n): n is HTMLElement => n instanceof HTMLElement);
     if (!last) return;
-    const reveal = () => last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // Only the note's own scroller moves — never the screen, which would carry the page being
+    // clipped from out of sight (scrollIntoView scrolls every ancestor).
+    const reveal = () => {
+      const box = ownScroller(last);
+      if (!box) return;
+      const r = last.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 12;
+      else if (r.top < b.top) box.scrollTop -= b.top - r.top + 12;
+    };
     requestAnimationFrame(reveal);
     for (const node of nodes) {
       if (!(node instanceof HTMLElement)) continue;

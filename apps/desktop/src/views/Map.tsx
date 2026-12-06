@@ -101,7 +101,8 @@ function OrderMap({ notify }: { notify: (text: string, danger?: boolean) => void
 
       {graph?.note && <div className="banner warn">{graph.note}</div>}
 
-      <div className="grid cols-2" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }}>
+      {/* The 2:1 split is a class, so the narrow-window rule can still put the columns one under the other. */}
+      <div className="grid cols-2 wide-left">
         <Card title={t('map.the_map')}>
           {!graph || graph.nodes.length === 0 ? (
             <Empty>{t('map.no_topics_yet')}</Empty>

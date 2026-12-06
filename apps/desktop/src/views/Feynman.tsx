@@ -83,7 +83,8 @@ export function Feynman({ notify }: { notify: (text: string, danger?: boolean) =
     setPrevious(text);
     setRound(round + 1);
     setHeard(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // The screen scrolls in `.main`, not in the window.
+    document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (

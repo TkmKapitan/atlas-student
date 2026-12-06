@@ -526,11 +526,12 @@ function Editor({
                 key={entry.index}
                 className="list-row outline-row"
                 style={{ paddingLeft: 8 + (entry.level - 1) * 12 }}
-                onClick={() =>
-                  document
-                    .querySelectorAll('.note-editor .rich-page h1, .note-editor .rich-page h2, .note-editor .rich-page h3, .note-editor .rich-page h4, .note-editor .rich-page h5, .note-editor .rich-page h6')
-                    [entry.index]?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-                }
+                onClick={() => {
+                  const heading = document.querySelectorAll<HTMLElement>(
+                    '.note-editor .rich-page h1, .note-editor .rich-page h2, .note-editor .rich-page h3, .note-editor .rich-page h4, .note-editor .rich-page h5, .note-editor .rich-page h6',
+                  )[entry.index];
+                  if (heading) revealBelowToolbar(heading);
+                }}
               >
                 <span className="small">{entry.text}</span>
               </button>
@@ -639,4 +640,27 @@ function Editor({
       )}
     </div>
   );
+}
+
+/**
+ * A heading chosen in the outline, brought to just under the editor's toolbar — scrollIntoView put
+ * it behind the toolbar, with the lines under it hidden. First the note's own page scrolls the
+ * heading to its top; then the screen, only if needed, so that it sits below the toolbar where the
+ * toolbar sticks.
+ */
+function revealBelowToolbar(heading: HTMLElement): void {
+  const main = heading.closest<HTMLElement>('.main');
+  const bar = heading.closest('.rich')?.querySelector<HTMLElement>('.rich-bar') ?? null;
+  let box = heading.parentElement;
+  while (box && box !== main && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
+  if (box && box !== main) {
+    const inside = bar && box.contains(bar) ? bar.offsetHeight : 0;
+    box.scrollTop += heading.getBoundingClientRect().top - box.getBoundingClientRect().top - inside - 10;
+  }
+  if (!main) return;
+  const m = main.getBoundingClientRect();
+  const cover = bar && !(box && box !== main && box.contains(bar)) && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0;
+  const want = m.top + (parseFloat(getComputedStyle(main).paddingTop) || 0) + cover + 10;
+  const top = heading.getBoundingClientRect().top;
+  if (top < want || top > m.bottom - 60) main.scrollTop += top - want;
 }

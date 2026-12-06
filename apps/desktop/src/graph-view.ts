@@ -372,9 +372,19 @@ export function mountGraph(canvas: HTMLCanvasElement, nodesIn: readonly GraphNod
   // Once it has settled, it is framed again — unless the student has started moving it about.
   let touched = false;
   let reframed = false;
+  /*
+   * Drawn only when something moved: the layout still settling, or the student pointing, dragging,
+   * zooming, searching or choosing. Settled and left alone, the picture is not painted again —
+   * repainting it every frame kept a core and the battery busy for nothing.
+   */
+  let dirty = true;
+  const invalidate = (): void => {
+    dirty = true;
+  };
   function loop(): void {
     if (!running) return;
-    if (alpha > 0.002 || alphaTarget > 0) {
+    const moving = alpha > 0.002 || alphaTarget > 0;
+    if (moving) {
       tick();
       if (!fitted) fit();
       if (!reframed && !touched && alpha < 0.03) {
@@ -382,7 +392,10 @@ export function mountGraph(canvas: HTMLCanvasElement, nodesIn: readonly GraphNod
         reframed = true;
       }
     }
-    draw();
+    if (moving || dirty) {
+      draw();
+      dirty = false;
+    }
     frame = requestAnimationFrame(loop);
   }
   frame = requestAnimationFrame(loop);
@@ -514,6 +527,8 @@ export function mountGraph(canvas: HTMLCanvasElement, nodesIn: readonly GraphNod
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('pointerleave', leave);
   canvas.addEventListener('wheel', wheel, { passive: false });
+  const INPUTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerleave', 'wheel'] as const;
+  for (const kind of INPUTS) canvas.addEventListener(kind, invalidate, { passive: true });
 
   function select(n: N | null): void {
     selected = n;
@@ -532,12 +547,15 @@ export function mountGraph(canvas: HTMLCanvasElement, nodesIn: readonly GraphNod
     },
     setQuery(text) {
       query = text;
+      invalidate();
     },
     select(id) {
       selected = id ? byId.get(id) ?? null : null;
+      invalidate();
     },
     fit() {
       fit();
+      invalidate();
     },
     destroy() {
       running = false;
@@ -549,6 +567,7 @@ export function mountGraph(canvas: HTMLCanvasElement, nodesIn: readonly GraphNod
       canvas.removeEventListener('pointercancel', up);
       canvas.removeEventListener('pointerleave', leave);
       canvas.removeEventListener('wheel', wheel);
+      for (const kind of INPUTS) canvas.removeEventListener(kind, invalidate);
     },
   };
 }

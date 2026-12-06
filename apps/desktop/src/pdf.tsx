@@ -277,6 +277,17 @@ export async function pageAspect(documentId: string, pageNo = 1): Promise<number
   return base.height / base.width;
 }
 
+/** Every page's height over its width, in order — read from the page sizes, nothing is drawn. */
+export async function pageAspects(documentId: string): Promise<number[]> {
+  const doc = await openDocument(documentId);
+  const out: number[] = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const base = (await doc.getPage(n)).getViewport({ scale: 1 });
+    out.push(base.height / base.width);
+  }
+  return out;
+}
+
 /** Text of each page, once read, for finding words in a document. Kept for the open documents only. */
 const pageTexts = new Map<string, Map<number, string>>();
 

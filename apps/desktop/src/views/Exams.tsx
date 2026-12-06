@@ -189,7 +189,7 @@ export function Exams({
                             onClick={() => void removeAssessment(a.id, a.title)}>
                       {removing === a.id ? t('exams.sure') : '×'}
                     </button>
-                    <input type="datetime-local" style={{ width: 190 }}
+                    <input type="datetime-local" style={{ width: 190, maxWidth: '100%' }}
                            value={a.scheduledAt ? localInput(a.scheduledAt) : ''}
                            disabled={busy}
                            onChange={(e) => void setDateFor(a.id, e.target.value)} />

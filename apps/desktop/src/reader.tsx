@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from 'react-dom';
 import { api, type CardMark, type CardMask, type DocumentRow, type NoteRow } from './api.ts';
 import { Card, Pill, Empty } from './ui.tsx';
-import { PdfPage, cropPagePng, findCardSpots, findInDocument, pageAspect, samePlace, scrollParent, type CardSpot, type LinkTarget } from './pdf.tsx';
+import { PdfPage, cropPagePng, findCardSpots, findInDocument, pageAspect, pageAspects, samePlace, scrollParent, type CardSpot, type LinkTarget } from './pdf.tsx';
 import { t, tp } from './i18n.ts';
 
 /**
@@ -602,6 +602,12 @@ export function Reader({
   const slots = useRef(new Map<number, HTMLDivElement>());
   const [near, setNear] = useState<ReadonlySet<number>>(new Set([page]));
   const [aspect, setAspect] = useState(1.414);
+  /*
+   * Every page's own shape (height over width). A page not drawn yet keeps the space of its own
+   * shape, not page 1's: with a half-height page in between, a jump to page 7 landed on page 6 once
+   * the smaller page drew and the book above shrank.
+   */
+  const [aspects, setAspects] = useState<readonly number[] | null>(null);
   const [boxWidth, setBoxWidth] = useState(700);
   /** The page the scroll itself last reported, so following it does not scroll back. */
   const scrolledTo = useRef<number | null>(null);
@@ -609,7 +615,9 @@ export function Reader({
   useEffect(() => {
     if (!reading || !isPdf) return;
     let live = true;
+    setAspects(null);
     void pageAspect(reading.id, 1).then((a) => live && setAspect(a)).catch(() => undefined);
+    void pageAspects(reading.id).then((all) => live && setAspects(all)).catch(() => undefined);
     return () => {
       live = false;
     };
@@ -666,12 +674,15 @@ export function Reader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, reading, pages]);
 
-  // A page chosen by a button, a key or the page box: scroll to it.
+  // A page chosen by a button, a key or the page box: scroll the reader's own box to it. Never
+  // scrollIntoView, which scrolls the whole screen too and carried the reader's toolbar off the top.
   useEffect(() => {
     if (mode !== 'scroll') return;
     if (scrolledTo.current === page) return;
     scrolledTo.current = page;
-    slots.current.get(page)?.scrollIntoView({ block: 'start' });
+    const box = scrollRef.current;
+    const slot = slots.current.get(page);
+    if (box && slot) box.scrollTop += slot.getBoundingClientRect().top - box.getBoundingClientRect().top;
   }, [page, mode]);
 
   // --- keys, wheel, finding -----------------------------------------------------------------
@@ -748,14 +759,31 @@ export function Reader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reading, mode]);
 
-  /** The whole page on screen at once: the zoom at which its height fits the space left below. */
+  /*
+   * The whole page on screen at once. Measured from the reader itself, not from wherever it
+   * happens to sit on the screen now — low on the screen, the space "left below" was a sliver and
+   * the page shrank to a stamp. In the long scroll the reader's own box is the room; a page at a
+   * time, the screen's height less what stands above the page in the reader and the page-turn row
+   * below it — and the reader is then brought to the top so the fitted page is all in view.
+   */
   const fitPage = () => {
     const view = viewRef.current;
+    const root = readerRef.current;
     if (!view) return;
-    const top = view.getBoundingClientRect().top;
-    const height = Math.max(200, window.innerHeight - Math.max(0, top) - 24);
+    const box = scrollerNow();
+    const shape = aspects?.[pageRef.current - 1] ?? aspect;
     const width = view.clientWidth || 700;
-    setZoom(Math.min(1, height / aspect / width));
+    let height: number;
+    if (modeRef.current === 'scroll' && box) {
+      height = box.clientHeight - 24;
+    } else {
+      const above = root ? view.getBoundingClientRect().top - root.getBoundingClientRect().top : 0;
+      const turn = root?.querySelector<HTMLElement>('.page-turn')?.offsetHeight ?? 0;
+      height = (box ? box.clientHeight : window.innerHeight) - above - turn - 24;
+      if (box && root) box.scrollTop += root.getBoundingClientRect().top - viewTop(box);
+    }
+    place.current = { page: pageRef.current, rel: 0 };
+    setZoom(Math.min(1, Math.max(200, height) / shape / width));
   };
 
   // --- keeping the place --------------------------------------------------------------------
@@ -816,7 +844,12 @@ export function Reader({
     const el = anchorFor(place.current.page);
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const delta = r.top + place.current.rel * r.height - viewTop(box);
+    const top = viewTop(box);
+    // A page whose top was below the top of the view — the reader sitting low on the screen —
+    // has no place inside it to keep: while its top is still in sight, nothing is moved (keeping a
+    // negative offset scrolled the whole screen after a zoom).
+    if (place.current.rel <= 0 && r.top >= top - 1) return;
+    const delta = r.top + Math.max(0, place.current.rel) * r.height - top;
     if (Math.abs(delta) >= 1) box.scrollTop += delta;
   }, [anchorFor, scrollerNow]);
 
@@ -916,7 +949,7 @@ export function Reader({
   // is put back as soon as it has changed, before the screen shows the wrong page.
   useLayoutEffect(() => {
     if (Date.now() < holdUntil.current) restorePlace();
-  }, [boxWidth, zoom, aspect, restorePlace]);
+  }, [boxWidth, zoom, aspect, aspects, restorePlace]);
 
   /**
    * Crop the drawn region out of the rendered page and send the pixels.
@@ -1226,7 +1259,7 @@ export function Reader({
               pageNo={n}
               isPdf={isPdf}
               near={near.has(n)}
-              height={slotHeight}
+              height={aspects?.[n - 1] !== undefined ? Math.round(boxWidth * zoom * aspects[n - 1]!) : slotHeight}
               zoom={zoom}
               clipping={clipping}
               highlight={found}

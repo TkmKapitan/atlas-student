@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
   ApiError,
@@ -522,7 +522,20 @@ function ReadingRoom({
     setSideZoom(z);
     keep('atlas.study.sideZoom', z);
   };
+  /*
+   * Where the screen was scrolled before full screen. While the reader is laid over the window the
+   * screen behind it is shorter and the browser clamps its scroll; on leaving, it is put back, so
+   * the reader returns to where it was instead of a few hundred pixels lower.
+   */
+  const screenTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (full || screenTop.current === null) return;
+    const main = document.querySelector<HTMLElement>('.main');
+    if (main) main.scrollTop = screenTop.current;
+    screenTop.current = null;
+  }, [full]);
   const goFull = (on: boolean) => {
+    if (on && !full) screenTop.current = document.querySelector<HTMLElement>('.main')?.scrollTop ?? null;
     setFull(on);
     setSideOpen(false);
     try {
@@ -1224,7 +1237,15 @@ function TutorPane({
       setTurns(loadTurns(session.nodeId));
       const pending = pendingAsks.get(session.nodeId)?.q ?? null;
       setAsking((was) => {
-        if (was !== null && pending === null) setTimeout(() => endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 50);
+        // The answer is brought into view in the panel's own scroller only — never by scrolling the
+        // whole screen, which carried the page being read away whenever an answer arrived.
+        if (was !== null && pending === null) {
+          setTimeout(() => {
+            let box = endRef.current?.parentElement ?? null;
+            while (box && !box.classList.contains('main') && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
+            if (box && !box.classList.contains('main')) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+          }, 50);
+        }
         return pending;
       });
       const failed = failedAsks.get(session.nodeId);
