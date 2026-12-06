@@ -187,27 +187,33 @@ export function Settings({ notify }: { notify: Notify }) {
         <div className="col" style={{ gap: 10 }}>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <span style={{ minWidth: 90 }}>{t('nav.theme')}</span>
-            {themes.map(([value, label]) => (
-              <button key={value} className={`btn small${theme === value ? ' primary' : ''}`} aria-pressed={theme === value} onClick={() => setTheme(value)}>
-                {label}
-              </button>
-            ))}
+            <span className="seg">
+              {themes.map(([value, label]) => (
+                <button key={value} className={`btn small${theme === value ? ' on' : ''}`} aria-pressed={theme === value} onClick={() => setTheme(value)}>
+                  {label}
+                </button>
+              ))}
+            </span>
           </div>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <span style={{ minWidth: 90 }}>{t('nav.language')}</span>
-            {([['tr', 'Türkçe'], ['en', 'English']] as const).map(([value, label]) => (
-              <button key={value} className={`btn small${lang === value ? ' primary' : ''}`} aria-pressed={lang === value} onClick={() => setLang(value)}>
-                {label}
-              </button>
-            ))}
+            <span className="seg">
+              {([['tr', 'Türkçe'], ['en', 'English']] as const).map(([value, label]) => (
+                <button key={value} className={`btn small${lang === value ? ' on' : ''}`} aria-pressed={lang === value} onClick={() => setLang(value)}>
+                  {label}
+                </button>
+              ))}
+            </span>
           </div>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <span style={{ minWidth: 90 }}>{t('settings.sound')}</span>
-            {([[true, t('settings.soundOn')], [false, t('settings.soundOff')]] as const).map(([value, label]) => (
-              <button key={label} className={`btn small${sound === value ? ' primary' : ''}`} aria-pressed={sound === value} onClick={() => setSoundOn(value)}>
-                {label}
-              </button>
-            ))}
+            <span className="seg">
+              {([[true, t('settings.soundOn')], [false, t('settings.soundOff')]] as const).map(([value, label]) => (
+                <button key={label} className={`btn small${sound === value ? ' on' : ''}`} aria-pressed={sound === value} onClick={() => setSoundOn(value)}>
+                  {label}
+                </button>
+              ))}
+            </span>
           </div>
           <p className="small muted" style={{ margin: 0 }}>{t('settings.soundWhy')}</p>
         </div>

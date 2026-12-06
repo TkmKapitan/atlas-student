@@ -891,22 +891,22 @@ function ReadingRoom({
         <div className="split-handle" title={t('study.drag_to_resize')} onPointerDown={startDrag} onDoubleClick={() => { setSplit(57); keep('atlas.study.split', 57); }} />
 
         <div className="study-side">
-          <div className="row small" style={{ marginBottom: 8 }}>
-            <button className={`btn small${side === 'notes' ? ' primary' : ''}`} onClick={() => setSide('notes')}>
-              {t('study.notes')}
-            </button>
-            <button className={`btn small${side === 'tutor' ? ' primary' : ''}`} onClick={() => setSide('tutor')}>
-              {t('study.ask')}
-            </button>
-            <button className={`btn small${side === 'class' ? ' primary' : ''}`} onClick={() => setSide('class')}>
-              {t('study.class_notes')}
-            </button>
-            <button className={`btn small${side === 'materials' ? ' primary' : ''}`} onClick={() => setSide('materials')}>
-              {t('study.pages_amp_links')}
-            </button>
-            <button className={`btn small${side === 'summary' ? ' primary' : ''}`} onClick={() => setSide('summary')}>
-              {t('summary.tab')}
-            </button>
+          <div className="row wrap small" style={{ marginBottom: 8 }}>
+            <div className="seg fill" role="tablist">
+              {(
+                [
+                  ['notes', t('study.notes')],
+                  ['tutor', t('study.ask')],
+                  ['class', t('study.class_notes')],
+                  ['materials', t('study.pages_amp_links')],
+                  ['summary', t('summary.tab')],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} role="tab" aria-selected={side === id} className={`btn small${side === id ? ' on' : ''}`} onClick={() => setSide(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="spacer" />
             <button className="btn small" title={t('study.smaller')} onClick={() => zoomSide(sideZoom - 0.1)}>A−</button>
             <button className="btn small" title={t('study.larger')} onClick={() => zoomSide(sideZoom + 0.1)}>A+</button>
@@ -1931,7 +1931,7 @@ function MethodCard({
         {trial ? (
           <Pill tone="warn">{t('study.trial_running')}</Pill>
         ) : (
-          <button className="btn sm primary" disabled={busy} onClick={() => void onStart()}>
+          <button className="btn sm" disabled={busy} onClick={() => void onStart()}>
             {t('study.try_it')}
           </button>
         )}

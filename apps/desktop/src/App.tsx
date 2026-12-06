@@ -277,14 +277,30 @@ export function App() {
     remember('atlas.nav.hidden', hidden);
   };
 
+  /*
+   * The menu: the eight screens a student uses every day, always in sight and in the order a day
+   * goes — what to do, when, read, remember, write, the courses and their exams, the files. The
+   * rest wait under "More", in their groups, and open by themselves when one of them is the
+   * screen in front. Counts are only things waiting for the student: cards due, unread messages,
+   * open mistakes, exams coming.
+   */
+  const primary: NavItemSpec[] = [
+    { id: 'today', label: t('nav.today') },
+    { id: 'calendar', label: t('nav.calendar') },
+    { id: 'study', label: t('nav.study') },
+    { id: 'cards', label: t('nav.cards'), count: cardsDue },
+    { id: 'notes', label: t('nav.notes') },
+    { id: 'courses', label: t('nav.courses') },
+    { id: 'exams', label: t('nav.exams'), count: dashboard.upcomingAssessments.length },
+    // Every way of adding a file, and every file added, in one place.
+    { id: 'library', label: t('nav.library') },
+  ];
   const groups: NavGroupSpec[] = [
     {
       key: 'day',
       label: t('nav.myDay'),
       items: [
-        { id: 'today', label: t('nav.today'), count: dashboard.mission?.tasks.length ?? 0 },
         { id: 'day', label: t('nav.day') },
-        { id: 'calendar', label: t('nav.calendar') },
         { id: 'focus', label: t('nav.focus') },
         { id: 'inbox', label: t('nav.inbox'), count: unread },
       ],
@@ -293,12 +309,9 @@ export function App() {
       key: 'learn',
       label: t('nav.learn'),
       items: [
-        { id: 'study', label: t('nav.study') },
-        { id: 'play', label: t('nav.play') },
-        { id: 'cards', label: t('nav.cards'), count: cardsDue },
-        { id: 'feynman', label: t('nav.feynman') },
         { id: 'practice', label: t('nav.practice'), count: mistakesOpen },
-        { id: 'notes', label: t('nav.notes') },
+        { id: 'feynman', label: t('nav.feynman') },
+        { id: 'play', label: t('nav.play') },
         { id: 'prepare', label: t('nav.prepare') },
         { id: 'coach', label: t('nav.coach') },
         { id: 'map', label: t('nav.map') },
@@ -308,8 +321,6 @@ export function App() {
       key: 'courses',
       label: t('nav.coursesExams'),
       items: [
-        { id: 'courses', label: t('nav.courses'), count: dashboard.courseCount },
-        { id: 'exams', label: t('nav.exams'), count: dashboard.upcomingAssessments.length },
         { id: 'possible', label: t('nav.possible') },
         { id: 'progress', label: t('nav.progress') },
       ],
@@ -318,25 +329,27 @@ export function App() {
       key: 'find',
       label: t('nav.findAdd'),
       items: [
-        // Every way of adding a file, and every file added, in one place.
-        { id: 'library', label: t('nav.library') },
         { id: 'discover', label: t('nav.discover') },
         { id: 'share', label: t('nav.share') },
       ],
     },
     {
       key: 'system',
-      label: t('nav.settingsGroup'),
+      label: t('nav.systemGroup'),
       items: [
-        { id: 'settings', label: t('nav.settings') },
         { id: 'phone', label: t('nav.phone') },
         { id: 'data', label: t('nav.data') },
         { id: 'ai', label: t('nav.ai') },
       ],
     },
   ];
+  const settingsItem: NavItemSpec = { id: 'settings', label: t('nav.settingsGroup') };
 
-  const screens = groups.flatMap((group) => group.items.map((item) => ({ id: item.id, label: item.label, group: group.label, also: ALSO[item.id] ?? '' })));
+  const screens = [
+    ...primary.map((item) => ({ id: item.id, label: item.label, group: '', also: ALSO[item.id] ?? '' })),
+    ...groups.flatMap((group) => group.items.map((item) => ({ id: item.id, label: item.label, group: group.label, also: ALSO[item.id] ?? '' }))),
+    { id: settingsItem.id, label: t('nav.settings'), group: t('nav.settingsGroup'), also: ALSO[settingsItem.id] ?? '' },
+  ];
 
   const choose = (choice: PaletteChoice) => {
     setPalette(false);
@@ -360,26 +373,36 @@ export function App() {
 
   return (
     <div className={`app${menuHidden ? ' menu-hidden' : ''}`}>
-      <button
-        className="menu-toggle"
-        title={menuHidden ? t('app.show_the_menu') : t('app.hide_the_menu')}
-        aria-label={menuHidden ? t('app.show_the_menu') : t('app.hide_the_menu')}
-        onClick={() => setMenuHidden(!menuHidden)}
-      >
-        {menuHidden ? '☰' : '«'}
-      </button>
+      {/* With the menu hidden, the way back sits in the corner of the screen; with it shown, in
+          the menu's own top row — never floating over the menu's items as it scrolls. */}
+      {menuHidden && (
+        <button className="menu-toggle" title={t('app.show_the_menu')} aria-label={t('app.show_the_menu')} onClick={() => setMenuHidden(false)}>
+          ☰
+        </button>
+      )}
       <nav className="sidebar" hidden={menuHidden}>
-        <div className="brand">ATL<span>AS</span></div>
+        <div className="sidebar-top">
+          <div className="brand">ATLAS</div>
+          <button className="menu-fold" title={t('app.hide_the_menu')} aria-label={t('app.hide_the_menu')} onClick={() => setMenuHidden(true)}>
+            «
+          </button>
+        </div>
         <button className="nav-search" onClick={() => setPalette(true)} title={t('app.go_to_a_screen_or')}>
+          <Icon name="search" size={15} />
           <span>{t('app.search')}</span>
           <kbd>{t('app.ctrl_k')}</kbd>
         </button>
 
-        {groups.map((group) => (
-          <NavGroup key={group.key} group={group} view={view} set={setView} />
-        ))}
+        <div className="nav-primary">
+          {primary.map((item) => (
+            <NavItem key={item.id} id={item.id} view={view} set={setView} label={item.label} {...(item.count !== undefined ? { count: item.count } : {})} />
+          ))}
+        </div>
+        <NavMore groups={groups} view={view} set={setView} label={t('nav.more')} />
 
-
+        <div className="sidebar-end">
+          <NavItem id={settingsItem.id} view={view} set={setView} label={settingsItem.label} />
+        </div>
         <div className="sidebar-foot">
           <div className="level-chip"><span className="level-n">{dashboard.level.level}</span><span>{serverText(dashboard.level.title)}</span></div>
           <div style={{ margin: '6px 0' }}>
@@ -547,7 +570,13 @@ function saveResume(patch: ResumeState): void {
 interface NavGroupSpec {
   readonly key: string;
   readonly label: string;
-  readonly items: readonly { id: View; label: string; count?: number }[];
+  readonly items: readonly NavItemSpec[];
+}
+
+interface NavItemSpec {
+  readonly id: View;
+  readonly label: string;
+  readonly count?: number;
 }
 
 /** Remembered on this computer only: which groups were folded, and whether the menu was hidden. */
@@ -568,32 +597,39 @@ const remember = (key: string, value: boolean): void => {
 };
 
 /**
- * A group of screens that folds. A folded group still shows the sum of its counts, and the group
- * holding the open screen is always unfolded — the screen you are on never hides in the menu.
+ * "More": every other screen, in its group, folded under one line. Folded, it shows the sum of
+ * what is waiting inside; it is always open while one of its screens is the one in front — the
+ * screen you are on never hides in the menu.
  */
-function NavGroup({ group, view, set }: { group: NavGroupSpec; view: View; set: (v: View) => void }) {
-  // Folded unless the student unfolded it.
-  const [open, setOpen] = useState(() => remembered(`atlas.nav2.${group.key}`, false));
-  const holdsCurrent = group.items.some((item) => item.id === view);
+function NavMore({ groups, view, set, label }: { groups: readonly NavGroupSpec[]; view: View; set: (v: View) => void; label: string }) {
+  const [open, setOpen] = useState(() => remembered('atlas.nav.more', false));
+  const holdsCurrent = groups.some((group) => group.items.some((item) => item.id === view));
   const shown = open || holdsCurrent;
-  const total = group.items.reduce((sum, item) => sum + (item.count ?? 0), 0);
+  const total = groups.reduce((sum, group) => sum + group.items.reduce((s, item) => s + (item.count ?? 0), 0), 0);
   return (
-    <div className="nav-group">
+    <div className="nav-more">
       <button
-        className="nav-group-head"
+        className="nav-more-head"
         aria-expanded={shown}
         onClick={() => {
           setOpen(!shown);
-          remember(`atlas.nav2.${group.key}`, !shown);
+          remember('atlas.nav.more', !shown);
         }}
       >
-        <span className="nav-caret">{shown ? '▾' : '▸'}</span>
-        <span>{group.label}</span>
+        <Icon name="more" size={17} />
+        <span className="nav-label">{label}</span>
         {!shown && total > 0 && <span className="nav-count">{total}</span>}
+        <span className="nav-caret" aria-hidden="true">{shown ? '▴' : '▾'}</span>
       </button>
-      {shown && group.items.map((item) => (
-        <NavItem key={item.id} id={item.id} view={view} set={set} label={item.label} {...(item.count !== undefined ? { count: item.count } : {})} />
-      ))}
+      {shown &&
+        groups.map((group) => (
+          <div key={group.key} className="nav-group">
+            <div className="nav-group-label">{group.label}</div>
+            {group.items.map((item) => (
+              <NavItem key={item.id} id={item.id} view={view} set={set} label={item.label} {...(item.count !== undefined ? { count: item.count } : {})} />
+            ))}
+          </div>
+        ))}
     </div>
   );
 }
@@ -604,7 +640,7 @@ function NavItem({
   return (
     <button className="nav-item" aria-current={view === id} onClick={() => set(id)}>
       <Icon name={id} size={17} />
-      <span className="nav-label">{label}</span>
+      <span className="nav-label"><span>{label}</span></span>
       {count !== undefined && count > 0 && <span className="nav-count">{count}</span>}
     </button>
   );

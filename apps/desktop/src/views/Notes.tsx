@@ -298,15 +298,19 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
         </div>
 
         <div className="centre-pane">
-          <div className="row small" style={{ marginBottom: 8 }}>
+          <div className="seg small" role="tablist" style={{ marginBottom: 8 }}>
             <button
-              className={`btn small${centre === 'read' ? ' primary' : ''}`}
+              role="tab"
+              aria-selected={centre === 'read'}
+              className={`btn small${centre === 'read' ? ' on' : ''}`}
               onClick={() => setCentre('read')}
             >
               {t('notes.read')}
             </button>
             <button
-              className={`btn small${centre === 'graph' ? ' primary' : ''}`}
+              role="tab"
+              aria-selected={centre === 'graph'}
+              className={`btn small${centre === 'graph' ? ' on' : ''}`}
               onClick={() => setCentre('graph')}
             >
               {t('notes.graph')}

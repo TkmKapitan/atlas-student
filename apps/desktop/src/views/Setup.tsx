@@ -360,9 +360,9 @@ export function Setup({
               <p className="muted small" style={{ marginTop: 6 }}>{t('setup.lang.lead')}</p>
               <div className="field" style={{ marginTop: 18 }}>
                 {t('setup.lang.choose')}
-                <div className="row" style={{ gap: 8 }}>
+                <div className="seg" style={{ alignSelf: 'flex-start' }}>
                   {(['tr', 'en'] as Lang[]).map((l) => (
-                    <button key={l} className={`btn${lang === l ? ' primary' : ''}`} onClick={() => setLang(l)}>
+                    <button key={l} aria-pressed={lang === l} className={`btn${lang === l ? ' on' : ''}`} onClick={() => setLang(l)}>
                       {l === 'tr' ? 'Türkçe' : 'English'}
                     </button>
                   ))}

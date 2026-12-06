@@ -38,9 +38,9 @@ export function KnowledgeMap({
               : t('map.left_to_right_is_order')}
           </div>
         </div>
-        <div className="row" style={{ gap: 6 }}>
-          <button className={`btn sm${tab === 'web' ? ' primary' : ''}`} onClick={() => setTab('web')}>{t('map.web')}</button>
-          <button className={`btn sm${tab === 'order' ? ' primary' : ''}`} onClick={() => setTab('order')}>{t('map.order_of_study')}</button>
+        <div className="seg" role="tablist">
+          <button role="tab" aria-selected={tab === 'web'} className={`btn sm${tab === 'web' ? ' on' : ''}`} onClick={() => setTab('web')}>{t('map.web')}</button>
+          <button role="tab" aria-selected={tab === 'order'} className={`btn sm${tab === 'order' ? ' on' : ''}`} onClick={() => setTab('order')}>{t('map.order_of_study')}</button>
         </div>
       </div>
       {tab === 'web' ? <WebMap notify={notify} onStudy={onStudy} onOpenNote={onOpenNote} /> : <OrderMap notify={notify} />}

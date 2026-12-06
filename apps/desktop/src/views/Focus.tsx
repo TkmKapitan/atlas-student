@@ -207,11 +207,11 @@ function TimerChoice() {
     <Card title={say('timer.title')}>
       <p className="small" style={{ marginTop: 0 }}><strong>{say('timer.principle')}</strong></p>
       <p className="small muted">{say('timer.parkinson')}</p>
-      <div className="row wrap" style={{ marginBottom: 10 }}>
-        <button className={`btn sm${mode === 'quiet' ? ' primary' : ''}`} aria-pressed={mode === 'quiet'} onClick={() => pick('quiet', block)}>
+      <div className="seg" style={{ marginBottom: 10 }}>
+        <button className={`btn sm${mode === 'quiet' ? ' on' : ''}`} aria-pressed={mode === 'quiet'} onClick={() => pick('quiet', block)}>
           {say('timer.quiet')}
         </button>
-        <button className={`btn sm${mode === 'timer' ? ' primary' : ''}`} aria-pressed={mode === 'timer'} onClick={() => pick('timer', block)}>
+        <button className={`btn sm${mode === 'timer' ? ' on' : ''}`} aria-pressed={mode === 'timer'} onClick={() => pick('timer', block)}>
           {say('timer.visible')}
         </button>
       </div>

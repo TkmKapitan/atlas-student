@@ -1176,8 +1176,10 @@ export function Reader({
           </span>
         )}
         <span className="zoom-controls">
-          <button className={`btn small${mode === 'scroll' ? ' primary' : ''}`} title={t('reader.all_pages_scrolled_with_the')} onClick={() => setMode('scroll')}>☰ {t('reader.mode_scroll')}</button>
-          <button className={`btn small${mode === 'page' ? ' primary' : ''}`} title={t('reader.one_page_at_a_time')} onClick={() => setMode('page')}>▯ {t('reader.mode_page')}</button>
+          <span className="seg" role="tablist">
+            <button role="tab" aria-selected={mode === 'scroll'} className={`btn small${mode === 'scroll' ? ' on' : ''}`} title={t('reader.all_pages_scrolled_with_the')} onClick={() => setMode('scroll')}>☰ {t('reader.mode_scroll')}</button>
+            <button role="tab" aria-selected={mode === 'page'} className={`btn small${mode === 'page' ? ' on' : ''}`} title={t('reader.one_page_at_a_time')} onClick={() => setMode('page')}>▯ {t('reader.mode_page')}</button>
+          </span>
           <button className="btn small" title={t('reader.zoom_out_ctrl_wheel')} onClick={() => setZoom(zoom / 1.1)}>−</button>
           <button className="btn small mono" title={t('reader.fit_the_width')} onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
           <button className="btn small" title={t('reader.zoom_in_ctrl_wheel')} onClick={() => setZoom(zoom * 1.1)}>+</button>

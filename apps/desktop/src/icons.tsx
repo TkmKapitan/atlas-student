@@ -29,6 +29,12 @@ const PATHS: Record<string, string> = {
   phone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
   data: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  // Teach it back: a speech bubble with a light in it.
+  feynman: 'M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-4 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM12 8a2.5 2.5 0 0 0-1.5 4.5v.5h3v-.5A2.5 2.5 0 0 0 12 8z',
+  share: 'M12 15V3M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  ai: 'M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6zM6 17v4M4 19h4M18 15v3M16.5 16.5h3',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
   flame: 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.2 3.2C11 9 11.2 6 12 3z',
   chest: 'M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10V8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M11 13h2v3h-2z',
   sword: 'M14.5 3H21v6.5L10 20.5 3.5 14zM5 17l-2 4 4-2M13 7l4 4',

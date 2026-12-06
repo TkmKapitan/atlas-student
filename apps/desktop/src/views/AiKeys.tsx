@@ -21,9 +21,9 @@ export function AiKeyGuide() {
     <div className="card" style={{ marginTop: 12 }}>
       <h3 style={{ marginTop: 0 }}>{t('aikeys.title')}</h3>
       <p className="small muted" style={{ marginTop: 0 }}>{t('aikeys.intro')}</p>
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <button className={`btn small${open === 'nvidia' ? ' primary' : ''}`} onClick={() => toggle('nvidia')}>{t('aikeys.nvidia.title')}</button>
-        <button className={`btn small${open === 'openrouter' ? ' primary' : ''}`} onClick={() => toggle('openrouter')}>{t('aikeys.openrouter.title')}</button>
+      <div className="seg">
+        <button aria-pressed={open === 'nvidia'} className={`btn small${open === 'nvidia' ? ' on' : ''}`} onClick={() => toggle('nvidia')}>{t('aikeys.nvidia.title')}</button>
+        <button aria-pressed={open === 'openrouter'} className={`btn small${open === 'openrouter' ? ' on' : ''}`} onClick={() => toggle('openrouter')}>{t('aikeys.openrouter.title')}</button>
       </div>
       {open === 'nvidia' && (
         <ol className="small" style={{ marginBottom: 0 }}>

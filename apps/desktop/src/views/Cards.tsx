@@ -90,8 +90,10 @@ export function Cards({
         <Pill tone={summary.dueNow > 0 ? 'ok' : undefined}>{t('cards.due_2', { dueNow: summary.dueNow })}</Pill>
         <span className="small muted">{t('cards.new_left_today', { newLeft: summary.newLeft })}</span>
         <div className="spacer" />
-        <button className={`btn small${tab === 'decks' ? ' primary' : ''}`} onClick={() => setTab('decks')}>{t('cards.decks')}</button>
-        <button className={`btn small${tab === 'browse' ? ' primary' : ''}`} onClick={() => setTab('browse')}>{t('cards.browse')}</button>
+        <div className="seg" role="tablist">
+          <button role="tab" aria-selected={tab === 'decks'} className={`btn small${tab === 'decks' ? ' on' : ''}`} onClick={() => setTab('decks')}>{t('cards.decks')}</button>
+          <button role="tab" aria-selected={tab === 'browse'} className={`btn small${tab === 'browse' ? ' on' : ''}`} onClick={() => setTab('browse')}>{t('cards.browse')}</button>
+        </div>
         <button className="btn small" onClick={() => setMaking(true)}>{t('cards.new_card')}</button>
         <button className="btn small primary" disabled={summary.dueNow + summary.newLeft === 0 || decks.length === 0} onClick={() => setReviewing({ labelKey: 'cards.allCards' })}>
           {t('cards.review_all')}

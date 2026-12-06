@@ -3355,7 +3355,7 @@ export const SCREENS_TR: Partial<Record<keyof typeof SCREENS_EN, string>> = {
   'study.open_this_part': 'Bu kısmı aç',
   'study.optional': '(isteğe bağlı)',
   'study.pages': 'sayfa {firstPage}–{lastPage}',
-  'study.pages_amp_links': 'Sayfalar ve bağlantılar',
+  'study.pages_amp_links': 'Sayfa ve linkler',
   'study.pick_a_task_or_a': 'Çalışmaya başlamak için Bugün\'den bir iş ya da zayıf bir konu seç.',
   'study.pp': 's. {firstPage}–{lastPage}',
   'study.pp_2': '{i}. {filename} s. {firstPage}–{lastPage}',

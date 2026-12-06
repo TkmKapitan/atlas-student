@@ -79,10 +79,12 @@ export function Library({
       <div className="row wrap" style={{ gap: 6 }}>
         <h2 style={{ margin: 0 }}>{t('library.library')}</h2>
         <div className="spacer" />
-        <button className={`btn small${tab === 'files' ? ' primary' : ''}`} onClick={() => setTab('files')}>{t('library.files_amp_adding')}</button>
-        <button className={`btn small${tab === 'track' ? ' primary' : ''}`} title={t('track.tabWhy')} onClick={() => setTab('track')}>{t('track.tab')}</button>
-        <button className={`btn small${tab === 'smart' ? ' primary' : ''}`} title={t('library.a_web_address_a_programme')} onClick={() => setTab('smart')}>{t('library.from_a_link_or_a')}</button>
-        <button className={`btn small${tab === 'reading' ? ' primary' : ''}`} title={t('library.what_was_read_out_of')} onClick={() => setTab('reading')}>{t('library.reading_amp_disagreements')}</button>
+        <div className="seg" role="tablist">
+          <button role="tab" aria-selected={tab === 'files'} className={`btn small${tab === 'files' ? ' on' : ''}`} onClick={() => setTab('files')}>{t('library.files_amp_adding')}</button>
+          <button role="tab" aria-selected={tab === 'track'} className={`btn small${tab === 'track' ? ' on' : ''}`} title={t('track.tabWhy')} onClick={() => setTab('track')}>{t('track.tab')}</button>
+          <button role="tab" aria-selected={tab === 'smart'} className={`btn small${tab === 'smart' ? ' on' : ''}`} title={t('library.a_web_address_a_programme')} onClick={() => setTab('smart')}>{t('library.from_a_link_or_a')}</button>
+          <button role="tab" aria-selected={tab === 'reading'} className={`btn small${tab === 'reading' ? ' on' : ''}`} title={t('library.what_was_read_out_of')} onClick={() => setTab('reading')}>{t('library.reading_amp_disagreements')}</button>
+        </div>
       </div>
       {tab === 'files' && <Files documents={documents} courses={courses} loading={loading} load={load} notify={notify} refresh={refresh} {...(open ? { open } : {})} />}
       {tab === 'track' && <FileCoverage documents={documents} courses={courses} />}

@@ -59,7 +59,7 @@ export function FocusMusicCard({ notify }: { notify: (t: string, danger?: boolea
             <button className="btn sm ghost" onClick={() => music.show(!now.shown)}>{now.shown ? t('music.hide_video') : t('music.show_video')}</button>
           </>
         ) : (
-          <button className="btn sm primary" onClick={() => play(view.embedUrl, view.title)}>{t('music.play')}</button>
+          <button className="btn sm" onClick={() => play(view.embedUrl, view.title)}>{t('music.play')}</button>
         )}
         <button className="btn sm ghost" onClick={() => setEditing(!editing)}>{view.mine ? t('music.change_playlist') : t('music.use_my_own_playlist')}</button>
       </div>

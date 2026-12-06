@@ -118,15 +118,18 @@ export function NoteGraph({
         {local && (
           <>
             <span className="muted" style={{ marginLeft: 8 }}>{t('notegraph.depth')}</span>
-            {[1, 2, 3].map((d) => (
-              <button
-                key={d}
-                className={`btn small${depth === d ? ' primary' : ''}`}
-                onClick={() => setDepth(d)}
-              >
-                {d}
-              </button>
-            ))}
+            <span className="seg">
+              {[1, 2, 3].map((d) => (
+                <button
+                  key={d}
+                  aria-pressed={depth === d}
+                  className={`btn small${depth === d ? ' on' : ''}`}
+                  onClick={() => setDepth(d)}
+                >
+                  {d}
+                </button>
+              ))}
+            </span>
           </>
         )}
 
