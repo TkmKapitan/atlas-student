@@ -1,42 +1,50 @@
-/* ATLAS — the look: a quiet desk.
+/* ATLAS — the look: an atlas on a night desk.
    Loaded after styles.css and laid over it: the tokens are redefined here and the shared pieces —
    the shell, cards, buttons, fields, lists, pills, banners — restyled, so every screen changes
    together.
 
    A student spends hours here reading at night, so nothing glows and nothing competes with the
-   page: graphite surfaces, one ink colour for everything that can be pressed, and a highlighter
-   yellow used for one thing only — where you are and what to do now, the way a highlighter marks
-   the one line on a page that matters. Colour otherwise means something: green right, red wrong,
-   gold earned. No capitals for labels, no gradients, no shadows under ordinary surfaces; one filled
-   button per screen, and tabs that look like tabs. Windows' own Segoe UI Variable for the type:
-   native, offline, every Turkish letter. */
+   page: deep ink surfaces, one ink colour for everything that can be pressed, and a highlighter
+   yellow used for one thing only — where you are and what to do now. The menu is a legend: each
+   section has its colour (the day amber, learning periwinkle, the courses sea-green, tools coral),
+   worn by its icons and by the screen in front, so a place is found by colour before it is read.
+   No capitals for labels, no gradients, no shadows under ordinary surfaces; one filled button per
+   screen, and tabs that look like tabs. Type: Bricolage Grotesque (bundled, OFL) for headings and
+   big numbers; the system's own UI face for reading — native, offline, every Turkish letter. */
 
 :root {
-  --bg: #16181c;
-  --bg-2: #1b1e23;
-  --panel: #1f2227;
-  --panel-2: #262a30;
-  --panel-3: #2e3339;
-  --line: rgba(222, 228, 236, 0.09);
-  --line-strong: rgba(222, 228, 236, 0.17);
-  --text: #e9ebee;
-  --muted: #a7aeb8;
-  --dim: #7b838e;
+  --bg: #12151b;
+  --bg-2: #161a21;
+  --panel: #1b1f27;
+  --panel-2: #222731;
+  --panel-3: #2a303b;
+  --line: rgba(205, 216, 235, 0.085);
+  --line-strong: rgba(205, 216, 235, 0.16);
+  --text: #e9ecf2;
+  --muted: #a5aec0;
+  --dim: #7a8498;
 
   /* ink: what can be pressed */
-  --accent: #a3acff;
-  --accent-ink: #151833;
+  --accent: #a4b1ff;
+  --accent-ink: #11152c;
   --accent-2: #7fc6d6;
-  --accent-dim: rgba(163, 172, 255, 0.24);
-  --accent-soft: rgba(163, 172, 255, 0.11);
+  --accent-dim: rgba(164, 177, 255, 0.24);
+  --accent-soft: rgba(164, 177, 255, 0.11);
   /* the highlighter: where you are, what to do now */
-  --mark: #f1d06a;
-  --mark-soft: rgba(241, 208, 106, 0.2);
-  --gold: #e9bc5c;
-  --seg-on: #343a41;
+  --mark: #f3d36b;
+  --mark-soft: rgba(243, 211, 107, 0.2);
+  --gold: #ebbd5b;
+  --seg-on: #323a48;
+
+  /* the legend: one colour per section of the menu */
+  --tint-day: #f2c45a;
+  --tint-study: #a4b1ff;
+  --tint-course: #5ed3be;
+  --tint-tools: #f39a7b;
+  --tint-system: #a5aec0;
 
   --ok: #62cf9a;
-  --warn: #e9bc5c;
+  --warn: #ebbd5b;
   --danger: #ef7182;
 
   --radius: 12px;
@@ -44,31 +52,37 @@
   --shadow: none;
   --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.5);
   --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 }
 
 /* Day: the same tokens, light. Every component reads the tokens, so the whole app follows. */
 :root[data-theme="light"] {
-  --bg: #f4f5f7;
-  --bg-2: #eceef1;
+  --bg: #f5f6f9;
+  --bg-2: #eceff4;
   --panel: #ffffff;
-  --panel-2: #f2f3f6;
-  --panel-3: #e6e8ec;
-  --line: rgba(24, 30, 42, 0.11);
-  --line-strong: rgba(24, 30, 42, 0.2);
-  --text: #1b1f26;
-  --muted: #4c5461;
-  --dim: #6b7380;
+  --panel-2: #f2f4f8;
+  --panel-3: #e5e8ef;
+  --line: rgba(22, 30, 48, 0.1);
+  --line-strong: rgba(22, 30, 48, 0.19);
+  --text: #19202b;
+  --muted: #4a5365;
+  --dim: #687286;
 
-  --accent: #3d4bc9;
+  --accent: #3b49c8;
   --accent-ink: #ffffff;
   --accent-2: #0f7f99;
-  --accent-dim: rgba(61, 75, 201, 0.18);
-  --accent-soft: rgba(61, 75, 201, 0.08);
+  --accent-dim: rgba(59, 73, 200, 0.18);
+  --accent-soft: rgba(59, 73, 200, 0.08);
   --mark: #f2cf45;
-  --mark-soft: rgba(242, 207, 69, 0.42);
+  --mark-soft: rgba(242, 207, 69, 0.45);
   --gold: #8f6000;
   --seg-on: #ffffff;
+
+  --tint-day: #b07400;
+  --tint-study: #3b49c8;
+  --tint-course: #0a8571;
+  --tint-tools: #c2502a;
+  --tint-system: #5b6477;
 
   --ok: #16805a;
   --warn: #8f6000;
@@ -102,16 +116,24 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.015em; }
 
 /* --- the shell -------------------------------------------------------------------------------- */
 
-.app { grid-template-columns: 228px 1fr; }
+.app { grid-template-columns: 236px 1fr; }
 
+/* The menu: a fixed head (brand, search), a middle that scrolls, a fixed foot (settings, level). */
 .sidebar {
   background: var(--bg-2);
   border-right: 1px solid var(--line);
   padding: 14px 10px 12px;
-  gap: 2px;
+  gap: 0;
+  overflow: hidden;
 }
+.nav-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -10px; padding: 0 10px 8px; scrollbar-gutter: stable; }
 .sidebar-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 12px 10px; }
-.brand { font-family: var(--font-display); font-size: 15px; font-weight: 750; letter-spacing: 0.24em; color: var(--text); padding: 0; }
+.brand {
+  display: inline-flex; align-items: center; gap: 9px;
+  font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: 0.16em; color: var(--text); padding: 0;
+  font-variation-settings: "opsz" 48;
+}
+.brand-mark { flex: none; color: var(--text); }
 .menu-fold {
   flex: none; width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
   border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--dim); font-size: 14px; line-height: 1;
@@ -128,35 +150,56 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.015em; }
 .nav-search span { flex: 1; text-align: left; }
 .nav-search:hover { border-color: var(--line-strong) !important; color: var(--muted) !important; }
 
-.nav-primary, .nav-group { display: flex; flex-direction: column; gap: 1px; margin: 0; }
-.nav-group-label { font-size: 12px; font-weight: 600; color: var(--dim); padding: 12px 10px 4px; }
+/* A section: its colour (--tint) is worn by its icons and by the screen in front. */
+.nav-section { --tint: var(--tint-system); display: flex; flex-direction: column; gap: 1px; }
+.nav-section.tint-day { --tint: var(--tint-day); }
+.nav-section.tint-study { --tint: var(--tint-study); }
+.nav-section.tint-course { --tint: var(--tint-course); }
+.nav-section.tint-tools { --tint: var(--tint-tools); }
+.nav-section.tint-system { --tint: var(--tint-system); }
+.nav-section + .nav-section { margin-top: 10px; }
 
-.nav-item, .nav-more-head {
+.nav-section-head {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 10px 5px; margin: 0;
+  border: 0; border-radius: 7px; background: none; text-align: left; cursor: pointer;
+  font: 600 12.5px/1.2 var(--font); color: var(--dim);
+}
+.nav-section-head:hover { color: var(--text); background: var(--panel); }
+.nav-section-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The section's colour, as a short stroke before its name. */
+.nav-section-name::before {
+  content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 8px;
+  background: var(--tint); vertical-align: 0;
+}
+.nav-chevron { flex: none; color: var(--dim); transition: transform 0.15s ease; }
+.nav-section-head[aria-expanded='false'] .nav-chevron { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .nav-chevron { transition: none; } }
+
+.nav-item {
   position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%;
-  padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 14px; text-align: left;
+  padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 14px; text-align: left;
   transition: background 0.12s, color 0.12s;
 }
-.nav-item .icon, .nav-more-head .icon { flex: none; opacity: 0.8; }
-.nav-item .nav-label, .nav-more-head .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-item:hover, .nav-more-head:hover { background: var(--panel-2); color: var(--text); }
-.nav-item[aria-current='true'] { background: var(--panel-2); color: var(--text); font-weight: 600; }
-.nav-item[aria-current='true'] .icon { opacity: 1; }
-/* Where you are: the label run over with a highlighter, as a line in a book would be. */
-.nav-item[aria-current='true'] .nav-label > span {
-  background: linear-gradient(transparent 55%, var(--mark-soft) 55%, var(--mark-soft) 90%, transparent 90%);
-  padding: 0 2px; margin: 0 -2px;
+.nav-item .icon { flex: none; color: var(--tint); opacity: 0.9; }
+.nav-item .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-item:hover { background: var(--panel); color: var(--text); }
+/* Where you are: the row washed in its section's colour, the label in full ink. */
+.nav-item[aria-current='true'] {
+  background: color-mix(in srgb, var(--tint) 15%, transparent); color: var(--text); font-weight: 600;
 }
-.nav-more { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-.nav-more-head { color: var(--muted); }
-.nav-caret { width: auto; font-size: 12px; color: var(--dim); }
+.nav-item[aria-current='true'] .icon { opacity: 1; }
+.nav-item[aria-current='true']::before {
+  content: ''; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--tint);
+}
 
 .nav-count {
   font: 600 11px/1 var(--font); background: var(--panel-3); color: var(--muted);
   padding: 3px 7px; border-radius: 999px; min-width: 20px; text-align: center;
 }
-.nav-item[aria-current='true'] .nav-count { background: var(--panel-3); color: var(--text); }
+.nav-item[aria-current='true'] .nav-count { background: color-mix(in srgb, var(--tint) 22%, transparent); color: var(--text); }
 
-.sidebar-end { margin-top: auto; padding-top: 8px; }
+.sidebar-end { margin-top: 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.sidebar-end.nav-section + .sidebar-foot { margin-top: 2px; }
 .sidebar-foot {
   margin-top: 6px; padding: 10px; border-radius: 10px; background: transparent; border: 0;
   color: var(--dim); font-size: 12px;
@@ -176,7 +219,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.015em; }
 .main > .study-layout.full, .main .study-layout.full, .library-viewer, .main > .library-viewer { max-width: none !important; }
 
 .page-head { margin-bottom: 22px; align-items: flex-end; }
-.page-head h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; }
+.page-head h1 { font-size: 30px; font-weight: 650; letter-spacing: -0.025em; line-height: 1.15; font-variation-settings: "opsz" 72; }
 .page-sub { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
 
 /* --- surfaces --------------------------------------------------------------------------------- */
@@ -313,6 +356,51 @@ input:focus, select:focus, textarea:focus, label.field input:focus, label.field 
 .then-step { border-radius: 8px !important; background: transparent !important; border: 1px solid var(--line) !important; }
 .then-step:hover { background: var(--panel-2) !important; }
 .hero-streak { color: var(--gold) !important; font-weight: 600; }
+.hero-row h2 { font-size: 25px; font-variation-settings: "opsz" 48; }
+
+/* The term as a road: a stop a week, the learned weeks filled, the open ones ringed, this week lit,
+   exams as flags where they fall. */
+.route { margin: 0 0 16px; padding: 16px 22px 12px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); }
+.route-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.route-now { font: 650 18px/1.2 var(--font-display); letter-spacing: -0.01em; font-variation-settings: "opsz" 36; }
+.route-verdict { color: var(--muted); font-size: 13.5px; }
+.route-verdict.behind { color: var(--tint-tools); }
+.route-verdict.good { color: var(--ok); }
+.route-keys { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--dim); }
+.route-key { display: inline-flex; align-items: center; gap: 6px; }
+.route-key .k, .route-dot { display: inline-block; border-radius: 50%; box-sizing: border-box; }
+.route-key .k { width: 10px; height: 10px; border: 2px solid var(--line-strong); }
+.route-key .k.learned, .route-week.learned .route-dot { background: var(--tint-course); border-color: var(--tint-course); }
+.route-key .k.open, .route-week.open .route-dot { border-color: var(--tint-tools); background: color-mix(in srgb, var(--tint-tools) 20%, var(--panel)); }
+.route-key .k.now { border-color: var(--mark); box-shadow: 0 0 0 2px var(--mark-soft); }
+
+.route-map { position: relative; padding-top: 30px; }
+.route-flag {
+  position: absolute; height: 16px; display: inline-flex; align-items: center; gap: 4px; max-width: 170px;
+  font-size: 11.5px; font-weight: 600; line-height: 16px; color: var(--muted); white-space: nowrap; padding-left: 1px;
+}
+.route-flag.soon { color: var(--danger); }
+/* the pole, down to the road */
+.route-flag::before { content: ''; position: absolute; left: 0; top: 100%; height: var(--pole, 23px); border-left: 1.5px solid currentColor; opacity: 0.6; }
+.route-flag svg { flex: none; margin-left: -1px; }
+.route-flag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.route-flag.flip { transform: translateX(-100%); flex-direction: row-reverse; padding: 0 1px 0 0; }
+.route-flag.flip::before { left: auto; right: 0; }
+.route-flag.flip svg { transform: scaleX(-1); margin: 0 -1px 0 0; }
+
+.route-road { position: absolute; left: 0; right: 0; top: 38px; height: 2px; border-top: 2px dashed var(--line-strong); }
+.route-road i { position: absolute; top: -2px; height: 2px; left: 0; border-radius: 2px; }
+.route-road-past { background: var(--dim); }
+.route-road-gap { background: var(--tint-tools); }
+
+.route-weeks { list-style: none; margin: 0; padding: 0; display: grid; position: relative; }
+.route-week { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.route-dot-wrap { height: 18px; display: grid; place-items: center; }
+.route-dot { width: 12px; height: 12px; border: 2px solid var(--line-strong); background: var(--panel); }
+.route-week.now .route-dot { width: 18px; height: 18px; border: 3px solid var(--mark); box-shadow: 0 0 0 4px var(--mark-soft); }
+.route-week.now.learned .route-dot { background: var(--tint-course); }
+.route-n { font-size: 11px; line-height: 1; color: var(--dim); font-variant-numeric: tabular-nums; }
+.route-week.now .route-n { color: var(--text); font-weight: 700; }
 
 .wk { border-radius: 6px !important; }
 

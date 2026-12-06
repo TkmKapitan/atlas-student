@@ -1,6 +1,6 @@
 import { QuestPanel } from './Quests.tsx';
 import { WeekRacePanel } from './WeekRace.tsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { api, ApiError, type Dashboard, type MissionTask, type Runway, type RunwayCourse, type RunwayStep } from '../api.ts';
 import { Card, Stat, Bar, Tier, Pill, Empty, pct, toneForStatus, STATUS_LABEL, titleCase } from '../ui.tsx';
 import { t, tp, serverText, serverSentences, dateLocale, type Key } from '../i18n.ts';
@@ -67,12 +67,15 @@ export function Today({
       <div className="page-head">
         <div>
           <h1>{greeting()}</h1>
-          <div className="page-sub">{t('today.sub', { date: longDate(dashboard.today) })}{state ? t('today.sub.week', { n: state.currentWeek }) : ''}</div>
+          {/* The week is on the term's road just below; the line here keeps only the date. */}
+          <div className="page-sub">{t('today.sub', { date: longDate(dashboard.today) })}</div>
         </div>
         <button className="btn sm" disabled={busy} title={t('today.rebuild.title')} onClick={() => void act(api.rebuildMission, t('today.rebuilt'))}>
           {t('today.rebuild')}
         </button>
       </div>
+
+      {state && state.currentWeek > 0 && <TermRoute state={state} exams={dashboard.upcomingAssessments} />}
 
       <section className="hero">
         <div className="hero-label">
@@ -467,6 +470,89 @@ function doneToday(today: { cards: number; answers: number; readings: number; re
   if (today.readings > 0) parts.push(tp('today.done.readings', today.readings));
   if (today.recalls > 0) parts.push(tp('today.done.recalls', today.recalls));
   return parts.join(', ');
+}
+
+/**
+ * The term drawn as a road, one stop a week: the weeks you have learned filled in, the weeks the
+ * class has passed and you have not left open, this week lit, and every dated exam planted as a
+ * flag where it falls. "Where am I" and "what exam is coming" answered in one line, at a glance.
+ */
+function TermRoute({ state, exams }: { state: NonNullable<Dashboard['academicState']>; exams: Dashboard['upcomingAssessments'] }) {
+  const now = state.currentWeek;
+  const total = Math.max(now, now + state.weeksRemaining, 1);
+  const learned = Math.max(0, Math.min(Math.floor(state.actualProgressWeek), total));
+  const behind = Math.max(0, now - learned);
+  const at = (pos: number): string => `${(Math.min(Math.max(pos, 0), total) / total) * 100}%`;
+  // Today sits in the middle of this week's stop; an exam d days away sits d/7 stops further on.
+  // Flags too close to share a line are raised a row (three at most; past that, the flag alone).
+  const room = Math.max(2, total * 0.17);
+  const lastInRow: number[] = [];
+  const flags = exams
+    .map((exam) => ({ exam, pos: now - 0.5 + exam.daysAway / 7 }))
+    .filter((f) => f.pos <= total)
+    .sort((a, b) => a.pos - b.pos)
+    .map((f) => {
+      let row = lastInRow.findIndex((last) => f.pos - last >= room);
+      if (row === -1) row = lastInRow.length;
+      const labelled = row < 3;
+      if (labelled) lastInRow[row] = f.pos;
+      return { ...f, row: labelled ? row : 0, labelled };
+    });
+  const rows = Math.max(1, lastInRow.length);
+  const verdict =
+    learned === 0 ? t('today.route.none')
+      : learned > now ? t('today.route.ahead')
+        : behind === 0 ? t('today.route.even')
+          : behind === 1 ? t('today.route.behind1')
+            : t('today.route.behind', { n: behind });
+  const weeks = Array.from({ length: total }, (_, i) => i + 1);
+  const sparse = total > 20;
+
+  return (
+    <section className="route" aria-label={t('today.route.label')}>
+      <div className="route-head">
+        <span className="route-now">{t('today.route.week', { n: now, total })}</span>
+        <span className={`route-verdict${behind >= 2 ? ' behind' : learned >= now ? ' good' : ''}`}>{verdict}</span>
+        <span className="route-keys" aria-hidden="true">
+          <span className="route-key"><i className="k learned" />{t('today.route.learned')}</span>
+          {behind > 0 && <span className="route-key"><i className="k open" />{t('today.route.gap')}</span>}
+          <span className="route-key"><i className="k now" />{t('today.route.you')}</span>
+        </span>
+      </div>
+      <div className="route-map" style={{ paddingTop: rows * 20 + 10 }}>
+        {flags.map(({ exam, pos, row, labelled }) => {
+          const name = `${exam.course ?? ''} ${exam.title}`.trim();
+          return (
+            <span
+              key={exam.id}
+              className={`route-flag${exam.daysAway <= 7 ? ' soon' : ''}${pos / total > 0.78 ? ' flip' : ''}`}
+              style={{ left: at(pos), top: (rows - 1 - row) * 20, '--pole': `${23 + row * 20}px` } as CSSProperties}
+              title={t('today.route.examTitle', { name, d: exam.daysAway })}
+            >
+              <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 1h7l-2 2.5L8 6H1Z" fill="currentColor" /></svg>
+              {labelled && <span className="route-flag-name">{name}</span>}
+            </span>
+          );
+        })}
+        <div className="route-road" style={{ top: rows * 20 + 10 + 8 }}>
+          <i className="route-road-past" style={{ width: at(now - 0.5) }} />
+          {behind > 0 && <i className="route-road-gap" style={{ left: at(Math.max(0, learned - 0.5)), width: `calc(${at(now - 0.5)} - ${at(Math.max(0, learned - 0.5))})` }} />}
+        </div>
+        <ol className="route-weeks" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
+          {weeks.map((w) => {
+            const kind = w <= learned ? 'learned' : w < now ? 'open' : 'ahead';
+            const label = t('today.route.weekN', { n: w });
+            return (
+              <li key={w} className={`route-week ${kind}${w === now ? ' now' : ''}`} title={label} aria-label={label} aria-current={w === now ? 'step' : undefined}>
+                <span className="route-dot-wrap"><i className="route-dot" /></span>
+                <span className="route-n">{sparse && w % 2 === 0 && w !== now ? '' : w}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
+  );
 }
 
 /** Good morning, afternoon or evening, by the clock on this computer. */
