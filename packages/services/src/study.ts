@@ -57,6 +57,7 @@ import { completeTask } from './mission.ts';
 import { chosenPages, notePhrases, rememberFoundPages, topicNotes, topicOfNode } from './materials.ts';
 import { sectionSpan } from './concepts.ts';
 import { bestPageText } from './ocr.ts';
+import { earlierContext } from './tutor-context.ts';
 import { lecturerWay, lecturerWayLines, singular, WEAK_MATCH } from './lecturer-style.ts';
 import { DocumentRoles, type DocumentRole } from './documents.ts';
 
@@ -665,6 +666,13 @@ export async function askTutor(
 
   const pageNo = input.pageNo === null || input.pageNo === undefined ? null : Math.trunc(input.pageNo);
   const context = pageText(app, session.document_id, pageNo);
+  // What the page leans on from the pages before it: "the matrix A of Example 1", set on page 6.
+  const documentId = session.document_id === null || session.document_id === undefined ? null : String(session.document_id);
+  const earlier =
+    documentId === null || pageNo === null
+      ? []
+      : earlierContext((n) => bestPageText(app, documentId, n), pageNo, context ?? '', question);
+  const turkish = writtenInTurkish(question);
   const way = session.course_id === null || session.course_id === undefined ? null : lecturerWay(app, String(session.course_id), { label });
 
   // Plain text, not JSON: an answer is long prose full of LaTeX, and inside a JSON string every
@@ -695,16 +703,27 @@ export async function askTutor(
           'When you quote the student\'s expression, first write it exactly as they wrote it; if you then simplify',
           'it, say "which simplifies to" so it is clear nothing of theirs was changed.',
           '"Question 3", "Exercise 2" and the like refer to the numbered items on the page and in the conversation.',
-          'The page text was read by a machine and can be incomplete. If the item the student means is not in it,',
-          'say in one sentence that the page text you received stops before it and ask them to type the equation —',
+          'When the page builds on something set earlier in the document (a matrix A, "Example 1", a theorem), it',
+          'is given below under "Set on earlier pages": use it as part of the exercise — substitute, compute, check —',
+          'and never say it is not visible or cannot be verified when it is there. When the student offers a',
+          'candidate answer and the data is there, check it by working it through (e.g. compute Ax and compare with b).',
+          'The page text was read by a machine and can be incomplete. If the item the student means is in neither,',
+          'say in one sentence that the text you received stops before it and ask them to type the equation —',
           'but if the conversation so far contains it, use that, and never refuse to check what can be checked.',
+          'Speak to the student directly, as "you" ("sen" in Turkish); never call them "the student".',
           '',
           'Be precise rather than vague, and complete rather than short. No greeting, no "Let\'s…" opener: start',
           'with the substance. Reply in the language the question is written in. The page text was extracted',
           'from a PDF, so some symbols in it may be garbled (for example "Ú" for ≥, "q" for ∞); read past that.',
           '',
           `Topic: ${label}`,
-          context === null ? '' : `\nThe page in front of the student:\n"""\n${context}\n"""`,
+          context === null ? '' : `\nThe page in front of the student (page ${pageNo ?? '?'}):\n"""\n${context}\n"""`,
+          ...(earlier.length > 0
+            ? [
+                '\nSet on earlier pages of the same document, and named on this page or in the question (found for you; use them):',
+                ...earlier.map((e) => `[${e.label}, page ${e.page}]\n"""\n${e.text}\n"""`),
+              ]
+            : []),
           ...((input.history ?? []).length > 0
             ? ['', 'The conversation so far:', ...(input.history ?? []).slice(-6).flatMap((t) => [`Student: ${t.q.slice(0, 1500)}`, `Tutor: ${t.a.slice(0, 2500)}`])]
             : []),
@@ -716,6 +735,8 @@ export async function askTutor(
           'a variable and a command ($y \\neq 1$, never $y\\neq1$ or "yneq"). No Markdown: no **, no #, no tables.',
           'If the answer relates to a particular line of the page, end with one last line "Page: " naming it.',
           ...lecturerWayLines(way),
+          // Said last, where a small model still heeds it: the question was in Turkish.
+          ...(turkish ? ['', 'Write the whole answer in Turkish (keep the mathematics in LaTeX between dollar signs).'] : []),
         ].join('\n'),
       },
     ];
@@ -740,6 +761,18 @@ export async function askTutor(
     model: answered.value.report.route.model,
     ranLocally: answered.value.report.route.local,
   });
+}
+
+/**
+ * Whether a question is written in Turkish: its letters (ç ğ ı ö ş ü), or its everyday words when
+ * typed on a keyboard without them. A small model answers a Turkish question in English unless told
+ * at the end, in so many words.
+ */
+export function writtenInTurkish(question: string): boolean {
+  if (/[çğıöşüÇĞİÖŞÜ]/.test(question)) return true;
+  const words = question.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const turkish = new Set(['bu', 'su', 'bir', 've', 'ile', 'icin', 'neden', 'nasil', 'nedir', 'mi', 'mu', 'mı', 'sayfa', 'sayfadaki', 'soru', 'cevap', 'dogru', 'yanlis', 'cozum', 'coz', 'acikla', 'ornek', 'neyi', 'nerede', 'hangi', 'degil', 'olur', 'oluyor']);
+  return words.filter((w) => turkish.has(w)).length >= 2;
 }
 
 /**

@@ -21,9 +21,16 @@ describe('mathematics as a model writes it', () => {
   });
 
   it('leaves file names and money alone', () => {
-    for (const s of ['2_week_two_notes.pdf, pages 1–5', 'MATH201_mid_2030_solutions.pdf', 'It costs $5 and $6.']) {
+    for (const s of ['2_week_two_notes.pdf, pages 1–5', 'MATH201_mid_2030_solutions.pdf', 'It costs $5 and $6.', 'Between $ 5 and $ 10 a month.']) {
       expect(parseMathText(s)).toEqual([{ kind: 'text', text: s }]);
     }
+  });
+
+  it('reads a pair written with spaces inside, as models write it, when it reads as mathematics', () => {
+    expect(plain('The answer $ x^T = [-1, 0, 2] $ has three parts.')).toBe('The answer x^(T) = [-1, 0, 2] has three parts.');
+    expect(plain('a vector $ x $ if $ A $ is a $ 2 \\times 3 $ matrix')).toBe('a vector x if A is a 2 × 3 matrix');
+    expect(plain('the system $ Ax = b $ with $ b \\in \\mathbb{R}^2 $')).toBe('the system Ax = b with b ∈ ℝ^(2)');
+    expect(parseMathText('$ x $').some((n) => n.kind === 'text' && n.text.includes('$'))).toBe(false);
   });
 
   it('lays out a matrix, a determinant and cases', () => {

@@ -704,6 +704,19 @@ function collapseSpaces(nodes: readonly MathNode[]): MathNode[] {
 
 const OPENERS: readonly [string, string][] =[['$$', '$$'], ['\\[', '\\]'], ['\\(', '\\)'], ['$', '$']];
 
+/**
+ * Whether what sits between two dollar signs is mathematics. "$x \ge 2$" is; "costs $5 and $6" is
+ * money. TeX's habit is no space just inside the pair, and money is caught by it — but models
+ * write "$ x^T = [-1, 0, 2] $" and "$ A $" all the time. So a pair with a space inside is still
+ * mathematics when it reads as such (a lone letter, a command, a script, a relation or operator
+ * sign), and never when a number follows the opening dollar straight away ("$5 and $").
+ */
+function dollarMath(inner: string): boolean {
+  if (!/^\s|\s$/.test(inner)) return true;
+  if (/^\d/.test(inner) || inner.trim().length === 0) return false;
+  return /[\\^_={}<>×·÷±≤≥≠≈∈∉⊂⊆∪∩→⇒↔∞∑∏∫√ℝℕℤℚℂ]|(?:^|[\s([,])[A-Za-z](?=$|[\s)\],.;:])|\d\s*[+\-*/]\s*\d/u.test(inner);
+}
+
 /** A line of text with mathematics in it, as nodes. */
 export function parseMathText(input: string): MathNode[] {
   const text = repairEscapes(input.length > MAX_INPUT ? input.slice(0, MAX_INPUT) : input);
@@ -733,13 +746,13 @@ export function parseMathText(input: string): MathNode[] {
       }
     }
     const inner = opener && end !== -1 ? text.slice(i + opener[0].length, end) : '';
-    // "$x \ge 2$" is mathematics; "costs $5 and $6" is money: TeX's own habit, no space just inside the pair.
-    const paired = opener !== undefined && end !== -1 && inner.length > 0 && (opener[0] !== '$' || !/^\s|\s$/.test(inner));
+    const paired = opener !== undefined && end !== -1 && inner.length > 0 && (opener[0] !== '$' || dollarMath(inner));
     if (opener && paired) {
       flushPlain(i);
       // TeX ignores the spaces in mathematics; "\text{if } x" is one space, not two.
       // One model writes `@frac` for `\frac`: between dollar signs an @ before a letter is a backslash.
-      pushAll(out, collapseSpaces(parseSeq(new Cursor(inner.replace(/@(?=[A-Za-z])/g, '\\')), 'math', {}, 0)));
+      // The spaces just inside the pair ("$ x $") are not part of it either.
+      pushAll(out, collapseSpaces(parseSeq(new Cursor(inner.trim().replace(/@(?=[A-Za-z])/g, '\\')), 'math', {}, 0)));
       i = end + opener[1].length;
       plainStart = i;
       continue;
