@@ -19,6 +19,8 @@ import {
   markRecall,
   phonePractice,
   selfMark,
+  paperTally,
+  paperToday,
   tagMistake,
   searchAll,
   questBoard,
@@ -162,6 +164,8 @@ export function registerLearnRoutes(server: FastifyInstance, app: AtlasApp, send
   });
 
   server.post('/api/mobile/practice/self-mark', async (request, reply) => send(reply, selfMark(app, request.body)));
+  server.get('/api/paper-tally', async () => paperToday(app));
+  server.post('/api/paper-tally', async (request, reply) => send(reply, paperTally(app, request.body)));
 
   /** The same search as Ctrl+K on the desk. */
   server.get('/api/mobile/search', async (request) => searchAll(app, (request.query as { q?: unknown }).q));

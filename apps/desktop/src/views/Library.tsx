@@ -9,6 +9,7 @@ import type { CardDraft, CardRow } from '../api.ts';
 import { Import } from './Import.tsx';
 import { t, tp, serverText, type Key } from '../i18n.ts';
 import { shareThis } from '../share-handoff.ts';
+import { FileCoverage } from './FileCoverage.tsx';
 
 /**
  * Everything the student has put into ATLAS, in one place, and the one place to add more.
@@ -33,7 +34,7 @@ const roleLabel = (role: DocumentRole | null | undefined): string => {
 };
 
 type Kind = DocumentRole | 'auto' | 'photos' | 'handwritten';
-type Tab = 'files' | 'smart' | 'reading';
+type Tab = 'files' | 'track' | 'smart' | 'reading';
 
 const kb = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 const courseName = (c: Course | undefined): string => (c ? (c.code ? `${c.code} · ${titleCase(c.title)}` : titleCase(c.title)) : t('library.noCourse'));
@@ -79,10 +80,12 @@ export function Library({
         <h2 style={{ margin: 0 }}>{t('library.library')}</h2>
         <div className="spacer" />
         <button className={`btn small${tab === 'files' ? ' primary' : ''}`} onClick={() => setTab('files')}>{t('library.files_amp_adding')}</button>
+        <button className={`btn small${tab === 'track' ? ' primary' : ''}`} title={t('track.tabWhy')} onClick={() => setTab('track')}>{t('track.tab')}</button>
         <button className={`btn small${tab === 'smart' ? ' primary' : ''}`} title={t('library.a_web_address_a_programme')} onClick={() => setTab('smart')}>{t('library.from_a_link_or_a')}</button>
         <button className={`btn small${tab === 'reading' ? ' primary' : ''}`} title={t('library.what_was_read_out_of')} onClick={() => setTab('reading')}>{t('library.reading_amp_disagreements')}</button>
       </div>
       {tab === 'files' && <Files documents={documents} courses={courses} loading={loading} load={load} notify={notify} refresh={refresh} {...(open ? { open } : {})} />}
+      {tab === 'track' && <FileCoverage documents={documents} courses={courses} />}
       {tab === 'smart' && <Intake notify={notify} refresh={() => void refresh().then(load)} />}
       {tab === 'reading' && <Import notify={notify} refresh={refresh} />}
     </div>

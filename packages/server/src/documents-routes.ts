@@ -15,6 +15,7 @@ import {
   AtlasApp,
   importDocument,
   listDocuments,
+  courseWeeks,
   listConflicts,
   resolveConflict,
   ocrStatus,
@@ -52,6 +53,8 @@ export function registerDocumentRoutes(
 ): void {
   // The YouTube key kept on this computer, read once now and again whenever it changes.
   loadYoutubeKey(app);
+  server.get('/api/documents/weeks', async () => courseWeeks(app));
+
   server.get('/api/documents', async (request) => {
     const query = z.object({ courseId: z.string().regex(idPattern).optional() }).safeParse(request.query);
     return listDocuments(app, query.success ? query.data.courseId : undefined);

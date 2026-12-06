@@ -90,7 +90,8 @@ space to add an event or a day off.
 - **Focus** — pick what the session is for. The time guard is quiet by default; choose **Visible
   timer** for Pomodoro blocks (25 + 5 or 50 + 10) and a box (the session's plan at your pace)
   counting down, against Parkinson's law. The timer only keeps your time in hand: success is never
-  measured by the time spent, always by what you achieve.
+  measured by the time spent, always by what you achieve. Working on paper, tap ✓ ½ ✗ at the top
+  for each problem as you finish it: it answers at once and counts in your week.
 - **Exams** and **Possible exam** — dates and weights, readiness, and a mock paper built from the
   course's past papers.
 
@@ -101,6 +102,12 @@ Everything an AI made carries a "may be wrong" note: your own sources come first
 Add lecture notes, books, slides and photos of the board from **Library** or **Courses**. ATLAS reads
 which course and week they belong to; an exam date it finds goes in the calendar, unconfirmed until
 you say so. Scanned pages are transcribed by a local vision model.
+
+**Library → Track** shows what you have added: every course at once (a column per kind — the
+lecturer's notes, the book, past papers, your notes, class photos — with the missing ones marked,
+and how many reached weeks have photos or notes), or one course with its weeks as boxes (filled,
+reached but empty, not yet) and its files, filtered by kind and by format (PDF, photo, document,
+slides).
 
 **Notes taken on a tablet** (GoodNotes, Notability, Samsung Notes, OneNote…): export them as a PDF
 or as pictures and add them in **Library** (choose "Notes written on a tablet"), or on an Android

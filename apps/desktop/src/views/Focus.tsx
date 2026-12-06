@@ -294,6 +294,7 @@ function Running({
         <p className="small muted" style={{ marginBottom: 0 }}>
           {say('focus.press_study_on_any_of')}
         </p>
+        <p className="small" style={{ marginBottom: 0 }}>{say('paper.howto')}</p>
       </Card>
 
       <Card title={say('focus.broke_focus')}>

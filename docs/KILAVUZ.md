@@ -90,7 +90,9 @@ gösterir. Boş bir yere tıklayarak etkinlik ya da boş gün ekleyebilirsin.
 - **Odak** — oturumun ne için olduğunu seç. Zaman bekçisi varsayılan olarak sessizdir; **Görünür
   sayaç** seçilirse Pomodoro blokları (25 + 5 ya da 50 + 10) ve kutu (oturumun senin hızına göre
   planı) Parkinson yasasına karşı geri sayar. Sayaç yalnızca zamanını kontrol altında tutar:
-  başarın asla harcadığın zamanla değil, her zaman gösterdiğin başarıyla ölçülür.
+  başarın asla harcadığın zamanla değil, her zaman gösterdiğin başarıyla ölçülür. Kâğıtta
+  çalışıyorsan her soruyu bitirince üstteki ✓ ½ ✗ ile işaretle: anında karşılık verir ve haftana
+  sayılır.
 - **Sınavlar** ve **Olası sınav** — sınav tarihleri ve ağırlıkları, hazırlık durumu ve dersin
   çıkmış sorularına göre kurulan bir deneme sınavı.
 
@@ -102,6 +104,12 @@ Ders notlarını, kitapları, slaytları ve tahta fotoğraflarını **Kitaplık*
 ekranından ekle. ATLAS hangi derse ve haftaya ait olduklarını okur; içinde sınav tarihi geçerse
 takvime ekler ama sen onaylayana kadar onaysız bırakır. Taranmış sayfalar yerel bir görme modeliyle
 yazıya dökülür.
+
+**Kitaplık → Takip** neler eklediğini gösterir: bütün dersler bir arada (her tür için bir sütun —
+hoca notları, kitap, çıkmış sınavlar, kendi notların, ders fotoğrafları — eksikler işaretli, ve
+ulaşılan haftaların kaçında fotoğraf ya da not olduğu) ya da tek bir ders: haftaları kutucuk olarak
+(dolu, ulaşılmış ama boş, henüz gelmedi) ve dosyaları, türe ve biçime (PDF, fotoğraf, belge, sunum)
+göre süzülmüş.
 
 **Tablette alınan notlar** (GoodNotes, Notability, Samsung Notes, OneNote…): PDF ya da resim olarak
 dışa aktarıp **Kitaplık**'ta ekle ("Tablette alınmış not"u seç); ATLAS uygulaması kurulu bir Android

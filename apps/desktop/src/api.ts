@@ -1476,6 +1476,13 @@ export interface DocumentRow {
 
 export type DocumentRole = 'book' | 'lecturer_notes' | 'past_paper' | 'student_notes' | 'other';
 
+/** Each course's weeks and what is filed under them (services/file-coverage.ts). */
+export interface CourseWeeks {
+  courseId: string;
+  classWeek: number;
+  weeks: { weekNo: number; topics: number; photos: number; notes: number; reached: boolean }[];
+}
+
 // --- studying ----------------------------------------------------------------
 
 export interface StudyReadingRow {
@@ -2168,6 +2175,8 @@ export const api = {
   quests: () => get<QuestBoard>('/api/quests'),
   weekRace: () => get<WeekRace>('/api/week-race'),
   courage: () => get<Courage>('/api/courage'),
+  paperTally: (body: { verdict: 'right' | 'partly' | 'wrong'; clientRef: string; nodeId?: string | null }) =>
+    post<{ right: number; partly: number; wrong: number }>('/api/paper-tally', body),
   paths: () => get<PathsView>('/api/paths'),
   lesson: (nodeId: string) => get<LessonData>(`/api/paths/lesson/${nodeId}`),
   writeLesson: (nodeId: string) => post<LessonData>(`/api/paths/lesson/${nodeId}/write`, {}),
@@ -2242,6 +2251,7 @@ export const api = {
   setUpdates: (enabled: boolean) => post<UpdateView>('/api/updates', { enabled }),
   exportBundle: (passphrase: string) =>
     post<{ path: string; byteSize: number; encrypted: boolean }>('/api/export', { passphrase }),
+  courseWeeks: () => get<CourseWeeks[]>('/api/documents/weeks'),
   documents: (courseId?: string) =>
     get<DocumentRow[]>(
       `/api/documents${courseId ? `?courseId=${encodeURIComponent(courseId)}` : ''}`,
