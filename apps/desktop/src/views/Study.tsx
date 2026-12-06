@@ -779,7 +779,10 @@ function ReadingRoom({
       <div
         ref={layoutRef}
         className={`study-layout${full ? ' full' : ''}${full && !sideOpen ? ' side-closed' : ''}`}
-        style={full && !sideOpen ? undefined : { gridTemplateColumns: `minmax(0, ${split}%) 10px minmax(0, 1fr)` }}
+        // The split as a variable, not as the columns themselves: written inline, the columns beat
+        // the narrow-window rule that puts the side panel under the page, and the two panes were
+        // squeezed side by side until what was in them ran over each other.
+        style={{ '--split': `${split}%` } as React.CSSProperties}
       >
         {full ? (
           <div className="full-controls">

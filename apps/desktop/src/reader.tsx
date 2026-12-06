@@ -328,7 +328,9 @@ export function Reader({
     setZoomState(z);
     remember('atlas.reader.zoom', z);
   };
-  const [mode, setModeState] = useState<ViewMode>(() => remembered<ViewMode>('atlas.reader.mode', 'page', (v) => v === 'page' || v === 'scroll'));
+  // The long scroll unless the student chose a page at a time: it is how a PDF is read everywhere
+  // else, and the first thing a new reader tries is the wheel.
+  const [mode, setModeState] = useState<ViewMode>(() => remembered<ViewMode>('atlas.reader.mode', 'scroll', (v) => v === 'page' || v === 'scroll'));
   const setMode = (next: ViewMode) => {
     setModeState(next);
     remember('atlas.reader.mode', next);
@@ -515,6 +517,25 @@ export function Reader({
     if (pages > 0) setPage(Math.min(pages, Math.max(1, Math.round(n))));
   }, [continuation, pages, setPage]);
 
+  /*
+   * A page at a time: turned by a button, a key or the bar under the page. The new page is shown
+   * from its top, the way a book's next page starts at its top — so when the top of the page has
+   * been scrolled up out of sight (the student read down to the bottom), it is brought back into
+   * view, and only that far. Nothing moves when it is already in sight.
+   */
+  const viewRef = useRef<HTMLDivElement | null>(null);
+  const turnPage = useCallback(
+    (to: number) => {
+      go(to);
+      const view = viewRef.current;
+      if (!view || view.classList.contains('page-scroll')) return;
+      const box = scrollParent(view);
+      const above = view.getBoundingClientRect().top - viewTop(box);
+      if (above < 0) box.scrollTop += above - 8;
+    },
+    [go],
+  );
+
   useEffect(() => {
     if (!reading) return;
     void (async () => {
@@ -698,21 +719,20 @@ export function Reader({
       if (mode === 'page') Object.assign(turn, { PageDown: 1, PageUp: -1, ArrowDown: 0, ArrowUp: 0 });
       if (e.key in turn && turn[e.key] !== 0) {
         e.preventDefault();
-        go(page + (turn[e.key] ?? 0));
+        turnPage(page + (turn[e.key] ?? 0));
       } else if (e.key === 'Home') {
         e.preventDefault();
-        go(1);
+        turnPage(1);
       } else if (e.key === 'End') {
         e.preventDefault();
-        go(pages);
+        turnPage(pages);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, isPdf, mode, page, pages, reading]);
+  }, [turnPage, isPdf, mode, page, pages, reading]);
 
   // Ctrl+wheel zooms the page, not the window.
-  const viewRef = useRef<HTMLDivElement | null>(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   useEffect(() => {
@@ -1059,7 +1079,7 @@ export function Reader({
           onClose={() => setMarkMenu(null)}
         />
       )}
-      <div className="row" style={{ marginBottom: 8 }}>
+      <div className="row reader-head" style={{ marginBottom: 8 }}>
         <button className="btn small" onClick={() => setReading(null)}>{t('reader.library')}</button>
         <strong className="reader-title" style={{ marginLeft: 8 }}>{reading.filename}</strong>
         <div className="spacer" />
@@ -1068,7 +1088,7 @@ export function Reader({
             {outsideRange ? t('reader.sectionIs', { a: range.first, b: range.last }) : t('reader.inSection', { a: range.first, b: range.last })}
           </Pill>
         )}
-        <button className="btn small" title={page <= 1 && continuation?.previous ? t('reader.backTo', { label: continuation.previous.label }) : t('reader.previous_page')} disabled={page <= 1 && !continuation?.previous} onClick={() => go(page - 1)}>‹</button>
+        <button className="btn small" title={page <= 1 && continuation?.previous ? t('reader.backTo', { label: continuation.previous.label }) : t('reader.previous_page')} disabled={page <= 1 && !continuation?.previous} onClick={() => turnPage(page - 1)}>‹</button>
         <span className="mono small page-jump">
           <input
             className="page-input"
@@ -1087,7 +1107,7 @@ export function Reader({
           />
           / {pages}
         </span>
-        <button className="btn small" title={page >= pages && continuation?.next ? t('reader.onTo', { label: continuation.next.label }) : t('reader.next_page')} disabled={page >= pages && !continuation?.next} onClick={() => go(page + 1)}>›</button>
+        <button className="btn small" title={page >= pages && continuation?.next ? t('reader.onTo', { label: continuation.next.label }) : t('reader.next_page')} disabled={page >= pages && !continuation?.next} onClick={() => turnPage(page + 1)}>›</button>
       </div>
 
       <div className="row small reader-tools" style={{ marginBottom: 8, color: 'var(--dim)' }}>
@@ -1156,8 +1176,8 @@ export function Reader({
           </span>
         )}
         <span className="zoom-controls">
-          <button className={`btn small${mode === 'page' ? ' primary' : ''}`} title={t('reader.one_page_at_a_time')} onClick={() => setMode('page')}>▯</button>
-          <button className={`btn small${mode === 'scroll' ? ' primary' : ''}`} title={t('reader.all_pages_scrolled_with_the')} onClick={() => setMode('scroll')}>☰</button>
+          <button className={`btn small${mode === 'scroll' ? ' primary' : ''}`} title={t('reader.all_pages_scrolled_with_the')} onClick={() => setMode('scroll')}>☰ {t('reader.mode_scroll')}</button>
+          <button className={`btn small${mode === 'page' ? ' primary' : ''}`} title={t('reader.one_page_at_a_time')} onClick={() => setMode('page')}>▯ {t('reader.mode_page')}</button>
           <button className="btn small" title={t('reader.zoom_out_ctrl_wheel')} onClick={() => setZoom(zoom / 1.1)}>−</button>
           <button className="btn small mono" title={t('reader.fit_the_width')} onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
           <button className="btn small" title={t('reader.zoom_in_ctrl_wheel')} onClick={() => setZoom(zoom * 1.1)}>+</button>
@@ -1180,6 +1200,14 @@ export function Reader({
               />
             )}
           </Surface>
+          {(pages > 1 || continuation?.next || continuation?.previous) && (
+            // The page is turned where the eye ends up: under it, not only in the bar above it.
+            <div className="page-turn">
+              <button className="btn small" disabled={page <= 1 && !continuation?.previous} onClick={() => turnPage(page - 1)}>{t('reader.turn_back')}</button>
+              <span className="mono small">{page} / {pages}</span>
+              <button className="btn small primary" disabled={page >= pages && !continuation?.next} onClick={() => turnPage(page + 1)}>{t('reader.turn_on')}</button>
+            </div>
+          )}
         </div>
       ) : (
         <div

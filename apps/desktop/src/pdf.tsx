@@ -417,9 +417,20 @@ export function PdfPage({
     const wrap = wrapRef.current;
     if (!wrap || typeof ResizeObserver === 'undefined') return;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    const seen: { w: number; at: number }[] = [];
     const observer = new ResizeObserver(() => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => setPaneWidth(Math.round(wrap.clientWidth)), 120);
+      timer = setTimeout(() => {
+        const w = Math.round(wrap.clientWidth);
+        const now = Date.now();
+        while (seen.length > 0 && now - seen[0]!.at > 3000) seen.shift();
+        // A width that was here a moment ago, back again: the page drawn wide brought a scroll bar
+        // that made the pane narrower, and drawn narrower it sent the bar away again — round and
+        // round, the page drawn over and over. It settles on the narrower width and stays there.
+        const back = seen.length >= 2 && seen.slice(0, -1).some((s) => Math.abs(s.w - w) <= 1);
+        seen.push({ w, at: now });
+        setPaneWidth((old) => (back && old > 0 && Math.abs(old - w) <= 40 ? Math.min(old, w) : w));
+      }, 120);
     });
     observer.observe(wrap);
     return () => {
@@ -448,7 +459,9 @@ export function PdfPage({
 
         // Fit the pane, and draw at the screen's real pixel density so the text is sharp on a
         // high-DPI display rather than a resampled blur.
-        const width = (wrap.clientWidth || 700) * zoom;
+        // The settled width once there is one, so a page drawn for any other reason does not
+        // start the scroll bar going round again.
+        const width = (paneWidth > 0 ? Math.min(paneWidth, wrap.clientWidth || paneWidth) : wrap.clientWidth || 700) * zoom;
         const base = page.getViewport({ scale: 1 });
         const scale = width / base.width;
         const viewport = page.getViewport({ scale });
