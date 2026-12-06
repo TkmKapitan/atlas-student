@@ -26,6 +26,7 @@ import type { PhoneNote } from './Read.tsx';
 import { cardStore, dueNow } from './cards.ts';
 import { keepHomeSyncSupplied, homeSyncAvailable, goHomeNow, catchUp } from './home.ts';
 import { t, tp, serverText, serverSentences, useLang, type Key } from '../../desktop/src/i18n.ts';
+import { UpdateBanner } from './UpdateCard.tsx';
 
 /**
  * The phone.
@@ -159,6 +160,7 @@ export function App() {
       </header>
 
       <main className="screen">
+        {screen === 'now' && <UpdateBanner />}
         {screen === 'now' && (
           <Now bundle={state.bundle} queued={state.queue.length} dismissed={state.readQueue} go={setScreen} />
         )}

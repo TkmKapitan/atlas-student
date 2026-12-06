@@ -254,6 +254,15 @@ call may, never as free. Unticking the key takes it back the next time the phone
 forgetting the desk on the phone drops it at once. A lost phone carrying a key means that key should be revoked at the
 provider as well as the phone on the desk.
 
+**Updating the phone app from inside it** (`UpdatePlugin.java`). The page names only a version tag;
+the native piece builds every address itself, for this project's GitHub releases alone, and follows
+redirects by hand only over https and only to GitHub's own hosts. The downloaded APK must match the
+SHA-256 the same release lists in SHA256SUMS.txt, be this app's package, not be older than the
+installed copy, and carry the installed copy's signing certificate (the release key) before Android's
+installer is opened — and the installer asks the student to confirm, and itself refuses an update
+signed with any other key. The one permission it needs, REQUEST_INSTALL_PACKAGES, lets the app open
+the installer, never install silently; Android asks the student once to allow it for ATLAS.
+
 **Why those routes drop the origin checks.** Origin and fetch-metadata defences protect
 *ambient* authority: a request a browser makes on the student’s behalf because it happens to be
 on the right machine. A device token is not ambient — it has to be attached deliberately in a

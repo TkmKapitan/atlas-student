@@ -1129,3 +1129,24 @@ body {
 :root[data-theme="light"] .wk { background: #e3e6f0; }
 :root[data-theme="light"] .hp { background: #f6dde2; }
 :root[data-theme="light"] .menu-panel { background: #ffffff; }
+
+/* A new version (UpdateCard.tsx): the strip on Now, and how far the download has got. */
+.update-banner {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.update-bar {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.update-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+.small.danger {
+  color: var(--danger);
+}

@@ -128,6 +128,14 @@ ATLAS uygulamanın PDF'e aktarma düğmesinin nerede olduğunu söyler.
 3. Telefonda menüden **Masa**'yı aç, adresi ve kodu gir. Telefon ve bilgisayar aynı Wi-Fi'da olmalı.
 4. Telefon sorduğunda **bildirimlere izin ver**. Android, izin verene kadar hiçbir bildirim göstermez.
 
+**Güncellemeler.** Telefon günde bir kez GitHub'a yeni bir ATLAS çıkıp çıkmadığını sorar
+(**Ayarlar → Uygulama sürümü**'nden kapatılır). Çıktıysa **Şimdi** ekranında ve Ayarlar'da
+**Güncelle** görünür: sürümün telefon uygulamasını indirir, sürümün listelediği parmak iziyle
+eşleştiğini ve ATLAS'ın yayın anahtarını taşıdığını denetler, sonra Android'in kurulum ekranını açar;
+verilerin yerinde kalır. İlk seferde Android, ATLAS'ın uygulama yüklemesine izin vermeni ister — izin
+verip geri dön. 0.1.6 ya da daha eskisinden geçerken yeni APK'yı bir kez elle kur; sonrasında düğme
+halleder.
+
 **Bildirimler.** Telefon, uygulama kapalıyken ve evden uzaktayken de kendisi çalar: dersler ve
 sınavlar (iki taraftaki **Ayarlar**'dan açılır: her dersten önce, her sınavdan bir gün ve bir saat
 önce), akşam çalışma hatırlatması, yolculuk alarmları ve bilgisayarın söyleyecek yeni bir şeyi olursa

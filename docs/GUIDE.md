@@ -126,6 +126,13 @@ included (this needs a model that reads pictures). The app's own notebook files 
 3. On the phone open **Desk** from the menu and enter them. Phone and computer must be on the same Wi-Fi.
 4. When the phone asks, **allow notifications**. Android does not show any until you do.
 
+**Updates.** Once a day the phone asks GitHub whether a newer ATLAS is out (turn it off under
+**Settings → App version**). When one is, **Update** appears on **Now** and in Settings: it downloads
+the release's phone app, checks it matches the fingerprint the release lists and carries ATLAS's
+release key, and opens Android's installer; your data stays. The first time, Android asks you to let
+ATLAS install apps — allow it and come back. Updating from 0.1.6 or earlier: install the new APK by
+hand once; from then on the button does it.
+
 **Notifications.** The phone rings by itself, with the app closed and away from home: classes and
 exams (turn them on under **Settings** on either side: before every class, and a day and an hour
 before every exam), the evening study reminder, the alarms for the journey, and anything new the

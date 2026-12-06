@@ -15,6 +15,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SharePlugin.class);
         // The AI keys the student lets the phone carry: in Android's key store, never back to the page.
         registerPlugin(VaultPlugin.class);
+        // "A new ATLAS is out — Update": the release's phone app, checked, handed to Android's installer.
+        registerPlugin(UpdatePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

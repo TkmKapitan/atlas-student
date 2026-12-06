@@ -216,6 +216,39 @@ if (!app.includes('android:dataExtractionRules')) {
 }
 
 /*
+ * Updating from inside the app (android/UpdatePlugin.java): Android's installer may be opened by
+ * ATLAS only with this permission, and even then asks the student — once, "Install unknown apps" —
+ * and then for each update. Added once, by its own marker.
+ */
+manifest = readFileSync(manifestPath, 'utf8');
+if (!manifest.includes('REQUEST_INSTALL_PACKAGES')) {
+  const before = manifest;
+  manifest = manifest.replace(
+    '<uses-permission android:name="android.permission.INTERNET" />',
+    '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+  );
+  if (manifest === before) throw new Error('the manifest has no INTERNET permission to add the install permission beside');
+  writeFileSync(manifestPath, manifest);
+}
+
+/*
+ * The app's version, from the project's own (package.json at the root): Android shows it, and the
+ * update check compares it with the latest release. The version code grows with every release
+ * (0.1.6 is 106), so Android takes each one as an update. Written on every build.
+ */
+const version = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')).version;
+const parts = /^(\d{1,3})\.(\d{1,2})\.(\d{1,2})$/.exec(version ?? '');
+if (!parts) throw new Error(`package.json's version (${version}) is not x.y.z with small numbers`);
+const versionCode = Number(parts[1]) * 10000 + Number(parts[2]) * 100 + Number(parts[3]);
+{
+  const gradleFile = join(android, 'app', 'build.gradle');
+  const before = readFileSync(gradleFile, 'utf8');
+  const after = before.replace(/versionCode \d+/, `versionCode ${versionCode}`).replace(/versionName "[^"]*"/, `versionName "${version}"`);
+  if (!/versionCode \d+/.test(before) || !/versionName "[^"]*"/.test(before)) throw new Error('app/build.gradle has no versionCode / versionName to set');
+  if (after !== before) writeFileSync(gradleFile, after);
+}
+
+/*
  * Release signing, read by Gradle from the environment at build time. The block is added once; it
  * names only variables, never their values, and does nothing for a debug build.
  */

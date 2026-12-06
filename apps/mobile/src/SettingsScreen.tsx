@@ -12,6 +12,7 @@ import { deskGet, deskPost } from './link.ts';
 import { connect } from './connection.ts';
 import { phone } from './store.ts';
 import { setTheme, useTheme, type ThemeChoice } from './theme.ts';
+import { UpdateSettings } from './UpdateCard.tsx';
 
 const NOTICES_KEY = 'atlas.phone.notices.v1';
 const CLASS_MINUTES = [5, 10, 15, 30, 60] as const;
@@ -224,6 +225,8 @@ export function SettingsScreen({ reminder, onReminder }: { reminder: number | nu
         )}
         {note && <p className="small muted">{note}</p>}
       </section>
+
+      <UpdateSettings />
 
       <section className="card">
         <h2>{t('m_settings.safety')}</h2>
