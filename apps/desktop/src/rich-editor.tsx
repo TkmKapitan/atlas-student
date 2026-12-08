@@ -630,6 +630,7 @@ export function RichEditor({
   onOpenLink,
   onOpenTag,
   onMakeCard,
+  compact = false,
 }: {
   value: string;
   onChange: (markdown: string) => void;
@@ -648,7 +649,16 @@ export function RichEditor({
   onOpenTag?: (tag: string) => void;
   /** A flashcard from the selected part of the note (its pictures and formatting kept). */
   onMakeCard?: (markdown: string) => void;
+  /** One line of everyday tools, the rest behind ⋯ — for the narrow panel beside a page. */
+  compact?: boolean;
 }) {
+  const [more, setMore] = useState(() => {
+    try {
+      return localStorage.getItem('atlas.editor.more') === '1';
+    } catch {
+      return false;
+    }
+  });
   const rootRef = useRef<HTMLDivElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   /** An open `[[name`: where it started in its text node, what is typed so far, and where to show the list. */
@@ -1089,162 +1099,223 @@ export function RichEditor({
 
   const on = (cmd: string) => (active[cmd] ? ' on' : '');
 
+  // The toolbar's pieces, laid out in one of two ways below: everything in groups (a wide note), or
+  // the everyday tools on one line and the rest one press away (the narrow panel beside a page).
+  const styleBox = (
+    <select
+      className="rich-block"
+      title={t('richeditor.paragraph_style')}
+      value=""
+      onChange={(e) => {
+        const tag = e.target.value;
+        restore();
+        exec('formatBlock', tag);
+        emitNow();
+      }}
+    >
+      <option value="" disabled>{t('richeditor.style')}</option>
+      <option value="div">{t('richeditor.normal')}</option>
+      <option value="h1">{t('richeditor.heading_1')}</option>
+      <option value="h2">{t('richeditor.heading_2')}</option>
+      <option value="h3">{t('richeditor.heading_3')}</option>
+      <option value="blockquote">{t('richeditor.quote')}</option>
+      <option value="pre">{t('richeditor.code')}</option>
+    </select>
+  );
+  const sizeTools = (
+    <>
+      <button title={t('richeditor.smaller')} onClick={() => stepSize(-1)}>−</button>
+      <span className="rich-size mono" title={t('richeditor.font_size')}>{size}</span>
+      <button title={t('richeditor.larger')} onClick={() => stepSize(1)}>+</button>
+    </>
+  );
+  const bold = <button className={on('bold')} title={t('richeditor.bold_ctrl_b')} onClick={run(() => exec('bold'))}><b>B</b></button>;
+  const italic = <button className={on('italic')} title={t('richeditor.italic_ctrl_i')} onClick={run(() => exec('italic'))}><i>I</i></button>;
+  const underline = <button className={on('underline')} title={t('richeditor.underline_ctrl_u')} onClick={run(() => exec('underline'))}><u>U</u></button>;
+  const strike = <button className={on('strikeThrough')} title={t('richeditor.strike_through')} onClick={run(() => exec('strikeThrough'))}><s>S</s></button>;
+  const colour = (
+    <span className="rich-anchor">
+      <button title={t('richeditor.text_colour')} onClick={() => setPopup(popup === 'color' ? null : 'color')}>
+        <span className="rich-a">A</span>
+      </button>
+      {popup === 'color' && swatches(TEXT_COLORS, 'color')}
+    </span>
+  );
+  const highlight = (
+    <span className="rich-anchor">
+      <button title={t('richeditor.highlight_colour')} onClick={() => setPopup(popup === 'highlight' ? null : 'highlight')}>
+        <span className="rich-hl">🖍</span>
+      </button>
+      {popup === 'highlight' && swatches(HIGHLIGHTS, 'highlight')}
+    </span>
+  );
+  const link = (
+    <span className="rich-anchor">
+      <button title={t('richeditor.link')} onClick={() => openField('link')}>🔗</button>
+      {popup === 'link' && (
+        <div className="rich-pop">
+          <input
+            className="input"
+            autoFocus
+            value={field}
+            maxLength={2048}
+            onChange={(e) => setField(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') applyLink();
+              if (e.key === 'Escape') setPopup(null);
+            }}
+          />
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn small primary" onClick={() => applyLink()}>{t('richeditor.link')}</button>
+            <button className="btn small" onClick={() => applyLink('')}>{t('richeditor.remove')}</button>
+          </div>
+        </div>
+      )}
+    </span>
+  );
+  const comment = (
+    <span className="rich-anchor">
+      <button title={t('richeditor.comment_on_the_selected_words')} onClick={() => openField('comment')}>💬</button>
+      {popup === 'comment' && (
+        <div className="rich-pop">
+          <textarea
+            className="input"
+            autoFocus
+            rows={3}
+            value={field}
+            maxLength={500}
+            placeholder={t('richeditor.a_comment_on_the_selected')}
+            onChange={(e) => setField(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                applyComment();
+              }
+              if (e.key === 'Escape') setPopup(null);
+            }}
+          />
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn small primary" onClick={() => applyComment()}>{t('richeditor.save')}</button>
+            <button className="btn small" onClick={() => applyComment('')}>{t('richeditor.remove')}</button>
+          </div>
+        </div>
+      )}
+    </span>
+  );
+  const picture = <button title={t('richeditor.insert_a_picture')} onClick={() => fileRef.current?.click()}>🖼</button>;
+  const card = onMakeCard && (
+    <button
+      title={t('richeditor.make_a_flashcard_of_the')}
+      onClick={() => {
+        const range = saved.current;
+        const holder = document.createElement('div');
+        if (range && !range.collapsed && inEditor(range)) holder.append(range.cloneContents());
+        const markdown = nodesToMarkdown(holder).trim();
+        if (!markdown) {
+          fail?.(new Error(t('editor.selectForCard')));
+          return;
+        }
+        onMakeCard(markdown);
+      }}
+    >
+      🃏
+    </button>
+  );
+  const alignTools = (
+    <>
+      <button className={on('justifyLeft')} title={t('richeditor.align_left')} onClick={run(() => exec('justifyLeft'))}>⯇</button>
+      <button className={on('justifyCenter')} title={t('richeditor.centre')} onClick={run(() => exec('justifyCenter'))}>≡</button>
+      <button className={on('justifyRight')} title={t('richeditor.align_right')} onClick={run(() => exec('justifyRight'))}>⯈</button>
+      <button className={on('justifyFull')} title={t('richeditor.justify')} onClick={run(() => exec('justifyFull'))}>☰</button>
+      <span className="rich-anchor">
+        <button title={t('richeditor.line_spacing')} onClick={() => setPopup(popup === 'line' ? null : 'line')}>↕</button>
+        {popup === 'line' && (
+          <div className="rich-pop rich-menu">
+            {LINES.map((l) => (
+              <button key={l} onClick={() => setLine(l)}>{l}</button>
+            ))}
+          </div>
+        )}
+      </span>
+    </>
+  );
+  const checkTool = <button title={t('richeditor.checklist')} onClick={checklist}>☑</button>;
+  const bullets = <button className={on('insertUnorderedList')} title={t('richeditor.bullets')} onClick={run(() => exec('insertUnorderedList'))}>•≡</button>;
+  const numbered = <button className={on('insertOrderedList')} title={t('richeditor.numbered_list')} onClick={run(() => exec('insertOrderedList'))}>1≡</button>;
+  const indentTools = (
+    <>
+      <button title={t('richeditor.decrease_indent_shift_tab')} onClick={() => indent(-1)}>⇤</button>
+      <button title={t('richeditor.increase_indent_tab')} onClick={() => indent(1)}>⇥</button>
+    </>
+  );
+  const fileInput = (
+    <input
+      ref={fileRef}
+      type="file"
+      accept="image/png,image/jpeg,image/webp,image/gif"
+      hidden
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (file) void addImage(file);
+      }}
+    />
+  );
+
   return (
-    <div className="rich">
+    <div className={`rich${compact ? ' compact' : ''}`}>
       <div className="rich-bar" onMouseDown={(e) => {
         // Keep the text selected while a button is pressed; the boxes inside a popup still take focus.
         const t = e.target;
         if (!(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement)) e.preventDefault();
       }}>
-        <span className="rich-group">
-          <select
-            className="rich-block"
-            title={t('richeditor.paragraph_style')}
-            value=""
-            onChange={(e) => {
-              const tag = e.target.value;
-              restore();
-              exec('formatBlock', tag);
-              emitNow();
-            }}
-          >
-            <option value="" disabled>{t('richeditor.style')}</option>
-            <option value="div">{t('richeditor.normal')}</option>
-            <option value="h1">{t('richeditor.heading_1')}</option>
-            <option value="h2">{t('richeditor.heading_2')}</option>
-            <option value="h3">{t('richeditor.heading_3')}</option>
-            <option value="blockquote">{t('richeditor.quote')}</option>
-            <option value="pre">{t('richeditor.code')}</option>
-          </select>
-        </span>
-        <span className="rich-group">
-          <button title={t('richeditor.smaller')} onClick={() => stepSize(-1)}>−</button>
-          <span className="rich-size mono" title={t('richeditor.font_size')}>{size}</span>
-          <button title={t('richeditor.larger')} onClick={() => stepSize(1)}>+</button>
-        </span>
-        <span className="rich-group">
-          <button className={on('bold')} title={t('richeditor.bold_ctrl_b')} onClick={run(() => exec('bold'))}><b>B</b></button>
-          <button className={on('italic')} title={t('richeditor.italic_ctrl_i')} onClick={run(() => exec('italic'))}><i>I</i></button>
-          <button className={on('underline')} title={t('richeditor.underline_ctrl_u')} onClick={run(() => exec('underline'))}><u>U</u></button>
-          <button className={on('strikeThrough')} title={t('richeditor.strike_through')} onClick={run(() => exec('strikeThrough'))}><s>S</s></button>
-          <span className="rich-anchor">
-            <button title={t('richeditor.text_colour')} onClick={() => setPopup(popup === 'color' ? null : 'color')}>
-              <span className="rich-a">A</span>
-            </button>
-            {popup === 'color' && swatches(TEXT_COLORS, 'color')}
-          </span>
-          <span className="rich-anchor">
-            <button title={t('richeditor.highlight_colour')} onClick={() => setPopup(popup === 'highlight' ? null : 'highlight')}>
-              <span className="rich-hl">🖍</span>
-            </button>
-            {popup === 'highlight' && swatches(HIGHLIGHTS, 'highlight')}
-          </span>
-        </span>
-        <span className="rich-group">
-          <span className="rich-anchor">
-            <button title={t('richeditor.link')} onClick={() => openField('link')}>🔗</button>
-            {popup === 'link' && (
-              <div className="rich-pop">
-                <input
-                  className="input"
-                  autoFocus
-                  value={field}
-                  maxLength={2048}
-                  onChange={(e) => setField(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') applyLink();
-                    if (e.key === 'Escape') setPopup(null);
-                  }}
-                />
-                <div className="row" style={{ gap: 6 }}>
-                  <button className="btn small primary" onClick={() => applyLink()}>{t('richeditor.link')}</button>
-                  <button className="btn small" onClick={() => applyLink('')}>{t('richeditor.remove')}</button>
-                </div>
+        {fileInput}
+        {compact ? (
+          <>
+            <span className="rich-group">{styleBox}</span>
+            <span className="rich-group">{bold}{italic}{underline}{highlight}</span>
+            <span className="rich-group">{bullets}{numbered}{checkTool}</span>
+            <span className="rich-group">{link}{picture}</span>
+            {children && <span className="rich-group">{children}</span>}
+            <span className="rich-group rich-more-toggle">
+              <button
+                className={more ? 'on' : ''}
+                aria-expanded={more}
+                title={t('editor.more')}
+                aria-label={t('editor.more')}
+                onClick={() => {
+                  setMore(!more);
+                  try {
+                    localStorage.setItem('atlas.editor.more', more ? '0' : '1');
+                  } catch {
+                    // not remembered
+                  }
+                }}
+              >
+                ⋯
+              </button>
+            </span>
+            {more && (
+              <div className="rich-more">
+                <span className="rich-group">{sizeTools}</span>
+                <span className="rich-group">{strike}{colour}</span>
+                <span className="rich-group">{comment}{card}</span>
+                <span className="rich-group">{alignTools}</span>
+                <span className="rich-group">{indentTools}</span>
               </div>
             )}
-          </span>
-          <span className="rich-anchor">
-            <button title={t('richeditor.comment_on_the_selected_words')} onClick={() => openField('comment')}>💬</button>
-            {popup === 'comment' && (
-              <div className="rich-pop">
-                <textarea
-                  className="input"
-                  autoFocus
-                  rows={3}
-                  value={field}
-                  maxLength={500}
-                  placeholder={t('richeditor.a_comment_on_the_selected')}
-                  onChange={(e) => setField(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      applyComment();
-                    }
-                    if (e.key === 'Escape') setPopup(null);
-                  }}
-                />
-                <div className="row" style={{ gap: 6 }}>
-                  <button className="btn small primary" onClick={() => applyComment()}>{t('richeditor.save')}</button>
-                  <button className="btn small" onClick={() => applyComment('')}>{t('richeditor.remove')}</button>
-                </div>
-              </div>
-            )}
-          </span>
-          <button title={t('richeditor.insert_a_picture')} onClick={() => fileRef.current?.click()}>🖼</button>
-          {onMakeCard && (
-            <button
-              title={t('richeditor.make_a_flashcard_of_the')}
-              onClick={() => {
-                const range = saved.current;
-                const holder = document.createElement('div');
-                if (range && !range.collapsed && inEditor(range)) holder.append(range.cloneContents());
-                const markdown = nodesToMarkdown(holder).trim();
-                if (!markdown) {
-                  fail?.(new Error(t('editor.selectForCard')));
-                  return;
-                }
-                onMakeCard(markdown);
-              }}
-            >
-              🃏
-            </button>
-          )}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            hidden
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) void addImage(file);
-            }}
-          />
-        </span>
-        <span className="rich-group">
-          <button className={on('justifyLeft')} title={t('richeditor.align_left')} onClick={run(() => exec('justifyLeft'))}>⯇</button>
-          <button className={on('justifyCenter')} title={t('richeditor.centre')} onClick={run(() => exec('justifyCenter'))}>≡</button>
-          <button className={on('justifyRight')} title={t('richeditor.align_right')} onClick={run(() => exec('justifyRight'))}>⯈</button>
-          <button className={on('justifyFull')} title={t('richeditor.justify')} onClick={run(() => exec('justifyFull'))}>☰</button>
-          <span className="rich-anchor">
-            <button title={t('richeditor.line_spacing')} onClick={() => setPopup(popup === 'line' ? null : 'line')}>↕</button>
-            {popup === 'line' && (
-              <div className="rich-pop rich-menu">
-                {LINES.map((l) => (
-                  <button key={l} onClick={() => setLine(l)}>{l}</button>
-                ))}
-              </div>
-            )}
-          </span>
-        </span>
-        <span className="rich-group">
-          <button title={t('richeditor.checklist')} onClick={checklist}>☑</button>
-          <button className={on('insertUnorderedList')} title={t('richeditor.bullets')} onClick={run(() => exec('insertUnorderedList'))}>•≡</button>
-          <button className={on('insertOrderedList')} title={t('richeditor.numbered_list')} onClick={run(() => exec('insertOrderedList'))}>1≡</button>
-          <button title={t('richeditor.decrease_indent_shift_tab')} onClick={() => indent(-1)}>⇤</button>
-          <button title={t('richeditor.increase_indent_tab')} onClick={() => indent(1)}>⇥</button>
-        </span>
-        {children && <span className="rich-group">{children}</span>}
+          </>
+        ) : (
+          <>
+            <span className="rich-group">{styleBox}</span>
+            <span className="rich-group">{sizeTools}</span>
+            <span className="rich-group">{bold}{italic}{underline}{strike}{colour}{highlight}</span>
+            <span className="rich-group">{link}{comment}{picture}{card}</span>
+            <span className="rich-group">{alignTools}</span>
+            <span className="rich-group">{checkTool}{bullets}{numbered}{indentTools}</span>
+            {children && <span className="rich-group">{children}</span>}
+          </>
+        )}
       </div>
       <div className="rich-wrap" ref={wrapRef}>
         {empty && placeholder && <div className="rich-placeholder">{placeholder}</div>}

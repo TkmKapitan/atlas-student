@@ -30,6 +30,7 @@ import { TopicSummaryPane } from './TopicSummary.tsx';
 import { FailedCheckCard } from './Courage.tsx';
 import { t, serverText, dateLocale, type Key } from '../i18n.ts';
 import { play } from '../sound.ts';
+import { Icon } from '../icons.tsx';
 
 type Mastery = Awaited<ReturnType<typeof api.mastery>>;
 
@@ -86,6 +87,9 @@ export function Study({
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
+  // Checks already marked on this topic, newest first, and the one opened again to be read.
+  const [past, setPast] = useState<StudySession[]>([]);
+  const [reviewing, setReviewing] = useState<StudySession | null>(null);
 
   const fail = useCallback(
     (e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true),
@@ -95,12 +99,14 @@ export function Study({
   /** Everything about the topic that is not the session itself. */
   const loadContext = useCallback(async () => {
     if (!target) return;
-    const [m, suggestion, rung, docs] = await Promise.all([
+    const [m, suggestion, rung, docs, history] = await Promise.all([
       api.mastery(target.nodeId).catch(() => null),
       api.suggestMethod(target.nodeId).catch(() => null),
       api.ladder(target.nodeId).catch(() => null),
       api.documents().catch(() => [] as DocumentRow[]),
+      api.studyHistory(target.nodeId).catch(() => [] as StudySession[]),
     ]);
+    setPast(history.filter((s) => s.state === 'done' && s.checks.length > 0));
     setMastery(m);
     setMethod(suggestion);
     setLadder(rung);
@@ -111,6 +117,8 @@ export function Study({
     setSession(null);
     setResult(null);
     setTrial(null);
+    setPast([]);
+    setReviewing(null);
     if (!target) return;
 
     setStarting(true);
@@ -138,6 +146,11 @@ export function Study({
       }
     })();
   }, [target, loadContext, fail]);
+
+  // A check opened again is brought into view: it opens below the fold, under the work in hand.
+  useEffect(() => {
+    if (reviewing) document.getElementById('study-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [reviewing]);
 
   if (!target) {
     return (
@@ -333,6 +346,22 @@ export function Study({
             })();
           }}
         />
+      )}
+
+      <PastChecks
+        past={past.filter((s) => !(s.id === session?.id && session.state === 'done'))}
+        open={reviewing?.id ?? null}
+        onOpen={(s) => setReviewing(reviewing?.id === s.id ? null : s)}
+      />
+
+      {reviewing && (
+        <section id="study-review" className="study-review" aria-label={t('study.reviewingFrom', { date: shortDate(reviewing.startedAt) })}>
+          <div className="banner row wrap">
+            <strong>{t('study.reviewingFrom', { date: shortDate(reviewing.startedAt) })}</strong>
+            <span className="small dim">{t('study.reviewOnly')}</span>
+          </div>
+          <MarkedPaper session={reviewing} result={null} onAgain={() => setReviewing(null)} againLabel={t('study.closeReview')} />
+        </section>
       )}
 
       <div className="grid cols-2" style={{ marginTop: 14 }}>
@@ -904,28 +933,39 @@ function ReadingRoom({
         <div className="split-handle" title={t('study.drag_to_resize')} onPointerDown={startDrag} onDoubleClick={() => { setSplit(57); keep('atlas.study.split', 57); }} />
 
         <div className="study-side">
-          <div className="row wrap small" style={{ marginBottom: 8 }}>
-            <div className="seg fill" role="tablist">
+          {/* One line: what the panel shows, then its text size and full screen. In a narrow panel
+              the tabs keep their icons and only the open one its name. */}
+          <div className="side-head">
+            <div className="side-tabs" role="tablist">
               {(
                 [
-                  ['notes', t('study.notes')],
-                  ['tutor', t('study.ask')],
-                  ['class', t('study.class_notes')],
-                  ['materials', t('study.pages_amp_links')],
-                  ['summary', t('summary.tab')],
+                  ['notes', 'notes', t('study.notes'), t('study.notes')],
+                  ['tutor', 'coach', t('study.ask'), t('study.ask')],
+                  ['class', 'courses', t('side.class'), t('study.class_notes')],
+                  ['materials', 'library', t('side.pages'), t('study.pages_amp_links')],
+                  ['summary', 'prepare', t('summary.tab'), t('summary.tab')],
                 ] as const
-              ).map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={side === id} className={`btn small${side === id ? ' on' : ''}`} onClick={() => setSide(id)}>
-                  {label}
+              ).map(([id, icon, label, full]) => (
+                <button key={id} role="tab" aria-selected={side === id} aria-label={full} title={full} className={`side-tab${side === id ? ' on' : ''}`} onClick={() => setSide(id)}>
+                  <Icon name={icon} size={15} />
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
-            <div className="spacer" />
-            <button className="btn small" title={t('study.smaller')} onClick={() => zoomSide(sideZoom - 0.1)}>A−</button>
-            <button className="btn small" title={t('study.larger')} onClick={() => zoomSide(sideZoom + 0.1)}>A+</button>
-            {!full && (
-              <button className="btn small" title={t('study.read_the_page_in_full')} onClick={() => goFull(true)}>{t('study.full_screen')}</button>
-            )}
+            <div className="side-tools">
+              <span className="side-size" role="group" aria-label={t('side.textSize')} title={t('side.textSize')}>
+                <button type="button" aria-label={t('study.smaller')} title={t('study.smaller')} onClick={() => zoomSide(sideZoom - 0.1)}>−</button>
+                <span aria-hidden="true">Aa</span>
+                <button type="button" aria-label={t('study.larger')} title={t('study.larger')} onClick={() => zoomSide(sideZoom + 0.1)}>+</button>
+              </span>
+              {!full && (
+                <button type="button" className="side-tool" aria-label={t('side.fullScreen')} title={t('study.read_the_page_in_full')} onClick={() => goFull(true)}>
+                  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                    <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              )}
+            </div>
           </div>
           <div className="side-zoom" style={{ zoom: sideZoom, ['--side-zoom' as string]: sideZoom }}>
 
@@ -940,7 +980,14 @@ function ReadingRoom({
               onMakeCard={(markdown) => setCardDraft({ back: markdown, origin: 'note', courseId: session.courseId, nodeId: session.nodeId })}
             />
           ) : side === 'tutor' ? (
-            <TutorPane session={session} page={page} fail={fail} />
+            <TutorPane
+              session={session}
+              page={page}
+              fail={fail}
+              onToNote={(markdown, pageNo) => {
+                void appendToNote(markdown, { pageNo, kind: 'quote' }).then(() => notify(t('tutor.addedToNote')));
+              }}
+            />
           ) : side === 'summary' ? (
             <TopicSummaryPane nodeId={session.nodeId} fail={fail} />
           ) : (
@@ -1091,9 +1138,10 @@ function NotePane({
   };
 
   return (
-    <Card title={t('study.notes')}>
+    <div className="side-pane">
       {/* A clip from the page lands where the cursor was in the note, on a line of its own. */}
       <RichEditor
+        compact
         value={body}
         onChange={onType}
         onMakeCard={onMakeCard}
@@ -1115,7 +1163,7 @@ function NotePane({
         <div className="spacer" />
         {saved && <span className="mono">{t('study.saved', { saved: saved })}</span>}
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -1216,20 +1264,50 @@ function sendAsk(sessionId: string, nodeId: string, q: string, page: number, onE
     });
 }
 
+/** The small mark beside the tutor's answers: ATLAS's compass, so the speaker is always clear. */
+function ChatMark({ big = false }: { big?: boolean }) {
+  return (
+    <span className={`chat-mark${big ? ' big' : ''}`} aria-hidden="true">
+      <svg viewBox="0 0 20 20" width={big ? 26 : 16} height={big ? 26 : 16}>
+        <circle cx="10" cy="10" r="8.6" fill="none" stroke="currentColor" strokeWidth="1.4" opacity="0.55" />
+        <path d="M10 2.9 12.4 10H7.6Z" fill="var(--mark)" />
+        <path d="M10 17.1 12.4 10H7.6Z" fill="currentColor" opacity="0.5" />
+      </svg>
+    </span>
+  );
+}
+
+const SUGGESTIONS: readonly Key[] = ['tutor.s.explain', 'tutor.s.example', 'tutor.s.why', 'tutor.s.quiz'];
+
+/**
+ * The tutor as a conversation: the student's words on the right, the answers in the open on the
+ * left with what can be done with them (copy, keep in the note, ask again), the box to write in
+ * held at the bottom. The conversation runs in order, a line marking where the page changed.
+ */
 function TutorPane({
   session,
   page,
   fail,
+  onToNote,
 }: {
   session: StudySession;
   page: number;
   fail: (e: unknown) => void;
+  /** Keeps an answer in the topic's note, anchored to the page it was asked on. */
+  onToNote: (markdown: string, page: number) => void;
 }) {
   const [question, setQuestion] = useState('');
   const [turns, setTurns] = useState<TutorTurn[]>(() => loadTurns(session.nodeId));
   const [asking, setAsking] = useState<string | null>(() => pendingAsks.get(session.nodeId)?.q ?? null);
-  const [showRest, setShowRest] = useState(false);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const threadRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Only the conversation's own box scrolls — never the screen, which would carry the page away.
+  const toEnd = (smooth: boolean) => {
+    const box = threadRef.current;
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  };
 
   // Follow the questions in flight, including one sent before this pane was last open.
   useEffect(() => {
@@ -1237,15 +1315,7 @@ function TutorPane({
       setTurns(loadTurns(session.nodeId));
       const pending = pendingAsks.get(session.nodeId)?.q ?? null;
       setAsking((was) => {
-        // The answer is brought into view in the panel's own scroller only — never by scrolling the
-        // whole screen, which carried the page being read away whenever an answer arrived.
-        if (was !== null && pending === null) {
-          setTimeout(() => {
-            let box = endRef.current?.parentElement ?? null;
-            while (box && !box.classList.contains('main') && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
-            if (box && !box.classList.contains('main')) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
-          }, 50);
-        }
+        if (was !== pending) setTimeout(() => toEnd(true), 40);
         return pending;
       });
       const failed = failedAsks.get(session.nodeId);
@@ -1261,89 +1331,179 @@ function TutorPane({
     };
   }, [session.nodeId]);
 
-  const ask = () => {
-    const text = question.trim();
-    if (text.length === 0 || asking) return;
+  useEffect(() => toEnd(false), []);
+
+  // The box grows with what is written, up to a few lines, then scrolls inside.
+  useLayoutEffect(() => {
+    const box = inputRef.current;
+    if (!box) return;
+    box.style.height = 'auto';
+    box.style.height = `${Math.min(box.scrollHeight, 180)}px`;
+  }, [question]);
+
+  const send = (text: string) => {
+    const q = text.trim();
+    if (q.length === 0 || asking) return;
     setQuestion('');
-    sendAsk(session.id, session.nodeId, text, page, fail);
+    sendAsk(session.id, session.nodeId, q, page, fail);
   };
 
-  const here = turns.filter((t) => t.page === page);
-  const elsewhere = turns.filter((t) => t.page !== page);
+  const copy = (id: string, text: string) => {
+    void navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopied(id);
+        setTimeout(() => setCopied((c) => (c === id ? null : c)), 1600);
+      })
+      .catch(() => undefined);
+  };
 
-  const bubble = (turn: TutorTurn, i: number) => (
-    <div key={`${turn.at}-${i}`} className="tutor-turn">
-      <div className="tutor-q">{turn.q}</div>
-      <TutorAnswerText text={turn.a.answer} />
-      <div className="tutor-meta">
-        {turn.a.pointsAt && <span className="tutor-from">↳ {turn.a.pointsAt}</span>}
-        <div className="spacer" />
-        <span>{turn.a.ranLocally ? t('study.this_machine') : 'cloud'}{turn.a.model ? ` · ${turn.a.model.split('/').pop()?.replace(/:free$/, '')}` : ''}</span>
-        <span className="mono">p. {turn.page}</span>
-      </div>
-    </div>
-  );
+  const plainAnswer = (answer: string) => answer.replace(FULL_SOLUTION, '\n\n').trim();
 
   return (
-    <Card title={t('study.ask')}>
-      <div className="tutor-thread">
-        {here.length === 0 && !asking && (
-          <p className="small" style={{ color: 'var(--dim)', margin: 0 }}>
-            {t('study.ask_anything_about_this_page')}
-          </p>
-        )}
-        {here.map(bubble)}
-        {asking && (
-          <div className="tutor-turn">
-            <div className="tutor-q">{asking}</div>
-            <div className="tutor-a" style={{ color: 'var(--dim)' }}>{t('study.thinking')}</div>
+    <div className="chat">
+      <div className="chat-thread" ref={threadRef}>
+        {turns.length === 0 && !asking ? (
+          <div className="chat-hello">
+            <ChatMark big />
+            <h3>{t('tutor.hello')}</h3>
+            <p>{t('tutor.helloSub')}</p>
+            <div className="chat-suggest">
+              {SUGGESTIONS.map((key) => (
+                <button key={key} type="button" className="chat-chip" onClick={() => send(t(key))}>
+                  {t(key)}
+                </button>
+              ))}
+            </div>
           </div>
+        ) : (
+          turns.map((turn, i) => {
+            const id = `${turn.at}-${i}`;
+            return (
+              <div key={id} className="chat-turn">
+                {(i === 0 || turns[i - 1]?.page !== turn.page) && (
+                  <div className="chat-divider">
+                    <span>{t('tutor.page', { n: turn.page })}</span>
+                  </div>
+                )}
+                <div className="chat-msg me">
+                  <div className="chat-bubble">{turn.q}</div>
+                </div>
+                <div className="chat-msg ai">
+                  <ChatMark />
+                  <div className="chat-body">
+                    <TutorAnswerText text={turn.a.answer} />
+                    {turn.a.pointsAt && <div className="chat-from">↳ {turn.a.pointsAt}</div>}
+                    <div className="chat-actions">
+                      <button type="button" className="chat-act" onClick={() => copy(id, plainAnswer(turn.a.answer))}>
+                        {copied === id ? <Icon name="check" size={14} /> : <CopyGlyph />}
+                        <span>{copied === id ? t('tutor.copied') : t('tutor.copy')}</span>
+                      </button>
+                      <button type="button" className="chat-act" onClick={() => onToNote(`**${turn.q}**\n\n${plainAnswer(turn.a.answer)}`, turn.page)}>
+                        <Icon name="notes" size={14} />
+                        <span>{t('tutor.toNote')}</span>
+                      </button>
+                      <button type="button" className="chat-act" disabled={asking !== null} onClick={() => sendAsk(session.id, session.nodeId, turn.q, turn.page, fail)}>
+                        <AgainGlyph />
+                        <span>{t('tutor.again')}</span>
+                      </button>
+                      <span className="chat-model">
+                        {turn.a.ranLocally ? t('study.this_machine') : 'cloud'}
+                        {turn.a.model ? ` · ${turn.a.model.split('/').pop()?.replace(/:free$/, '')}` : ''}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })
         )}
-        <div ref={endRef} />
-        {elsewhere.length > 0 && (
-          <div className="tutor-rest">
-            <button className="btn sm ghost" onClick={() => setShowRest(!showRest)}>
-              {showRest ? '▾' : '▸'}{t('study.earlierInTopic', { n: elsewhere.length })}
-            </button>
-            {showRest && [...elsewhere].reverse().map(bubble)}
+        {asking && (
+          <div className="chat-turn">
+            <div className="chat-msg me">
+              <div className="chat-bubble">{asking}</div>
+            </div>
+            <div className="chat-msg ai">
+              <ChatMark />
+              <div className="chat-typing" role="status" aria-label={t('study.thinking')}>
+                <i />
+                <i />
+                <i />
+              </div>
+            </div>
           </div>
         )}
       </div>
 
-      <div className="tutor-ask">
+      <form
+        className="chat-composer"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(question);
+        }}
+      >
         <textarea
-          rows={2}
+          ref={inputRef}
+          rows={1}
           value={question}
           maxLength={2000}
+          aria-label={t('study.ask')}
+          placeholder={t('tutor.placeholder')}
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              void ask();
+              send(question);
             }
           }}
-          placeholder={t('study.ask_about_this_page_enter')}
         />
-        <button className="btn primary" disabled={asking !== null || question.trim().length === 0} onClick={() => void ask()}>
-          {asking ? '…' : t('study.ask_2')}
-        </button>
-      </div>
-      {turns.length > 0 && (
-        <div className="row small" style={{ color: 'var(--dim)', marginTop: 6 }}>
-          <span>{t('study.kept_on_this_computer_for')}</span>
+        <div className="chat-composer-row">
+          <span className="chat-ctx" title={t('study.ask_anything_about_this_page')}>
+            <Icon name="library" size={13} />
+            {t('tutor.pageCtx', { n: page })}
+          </span>
           <div className="spacer" />
+          <button type="submit" className="chat-send" disabled={asking !== null || question.trim().length === 0} aria-label={t('tutor.send')} title={t('tutor.send')}>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </form>
+      <div className="chat-foot">
+        <span>{t('tutor.disclaimer')}</span>
+        {turns.length > 0 && (
           <button
-            className="btn sm ghost"
+            type="button"
+            className="chat-link"
+            title={t('study.kept_on_this_computer_for')}
             onClick={() => {
               setTurns([]);
               saveTurns(session.nodeId, []);
             }}
           >
-            {t('study.clear')}
+            {t('tutor.newChat')}
           </button>
-        </div>
-      )}
-    </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CopyGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M10.5 3.5V3a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+function AgainGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -1619,14 +1779,55 @@ export function BookPage({
 
 // --- the marked paper --------------------------------------------------------
 
+const shortDate = (iso: string): string => {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime())
+    ? iso
+    : at.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+/**
+ * Every check already marked on this topic, newest first. Passing one used to be the last the
+ * student saw of it: the questions, their answers and the marker's comments are worth reading
+ * again before an exam, and the session keeps all of them.
+ */
+function PastChecks({ past, open, onOpen }: { past: StudySession[]; open: string | null; onOpen: (s: StudySession) => void }) {
+  if (past.length === 0) return null;
+  return (
+    <Card title={t('study.pastChecks')}>
+      <ul className="past-checks">
+        {past.map((s) => {
+          const ratio = s.score !== null && s.outOf ? s.score / s.outOf : null;
+          return (
+            <li key={s.id}>
+              <span className="past-when">{shortDate(s.startedAt)}</span>
+              <span className="past-score mono">
+                {s.score === null || s.outOf === null ? '—' : `${Math.round(s.score * 10) / 10}/${s.outOf}`}
+              </span>
+              {ratio !== null && <Pill tone={ratio >= 0.7 ? 'ok' : ratio >= 0.5 ? 'warn' : 'danger'}>{pct(ratio)}</Pill>}
+              <span className="past-n small dim">{t('study.pastQuestions', { n: s.checks.length })}</span>
+              <button className="btn sm" aria-expanded={open === s.id} onClick={() => onOpen(s)}>
+                {open === s.id ? t('study.closeReview') : t('study.review')}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 function MarkedPaper({
   session,
   result,
   onAgain,
+  againLabel,
 }: {
   session: StudySession;
   result: StudyResultView | null;
   onAgain: () => void;
+  /** What the button under the score says: "Study it again" unless this is a past check reread. */
+  againLabel?: string;
 }) {
   const delta = result ? result.masteryAfter - result.masteryBefore : 0;
 
@@ -1663,7 +1864,7 @@ function MarkedPaper({
           <div className="spacer" />
           <span className="mono small" style={{ color: 'var(--dim)' }}>
             {t('study.min_reading_pages', { minutesRead: session.minutesRead, pagesRead: session.pagesRead })}</span>
-          <button className="btn" onClick={onAgain}>{t('study.study_it_again')}</button>
+          <button className="btn" onClick={onAgain}>{againLabel ?? t('study.study_it_again')}</button>
         </div>
 
         {session.verdict && <p style={{ marginBottom: 0 }}>{serverText(session.verdict)}</p>}

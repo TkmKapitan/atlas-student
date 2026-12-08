@@ -487,14 +487,13 @@ export function Courses({
                 {topics.length === 0 ? <Empty>{say('courses.no_topics_yet_atlas_cannot')}</Empty> : (
                   <div className="list" style={{ marginBottom: 14 }}>
                     {topics.map((t) => (
-                      <div key={t.id} className="list-row">
-                        <span className="mono small muted" style={{ width: 34 }}>
+                      <div key={t.id} className="list-row topic-row">
+                        <span className="mono small muted topic-week">
                           {t.weekNo ? `w${t.weekNo}` : '—'}
                         </span>
-                        <span>{t.title}</span>
-                        <div className="spacer" />
+                        <span className="topic-title">{t.title}</span>
                         {t.nodeId && (
-                          <>
+                          <span className="topic-acts">
                             <button className="btn sm ghost" onClick={() => onStudy(t.nodeId!, null, t.title)}>
                               {say('courses.study')}
                             </button>
@@ -505,7 +504,7 @@ export function Courses({
                             >
                               {say('courses.test_me')}
                             </button>
-                          </>
+                          </span>
                         )}
                       </div>
                     ))}

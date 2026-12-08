@@ -50,6 +50,7 @@ import { activeTerm, getLocation, listClassMeetings, type CampusLocation } from 
 import { commuteFor } from './commute.ts';
 import { getHome, type Home } from './home.ts';
 import { num, txResult } from './util.ts';
+import { colourOf, type EventColour } from './event-colour.ts';
 
 export { setHome, getHome, homeInput, type Home, type HomeInput } from './home.ts';
 
@@ -133,6 +134,8 @@ export interface DayCommitment {
    * themselves can be moved or deleted from the calendar.
    */
   readonly origin: 'meeting' | 'assessment' | 'event';
+  /** The colour the student painted an event of their own; absent for everything else. */
+  readonly colour?: EventColour | null;
   /** False only for a class of a course the student is exempt from attending. */
   readonly attendanceRequired: boolean;
   /** Held online: nothing to travel to. */
@@ -253,6 +256,7 @@ export function commitmentsOn(app: AtlasApp, date: CalendarDate): DayCommitment[
       locationId,
       locationLabel: labelOf(locationId),
       origin: 'event',
+      colour: colourOf(row.colour),
       attendanceRequired: true,
       online: false,
       yieldsTo: null,

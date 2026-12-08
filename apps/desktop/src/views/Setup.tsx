@@ -13,7 +13,7 @@ import {
 } from '../api.ts';
 import { Pill } from '../ui.tsx';
 import { PasswordInput } from '../password-input.tsx';
-import { setLang, t, useLang, serverText, type Lang } from '../i18n.ts';
+import { dateLocale, setLang, t, useLang, serverText, type Lang } from '../i18n.ts';
 
 /**
  * First-run wizard: four screens, and as little typing as the university allows.
@@ -263,11 +263,17 @@ export function Setup({
   const [endpointName, setEndpointName] = useState('');
   const [tried, setTried] = useState<string | null>(null);
   const [noAi, setNoAi] = useState(false);
+  /** What the last check found of Ollama, and when — so every press of "Check again" visibly answers. */
+  const [checked, setChecked] = useState<{ at: string; ollama: string | null } | null>(null);
 
   const checkAi = useCallback(async () => {
     setChecking(true);
     try {
-      await api.refreshAi().catch(() => undefined);
+      const report = await api.refreshAi().catch(() => null);
+      setChecked({
+        at: new Date().toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        ollama: report?.providers.find((p) => p.id === 'ollama')?.status ?? null,
+      });
       const [c, s] = await Promise.all([api.aiChoice(), api.ai()]);
       setChoice(c);
       setStatus(s);
@@ -594,6 +600,14 @@ export function Setup({
                     <span>{t('setup.ai.ollamaFound')}</span>
                     <span className="small dim">{status?.models.filter((m) => m.provider === 'ollama').length ?? 0} {t('setup.ai.models.found')}</span>
                   </div>
+                ) : checked?.ollama === 'degraded' ? (
+                  // Running, but nothing installed: installing Ollama again would not help.
+                  <>
+                    <div>{t('setup.ai.ollamaNoModels')}</div>
+                    <div className="small dim" style={{ marginTop: 4 }}>
+                      {t('setup.ai.ollamaPull')} <code className="mono">ollama pull qwen3:8b</code>
+                    </div>
+                  </>
                 ) : (
                   <>
                     <div>{t('setup.ai.ollamaMissing')}</div>
@@ -603,8 +617,13 @@ export function Setup({
                     </div>
                   </>
                 )}
-                <div className="row" style={{ marginTop: 8 }}>
-                  <button className="btn small" disabled={checking} onClick={() => void checkAi()}>{checking ? '…' : t('setup.ai.check')}</button>
+                <div className="row" style={{ marginTop: 8, gap: 10 }}>
+                  <button className="btn small" disabled={checking} onClick={() => void checkAi()}>{checking ? t('setup.ai.checking') : t('setup.ai.check')}</button>
+                  {checked && !checking && (
+                    <span className="small dim" role="status">
+                      {t('setup.ai.checkedAt', { time: checked.at })}
+                    </span>
+                  )}
                 </div>
               </div>
 

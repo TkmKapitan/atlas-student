@@ -220,7 +220,11 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
   );
 }
 
-/** One bite: shown, answered, marked; a right answer moves on by itself, a wrong one waits to be read. */
+/**
+ * One bite: shown, answered, marked. A right answer with nothing to read moves on by itself; a
+ * wrong one, or any answer that comes with a why, waits for the student — the why flashing past in
+ * under a second is the explanation nobody gets to read.
+ */
 function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap: boolean; onAnswered: (correct: boolean, ms: number) => void; onNext: () => void }) {
   const shownAt = useRef(Date.now());
   const [revealed, setRevealed] = useState(false);
@@ -237,12 +241,15 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
     onAnswered(correct, Date.now() - shownAt.current);
   };
 
-  // Right: on after a beat. Wrong: stays, so the why is read.
+  const why = dealt?.kind === 'statement' ? dealt.statement.why : dealt?.kind === 'reflex' ? dealt.item.why : null;
+  const lingers = typeof why === 'string' && why.trim().length > 0;
+
+  // Right with nothing to read: on after a beat. Wrong, or a why to read: stays.
   useEffect(() => {
-    if (!result?.correct) return;
+    if (!result?.correct || lingers) return;
     const t = window.setTimeout(onNext, dealt?.kind === 'card' ? 350 : 900);
     return () => window.clearTimeout(t);
-  }, [result, onNext, dealt]);
+  }, [result, onNext, dealt, lingers]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -363,7 +370,7 @@ function Bite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt | null; recap
         </>
       )}
 
-      {result && !result.correct && (
+      {result && (!result.correct || lingers) && (
         <div className="bite-choices"><button className="btn primary" autoFocus onClick={onNext}>{t('bites.next_enter')}</button></div>
       )}
     </div>

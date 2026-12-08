@@ -23,7 +23,10 @@ import {
   type CalendarEventView,
   type CalendarRangeView,
   type CampusLocation,
+  type Course,
   type DayView,
+  type EventColour,
+  EVENT_COLOURS,
 } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
 import { t, dateLocale, type Key } from '../i18n.ts';
@@ -117,6 +120,11 @@ export function Calendar({
 }) {
   const [view, setView] = useState<View>('week');
   const [anchor, setAnchor] = useState<string>(() => localDate(new Date()));
+  // The courses an exam typed into the calendar can belong to.
+  const [courses, setCourses] = useState<Course[]>([]);
+  useEffect(() => {
+    void api.courses().then(setCourses).catch(() => undefined);
+  }, []);
   const [range, setRange] = useState<CalendarRangeView | null>(null);
   const [selected, setSelected] = useState<Block | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -204,6 +212,9 @@ export function Calendar({
       place: '',
       description: '',
       remind: null,
+      colour: null,
+      courseId: '',
+      examKind: 'midterm',
     });
   };
 
@@ -222,6 +233,9 @@ export function Calendar({
       place: locations.find((l) => l.id === event.locationId)?.name ?? '',
       description: event.description ?? '',
       remind: null,
+      colour: event.colour ?? null,
+      courseId: event.courseId ?? '',
+      examKind: 'midterm',
     });
     // Its reminder, if it has one, fills in a moment later.
     void api
@@ -259,6 +273,36 @@ export function Calendar({
       // An end earlier than the start on the same date is almost always "until after midnight".
       endsAt.setDate(endsAt.getDate() + 1);
     }
+    if (d.kind === 'exam') {
+      // An exam is filed on its course, where the planner, the countdown and Possible exam read
+      // exams from — not kept as an event they would never see. An event turned into an exam
+      // leaves the calendar as an event, so it is not counted twice.
+      if (!d.courseId) {
+        notify(t('cal.form.examCourseNeeded'), true);
+        return;
+      }
+      try {
+        const minutes = endsAt === null ? null : Math.round((endsAt.getTime() - startsAt.getTime()) / 60_000);
+        await api.addAssessment(d.courseId, {
+          title: d.title.trim(),
+          kind: d.examKind,
+          weightPct: null,
+          scheduledAt: startsAt.toISOString(),
+          durationMin: minutes !== null && minutes >= 1 && minutes <= 600 ? minutes : null,
+        });
+        if (d.id !== null) {
+          await api.deleteEvent(d.id);
+          await syncReminder(d.id, null).catch(() => undefined);
+        }
+        notify(t('cal.examFiled'));
+        setDraft(null);
+        await load();
+        onChanged();
+      } catch (e) {
+        fail(e);
+      }
+      return;
+    }
     try {
       const body: CalendarEventInput = {
         title: d.title.trim(),
@@ -269,6 +313,7 @@ export function Calendar({
         locationId: d.kind === 'holiday' ? null : await placeFor(d.place),
         courseId: null,
         description: d.description.trim() === '' ? null : d.description.trim().slice(0, 2000),
+        colour: d.kind === 'personal' ? d.colour : null,
       };
       const saved = d.id === null ? await api.createEvent(body) : await api.updateEvent(d.id, body);
       // A day off or an all-day event has no start to be reminded of.
@@ -353,6 +398,7 @@ export function Calendar({
         <EventForm
           draft={draft}
           locations={locations}
+          courses={courses}
           onChange={setDraft}
           onSave={() => void save(draft)}
           onCancel={() => setDraft(null)}
@@ -386,7 +432,11 @@ export function Calendar({
                 </button>
                 <div className="small muted">
                   {wake ? `${t('cal.up', { time: clock(new Date(wake)) })} · ` : ''}
-                  {day ? t('cal.minFree', { n: Math.round(day.shape.effectiveCapacityMinutes) }) : ''}
+                  {day ? (
+                    <span title={t('cal.studyCap', { n: Math.round(day.shape.effectiveCapacityMinutes) })}>
+                      {freeLabel(day.shape.availableMinutes)}
+                    </span>
+                  ) : ''}
                 </div>
                 {allDay(date).map((e) => (
                   <button key={e.id} className={`cal-allday ${e.kind}`} onClick={() => openDraftFor(e)}>
@@ -450,6 +500,7 @@ export function Calendar({
                     <button
                       key={`${b.kind}-${b.kind === 'commitment' ? b.item.id : b.start.toISOString()}`}
                       className={`cal-block ${kindClass}${b.kind === 'commitment' && b.item.yieldsTo !== null ? ' yields' : ''}`}
+                      data-colour={b.kind === 'commitment' && b.item.origin === 'event' && b.item.colour ? b.item.colour : undefined}
                       style={{
                         top: top(b.start),
                         height,
@@ -548,12 +599,23 @@ function Detail({
   );
 }
 
+/**
+ * The time actually free that day, between the classes and the events and the journeys — not the
+ * planner's ceiling on study, which is the same 180 every day and read as a counter stuck.
+ */
+const freeLabel = (minutes: number): string => {
+  const n = Math.max(0, Math.round(minutes));
+  if (n < 60) return t('cal.minFree', { n });
+  return n % 60 === 0 ? t('cal.hOnlyFree', { h: n / 60 }) : t('cal.hFree', { h: Math.floor(n / 60), m: n % 60 });
+};
+
 // --- adding and editing an event ----------------------------------------------------------
 
 interface Draft {
   id: string | null;
   title: string;
-  kind: 'personal' | 'holiday';
+  /** An event, a day off, or an exam — which is filed on its course rather than kept as an event. */
+  kind: 'personal' | 'holiday' | 'exam';
   date: string;
   start: string;
   end: string;
@@ -563,7 +625,15 @@ interface Draft {
   description: string;
   /** Minutes before the start; null for none. */
   remind: number | null;
+  /** The event's colour; null is the default look. */
+  colour: EventColour | null;
+  /** For an exam: the course it belongs to, and what sort of paper it is. */
+  courseId: string;
+  examKind: ExamKind;
 }
+
+const EXAM_KINDS = ['midterm', 'final', 'quiz', 'makeup'] as const;
+type ExamKind = (typeof EXAM_KINDS)[number];
 
 const REMIND_CHOICES: readonly (number | null)[] = [null, 10, 30, 60, 120, 1440];
 
@@ -584,6 +654,7 @@ const remindLabel = (m: number | null): string =>
 function EventForm({
   draft,
   locations,
+  courses,
   onChange,
   onSave,
   onCancel,
@@ -591,14 +662,17 @@ function EventForm({
 }: {
   draft: Draft;
   locations: CampusLocation[];
+  courses: Course[];
   onChange: (d: Draft) => void;
   onSave: () => void;
   onCancel: () => void;
   onDelete: (() => void) | null;
 }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => onChange({ ...draft, [key]: value });
-  const timed = !draft.allDay && draft.kind === 'personal';
   const holiday = draft.kind === 'holiday';
+  const exam = draft.kind === 'exam';
+  const personal = draft.kind === 'personal';
+  const timed = (!draft.allDay && personal) || exam;
   const known = locations.find((l) => l.name.trim().toLocaleLowerCase() === draft.place.trim().toLocaleLowerCase());
   const placeNote =
     draft.place.trim() === ''
@@ -608,7 +682,7 @@ function EventForm({
         : known.latitude === null
           ? t('cal.form.placeNoCoords')
           : t('cal.form.placeTravel');
-  const canSave = draft.title.trim().length > 0;
+  const canSave = draft.title.trim().length > 0 && (!exam || draft.courseId !== '');
 
   return (
     <div
@@ -624,7 +698,7 @@ function EventForm({
         <input
           className="event-title"
           autoFocus
-          placeholder={holiday ? t('cal.why_ill_travelling_bayram') : t('cal.form.title')}
+          placeholder={holiday ? t('cal.why_ill_travelling_bayram') : exam ? t('cal.form.examTitle') : t('cal.form.title')}
           value={draft.title}
           maxLength={200}
           onChange={(e) => set('title', e.target.value)}
@@ -634,13 +708,46 @@ function EventForm({
         />
 
         <div className="event-kinds" role="tablist">
-          <button role="tab" aria-selected={!holiday} className={`btn sm${!holiday ? ' primary' : ' ghost'}`} onClick={() => set('kind', 'personal')}>
+          <button role="tab" aria-selected={personal} className={`btn sm${personal ? ' primary' : ' ghost'}`} onClick={() => set('kind', 'personal')}>
             {t('cal.event_2')}
+          </button>
+          <button role="tab" aria-selected={exam} className={`btn sm${exam ? ' primary' : ' ghost'}`} onClick={() => set('kind', 'exam')}>
+            {t('cal.form.exam')}
           </button>
           <button role="tab" aria-selected={holiday} className={`btn sm${holiday ? ' primary' : ' ghost'}`} onClick={() => set('kind', 'holiday')}>
             {t('cal.day_off')}
           </button>
         </div>
+
+        {exam && (
+          <div className="event-line">
+            <span className="event-icon" aria-hidden>🎓</span>
+            <div className="row wrap" style={{ gap: 8, flex: 1, minWidth: 0 }}>
+              <select
+                className="input"
+                aria-label={t('cal.form.examCourse')}
+                value={draft.courseId}
+                onChange={(e) => set('courseId', e.target.value)}
+                style={{ flex: '1 1 200px', minWidth: 0 }}
+              >
+                <option value="">{t('cal.form.examCourse')}</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>{c.code ? `${c.code} · ${c.title}` : c.title}</option>
+                ))}
+              </select>
+              <select
+                className="input"
+                aria-label={t('cal.form.examKind')}
+                value={draft.examKind}
+                onChange={(e) => set('examKind', e.target.value as ExamKind)}
+              >
+                {EXAM_KINDS.map((k) => (
+                  <option key={k} value={k}>{t(`cal.examKind.${k}` as Key)}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
 
         <div className="event-line">
           <span className="event-icon" aria-hidden>🕒</span>
@@ -653,7 +760,7 @@ function EventForm({
                 <input className="input" type="time" value={draft.end} onChange={(e) => set('end', e.target.value)} />
               </>
             )}
-            {!holiday && (
+            {personal && (
               <label className="row small" style={{ gap: 6 }}>
                 <input type="checkbox" checked={draft.allDay} onChange={(e) => set('allDay', e.target.checked)} />
                 {t('cal.all_day')}
@@ -662,7 +769,38 @@ function EventForm({
           </div>
         </div>
 
-        {!holiday && (
+        {personal && (
+          <div className="event-line">
+            <span className="event-icon" aria-hidden>🎨</span>
+            <div className="event-colours" role="radiogroup" aria-label={t('cal.form.colour')}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={draft.colour === null}
+                aria-label={t('cal.colour.default')}
+                title={t('cal.colour.default')}
+                className="event-swatch"
+                data-colour="default"
+                onClick={() => set('colour', null)}
+              />
+              {EVENT_COLOURS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={draft.colour === c}
+                  aria-label={t(`cal.colour.${c}` as Key)}
+                  title={t(`cal.colour.${c}` as Key)}
+                  className="event-swatch"
+                  data-colour={c}
+                  onClick={() => set('colour', c)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {personal && (
           <div className="event-line">
             <span className="event-icon" aria-hidden>📍</span>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -685,7 +823,7 @@ function EventForm({
           </div>
         )}
 
-        {timed && (
+        {timed && personal && (
           <div className="event-line">
             <span className="event-icon" aria-hidden>🔔</span>
             <select
@@ -700,7 +838,7 @@ function EventForm({
           </div>
         )}
 
-        {!holiday && (
+        {personal && (
           <div className="event-line">
             <span className="event-icon" aria-hidden>☰</span>
             <textarea
@@ -715,7 +853,7 @@ function EventForm({
         )}
 
         <p className="small muted" style={{ margin: '4px 0 0' }}>
-          {holiday ? t('cal.a_day_off_takes_that') : t('cal.it_takes_its_time_out')}
+          {holiday ? t('cal.a_day_off_takes_that') : exam ? t('cal.form.examNote') : t('cal.it_takes_its_time_out')}
         </p>
 
         <div className="row" style={{ marginTop: 12, gap: 8 }}>
@@ -724,7 +862,7 @@ function EventForm({
               {t('cal.delete')}
             </button>
           )}
-          {canSave && (
+          {canSave && !exam && (
             <button className="btn sm ghost" title={t('cal.form.icsTitle')} onClick={() => downloadIcs({ ...draft, allDay: draft.allDay || holiday })}>
               📅 {t('cal.form.ics')}
             </button>

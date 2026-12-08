@@ -100,7 +100,9 @@ export class OllamaProvider implements Provider {
   }
 
   async listModels(): Promise<Result<readonly ModelDescriptor[], AtlasError>> {
-    const res = await this.#request<{ models?: OllamaTag[] }>('GET', '/api/tags');
+    // A list of what is installed answers in milliseconds or not at all. With the two minutes a
+    // generation may take, "Check again" sat on "…" so long it looked as if it did nothing.
+    const res = await this.#request<{ models?: OllamaTag[] }>('GET', '/api/tags', undefined, undefined, 8_000);
     if (!res.ok) return res;
     // A broken or hostile server can answer with models as an object, or entries without a
     // name; .map and describeModel would throw on either, past the Result channel.

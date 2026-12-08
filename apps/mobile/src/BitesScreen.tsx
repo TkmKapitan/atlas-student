@@ -214,11 +214,14 @@ function MobileBite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt; recap:
     }
   };
 
+  // A right answer with nothing to read moves on by itself; one with a why waits to be read.
+  const why = dealt.kind === 'statement' ? dealt.statement.why : dealt.kind === 'reflex' ? dealt.item.why : null;
+  const lingers = typeof why === 'string' && why.trim().length > 0;
   useEffect(() => {
-    if (!result?.correct) return;
+    if (!result?.correct || lingers) return;
     const t = window.setTimeout(onNext, dealt.kind === 'card' ? 300 : 850);
     return () => window.clearTimeout(t);
-  }, [result, onNext, dealt]);
+  }, [result, onNext, dealt, lingers]);
 
   // A swipe: right is "true" / "knew it", left is "false" / "didn't".
   const swipeable = !result && (dealt.kind === 'statement' || (dealt.kind === 'card' && revealed));
@@ -318,7 +321,7 @@ function MobileBite({ dealt, recap, onAnswered, onNext }: { dealt: Dealt; recap:
         </>
       )}
 
-      {result && !result.correct && <button className="btn primary wide" onClick={onNext}>{t('m_bites.next')}</button>}
+      {result && (!result.correct || lingers) && <button className="btn primary wide" onClick={onNext}>{t('m_bites.next')}</button>}
     </div>
   );
 }

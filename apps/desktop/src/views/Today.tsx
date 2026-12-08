@@ -5,6 +5,45 @@ import { api, ApiError, type Dashboard, type MissionTask, type Runway, type Runw
 import { Card, Stat, Bar, Tier, Pill, Empty, pct, toneForStatus, STATUS_LABEL, titleCase } from '../ui.tsx';
 import { t, tp, serverText, serverSentences, dateLocale, type Key } from '../i18n.ts';
 
+/** Where "not now" is kept: the steps put back today. A new day starts with none. */
+const LATER_KEY = 'atlas.runway.later';
+
+const localDay = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** A step's identity across reloads of the runway: what it is and which topic it is on. */
+const stepKey = (s: RunwayStep): string => `${s.kind}:${s.nodeId ?? s.taskId ?? s.mode}`;
+
+function laterToday(): string[] {
+  try {
+    const kept = JSON.parse(localStorage.getItem(LATER_KEY) ?? 'null') as { day?: unknown; keys?: unknown } | null;
+    if (!kept || kept.day !== localDay() || !Array.isArray(kept.keys)) return [];
+    return kept.keys.filter((k): k is string => typeof k === 'string').slice(0, 50);
+  } catch {
+    return [];
+  }
+}
+
+function keepLater(keys: string[]): void {
+  try {
+    localStorage.setItem(LATER_KEY, JSON.stringify({ day: localDay(), keys: keys.slice(-50) }));
+  } catch {
+    // Storage refused (a private window): "not now" still works until the screen is left.
+  }
+}
+
+/**
+ * The runway in the order the student wants it today: the steps they put back go to the end, in
+ * the order they were put back. Nothing is dropped — a step put back is still owed, and if every
+ * step has been put back the list simply comes round again.
+ */
+function inOrder(steps: readonly RunwayStep[], later: readonly string[]): RunwayStep[] {
+  const rank = (s: RunwayStep): number => later.indexOf(stepKey(s));
+  return [...steps.filter((s) => rank(s) < 0), ...steps.filter((s) => rank(s) >= 0).sort((a, b) => rank(a) - rank(b))];
+}
+
 /**
  * The dashboard. It has to answer §63's six questions without the student hunting:
  * where am I, what today, what am I weak at, what exam is coming, why this, am I improving.
@@ -26,6 +65,7 @@ export function Today({
   const [busy, setBusy] = useState(false);
   const [runway, setRunway] = useState<Runway | null>(null);
   const [allTasks, setAllTasks] = useState(false);
+  const [later, setLater] = useState<string[]>(() => laterToday());
   const mission = dashboard.mission;
   const state = dashboard.academicState;
 
@@ -55,8 +95,15 @@ export function Today({
     else if (step.nodeId) onStudy(step.nodeId, step.taskId, step.title.replace(/^.*? — /, ''), step.mode === 'test' ? 'test' : 'read');
   };
 
-  const first = runway?.steps[0] ?? null;
-  const then = runway?.steps.slice(1, 4) ?? [];
+  const steps = runway ? inOrder(runway.steps, later) : [];
+  const first = steps[0] ?? null;
+  const then = steps.slice(1, 4);
+  // "Not now": this step to the back of today's list; tomorrow it is weighed afresh.
+  const putBack = (step: RunwayStep) => {
+    const next = [...later.filter((k) => k !== stepKey(step)), stepKey(step)];
+    setLater(next);
+    keepLater(next);
+  };
   const open = mission?.tasks.filter((t) => t.state !== 'done') ?? [];
   const shown = allTasks ? mission?.tasks ?? [] : (mission?.tasks ?? []).slice(0, 5);
   const nextExam = dashboard.upcomingAssessments[0];
@@ -94,13 +141,20 @@ export function Today({
                 <h2>{serverText(first.title)}</h2>
                 <div className="hero-detail">{serverText(first.detail)}</div>
               </div>
-              <button className="btn primary hero-go" autoFocus onClick={() => go(first)}>
-                {first.kind === 'cards' ? t('today.go.cards') : first.kind === 'check' ? t('today.go.check') : first.kind === 'start' ? t('today.go.start') : t('today.go.continue')} →
-              </button>
+              <div className="hero-acts">
+                <button className="btn primary hero-go" autoFocus onClick={() => go(first)}>
+                  {first.kind === 'cards' ? t('today.go.cards') : first.kind === 'check' ? t('today.go.check') : first.kind === 'start' ? t('today.go.start') : t('today.go.continue')} →
+                </button>
+                {steps.length > 1 && (
+                  <button className="btn ghost sm hero-later" title={t('today.later.title')} onClick={() => putBack(first)}>
+                    {t('today.later')}
+                  </button>
+                )}
+              </div>
             </div>
             {then.length > 0 && (
               <div className="hero-then">
-                <span className="small muted">{t('today.then')}</span>
+                <span className="small muted" title={t('today.then.title')}>{t('today.then')}</span>
                 {then.map((step, i) => (
                   <button key={i} className="then-step" onClick={() => go(step)} title={serverText(step.detail)}>
                     <span className="then-n">{i + 2}</span>

@@ -115,6 +115,25 @@ describe('an event the student puts in', () => {
     expect(deleteEvent(app, made.value.id).ok).toBe(true);
     expect(dayView(app, calendarDate('2026-10-01')).commitments.some((c) => c.title === 'Dentist')).toBe(false);
   });
+
+  it('keeps the colour it was painted, through a move, and only a colour the calendar knows', () => {
+    const made = createEvent(app, { title: 'Gym', startsAt: '2026-09-30T17:00:00.000Z', endsAt: '2026-09-30T18:00:00.000Z', colour: 'green' });
+    if (isErr(made)) throw new Error(made.error.message);
+    expect(made.value.colour).toBe('green');
+    expect(dayView(app, calendarDate('2026-09-30')).commitments.find((c) => c.title === 'Gym')?.colour).toBe('green');
+
+    // A move that says nothing about the colour keeps it; null takes it back to the default look.
+    const moved = updateEvent(app, made.value.id, { startsAt: '2026-09-30T19:00:00.000Z', endsAt: '2026-09-30T20:00:00.000Z' });
+    if (isErr(moved)) throw new Error(moved.error.message);
+    expect(moved.value.colour).toBe('green');
+    const plain = updateEvent(app, made.value.id, { colour: null });
+    if (isErr(plain)) throw new Error(plain.error.message);
+    expect(plain.value.colour).toBeNull();
+
+    // Not a stylesheet, not a hex code: a name from the list or nothing.
+    expect(createEvent(app, { title: 'X', startsAt: '2026-09-30T09:00:00.000Z', colour: 'red; background:url(x)' }).ok).toBe(false);
+    expect(createEvent(app, { title: 'X', startsAt: '2026-09-30T09:00:00.000Z', colour: '#ff0000' }).ok).toBe(false);
+  });
 });
 
 describe('a day off', () => {

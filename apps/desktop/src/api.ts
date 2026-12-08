@@ -2024,6 +2024,8 @@ export interface DayView {
     locationLabel: string | null;
     /** Where it is defined: a timetable row, an assessment, or an event put in the calendar. */
     origin: 'meeting' | 'assessment' | 'event';
+    /** The colour the student painted an event of their own. */
+    colour?: EventColour | null;
     attendanceRequired: boolean;
     online: boolean;
     /** An optional class that clashes with something that is not: what gets the slot. */
@@ -2056,6 +2058,10 @@ export interface DayView {
   note: string;
 }
 
+/** The colours an event of the student's own may be painted (named; the calendar picks the shade). */
+export const EVENT_COLOURS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const;
+export type EventColour = (typeof EVENT_COLOURS)[number];
+
 export interface CalendarEventView {
   id: string;
   kind: 'personal' | 'holiday';
@@ -2066,6 +2072,7 @@ export interface CalendarEventView {
   locationId: string | null;
   courseId: string | null;
   description: string | null;
+  colour?: EventColour | null;
 }
 
 export interface CalendarEventInput {
@@ -2077,6 +2084,7 @@ export interface CalendarEventInput {
   locationId: string | null;
   courseId: string | null;
   description: string | null;
+  colour?: EventColour | null;
 }
 
 export interface CalendarRangeView {

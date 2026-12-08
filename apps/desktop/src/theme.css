@@ -719,3 +719,175 @@ select, label.field select, label.field input { max-width: 100%; min-width: 0; }
 .share-name { min-width: 0; overflow-wrap: anywhere; }
 .share-page { width: 56px; padding: 2px 6px; }
 .share-message { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); color: var(--text); background: var(--panel-2); border-radius: 0 8px 8px 0; }
+
+/* ---------------------------------------------------------------------------------------------
+   The panel beside the page: one line of tabs and tools, then a pane that fills the rest.
+   ------------------------------------------------------------------------------------------- */
+.study-side { container: side / inline-size; }
+.side-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.side-tabs {
+  display: flex; gap: 2px; padding: 3px; min-width: 0; flex: 1 1 auto; overflow-x: auto; scrollbar-width: none;
+  border-radius: 11px; background: var(--panel); border: 1px solid var(--line);
+}
+.side-tab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.side-tab:hover { color: var(--text); background: var(--panel-2); }
+.side-tab.on { background: var(--seg-on); color: var(--text); }
+.side-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+.side-size { display: inline-flex; align-items: center; height: 34px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.side-size button { width: 28px; height: 100%; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 15px; cursor: pointer; }
+.side-size button:hover { color: var(--text); background: var(--panel-2); }
+.side-size span { padding: 0 2px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.side-tool {
+  width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); color: var(--muted); cursor: pointer;
+}
+.side-tool:hover { color: var(--text); background: var(--panel-2); }
+/* A narrow panel: the tabs keep their icons, and only the open one says its name. */
+@container side (max-width: 500px) {
+  .side-tab:not(.on) span { display: none; }
+  .side-tab { padding: 6px 9px; }
+}
+.side-pane { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+
+/* The note's toolbar in the narrow panel: everyday tools on one line, the rest behind ⋯. */
+.rich-more { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.rich-group.rich-more-toggle { border-right: none; }
+.rich-more-toggle button { font-weight: 700; letter-spacing: 1px; }
+
+/* ---------------------------------------------------------------------------------------------
+   Sor — the tutor as a conversation. The student's words on the right in a soft bubble; the
+   answers in the open, full width, the way a page of a book reads; the box to write in held at
+   the bottom and rounded like the bubbles.
+   ------------------------------------------------------------------------------------------- */
+.chat {
+  display: flex; flex-direction: column; height: calc((100vh - 220px) / var(--side-zoom, 1)); min-height: 420px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 12px 10px;
+}
+.study-layout.full .chat { height: calc((100vh - 96px) / var(--side-zoom, 1)); }
+.chat-thread {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
+  display: flex; flex-direction: column; gap: 18px; padding: 4px 4px 16px;
+}
+/* Centred while it fits; when it does not, it starts at the top instead of losing its head. */
+.chat-thread:has(> .chat-hello) { justify-content: safe center; }
+.chat-hello { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 8px; text-align: center; }
+.chat-hello h3 {
+  margin: 6px 0 0; font-family: var(--font-display); font-size: 21px; font-weight: 650; letter-spacing: -0.01em;
+  font-variation-settings: "opsz" 48; text-wrap: balance;
+}
+.chat-hello p { margin: 0; max-width: 44ch; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.chat-suggest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 520px; margin-top: 10px; }
+.chat-chip {
+  padding: 7px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--text);
+  font: inherit; font-size: 13px; line-height: 1.4; text-align: center; cursor: pointer; transition: background 0.15s, border-color 0.15s;
+}
+.chat-chip:hover { background: var(--panel-3); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.chat-turn { display: flex; flex-direction: column; gap: 14px; }
+.chat-divider { display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--dim); }
+.chat-divider::before, .chat-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.chat-msg { display: flex; gap: 10px; min-width: 0; }
+.chat-msg.me { justify-content: flex-end; }
+.chat-bubble {
+  max-width: 85%; padding: 9px 14px; border-radius: 18px 18px 6px 18px; background: var(--panel-3); color: var(--text);
+  font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.chat-mark {
+  flex: none; width: 26px; height: 26px; margin-top: 1px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+}
+.chat-mark.big { width: 52px; height: 52px; }
+.chat-body { flex: 1; min-width: 0; }
+.chat .tutor-a { padding: 0; border: 0; border-radius: 0; background: none; font-size: 14.5px; line-height: 1.65; }
+.chat-from { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.chat-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 8px; opacity: 0.7; transition: opacity 0.15s; }
+.chat-msg.ai:hover .chat-actions, .chat-actions:focus-within { opacity: 1; }
+.chat-act {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer;
+}
+.chat-act:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.chat-act:disabled { opacity: 0.45; cursor: default; }
+.chat-model { margin-left: auto; font-size: 11px; color: var(--dim); }
+.chat-typing { display: inline-flex; align-items: center; gap: 4px; padding: 9px 2px; }
+.chat-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: chat-dot 1.2s ease-in-out infinite; }
+.chat-typing i:nth-child(2) { animation-delay: 0.15s; }
+.chat-typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes chat-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) { .chat-typing i { animation: none; opacity: 0.6; } }
+.chat-composer {
+  margin-top: 6px; padding: 10px 10px 8px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel-2);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.chat-composer:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.chat-composer textarea {
+  display: block; width: 100%; max-height: 180px; padding: 2px 0; resize: none; border: 0; outline: none;
+  background: transparent; color: var(--text); font: inherit; font-size: 14.5px; line-height: 1.5;
+}
+.chat-composer textarea::placeholder { color: var(--dim); }
+/* The rounded box shows the focus; a second ring inside it would be noise. */
+.chat-composer textarea:focus, .chat-composer textarea:focus-visible { outline: none; box-shadow: none; border: 0; }
+.chat-composer-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.chat-ctx { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: var(--panel-3); font-size: 12px; color: var(--muted); }
+.chat-send {
+  width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink); cursor: pointer; transition: background 0.15s, transform 0.1s;
+}
+.chat-send:disabled { background: var(--panel-3); color: var(--dim); cursor: default; }
+.chat-send:not(:disabled):active { transform: scale(0.94); }
+.chat-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin-top: 8px; font-size: 11.5px; color: var(--dim); text-align: center; }
+.chat-link { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11.5px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.chat-link:hover { color: var(--text); }
+
+/* A task of the day in a narrow column: its buttons step under the words instead of squeezing
+   them into one word a line beside them. */
+.task { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.task > :nth-child(2) { flex: 1 1 240px; min-width: 0; }
+.task > :last-child { flex: none; margin-left: auto; }
+.task .row { flex-wrap: wrap; }
+.task h4 { min-width: 0; overflow-wrap: anywhere; }
+
+/* Earlier checks on a topic: one line each, the score lined up, a button to read it again. */
+.past-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.past-checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.past-checks li:last-child { border-bottom: 0; }
+.past-when { min-width: 110px; }
+.past-score { font-variant-numeric: tabular-nums; min-width: 52px; }
+.past-n { flex: 1 1 auto; }
+.study-review { scroll-margin-top: 16px; display: grid; gap: 12px; margin-top: 12px; }
+
+/* Event colours: named in the data, shaded here so each reads on the dark and the light theme. */
+:is(.cal-block, .event-swatch)[data-colour="red"] { --ev: #e5484d; }
+:is(.cal-block, .event-swatch)[data-colour="orange"] { --ev: #f76b15; }
+:is(.cal-block, .event-swatch)[data-colour="yellow"] { --ev: #e2a336; }
+:is(.cal-block, .event-swatch)[data-colour="green"] { --ev: #30a46c; }
+:is(.cal-block, .event-swatch)[data-colour="teal"] { --ev: #12a594; }
+:is(.cal-block, .event-swatch)[data-colour="blue"] { --ev: #3e83f8; }
+:is(.cal-block, .event-swatch)[data-colour="purple"] { --ev: #8e4ec6; }
+:is(.cal-block, .event-swatch)[data-colour="pink"] { --ev: #d6409f; }
+:is(.cal-block, .event-swatch)[data-colour="grey"] { --ev: #8b8d98; }
+.event-swatch[data-colour="default"] { --ev: transparent; background: radial-gradient(circle, #b084ff 0 4px, transparent 5px); box-shadow: inset 0 0 0 1.5px #b084ff; }
+.cal-block.event[data-colour] { background: color-mix(in srgb, var(--ev) 24%, transparent); border-color: var(--ev); }
+.event-colours { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 34px; }
+.event-swatch {
+  width: 22px; height: 22px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--ev); border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18);
+}
+.event-swatch[aria-checked="true"] { border-color: var(--text); box-shadow: inset 0 0 0 2px var(--panel); }
+.event-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Do this now: the button to start, and "Not now" beside it. */
+.hero-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+.hero-acts .hero-go { margin-left: 0; }
+@media (max-width: 1100px) { .hero-acts { margin-left: 0; } }
+
+/* A topic of a course: its week, its title taking the room, the two buttons kept together. */
+.list-row.topic-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.topic-title { min-width: 0; overflow-wrap: anywhere; }
+.topic-acts { display: flex; gap: 4px; white-space: nowrap; }
+@media (max-width: 760px) { .list-row.topic-row { grid-template-columns: 34px minmax(0, 1fr); } .topic-acts { grid-column: 2; } }

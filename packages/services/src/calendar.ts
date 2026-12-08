@@ -41,6 +41,9 @@ import type { AtlasApp } from './app.ts';
 import { activeTerm } from './setup.ts';
 import { dayView, type DayView } from './travel.ts';
 import { num } from './util.ts';
+import { EVENT_COLOURS, colourOf, type EventColour } from './event-colour.ts';
+
+export { EVENT_COLOURS, type EventColour } from './event-colour.ts';
 
 /** Longer than any single appointment; anything past it is a mistake in the end time. */
 const MAX_EVENT_HOURS = 24 * 14;
@@ -63,6 +66,7 @@ export const eventInput = z
     locationId: z.string().max(64).nullable().default(null),
     courseId: z.string().max(64).nullable().default(null),
     description: z.string().max(2000).nullable().default(null),
+    colour: z.enum(EVENT_COLOURS).nullable().default(null),
   })
   .refine((e) => e.endsAt === null || Date.parse(e.endsAt) > Date.parse(e.startsAt), {
     message: 'an event has to end after it starts',
@@ -82,6 +86,7 @@ export interface CalendarEvent {
   readonly locationId: string | null;
   readonly courseId: string | null;
   readonly description: string | null;
+  readonly colour: EventColour | null;
 }
 
 function toEvent(row: Record<string, unknown>): CalendarEvent {
@@ -97,6 +102,7 @@ function toEvent(row: Record<string, unknown>): CalendarEvent {
     locationId: text('location_id'),
     courseId: text('course_id'),
     description: text('description'),
+    colour: colourOf(row.colour),
   };
 }
 
@@ -138,6 +144,7 @@ export function createEvent(app: AtlasApp, input: unknown): Result<CalendarEvent
     ends_at: e.endsAt === null ? null : new Date(e.endsAt).toISOString(),
     all_day: e.allDay || e.kind === 'holiday' ? 1 : 0,
     location_id: e.locationId,
+    colour: e.colour,
     confidence: 1,
     approved: 1,
   } as never);
@@ -171,6 +178,7 @@ export function updateEvent(app: AtlasApp, id: string, input: unknown): Result<C
     locationId: row.location_id,
     courseId: row.course_id,
     description: row.description,
+    colour: colourOf(row.colour),
     ...(typeof input === 'object' && input !== null ? input : {}),
   };
   const parsed = eventInput.safeParse(merged);
@@ -194,6 +202,7 @@ export function updateEvent(app: AtlasApp, id: string, input: unknown): Result<C
     all_day: e.allDay || e.kind === 'holiday' ? 1 : 0,
     location_id: e.locationId,
     course_id: e.courseId,
+    colour: e.colour,
   } as never);
   if (isErr(saved)) return saved;
   return ok(toEvent(saved.value));
