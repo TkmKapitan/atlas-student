@@ -709,12 +709,17 @@ const OPENERS: readonly [string, string][] =[['$$', '$$'], ['\\[', '\\]'], ['\\(
  * money. TeX's habit is no space just inside the pair, and money is caught by it — but models
  * write "$ x^T = [-1, 0, 2] $" and "$ A $" all the time. So a pair with a space inside is still
  * mathematics when it reads as such (a lone letter, a command, a script, a relation or operator
- * sign), and never when a number follows the opening dollar straight away ("$5 and $").
+ * sign), and never when a number follows the opening dollar straight away ("$5 and $"). A number
+ * after a space ("costs $ 5 and a coffee costs $ 3") is money too, unless a real sign of
+ * mathematics follows — the lone "a" of ordinary prose is not one.
  */
 function dollarMath(inner: string): boolean {
   if (!/^\s|\s$/.test(inner)) return true;
-  if (/^\d/.test(inner) || inner.trim().length === 0) return false;
-  return /[\\^_={}<>×·÷±≤≥≠≈∈∉⊂⊆∪∩→⇒↔∞∑∏∫√ℝℕℤℚℂ]|(?:^|[\s([,])[A-Za-z](?=$|[\s)\],.;:])|\d\s*[+\-*/]\s*\d/u.test(inner);
+  const body = inner.trim();
+  if (/^\d/.test(inner) || body.length === 0) return false;
+  const strong = /[\\^_={}<>×·÷±≤≥≠≈∈∉⊂⊆∪∩→⇒↔∞∑∏∫√ℝℕℤℚℂ]|\d\s*[+\-*/]\s*\d/u.test(inner);
+  if (/^\d/.test(body)) return strong;
+  return strong || /(?:^|[\s([,])[A-Za-z](?=$|[\s)\],.;:])/u.test(inner);
 }
 
 /** A line of text with mathematics in it, as nodes. */

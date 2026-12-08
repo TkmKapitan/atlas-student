@@ -617,7 +617,11 @@ export function Reader({
     let live = true;
     setAspects(null);
     void pageAspect(reading.id, 1).then((a) => live && setAspect(a)).catch(() => undefined);
-    void pageAspects(reading.id).then((all) => live && setAspects(all)).catch(() => undefined);
+    void pageAspects(reading.id, () => live)
+      .then((all) => {
+        if (live && all) setAspects(all);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };

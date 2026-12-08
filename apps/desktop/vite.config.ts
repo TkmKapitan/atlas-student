@@ -1,8 +1,29 @@
-import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const require = createRequire(import.meta.url);
+
+/**
+ * The heading font (Bricolage Grotesque) is bundled as woff2 files; the SIL Open Font License 1.1
+ * asks that its text travel with every copy, so it goes into the build beside them.
+ */
+function fontLicence(): Plugin {
+  return {
+    name: 'atlas-font-licence',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'licenses/BricolageGrotesque-OFL.txt',
+        source: readFileSync(require.resolve('@fontsource-variable/bricolage-grotesque/LICENSE'), 'utf8'),
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), fontLicence()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

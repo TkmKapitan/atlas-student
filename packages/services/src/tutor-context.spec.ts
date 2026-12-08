@@ -44,5 +44,13 @@ describe('a question written in Turkish', () => {
     expect(writtenInTurkish('Bu sayfadaki soru için x^T = [-1, 0, 2]')).toBe(true);
     expect(writtenInTurkish('bu sayfadaki soru icin cevap dogru mu')).toBe(true);
     expect(writtenInTurkish('Is x^T = [-1, 0, 2] right for Example 2?')).toBe(false);
+    expect(writtenInTurkish('Türev ne demek?')).toBe(true);
+    expect(writtenInTurkish('Şu örneği çöz')).toBe(true);
+  });
+
+  it('is not fooled by a mathematician’s name or a Greek letter', () => {
+    expect(writtenInTurkish('What is the Möbius function?')).toBe(false);
+    expect(writtenInTurkish("Explain Gödel's theorem")).toBe(false);
+    expect(writtenInTurkish('If mu = 0 and sigma = 1, is mu the mean?')).toBe(false);
   });
 });

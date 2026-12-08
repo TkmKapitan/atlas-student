@@ -59,6 +59,7 @@ import { sectionSpan } from './concepts.ts';
 import { bestPageText } from './ocr.ts';
 import { earlierContext } from './tutor-context.ts';
 import { lecturerWay, lecturerWayLines, singular, WEAK_MATCH } from './lecturer-style.ts';
+import { nameScrubber } from './prediction.ts';
 import { DocumentRoles, type DocumentRole } from './documents.ts';
 
 /** How many questions a check asks when the caller does not say. */
@@ -673,6 +674,12 @@ export async function askTutor(
       ? []
       : earlierContext((n) => bestPageText(app, documentId, n), pageNo, context ?? '', question);
   const turkish = writtenInTurkish(question);
+  // Nothing bound for the model carries a lecturer's name: a cover page ("Prof. Dr. …"), an earlier
+  // page and the student's own words ("… Hoca") all go through the course's scrubber.
+  const scrub =
+    session.course_id === null || session.course_id === undefined
+      ? (text: string): string => text
+      : nameScrubber(app, String(session.course_id));
   const way = session.course_id === null || session.course_id === undefined ? null : lecturerWay(app, String(session.course_id), { label });
 
   // Plain text, not JSON: an answer is long prose full of LaTeX, and inside a JSON string every
@@ -716,18 +723,18 @@ export async function askTutor(
           'with the substance. Reply in the language the question is written in. The page text was extracted',
           'from a PDF, so some symbols in it may be garbled (for example "Ú" for ≥, "q" for ∞); read past that.',
           '',
-          `Topic: ${label}`,
-          context === null ? '' : `\nThe page in front of the student (page ${pageNo ?? '?'}):\n"""\n${context}\n"""`,
+          `Topic: ${scrub(label)}`,
+          context === null ? '' : `\nThe page in front of the student (page ${pageNo ?? '?'}):\n"""\n${scrub(context)}\n"""`,
           ...(earlier.length > 0
             ? [
                 '\nSet on earlier pages of the same document, and named on this page or in the question (found for you; use them):',
-                ...earlier.map((e) => `[${e.label}, page ${e.page}]\n"""\n${e.text}\n"""`),
+                ...earlier.map((e) => `[${scrub(e.label)}, page ${e.page}]\n"""\n${scrub(e.text)}\n"""`),
               ]
             : []),
           ...((input.history ?? []).length > 0
-            ? ['', 'The conversation so far:', ...(input.history ?? []).slice(-6).flatMap((t) => [`Student: ${t.q.slice(0, 1500)}`, `Tutor: ${t.a.slice(0, 2500)}`])]
+            ? ['', 'The conversation so far:', ...(input.history ?? []).slice(-6).flatMap((t) => [`Student: ${scrub(t.q.slice(0, 1500))}`, `Tutor: ${scrub(t.a.slice(0, 2500))}`])]
             : []),
-          `\nThe student's message now: ${question}`,
+          `\nThe student's message now: ${scrub(question)}`,
           '',
           'Write plain text, not JSON. Separate paragraphs and the steps of a working with a blank line.',
           'Write all mathematics in LaTeX between single dollar signs, with single backslashes, e.g.',
@@ -769,10 +776,14 @@ export async function askTutor(
  * at the end, in so many words.
  */
 export function writtenInTurkish(question: string): boolean {
-  if (/[çğıöşüÇĞİÖŞÜ]/.test(question)) return true;
-  const words = question.toLowerCase().match(/\p{L}+/gu) ?? [];
-  const turkish = new Set(['bu', 'su', 'bir', 've', 'ile', 'icin', 'neden', 'nasil', 'nedir', 'mi', 'mu', 'mı', 'sayfa', 'sayfadaki', 'soru', 'cevap', 'dogru', 'yanlis', 'cozum', 'coz', 'acikla', 'ornek', 'neyi', 'nerede', 'hangi', 'degil', 'olur', 'oluyor']);
-  return words.filter((w) => turkish.has(w)).length >= 2;
+  // Letters only Turkish has. ç, ö and ü are not among them: Möbius, Gödel and Schrödinger are
+  // asked about in English too, so those letters count only next to a Turkish word.
+  if (/[ğışĞİŞ]/.test(question)) return true;
+  const words = new Set(question.toLocaleLowerCase('tr').match(/\p{L}+/gu) ?? []);
+  const turkish = new Set(['bu', 'su', 'bir', 've', 'ile', 'icin', 'için', 'neden', 'nasil', 'nasıl', 'nedir', 'mi', 'mu', 'mı', 'mü', 'sayfa', 'sayfadaki', 'soru', 'cevap', 'dogru', 'doğru', 'yanlis', 'cozum', 'çözüm', 'coz', 'çöz', 'acikla', 'açıkla', 'ornek', 'örnek', 'neyi', 'nerede', 'hangi', 'degil', 'değil', 'olur', 'oluyor', 'ne', 'gibi', 'var', 'yok', 'ise', 'olan', 'kadar', 'gore', 'göre']);
+  // Distinct words: "is mu the mean, and mu …" names the Greek letter twice, not two Turkish words.
+  const hits = [...words].filter((w) => turkish.has(w)).length;
+  return hits >= 2 || (hits >= 1 && /[çöüÇÖÜ]/.test(question));
 }
 
 /**

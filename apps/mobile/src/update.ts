@@ -111,6 +111,8 @@ function writeKept(k: Kept): void {
 let kept = readKept();
 let current: string | null = null;
 let phase: UpdatePhase = { kind: 'idle' };
+/** True from the press of Update until Android's installer has been opened or it failed. */
+let installing = false;
 let snapshot: UpdateState = build();
 const listeners = new Set<() => void>();
 
@@ -154,16 +156,21 @@ export async function checkForUpdate(force = false): Promise<void> {
     changed();
   }
   if (!force && (!kept.enabled || Date.now() - kept.checkedAt < EVERY_MS)) return;
+  // A download under way owns the screen: a check never turns its button back on, and one that
+  // ends after the download failed does not wipe the reason off it.
+  if (installing) return;
   phase = { kind: 'checking' };
   changed();
+  let next: UpdatePhase;
   try {
     const r = await native.latest();
     kept = { ...kept, checkedAt: Date.now(), latest: r.hasApk && VERSION.test(r.tag) ? r.tag.replace(/^v/, '') : kept.latest };
     writeKept(kept);
-    phase = { kind: 'idle' };
+    next = { kind: 'idle' };
   } catch {
-    phase = force ? { kind: 'failed', reason: 'offline' } : { kind: 'idle' };
+    next = force ? { kind: 'failed', reason: 'offline' } : { kind: 'idle' };
   }
+  if (phase.kind === 'checking') phase = next;
   changed();
 }
 
@@ -178,7 +185,9 @@ export function setUpdateChecks(enabled: boolean): void {
 export async function installUpdate(): Promise<void> {
   const native = plugin();
   if (!native || !snapshot.available || !kept.latest) return;
-  if (phase.kind === 'downloading') return;
+  if (installing) return;
+  installing = true;
+  const tag = `v${kept.latest}`;
   phase = { kind: 'downloading', pct: null };
   changed();
   let handle: Handle | null = null;
@@ -193,7 +202,7 @@ export async function installUpdate(): Promise<void> {
     handle = null;
   }
   try {
-    const r = await native.install({ tag: `v${kept.latest}` });
+    const r = await native.install({ tag });
     phase = r.state === 'not-allowed' ? { kind: 'not-allowed' } : { kind: 'installer' };
   } catch (e) {
     phase = { kind: 'failed', reason: reasonOf(e) };
@@ -203,6 +212,7 @@ export async function installUpdate(): Promise<void> {
     } catch {
       /* the listener went with the page */
     }
+    installing = false;
   }
   changed();
 }

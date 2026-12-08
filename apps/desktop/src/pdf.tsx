@@ -277,11 +277,16 @@ export async function pageAspect(documentId: string, pageNo = 1): Promise<number
   return base.height / base.width;
 }
 
-/** Every page's height over its width, in order — read from the page sizes, nothing is drawn. */
-export async function pageAspects(documentId: string): Promise<number[]> {
+/**
+ * Every page's height over its width, in order — read from the page sizes, nothing is drawn.
+ * Stops as soon as `wanted` says the reader moved on (another document, the screen closed), so a
+ * long book does not keep the worker busy for pages nobody will lay out.
+ */
+export async function pageAspects(documentId: string, wanted: () => boolean = () => true): Promise<number[] | null> {
   const doc = await openDocument(documentId);
   const out: number[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
+    if (!wanted()) return null;
     const base = (await doc.getPage(n)).getViewport({ scale: 1 });
     out.push(base.height / base.width);
   }

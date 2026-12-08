@@ -21,7 +21,7 @@ describe('mathematics as a model writes it', () => {
   });
 
   it('leaves file names and money alone', () => {
-    for (const s of ['2_week_two_notes.pdf, pages 1–5', 'MATH201_mid_2030_solutions.pdf', 'It costs $5 and $6.', 'Between $ 5 and $ 10 a month.']) {
+    for (const s of ['2_week_two_notes.pdf, pages 1–5', 'MATH201_mid_2030_solutions.pdf', 'It costs $5 and $6.', 'Between $ 5 and $ 10 a month.', 'It costs $ 5 and a coffee costs $ 3.', 'Plans: $ 9.99 a month, or a $ 99 year.']) {
       expect(parseMathText(s)).toEqual([{ kind: 'text', text: s }]);
     }
   });

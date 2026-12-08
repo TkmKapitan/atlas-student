@@ -334,7 +334,6 @@ export function App() {
       key: 'system',
       label: t('nav.thisComputer'),
       tint: 'system',
-      folded: true,
       items: [
         { id: 'phone', label: t('nav.phone') },
         { id: 'data', label: t('nav.data') },
@@ -583,8 +582,6 @@ interface NavGroupSpec {
   readonly label: string;
   /** The section's colour, worn by its icons and by the screen in front. */
   readonly tint: 'study' | 'course' | 'tools' | 'system';
-  /** Folded the first time the menu is drawn (the student's own folding is remembered after). */
-  readonly folded?: boolean;
   readonly items: readonly NavItemSpec[];
 }
 
@@ -612,13 +609,13 @@ const remember = (key: string, value: boolean): void => {
 };
 
 /**
- * One section of the menu: its name folds and unfolds it, and the fold is remembered. Folded, the
- * name carries the sum of what is waiting inside. When one of its screens comes to the front the
- * section opens by itself — and can still be folded again by hand.
+ * One section of the menu: its name folds and unfolds it, and the fold is remembered. Every section
+ * starts folded; folded, the name carries the sum of what is waiting inside. When one of its screens
+ * comes to the front the section opens by itself — and can still be folded again by hand.
  */
 function NavSection({ group, view, set }: { group: NavGroupSpec; view: View; set: (v: View) => void }) {
   const key = `atlas.nav.open.${group.key}`;
-  const [open, setOpen] = useState(() => remembered(key, !group.folded));
+  const [open, setOpen] = useState(() => remembered(key, false));
   const holds = group.items.some((item) => item.id === view);
   useEffect(() => {
     if (holds) setOpen(true);
