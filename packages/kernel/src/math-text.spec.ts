@@ -104,3 +104,13 @@ describe('a text built to make delimiter scanning quadratic', () => {
     expect(plain('\\[x\\]')).toBe('x');
   });
 });
+
+describe('mathematics kept together when asked', () => {
+  it('wraps what sat between dollar signs in one node, and changes nothing without the option', () => {
+    const marked = parseMathText('A parabola $y = ax^2$ opens up', { marked: true });
+    expect(marked[0]).toEqual({ kind: 'text', text: 'A parabola ' });
+    expect(marked[1]?.kind).toBe('expr');
+    expect(mathToPlain(marked)).toBe('A parabola y = ax^(2) opens up');
+    expect(parseMathText('A parabola $y = ax^2$ opens up').some((n) => n.kind === 'expr')).toBe(false);
+  });
+});

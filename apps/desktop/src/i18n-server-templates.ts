@@ -13,6 +13,15 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['file is larger than the {mb} MB limit', 'dosya {mb} MB sınırından büyük'],
   ['could not bind {host}:{port} — is ATLAS already running?', '{host}:{port} adresine bağlanılamadı — ATLAS zaten çalışıyor mu?'],
   ['rate limited; retry in {sec}s', 'hız sınırına takıldın; {sec} sn sonra tekrar dene'],
+  // notes.ts — the line over the notes' map.
+  ['{n} note, {m} link.', '{n} not, {m} bağlantı.'],
+  ['{n} note, {m} links.', '{n} not, {m} bağlantı.'],
+  ['{n} notes, {m} link.', '{n} not, {m} bağlantı.'],
+  ['{n} notes, {m} links.', '{n} not, {m} bağlantı.'],
+  ['{n} note is unconnected to anything else.', '{n} not başka hiçbir şeye bağlı değil.'],
+  ['{n} notes are unconnected to anything else.', '{n} not başka hiçbir şeye bağlı değil.'],
+  ['{n} name is linked to but not yet written — that is a reading list you made for yourself.', '{n} ada bağlantı verilmiş ama o not henüz yazılmamış — bu, kendine çıkardığın bir okuma listesi.'],
+  ['{n} names are linked to but not yet written — that is a reading list you made for yourself.', '{n} ada bağlantı verilmiş ama o notlar henüz yazılmamış — bu, kendine çıkardığın bir okuma listesi.'],
   // sync-control.ts — the status of syncing with the other computers, one part at a time.
   ['"{text}" is not an address on a home network, such as 192.168.1.50', '"{text}" bir ev ağı adresi değil (örneğin 192.168.1.50)'],
   ['sent {n}', '{n} gönderildi'],

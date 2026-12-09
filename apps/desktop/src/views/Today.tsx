@@ -1,6 +1,6 @@
 import { QuestPanel } from './Quests.tsx';
 import { WeekRacePanel } from './WeekRace.tsx';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, type Dashboard, type MissionTask, type Runway, type RunwayCourse, type RunwayStep } from '../api.ts';
 import { Card, Stat, Bar, Tier, Pill, Empty, pct, toneForStatus, STATUS_LABEL, titleCase } from '../ui.tsx';
 import { t, tp, serverText, serverSentences, dateLocale, type Key } from '../i18n.ts';
@@ -537,6 +537,14 @@ function TermRoute({ state, exams }: { state: NonNullable<Dashboard['academicSta
   const learned = Math.max(0, Math.min(Math.floor(state.actualProgressWeek), total));
   const behind = Math.max(0, now - learned);
   const at = (pos: number): string => `${(Math.min(Math.max(pos, 0), total) / total) * 100}%`;
+  // On a narrow window the road scrolls sideways: it opens on this week, not on week 1.
+  const routeRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const box = routeRef.current;
+    const here = box?.querySelector('.route-week.now');
+    if (!box || !here || box.scrollWidth <= box.clientWidth) return;
+    box.scrollLeft += here.getBoundingClientRect().left - box.getBoundingClientRect().left - box.clientWidth / 2;
+  }, [now, total]);
   // Today sits in the middle of this week's stop; an exam d days away sits d/7 stops further on.
   // Flags too close to share a line are raised a row (three at most; past that, the flag alone).
   const room = Math.max(2, total * 0.17);
@@ -563,7 +571,7 @@ function TermRoute({ state, exams }: { state: NonNullable<Dashboard['academicSta
   const sparse = total > 20;
 
   return (
-    <section className="route" aria-label={t('today.route.label')}>
+    <section className="route" ref={routeRef} aria-label={t('today.route.label')}>
       <div className="route-head">
         <span className="route-now">{t('today.route.week', { n: now, total })}</span>
         <span className={`route-verdict${behind >= 2 ? ' behind' : learned >= now ? ' good' : ''}`}>{verdict}</span>

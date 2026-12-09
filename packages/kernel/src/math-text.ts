@@ -27,6 +27,8 @@
 
 export type MathNode =
   | { readonly kind: 'text'; readonly text: string }
+  /** Mathematics that sat between dollar signs, kept together (only when asked for: `marked`). */
+  | { readonly kind: 'expr'; readonly body: readonly MathNode[] }
   | { readonly kind: 'sup'; readonly body: readonly MathNode[] }
   | { readonly kind: 'sub'; readonly body: readonly MathNode[] }
   | { readonly kind: 'frac'; readonly num: readonly MathNode[]; readonly den: readonly MathNode[] }
@@ -696,6 +698,8 @@ function collapseSpaces(nodes: readonly MathNode[]): MathNode[] {
         return { kind: 'sqrt', body: each(n.body), index: n.index ? each(n.index) : null };
       case 'over':
         return { kind: 'over', mark: n.mark, body: each(n.body) };
+      case 'expr':
+        return { kind: 'expr', body: each(n.body) };
       case 'matrix':
         return { ...n, rows: n.rows.map((r) => r.map(each)) };
     }
@@ -722,8 +726,12 @@ function dollarMath(inner: string): boolean {
   return strong || /(?:^|[\s([,])[A-Za-z](?=$|[\s)\],.;:])/u.test(inner);
 }
 
-/** A line of text with mathematics in it, as nodes. */
-export function parseMathText(input: string): MathNode[] {
+/**
+ * A line of text with mathematics in it, as nodes. With `marked`, what sat between dollar signs
+ * comes back inside an `expr` node, so a screen can set it as mathematics (italic letters, a
+ * mathematical face); without it the nodes are the same as ever.
+ */
+export function parseMathText(input: string, options: { readonly marked?: boolean } = {}): MathNode[] {
   const text = repairEscapes(input.length > MAX_INPUT ? input.slice(0, MAX_INPUT) : input);
   const out: MathNode[] = [];
   let plainStart = 0;
@@ -757,7 +765,9 @@ export function parseMathText(input: string): MathNode[] {
       // TeX ignores the spaces in mathematics; "\text{if } x" is one space, not two.
       // One model writes `@frac` for `\frac`: between dollar signs an @ before a letter is a backslash.
       // The spaces just inside the pair ("$ x $") are not part of it either.
-      pushAll(out, collapseSpaces(parseSeq(new Cursor(inner.trim().replace(/@(?=[A-Za-z])/g, '\\')), 'math', {}, 0)));
+      const body = collapseSpaces(parseSeq(new Cursor(inner.trim().replace(/@(?=[A-Za-z])/g, '\\')), 'math', {}, 0));
+      if (options.marked) out.push({ kind: 'expr', body });
+      else pushAll(out, body);
       i = end + opener[1].length;
       plainStart = i;
       continue;
@@ -789,6 +799,8 @@ export function mathToPlain(nodes: readonly MathNode[]): string {
           return `${n.index ? `root ${mathToPlain(n.index)} ` : ''}√(${mathToPlain(n.body)})`;
         case 'over':
           return `${n.mark}(${mathToPlain(n.body)})`;
+        case 'expr':
+          return mathToPlain(n.body);
         case 'matrix': {
           const [open, close] = PLAIN_DELIMS[n.delim];
           return `${open}${n.rows.map((r) => r.map(mathToPlain).join(', ')).join('; ')}${n.openOnly ? '' : close}`;

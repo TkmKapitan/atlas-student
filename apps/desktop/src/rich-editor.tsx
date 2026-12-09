@@ -41,6 +41,12 @@ const HIGHLIGHTS = ['#fff59d', '#ffe082', '#c5e1a5', '#80deea', '#90caf9', '#f48
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72];
 const LINES = [1, 1.15, 1.5, 2];
 const BASE_SIZE = 14;
+/**
+ * A zero-width space: the place a size waits in until the next letter is typed — a word processor
+ * keeps that size for the caret; a page needs a character to hang it on. Never saved.
+ */
+const ZW = '\u200B';
+const ZW_ALL = /\u200B/g;
 
 // Colours that mean "take the colour off": applied with the browser's own command so the undo
 // history stays whole, then found and removed.
@@ -335,7 +341,7 @@ function fmtOf(node: HTMLElement, parent: Fmt): Fmt {
 
 function collectRuns(node: Node, fmt: Fmt, runs: Run[]): void {
   if (node.nodeType === Node.TEXT_NODE) {
-    const text = (node.textContent ?? '').replace(/ /g, ' ').replace(/[\r\n]+/g, ' ');
+    const text = (node.textContent ?? '').replace(ZW_ALL, '').replace(/ /g, ' ').replace(/[\r\n]+/g, ' ');
     if (text.length > 0) runs.push({ kind: 'text', text, fmt });
     return;
   }
@@ -547,7 +553,7 @@ function blocksToMarkdown(container: Node): string[] {
       return;
     }
     if (tag === 'PRE') {
-      const text = (node.textContent ?? '').replace(/\n$/, '');
+      const text = (node.textContent ?? '').replace(ZW_ALL, '').replace(/\n$/, '');
       const fence = text.includes('```') ? '~~~' : '```';
       out.push(`${fence}\n${text}\n${fence}`);
       return;
@@ -787,6 +793,9 @@ export function RichEditor({
         }
       }
       setActive(states);
+      rootRef.current?.querySelectorAll('span').forEach((span) => {
+        if (span.textContent === ZW && !span.contains(range.startContainer)) span.remove();
+      });
       const at = range.startContainer instanceof HTMLElement ? range.startContainer : range.startContainer.parentElement;
       if (at) setSize(Math.round(parseFloat(getComputedStyle(at).fontSize)) || BASE_SIZE);
     };
@@ -839,28 +848,41 @@ export function RichEditor({
   };
 
   /**
-   * Put the browser's xxx-large (size 7) in the size actually wanted.
+   * A size, the way a word processor gives one.
    *
-   * With nothing selected the browser only remembers the size for the next letter typed, and the
-   * counter, read back from the caret, snapped straight back to 14 — so + and − looked dead. With
-   * only a caret, the paragraph (or list item) it stands in takes the size instead, where it shows.
+   * With text selected, that text takes it (the browser's xxx-large is put in the size wanted).
+   * With only a caret, nothing already written changes: the size waits at the caret, and what is
+   * typed from there on is written in it — as in Word. (Pressing + and − before typing, again and
+   * again, only changes the size that waits.)
    */
   const applySize = (px: number) => {
     restore();
     const root = rootRef.current;
     const selection = window.getSelection();
-    let caretOnly = false;
-    if (root && selection && selection.rangeCount > 0 && selection.getRangeAt(0).collapsed) {
-      const caret = selection.getRangeAt(0).startContainer;
-      let block: HTMLElement | null = caret instanceof HTMLElement ? caret : caret.parentElement;
-      while (block && block !== root && block.parentElement !== root && block.tagName !== 'LI') block = block.parentElement;
-      if (block && block !== root && root.contains(block) && (block.textContent ?? '').trim() !== '') {
-        const whole = document.createRange();
-        whole.selectNodeContents(block);
-        selection.removeAllRanges();
-        selection.addRange(whole);
-        caretOnly = true;
+    const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    if (root && selection && range && range.collapsed && root.contains(range.startContainer)) {
+      const holder = range.startContainer.nodeType === Node.TEXT_NODE ? range.startContainer.parentElement : (range.startContainer as HTMLElement);
+      let waiting: HTMLSpanElement;
+      let mark: Text;
+      if (holder instanceof HTMLSpanElement && holder !== root && holder.textContent === ZW && holder.firstChild instanceof Text) {
+        waiting = holder;
+        mark = holder.firstChild;
+      } else {
+        waiting = document.createElement('span');
+        mark = document.createTextNode(ZW);
+        waiting.append(mark);
+        range.insertNode(waiting);
       }
+      // Set even at the base size, so typing inside larger text comes back down to it.
+      waiting.style.fontSize = `${px}px`;
+      const caret = document.createRange();
+      caret.setStart(mark, mark.length);
+      caret.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(caret);
+      saved.current = caret.cloneRange();
+      setSize(px);
+      return;
     }
     exec('fontSize', '7');
     root?.querySelectorAll<HTMLElement>('font[size="7"], span').forEach((node) => {
@@ -873,11 +895,6 @@ export function RichEditor({
         node.style.fontSize = px === BASE_SIZE ? '' : `${px}px`;
       }
     });
-    if (caretOnly) {
-      selection?.collapseToEnd();
-      const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
-      if (range) saved.current = range.cloneRange();
-    }
     setSize(px);
     emitNow();
   };
@@ -1150,7 +1167,17 @@ export function RichEditor({
   const sizeTools = (
     <>
       <button title={t('richeditor.smaller')} onClick={() => stepSize(-1)}>−</button>
-      <span className="rich-size mono" title={t('richeditor.font_size')}>{size}</span>
+      <select
+        className="rich-size"
+        title={t('richeditor.font_size')}
+        aria-label={t('richeditor.font_size')}
+        value={size}
+        onChange={(e) => applySize(Number(e.target.value))}
+      >
+        {(SIZES.includes(size) ? SIZES : [...SIZES, size].sort((a, b) => a - b)).map((px) => (
+          <option key={px} value={px}>{px}</option>
+        ))}
+      </select>
       <button title={t('richeditor.larger')} onClick={() => stepSize(1)}>+</button>
     </>
   );
@@ -1298,7 +1325,8 @@ export function RichEditor({
         {compact ? (
           <>
             <span className="rich-group">{styleBox}</span>
-            <span className="rich-group">{bold}{italic}{underline}{highlight}</span>
+            <span className="rich-group">{sizeTools}</span>
+            <span className="rich-group">{bold}{italic}{underline}{colour}{highlight}</span>
             <span className="rich-group">{bullets}{numbered}{checkTool}</span>
             <span className="rich-group">{link}{picture}</span>
             {children && <span className="rich-group">{children}</span>}
@@ -1322,8 +1350,7 @@ export function RichEditor({
             </span>
             {more && (
               <div className="rich-more">
-                <span className="rich-group">{sizeTools}</span>
-                <span className="rich-group">{strike}{colour}</span>
+                <span className="rich-group">{strike}</span>
                 <span className="rich-group">{comment}{card}</span>
                 <span className="rich-group">{alignTools}</span>
                 <span className="rich-group">{indentTools}</span>
@@ -1371,6 +1398,21 @@ export function RichEditor({
               const sel = document.getSelection();
               const li = (sel?.anchorNode instanceof HTMLElement ? sel.anchorNode : sel?.anchorNode?.parentElement)?.closest('li');
               if (li && (li.textContent ?? '').trim() === '') delete (li as HTMLElement).dataset['checked'];
+            }
+            if (!native.isComposing) {
+              const sel = document.getSelection();
+              const node = sel?.anchorNode;
+              const value = node?.nodeType === Node.TEXT_NODE ? (node.textContent ?? '') : '';
+              if (sel && node && value.length > 1 && value.includes(ZW)) {
+                const offset = sel.anchorOffset;
+                const before = (value.slice(0, offset).match(ZW_ALL) ?? []).length;
+                node.textContent = value.replace(ZW_ALL, '');
+                const caret = document.createRange();
+                caret.setStart(node, Math.max(0, offset - before));
+                caret.collapse(true);
+                sel.removeAllRanges();
+                sel.addRange(caret);
+              }
             }
             setEmpty(false);
             emitSoon();

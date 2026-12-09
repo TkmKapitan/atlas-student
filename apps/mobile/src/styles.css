@@ -1150,3 +1150,9 @@ body {
 .small.danger {
   color: var(--danger);
 }
+
+/* Mathematics set as mathematics: a mathematical face, letters that are variables slanted. */
+.m-expr, .m-var { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Cambria, "Times New Roman", serif; }
+.m-expr { font-size: 1.06em; }
+.m-var { font-style: italic; padding-right: 0.04em; }
+.m-expr .m-var { font-size: inherit; }

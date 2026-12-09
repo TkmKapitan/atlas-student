@@ -531,6 +531,7 @@ export const SERVER_TR: ReadonlyMap<string, string> = new Map([
   ['Your home address has no coordinates, so journeys cannot be measured. Add them and today’s capacity will account for the commute.', 'Ev adresinin koordinatları yok, bu yüzden yolculuklar ölçülemiyor. Ekle; bugünün kapasitesi yolu hesaba katar.'],
   ['Nothing measured yet, so plans are sized as written.', 'Henüz ölçülen bir şey yok; planlar yazıldığı gibi boyutlanıyor.'],
   ['No notes yet.', 'Henüz not yok.'],
+  ['Not a problem in itself; worth knowing.', 'Kendi başına sorun değil; bilmekte yarar var.'],
   ['Nothing measured yet. Until there is, method suggestions follow the general evidence on retrieval practice rather than anything about you.', 'Henüz ölçülen bir şey yok. Ölçülene kadar yöntem önerileri senin hakkındaki bir şeye değil, hatırlama alıştırması üzerine genel kanıtlara dayanır.'],
   ['No course', 'Dersi yok'],
   ['A newer bus timetable has been published', 'Daha yeni bir otobüs tarifesi yayımlandı'],

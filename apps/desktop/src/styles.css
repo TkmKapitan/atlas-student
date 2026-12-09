@@ -1450,3 +1450,9 @@ kbd { font: 11px var(--mono); border: 1px solid var(--line); border-bottom-width
 .lang-switch { display: flex; gap: 4px; margin: 10px 0 0; }
 .lang-switch button { flex: 1; background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); cursor: pointer; font-size: 11px; padding: 3px 0; }
 .lang-switch button.on { border-color: var(--accent); color: var(--text); }
+
+/* Mathematics set as mathematics: a mathematical face, letters that are variables slanted. */
+.m-expr, .m-var { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Cambria, "Times New Roman", serif; }
+.m-expr { font-size: 1.06em; }
+.m-var { font-style: italic; padding-right: 0.04em; }
+.m-expr .m-var { font-size: inherit; }
