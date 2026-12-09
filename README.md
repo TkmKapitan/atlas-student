@@ -6,7 +6,7 @@ universities and cities can be added.
 
 [Türkçe](README.tr.md)
 
-> **Status: test release (0.1.6).** Download it from [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest); the
+> **Status: test release (0.1.7).** Download it from [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest); the
 > [user guide](docs/GUIDE.md) shows the first steps ([Türkçe kılavuz](docs/KILAVUZ.md)). It is new:
 > expect rough edges, and please report them in [Issues](https://github.com/TkmKapitan/atlas-student/issues). Not an official DEÜ
 > application.

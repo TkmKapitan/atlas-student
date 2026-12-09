@@ -7,7 +7,7 @@ kuruludur.
 
 [English](README.md)
 
-> **Durum: deneme sürümü (0.1.6).** [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest) sayfasından indir; ilk adımlar
+> **Durum: deneme sürümü (0.1.7).** [Releases](https://github.com/TkmKapitan/atlas-student/releases/latest) sayfasından indir; ilk adımlar
 > [kullanım kılavuzunda](docs/KILAVUZ.md). Yeni bir uygulama: pürüzler çıkabilir, gördüklerini
 > [Issues](https://github.com/TkmKapitan/atlas-student/issues) sayfasından bildir. Resmî bir DEÜ uygulaması değildir.
 
