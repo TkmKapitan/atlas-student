@@ -65,6 +65,8 @@ export function App() {
   const setView = (next: View) => {
     setViewState(next);
     saveResume({ view: next });
+    // On a narrow window the menu lies over the screen: choosing a screen puts it away.
+    setNarrowOpen(false);
   };
   // A screen asking for another one (`goTo` in ui.tsx): only names of screens that exist.
   useEffect(() => {
@@ -91,6 +93,23 @@ export function App() {
   const [cardsDue, setCardsDue] = useState(0);
   const [mistakesOpen, setMistakesOpen] = useState(0);
   const [menuHidden, setMenuHiddenState] = useState(() => remembered('atlas.nav.hidden', false));
+  /*
+   * A narrow window (half a laptop screen, a side pane): the menu would take half the width and
+   * squeeze every screen into a column of single words. There it starts put away and opens over
+   * the screen, whatever was chosen on a wide window.
+   */
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
+  const [narrowOpen, setNarrowOpen] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(NARROW);
+    const follow = () => {
+      setNarrow(query.matches);
+      setNarrowOpen(false);
+    };
+    query.addEventListener('change', follow);
+    return () => query.removeEventListener('change', follow);
+  }, []);
+  const navHidden = narrow ? !narrowOpen : menuHidden;
   const [palette, setPalette] = useState(false);
   // What the palette asked a screen to open: a note, a file at a page, cards matching some words.
   const [jump, setJump] = useState<{ noteId?: string; document?: { id: string; page: number | null }; cards?: string; n: number }>({ n: 0 });
@@ -273,6 +292,10 @@ export function App() {
   };
 
   const setMenuHidden = (hidden: boolean) => {
+    if (narrow) {
+      setNarrowOpen(!hidden);
+      return;
+    }
     setMenuHiddenState(hidden);
     remember('atlas.nav.hidden', hidden);
   };
@@ -370,15 +393,16 @@ export function App() {
   };
 
   return (
-    <div className={`app${menuHidden ? ' menu-hidden' : ''}`}>
+    <div className={`app${navHidden ? ' menu-hidden' : ''}${narrow ? ' narrow' : ''}`}>
       {/* With the menu hidden, the way back sits in the corner of the screen; with it shown, in
           the menu's own top row — never floating over the menu's items as it scrolls. */}
-      {menuHidden && (
+      {narrow && narrowOpen && <div className="nav-backdrop" aria-hidden="true" onClick={() => setNarrowOpen(false)} />}
+      {navHidden && (
         <button className="menu-toggle" title={t('app.show_the_menu')} aria-label={t('app.show_the_menu')} onClick={() => setMenuHidden(false)}>
           ☰
         </button>
       )}
-      <nav className="sidebar" hidden={menuHidden}>
+      <nav className="sidebar" hidden={navHidden}>
         <div className="sidebar-top">
           <div className="brand">
             {/* A compass: north lit, the way the day points. */}
@@ -458,7 +482,7 @@ export function App() {
         {view === 'import' && <Import notify={notify} refresh={refresh} />}
         {view === 'notes' && <Notes notify={notify} {...(jump.noteId ? { open: { id: jump.noteId, n: jump.n } } : {})} />}
         {view === 'phone' && <Phone notify={notify} />}
-        {view === 'study' && <Study target={studyNode} notify={notify} refresh={refresh} />}
+        {view === 'study' && <Study target={studyNode} notify={notify} refresh={refresh} onStudy={openStudy} />}
         {view === 'exams' && <Exams notify={notify} refresh={refresh} />}
         {view === 'prepare' && <Prepare notify={notify} onStudy={openStudy} />}
         {view === 'coach' && <CoachPage notify={notify} onStudy={openStudy} />}
@@ -497,6 +521,9 @@ export function App() {
 }
 
 /** Screens that show what the phone hands over, loaded again when it arrives. Not Study or Notes: they hold work in progress. */
+/** Narrower than this, the menu lies over the screen instead of beside it. */
+const NARROW = '(max-width: 900px)';
+
 const RELOADS = new Set<View>(['today', 'cards', 'practice', 'exams', 'calendar', 'progress', 'coach', 'gym', 'inbox', 'day']);
 
 /** Other words for a screen, so the palette finds it by what it does. */

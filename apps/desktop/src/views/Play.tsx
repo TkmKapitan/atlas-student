@@ -3,7 +3,7 @@ import { api, type QuestBoard } from '../api.ts';
 import { Paths } from './Paths.tsx';
 import { Bites } from './Bites.tsx';
 import { GymPage } from './GymPage.tsx';
-import { t, t as say, type Key } from '../i18n.ts';
+import { t, t as say, serverText, type Key } from '../i18n.ts';
 
 /**
  * Play: the three quick, game-like ways to learn in one place, under one day's score.
@@ -66,8 +66,8 @@ export function Play({
         {board && (
           <div className="play-quests">
             {mine.map((q) => (
-              <span key={q.id} className={`play-quest${q.done ? ' done' : ''}`} title={q.detail ?? ''}>
-                {q.done ? '✓' : `${q.progress}/${q.target}`} {q.title}
+              <span key={q.id} className={`play-quest${q.done ? ' done' : ''}`} title={q.detail ? serverText(q.detail) : ''}>
+                {q.done ? '✓' : `${q.progress}/${q.target}`} {serverText(q.title)}
               </span>
             ))}
             <span className="play-quest chest" title={t('play.every_quest_of_the_day')}>

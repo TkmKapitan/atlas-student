@@ -118,7 +118,8 @@ export function Calendar({
   locations: CampusLocation[];
   onChanged: () => void;
 }) {
-  const [view, setView] = useState<View>('week');
+  // A narrow window shows one day: seven columns there are seven slivers of single words.
+  const [view, setView] = useState<View>(() => (window.innerWidth < 700 ? 'day' : 'week'));
   const [anchor, setAnchor] = useState<string>(() => localDate(new Date()));
   // The courses an exam typed into the calendar can belong to.
   const [courses, setCourses] = useState<Course[]>([]);

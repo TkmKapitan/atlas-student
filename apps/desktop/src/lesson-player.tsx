@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { numberRight, orderRight, shuffled, starsFor, type LessonStep } from '@atlas/kernel/lesson-steps';
 import { MathText } from './math.tsx';
 import { compileExpr } from '@atlas/kernel/expr';
 import { t } from './i18n.ts';
 import { play } from './sound.ts';
+
+/** The filled part of a slider's track (theme.css reads --fill). Kept here: the phone imports this file. */
+const fill = (value: number, min: number, max: number): CSSProperties =>
+  ({ '--fill': `${max > min ? Math.round(Math.max(0, Math.min(1, (value - min) / (max - min))) * 1000) / 10 : 0}%` }) as CSSProperties;
 
 /**
  * A lesson played one screen at a time — shared by the desk and the phone (which imports this file).
@@ -400,6 +404,7 @@ function ExploreGraph({ step }: { step: Explore }) {
               max={p.max}
               step={p.step}
               value={vals[p.name] ?? p.start}
+              style={fill(vals[p.name] ?? p.start, p.min, p.max)}
               onChange={(e) => setVals((v) => ({ ...v, [p.name]: Number(e.target.value) }))}
             />
           </label>

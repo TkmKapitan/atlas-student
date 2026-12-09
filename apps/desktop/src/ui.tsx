@@ -1,13 +1,13 @@
 /** Shared presentational pieces. Deliberately small and unopinionated. */
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Key } from './i18n.ts';
 
 export function Card({ title, children, action }: { title?: string; children: ReactNode; action?: ReactNode }) {
   return (
     <section className="card">
       {title && (
-        <div className="row" style={{ marginBottom: 12 }}>
+        <div className="row card-head" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0 }}>{title}</h3>
           <div className="spacer" />
           {action}
@@ -41,6 +41,12 @@ export const Tier = ({ tier }: { tier: string }) => <span className={`tier ${tie
 
 export function Pill({ children, tone }: { children: ReactNode; tone?: 'ok' | 'warn' | 'danger' }) {
   return <span className={`pill${tone ? ` ${tone}` : ''}`}>{children}</span>;
+}
+
+/** How far along a slider's value is, for the filled part of its track: `style={fill(v)}`. */
+export function fill(value: number, min = 0, max = 1): CSSProperties {
+  const share = max > min ? (value - min) / (max - min) : 0;
+  return { '--fill': `${Math.round(Math.max(0, Math.min(1, share)) * 1000) / 10}%` } as CSSProperties;
 }
 
 export const pct = (n: number): string => `${Math.round(n * 100)}%`;

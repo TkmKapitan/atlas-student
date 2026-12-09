@@ -16,11 +16,11 @@ import {
   type StudySession,
   type TutorReply,
 } from '../api.ts';
-import { Card, Bar, Pill, Empty, pct } from '../ui.tsx';
+import { Card, Bar, Pill, Empty, pct, fill, goTo } from '../ui.tsx';
 import { Reader, type Rect } from '../reader.tsx';
 import { RichEditor } from '../rich-editor.tsx';
 import { CardEditor } from '../card-editor.tsx';
-import type { CardDraft, CardRow } from '../api.ts';
+import type { CardDraft, CardRow, RunwayStep } from '../api.ts';
 import { PdfPage, renderPagePng } from '../pdf.tsx';
 import { StudyMaterials } from './StudyMaterials.tsx';
 import { FocusMusicCard } from './FocusMusic.tsx';
@@ -72,11 +72,12 @@ const LEVELS = [
  * that one case, clearly labelled as what it is.
  */
 export function Study({
-  target, notify, refresh,
+  target, notify, refresh, onStudy,
 }: {
   target: { nodeId: string; taskId: string | null; title: string; mode?: 'read' | 'test' } | null;
   notify: (t: string, danger?: boolean) => void;
   refresh: () => Promise<void>;
+  onStudy?: (nodeId: string, taskId: string | null, title: string, mode?: 'read' | 'test') => void;
 }) {
   const [session, setSession] = useState<StudySession | null>(null);
   const [result, setResult] = useState<StudyResultView | null>(null);
@@ -156,7 +157,7 @@ export function Study({
     return (
       <>
         <div className="page-head"><h1>{t('study.study')}</h1></div>
-        <Card><Empty>{t('study.pick_a_task_or_a')}</Empty></Card>
+        <StudyStart onStudy={onStudy} />
       </>
     );
   }
@@ -376,6 +377,53 @@ export function Study({
         />
       </div>
     </>
+  );
+}
+
+/**
+ * Study opened from the menu with nothing chosen. It used to say "pick something on Today", which
+ * is a dead end on the very screen meant for studying: the next steps of the plan are offered here
+ * directly, the same ones Today shows, and the courses are one click away for any other topic.
+ */
+function StudyStart({ onStudy }: { onStudy?: (nodeId: string, taskId: string | null, title: string, mode?: 'read' | 'test') => void }) {
+  const [steps, setSteps] = useState<RunwayStep[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .runway()
+      .then((r) => live && setSteps(r.steps.filter((s) => s.nodeId !== null && s.mode !== 'cards').slice(0, 6)))
+      .catch(() => live && setSteps([]));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return (
+    <Card title={t('study.start.title')}>
+      {steps === null ? (
+        <Empty>{t('study.start.looking')}</Empty>
+      ) : steps.length === 0 ? (
+        <Empty>{t('study.pick_a_task_or_a')}</Empty>
+      ) : (
+        <div className="list">
+          {steps.map((step) => (
+            <button
+              key={`${step.kind}-${step.nodeId}`}
+              className="list-row study-start-row"
+              onClick={() => onStudy?.(step.nodeId!, step.taskId, step.title.replace(/^.*? — /, ''), step.mode === 'test' ? 'test' : 'read')}
+            >
+              <span className="study-start-title">{serverText(step.title)}</span>
+              <span className="small muted">{step.course ?? ''}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 12 }}>
+        <span className="small muted">{t('study.start.other')}</span>
+        <div className="spacer" />
+        <button className="btn sm" onClick={() => goTo('courses')}>{t('study.start.courses')}</button>
+      </div>
+    </Card>
   );
 }
 
@@ -747,15 +795,19 @@ function ReadingRoom({
               )}
             </>
           ) : (
-            <span className="small">
+            <span className="small no-reading">
               <strong>{t('study.no_reading_found')}</strong> {session.readingNote && serverText(session.readingNote)}
+              {/* A tester's report: the lecturer's notes do not follow the catalogue's weeks, the
+                  page is not found, and "Test me" then asks from the catalogue's title alone. The
+                  check is written from the pages chosen here — so say so, and say how. */}
+              <span className="no-reading-help">{t('study.noReadingHelp')}</span>
             </span>
           )}
           <div className="spacer" />
           <span className="mono small" style={{ color: 'var(--dim)' }}>
             {t('study.min_pages', { minutesRead: session.minutesRead, pagesRead: session.pagesRead })}</span>
           <button
-            className="btn small"
+            className={`btn small${session.reading ? '' : ' primary'}`}
             onClick={() => {
               void (async () => {
                 try {
@@ -766,7 +818,7 @@ function ReadingRoom({
               })();
             }}
           >
-            {session.reading ? t('study.wrong_pages') : t('study.look_again')}
+            {session.reading ? t('study.wrong_pages') : t('study.pickPages')}
           </button>
         </div>
 
@@ -1687,8 +1739,11 @@ function CheckRoom({
               max={1}
               step={0.05}
               value={confidence[check.ord] ?? 0.6}
+              style={fill(confidence[check.ord] ?? 0.6)}
               onChange={(e) => setConfidence({ ...confidence, [check.ord]: Number(e.target.value) })}
               onMouseUp={() => void store(check)}
+              onTouchEnd={() => void store(check)}
+              onKeyUp={() => void store(check)}
             />
             <span className="small" style={{ color: 'var(--dim)' }}>
               {t('study.asked_before_you_see_the')}
@@ -2074,13 +2129,13 @@ function ByHand({
 
       <label className="field">
         {t('study.howDidItGo')} <strong className="mono">{pct(score)}</strong>
-        <input type="range" min={0} max={1} step={0.05} value={score}
+        <input type="range" min={0} max={1} step={0.05} value={score} style={fill(score)}
                onChange={(e) => setScore(Number(e.target.value))} />
       </label>
 
       <label className="field">
         {t('study.howSureWere')} <strong className="mono">{pct(selfConfidence)}</strong>
-        <input type="range" min={0} max={1} step={0.05} value={selfConfidence}
+        <input type="range" min={0} max={1} step={0.05} value={selfConfidence} style={fill(selfConfidence)}
                onChange={(e) => setSelfConfidence(Number(e.target.value))} />
       </label>
 

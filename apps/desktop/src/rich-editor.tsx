@@ -838,11 +838,31 @@ export function RichEditor({
     emitNow();
   };
 
-  /** Put the browser's xxx-large (size 7) in the size actually wanted. */
+  /**
+   * Put the browser's xxx-large (size 7) in the size actually wanted.
+   *
+   * With nothing selected the browser only remembers the size for the next letter typed, and the
+   * counter, read back from the caret, snapped straight back to 14 — so + and − looked dead. With
+   * only a caret, the paragraph (or list item) it stands in takes the size instead, where it shows.
+   */
   const applySize = (px: number) => {
     restore();
-    exec('fontSize', '7');
     const root = rootRef.current;
+    const selection = window.getSelection();
+    let caretOnly = false;
+    if (root && selection && selection.rangeCount > 0 && selection.getRangeAt(0).collapsed) {
+      const caret = selection.getRangeAt(0).startContainer;
+      let block: HTMLElement | null = caret instanceof HTMLElement ? caret : caret.parentElement;
+      while (block && block !== root && block.parentElement !== root && block.tagName !== 'LI') block = block.parentElement;
+      if (block && block !== root && root.contains(block) && (block.textContent ?? '').trim() !== '') {
+        const whole = document.createRange();
+        whole.selectNodeContents(block);
+        selection.removeAllRanges();
+        selection.addRange(whole);
+        caretOnly = true;
+      }
+    }
+    exec('fontSize', '7');
     root?.querySelectorAll<HTMLElement>('font[size="7"], span').forEach((node) => {
       if (node.tagName === 'FONT') {
         const span = document.createElement('span');
@@ -853,6 +873,11 @@ export function RichEditor({
         node.style.fontSize = px === BASE_SIZE ? '' : `${px}px`;
       }
     });
+    if (caretOnly) {
+      selection?.collapseToEnd();
+      const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+      if (range) saved.current = range.cloneRange();
+    }
     setSize(px);
     emitNow();
   };
@@ -1426,14 +1451,16 @@ export function RichEditor({
               const doc = new DOMParser().parseFromString(html, 'text/html');
               const markdown = nodesToMarkdown(doc.body);
               if (markdown.trim()) {
-                insertMarkdown(markdown, true);
+                // A picture never goes inside the line being written (a heading with a page beside
+                // it): it takes a line of its own, like a clip from the page does.
+                insertMarkdown(markdown, !/!\[[^\]\n]*\]\(/.test(markdown));
                 return;
               }
             }
             const plain = data.getData('text/plain');
             // A clip or a quote copied from the Library's reader goes in as the picture or the quote.
             if (/^!\[[^\]\n]*\]\(\/api\/notes\/clips\/[0-9a-fA-F-]{36}\)$/.test(plain.trim()) || /^> /.test(plain)) {
-              insertMarkdown(plain.trim(), !plain.startsWith('> '));
+              insertMarkdown(plain.trim(), false);
               return;
             }
             exec('insertText', plain);
