@@ -275,7 +275,7 @@ export function markTask(input: MarkInput): AiTask<Marks> {
           `Mark a university student's answers to a short check on "${input.title}". For each question, in order,`,
           'give score 1 if the answer says what the key says (in any words, any correct method), 0.5 if it is partly',
           'right or misses a needed step, 0 if it is wrong, empty or off the point. feedback: one or two sentences —',
-          'what was right, and what was missing or wrong. Judge the mathematics, not the spelling.',
+          'what was right, and what was missing or wrong. Judge the content and any mathematics, not the spelling.',
           `Write the feedback in ${languageOf(input.lang)}. Mathematics in LaTeX between single dollar signs.`,
           '',
           ...input.items.flatMap((item, i) => [

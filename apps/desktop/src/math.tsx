@@ -40,6 +40,32 @@ const MARKS = new Set([...'²³¹⁰⁴⁵⁶⁷⁸⁹ⁿⁱ₀₁₂₃₄₅�
 const UPRIGHT_PAIRS = new Set(['if', 'or', 'in', 'on', 'to', 'is', 'as', 'by', 'of', 'at', 'an', 'be', 'we', 'ln', 'lg', 'tr', 'id', 'Im', 'Re', 've', 'ya', 'ki', 'de', 'da']);
 const LETTER = /[A-Za-zα-ωϑϕϵϱς]/;
 
+/**
+ * A chemical formula or an ion — H2O, CO₂, C6H12O6, 6O2, K+, B12 — keeps its letters upright, as
+ * chemists write it: they are element symbols, not variables.
+ */
+const FORMULA_CHAR = /[A-Za-z0-9₀-₉]/;
+const FORMULA = /^[\d₀-₉]*(?:[A-Z][a-z]?[\d₀-₉]*){2,}[+\-−⁺⁻]?$|^[\d₀-₉]*[A-Z][a-z]?[\d₀-₉]+[+\-−⁺⁻]?$|^[A-Z][a-z]?[+\-−⁺⁻]$/;
+
+function inFormula(text: string, i: number): boolean {
+  // A formula is short; looking no further than this keeps a long run of text cheap.
+  const reach = 24;
+  let a = i;
+  let b = i + 1;
+  while (a > 0 && i - a < reach && FORMULA_CHAR.test(text[a - 1]!)) a--;
+  while (b < text.length && b - i < reach && FORMULA_CHAR.test(text[b]!)) b++;
+  if ((a > 0 && FORMULA_CHAR.test(text[a - 1]!)) || (b < text.length && FORMULA_CHAR.test(text[b]!))) return false;
+  if (/[+\-−⁺⁻]/.test(text[b] ?? '') && !FORMULA_CHAR.test(text[b + 1] ?? '')) b++;
+  return FORMULA.test(text.slice(a, b));
+}
+
+/** A capital joined to a word by a hyphen is part of a name — "T-cell", "X-ray", "anti-B" — not a variable ("x-axis" still is). */
+function inCompound(text: string, i: number): boolean {
+  if (!/[A-Z]/.test(text[i] ?? '')) return false;
+  const letter = (ch: string | undefined): boolean => ch !== undefined && /\p{L}/u.test(ch);
+  return (text[i + 1] === '-' && letter(text[i + 2]) && letter(text[i + 3])) || (text[i - 1] === '-' && letter(text[i - 2]) && letter(text[i - 3]));
+}
+
 const variable = (key: number, letter: string): ReactNode => <i key={key} className="m-var">{letter}</i>;
 
 /**
@@ -75,7 +101,7 @@ function letters(text: string, ctx: Ctx, beforeScript: boolean, afterScript: boo
       const slanted =
         OPS.has(before) || OPS.has(after) || /\d/.test(text[i - 1] ?? '') || MARKS.has(text[j] ?? '') ||
         call || argument || (j === text.length && afterScript) || (i === 0 && beforeScript);
-      if (!slanted) continue;
+      if (!slanted || inFormula(text, i) || inCompound(text, i)) continue;
       flush(i);
       out.push(variable(i, m[0]));
       last = j;

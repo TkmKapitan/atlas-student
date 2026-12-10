@@ -238,6 +238,7 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
                     {ai.canRead ? t('data.ai.canRead') : t('data.ai.noVision')}
                   </Pill>
                 </div>
+                {ai.smallOnly && <p className="small muted">{t('data.ai.smallOnly')}</p>}
 
                 {ai.models.length === 0 ? (
                   <Empty>

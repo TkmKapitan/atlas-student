@@ -80,7 +80,14 @@ export class Router {
 
     // Roles are tried in order: the task's own role first, then a stronger one if quality
     // demands it. `deep_*` roles are cloud-only escalations.
-    const roles = rolesFor(routing.role, hints);
+    let roles = rolesFor(routing.role, hints);
+    // A setup with no model for this role at all — only a small model on a laptop, only one big
+    // model, only a model that also reads pictures — lets the nearest model it has stand in,
+    // rather than leaving the feature dead. Only when nothing holds the role, so a model that does
+    // is always preferred.
+    if (roles.every((role) => this.#registry.candidatesFor(role, requires).length === 0)) {
+      roles = [...roles, ...(STAND_INS[routing.role] ?? [])];
+    }
     const rejected: { model: string; reason: string }[] = [];
     const viable: ResolvedRoute[] = [];
 
@@ -165,6 +172,13 @@ export class Router {
  * the local models cannot meet — hardcore exam generation and ambiguous handwriting are the
  * two cases where an 8 GB ceiling genuinely bites (AI_ARCHITECTURE §2).
  */
+/** Who may do a role's work when no model holds the role. Reading a picture has no stand-in: it needs eyes. */
+const STAND_INS: Partial<Record<ModelRole, readonly ModelRole[]>> = {
+  light: ['reasoning', 'vision_ocr'],
+  reasoning: ['light', 'vision_ocr'],
+  deep_reasoning: ['reasoning', 'light'],
+};
+
 function rolesFor(role: ModelRole, hints: RouteHints): ModelRole[] {
   if (hints.preferLocal && agreed(hints).size === 0) return [role];
   if (role === 'reasoning') return ['reasoning', 'deep_reasoning'];

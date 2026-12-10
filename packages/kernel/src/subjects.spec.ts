@@ -41,6 +41,20 @@ describe('which shelf a course belongs on', () => {
     expect(guessSubject('PHY 1101', 'Fizik I').subject).toBe('physics');
   });
 
+  it('puts health, teaching and social courses on the nearest shelf, not on mathematics', () => {
+    expect(guessSubject(null, 'İnsan Fizyolojisi').subject).toBe('biology');
+    expect(guessSubject('TIP 1001', 'Tıbbi Biyokimya').subject).toBe('chemistry');
+    expect(guessSubject(null, 'Hemşirelik Esasları').subject).toBe('biology');
+    expect(guessSubject(null, 'Sınıf Öğretmenliğinde Özel Öğretim Yöntemleri').subject).toBe('humanities');
+    expect(guessSubject(null, 'Gelişim Psikolojisi').subject).toBe('humanities');
+    expect(guessSubject(null, 'Anayasa Hukuku').subject).toBe('humanities');
+    expect(guessSubject(null, 'Mimari Proje I').subject).toBe('engineering');
+    // The specific word still wins over the general one.
+    expect(guessSubject(null, 'Matematik Eğitimi').subject).toBe('mathematics');
+    expect(guessSubject(null, 'Sağlık Ekonomisi').subject).toBe('economics');
+    expect(guessSubject(null, 'Biyoistatistik').subject).toBe('mathematics');
+  });
+
   it('admits to guessing rather than sounding sure', () => {
     const guess = guessSubject('ZZZ 9999', 'Seçmeli Ders');
     expect(guess.certain).toBe(false);

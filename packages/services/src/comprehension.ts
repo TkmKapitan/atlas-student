@@ -9,14 +9,13 @@
  * better.
  *
  * Statements come from the student's own books where a book defines something on a taught topic,
- * and otherwise are written by a model for the topic — the central theorem or definition, stated
- * with its hypotheses. What a model sees is the course material and the answers, never the student.
+ * and otherwise are written by a model for the topic — the central theorem, definition, law or principle, stated
+ * with its conditions. What a model sees is the course material and the answers, never the student.
  */
 
 import { z } from 'zod';
 import { ok, err, isErr, atlasError, type Result, type AtlasError, type AiTask } from '@atlas/contracts';
 import { studentContext } from '@atlas/store';
-import { courseDomain } from '@atlas/kernel';
 import type { AtlasApp } from './app.ts';
 import { classPace } from './pace.ts';
 import { listTopics } from './setup.ts';
@@ -64,10 +63,12 @@ const itemSchema = z.object({
 
 const QUESTION_RULES = [
   'Write three short questions about THIS statement — specific to it, never generic — with reference answers:',
-  '1) ask for its hypotheses (the reference lists every one),',
+  '1) ask for its hypotheses — the conditions under which it holds, or the parts a definition needs (the reference',
+  '   lists every one),',
   '2) ask what it concludes or means, in the student’s own words,',
-  '3) name ONE specific hypothesis of this statement in the question itself, and ask what goes wrong without',
-  '   it (the reference gives a counterexample or the reason).',
+  '3) name ONE specific hypothesis, condition or part of this statement in the question itself, and ask what goes',
+  '   wrong or changes without it',
+  '   (the reference gives a counterexample, a real case or the reason).',
   MATH_NOTATION,
 ].join('\n');
 
@@ -76,11 +77,11 @@ export async function nextComprehension(app: AtlasApp, input: unknown): Promise<
   const parsed = z.object({ courseId: z.string().regex(/^[0-9a-fA-F-]{36}$/).optional() }).safeParse(input ?? {});
   if (!parsed.success) return err(atlasError('validation_failed', 'which course?'));
 
-  // Taught topics of mathematical courses, most recent week first.
+  // Taught topics of every course, most recent week first: a biology or a teaching course has its
+  // central definitions, laws and principles too, and the prompt asks for whichever the topic has.
   const candidates: { courseId: string; course: string; topicId: string; title: string; week: number }[] = [];
   for (const p of classPace(app)) {
     if (parsed.data.courseId && p.courseId !== parsed.data.courseId) continue;
-    if (!courseDomain(p.title, p.code)) continue;
     const reach = Math.max(p.classWeek ?? 0, p.nextTopic?.weekNo ?? 0);
     for (const t of listTopics(app, p.courseId)) {
       if (t.weekNo !== null && t.weekNo <= reach) candidates.push({ courseId: p.courseId, course: p.title, topicId: t.id, title: t.title, week: t.weekNo });
@@ -145,8 +146,8 @@ export async function nextComprehension(app: AtlasApp, input: unknown): Promise<
           role: 'user',
           content: [
             `Course: ${chosen.course} (university). Topic: ${chosen.title}.`,
-            'State the central theorem or definition of this topic exactly as a university textbook would — every',
-            'hypothesis included, precise, in the language of the topic.',
+            'State the central theorem, definition, law or principle of this topic exactly as a university textbook would — every',
+            'hypothesis or condition included, precise, in the language of the topic.',
             QUESTION_RULES,
             'Return { title (its name), statement, questions: [{ prompt, answer }] }.',
           ].join('\n'),

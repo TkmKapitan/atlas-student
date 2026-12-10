@@ -29,6 +29,20 @@ describe('tidySteps', () => {
     expect(steps[0]).toMatchObject({ fn: 'a*x^2 - 4', params: [{ name: 'a', min: 0.5, max: 3, step: 0.5, start: 1 }], x: [-4, 4], y: [-5, 10] });
   });
 
+  it('draws the curves of other subjects too: Greek names, percentages, answers with units', () => {
+    const steps = tidySteps([
+      { type: 'explore', text: 'Move sigma.', fn: 'exp(-(x - mu)^2/(2*sigma^2))/(sigma*sqrt(2*pi))', params: [{ name: 'mu', min: -3, max: 3, step: 0.5, start: 0 }, { name: 'sigma', min: 0.5, max: 3, step: 0.5, start: 1 }], xmin: -6, xmax: 6, ymin: 0, ymax: 0.9, question: 'Set mu to 2. Where is the peak?', answer: '2', hint: 'Over the mean.', explain: 'A normal curve peaks at its mean.' },
+      { type: 'explore', text: 'A name that is not a parameter.', fn: 'k*x', params: [{ name: 'speed', min: 0, max: 2 }], question: 'What?', answer: '1' },
+      { type: 'number', question: 'What share lies within two standard deviations?', answer: '95%', hint: '', explain: '' },
+      { type: 'number', text: 'How long is the half-life?', answer: '6 saat' },
+      { type: 'number', question: 'Which ages?', answer: '7-11' },
+      { type: 'choice', text: 'Which phase comes first?', options: [{ text: 'Prophase', right: true, feedback: 'Yes.' }, { text: 'Anaphase', right: false, feedback: 'Later.' }] },
+    ]);
+    expect(steps.map((s) => s.type)).toEqual(['explore', 'number', 'number', 'choice']);
+    expect(steps[0]).toMatchObject({ params: [{ name: 'mu' }, { name: 'sigma' }] });
+    expect(steps[2]).toMatchObject({ question: 'How long is the half-life?', answer: '6 saat' });
+  });
+
   it('never runs three explanations in a row', () => {
     const steps = tidySteps([
       { type: 'explain', text: 'One.' },

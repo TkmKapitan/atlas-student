@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { ok, err, isErr, atlasError, type Result, type AtlasError, type AiTask } from '@atlas/contracts';
 import { studentContext } from '@atlas/store';
 import { transcribePages } from '@atlas/ingestion';
-import { matchTopic, courseDomain } from '@atlas/kernel';
+import { matchTopic } from '@atlas/kernel';
 import type { AtlasApp } from './app.ts';
 import { listTopics } from './setup.ts';
 import { classPace } from './pace.ts';
@@ -48,7 +48,6 @@ const helpSchema = z.object({
 function locate(app: AtlasApp, text: string): { courseId: string; courseTitle: string; topicId: string; title: string; weekNo: number | null; nodeId: string | null } | null {
   let best: { courseId: string; courseTitle: string; topicId: string; title: string; weekNo: number | null; nodeId: string | null; score: number } | null = null;
   for (const p of classPace(app)) {
-    if (!courseDomain(p.title, p.code)) continue;
     const topics = listTopics(app, p.courseId);
     const match = matchTopic(text, topics.map((t) => ({ id: t.id, title: t.title, weekNo: t.weekNo })));
     if (!match) continue;

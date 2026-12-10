@@ -19,7 +19,7 @@
 
 import { ok, isErr, type Result, type AtlasError, type ModelRole, type Capability } from '@atlas/contracts';
 import { systemContext } from '@atlas/store';
-import type { ModelEntry } from '@atlas/ai';
+import { strengthScore, type ModelEntry } from '@atlas/ai';
 import type { AtlasApp } from './app.ts';
 import { num, parseJson } from './util.ts';
 
@@ -51,6 +51,8 @@ const REQUIRED_ROLES: readonly ModelRole[] = ['reasoning', 'vision_ocr'];
 export async function discoverModels(app: AtlasApp): Promise<Result<DiscoveryReport, AtlasError>> {
   const providers: { id: string; status: string; detail: string | null }[] = [];
   const entries = new Map<string, ModelEntry>();
+  const listedBy = new Set<string>();
+  const fresh = new Set<string>();
 
   // Whatever was found on a previous run comes back first, so a provider that happens to be
   // down right now does not make the application forget what is installed.
@@ -70,8 +72,10 @@ export async function discoverModels(app: AtlasApp): Promise<Result<DiscoveryRep
 
     const listed = await provider.listModels();
     if (isErr(listed)) continue;
+    listedBy.add(provider.id);
 
     for (const descriptor of listed.value) {
+      fresh.add(`${descriptor.provider}/${descriptor.model}`);
       entries.set(`${descriptor.provider}/${descriptor.model}`, {
         ...descriptor,
         enabled: true,
@@ -79,22 +83,39 @@ export async function discoverModels(app: AtlasApp): Promise<Result<DiscoveryRep
     }
   }
 
+  // A model its provider no longer lists — uninstalled, no longer free, not a chat model — is put
+  // away, or the router would keep sending work to it. A provider that is down keeps what it had.
+  for (const [key, entry] of entries) {
+    if (listedBy.has(entry.provider) && !fresh.has(key)) entries.set(key, { ...entry, enabled: false });
+  }
+
   const quality = benchmarks(app);
-  const withQuality = [...entries.values()].map((entry) => {
+  const measuredAll = [...entries.values()].map((entry) => {
     const measured = quality.get(`${entry.provider}/${entry.model}`);
     return measured ? { ...entry, ...measured } : entry;
   });
+  // Hosted models nothing has measured yet are tried strongest first (a name-based guess that only
+  // breaks ties: a benchmark always outranks it). Local models keep their order — their roles
+  // already come from their size.
+  const withQuality = [
+    ...measuredAll.filter((m) => m.local),
+    ...measuredAll.filter((m) => !m.local).sort((a, b) => strengthScore(b.model) - strengthScore(a.model)),
+  ];
 
   remember(app, withQuality);
   app.registry.addModels(...withQuality);
   app.registry.invalidateHealth();
 
-  const available = new Set(withQuality.flatMap((m) => m.roles));
-  const missingRoles = REQUIRED_ROLES.filter((role) => !available.has(role));
+  const inUse = withQuality.filter((m) => m.enabled);
+  const available = new Set(inUse.flatMap((m) => m.roles));
+  // Text work has stand-ins (the router lets the nearest model do it); reading a photo has none.
+  const covered = (role: ModelRole): boolean =>
+    available.has(role) || (role === 'reasoning' && (available.has('light') || available.has('vision_ocr')));
+  const missingRoles = REQUIRED_ROLES.filter((role) => !covered(role));
 
   return ok({
     providers,
-    models: withQuality.map((m) => ({
+    models: inUse.map((m) => ({
       provider: m.provider,
       model: m.model,
       roles: m.roles,
@@ -102,7 +123,7 @@ export async function discoverModels(app: AtlasApp): Promise<Result<DiscoveryRep
       benchmarked: m.quality !== undefined,
     })),
     missingRoles,
-    note: noteFor(providers, withQuality.length, missingRoles),
+    note: noteFor(providers, inUse.length, missingRoles),
   });
 }
 
@@ -158,7 +179,7 @@ function remember(app: AtlasApp, models: readonly ModelEntry[]): void {
         local: model.local ? 1 : 0,
         cost_in_per_mtok: model.costInPerMTok,
         cost_out_per_mtok: model.costOutPerMTok,
-        enabled: 1,
+        enabled: model.enabled ? 1 : 0,
       };
       // Identity here is the (provider, model) pair, which `upsertBy` cannot express — it
       // takes one key column. Look up the pair and branch, rather than reaching for raw SQL.
@@ -234,6 +255,8 @@ export interface AiStatus {
   readonly models: readonly { provider: string; model: string; roles: readonly string[] }[];
   readonly canRead: boolean;
   readonly canReason: boolean;
+  /** Text work is done only by a stand-in (a small or a vision model): it works, with more mistakes. */
+  readonly smallOnly: boolean;
   readonly note: string | null;
 }
 
@@ -246,7 +269,9 @@ export function aiStatus(app: AtlasApp): AiStatus {
     providers: app.registry.providers().map((p) => ({ id: p.provider.id, local: p.provider.local })),
     models: models.map((m) => ({ provider: m.provider, model: m.model, roles: m.roles })),
     canRead: roles.has('vision_ocr'),
-    canReason: roles.has('reasoning'),
+    // The router lets the nearest model stand in for reasoning work, so any text model can.
+    canReason: roles.has('reasoning') || roles.has('deep_reasoning') || roles.has('light') || roles.has('vision_ocr'),
+    smallOnly: !roles.has('reasoning') && !roles.has('deep_reasoning') && (roles.has('light') || roles.has('vision_ocr')),
     note: roles.has('vision_ocr')
       ? null
       : 'No vision model is installed, so photographed pages cannot be read yet. Run "pnpm ai:setup".',

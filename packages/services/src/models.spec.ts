@@ -127,6 +127,17 @@ describe('finding out what this machine has', () => {
     expect(aiStatus(app).canReason).toBe(true);
   });
 
+  it('lets a single small model do the text work, and says it can make mistakes', async () => {
+    app = open(new FakeServer([descriptor('tiny-model', ['light'])]));
+
+    const report = await discoverModels(app);
+    if (isErr(report)) throw new Error(report.error.message);
+
+    expect(report.value.missingRoles).toEqual(['vision_ocr']);
+    expect(aiStatus(app).canReason).toBe(true);
+    expect(aiStatus(app).smallOnly).toBe(true);
+  });
+
   it('says the provider is not running instead of pretending nothing is installed', async () => {
     app = open(new FakeServer([], false));
 

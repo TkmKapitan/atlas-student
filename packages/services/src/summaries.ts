@@ -86,7 +86,7 @@ export async function makeTopicSummary(app: AtlasApp, nodeId: string, lang: Summ
           '',
           'Sections, as Markdown "##" headings, leaving out any the sources give nothing for:',
           '  - Definitions — each exactly as the sources state it, with every condition.',
-          '  - Results — theorems, lemmas, formulas, with their hypotheses.',
+          '  - Results — theorems, laws, principles, formulas, with their hypotheses or conditions; processes in their order.',
           '  - Methods — the steps of each technique the sources teach.',
           '  - Watch out — the mistakes and special cases the sources point at.',
           'Bullets, not paragraphs. At most 350 words.',

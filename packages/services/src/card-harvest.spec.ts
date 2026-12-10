@@ -91,7 +91,7 @@ describe('cards made from the week', () => {
     // The material went to the model, with what to leave out.
     expect(model.drafts()[0]?.messages.map((m) => m.content).join('\n')).toContain('Never make a card out of an exercise');
     // Every draft is read again before it goes in.
-    expect(model.calls.some((c) => c.messages.some((m) => m.content.includes('Check each card as a mathematician would')))).toBe(true);
+    expect(model.calls.some((c) => c.messages.some((m) => m.content.includes('Check each card as an expert in the subject would')))).toBe(true);
 
     const again = await harvestTopic(app, nodeId);
     expect(again.ok && again.value.outcome).toBe('already read');

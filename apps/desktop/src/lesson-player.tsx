@@ -189,6 +189,9 @@ function Go({ label, onGo, disabled }: { label: string; onGo: () => void; disabl
   return <button className="btn primary lp-go" disabled={disabled} onClick={onGo}>{label}</button>;
 }
 
+/** A Greek letter's name, shown as the letter. */
+const GREEK: Readonly<Record<string, string>> = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', theta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν', rho: 'ρ', sigma: 'σ', tau: 'τ', phi: 'φ', omega: 'ω' };
+
 function StepView({ step, seed, onAnswered, onNext, onKeep }: { step: LessonStep; seed: number; onAnswered: (atFirst: boolean) => void; onNext: () => void; onKeep?: (cue: string, text: string) => Promise<boolean> }) {
   const [tries, setTries] = useState(0);
   const [solved, setSolved] = useState(false);
@@ -397,7 +400,7 @@ function ExploreGraph({ step }: { step: Explore }) {
       <div className="lp-sliders">
         {step.params.map((p) => (
           <label key={p.name} className="lp-slider">
-            <span className="mono">{p.name} = {shown(p, vals[p.name] ?? p.start)}</span>
+            <span className="mono">{GREEK[p.name] ?? p.name} = {shown(p, vals[p.name] ?? p.start)}</span>
             <input
               type="range"
               min={p.min}

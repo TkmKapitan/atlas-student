@@ -645,6 +645,7 @@ export interface AiStatusView {
   models: { provider: string; model: string; roles: string[] }[];
   canRead: boolean;
   canReason: boolean;
+  smallOnly?: boolean;
   note: string | null;
 }
 

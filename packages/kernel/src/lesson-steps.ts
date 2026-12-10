@@ -57,11 +57,24 @@ export interface Lesson {
 
 export const asks = (step: LessonStep): boolean => step.type !== 'explain';
 
-/** A number as a student types it: 0.5, .5, 1/2, -3, 2e3, "x = 4". Null when it is not one. */
+/**
+ * A number as a student types it: 0.5, .5, 1/2, -3, 2e3, "x = 4" — and as other subjects write
+ * one: a percentage ("95%", "%95") or a number with its unit ("1 saat", "20 V", "70 mg/dL", "5cm").
+ * Null when it is not one: a range ("7-11") or a symbol ("2n") is not a number to type.
+ */
 export function readNumber(raw: string): number | null {
   // A number is short; a "number" of thousands of characters is not one.
   if (raw.length > 60) return null;
-  const t = raw.trim().replace(/^[a-z]\s*=\s*/i, '').replace(/,/g, '.').replace(/\s+/g, '');
+  const bare = raw.trim().replace(/^[a-z]\s*=\s*/i, '').replace(/^%\s*/, '').replace(/\s*%$/, '');
+  const plain = plainNumber(bare);
+  if (plain !== null) return plain;
+  // A unit after the number: spaced ("1 saat", "20 V"), or at least two letters long ("5cm").
+  const unit = /^(-?[\d.,]+(?:\/[\d.,]+)?)(\s+|(?=[\p{L}°µΩ]{2}))[\p{L}°µΩ][\p{L}°µΩ/²³·.]*$/u.exec(bare);
+  return unit ? plainNumber(unit[1]!) : null;
+}
+
+function plainNumber(raw: string): number | null {
+  const t = raw.replace(/,/g, '.').replace(/\s+/g, '');
   const frac = /^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/.exec(t);
   if (frac) {
     const d = Number(frac[2]);

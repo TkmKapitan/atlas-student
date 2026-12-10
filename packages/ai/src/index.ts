@@ -19,6 +19,7 @@ export { Router, TASK_ROUTING } from './router.ts';
 export type { RoutePlan, ResolvedRoute } from './router.ts';
 
 export { ProviderRegistry } from './registry.ts';
+export { strengthTier, strengthScore, isChatOrEmbeddingModel, type StrengthTier } from './model-strength.ts';
 export { OpenAICompatibleProvider, isLoopbackUrl, describeEndpointModel, type OpenAICompatibleOptions } from './providers/openai-compatible.ts';
 export type { RegisteredProvider, ModelEntry } from './registry.ts';
 

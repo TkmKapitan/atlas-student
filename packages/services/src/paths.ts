@@ -246,7 +246,7 @@ const stepSchema = z.object({
   type: z.enum(['story', 'explain', 'picture', 'memory', 'choice', 'number', 'order', 'truefalse', 'explore']),
   fn: z.string().max(200).nullish(),
   ref: z.string().max(200).nullish(),
-  params: z.array(z.object({ name: z.string().max(3), min: z.number(), max: z.number(), step: z.number().nullish(), start: z.number().nullish() })).max(3).nullish(),
+  params: z.array(z.object({ name: z.string().max(12), min: z.number(), max: z.number(), step: z.number().nullish(), start: z.number().nullish() })).max(3).nullish(),
   xmin: z.number().nullish(),
   xmax: z.number().nullish(),
   ymin: z.number().nullish(),
@@ -297,17 +297,17 @@ export function tidySteps(raw: z.infer<typeof lessonSchema>['steps']): LessonSte
       if (!text) continue;
       out.push(cue && cue.length <= 60 ? { type: 'explain', look: 'memory', text, cue } : { type: 'explain', look: 'memory', text });
     } else if (s.type === 'choice') {
-      const question = clean(s.question);
+      const question = clean(s.question ?? s.text);
       const options = (s.options ?? []).map((o) => ({ text: clean(o.text), right: o.right, feedback: clean(o.feedback) ?? (o.right ? 'Right.' : 'Not this one.') }));
       if (!question || options.length < 2 || options.some((o) => o.text === null) || options.filter((o) => o.right).length !== 1) continue;
       out.push({ type: 'choice', question, options: options.map((o) => ({ text: o.text!, right: o.right, feedback: o.feedback })), explain: clean(s.explain) ?? '' });
     } else if (s.type === 'number') {
-      const question = clean(s.question);
+      const question = clean(s.question ?? s.text);
       const answer = (s.answer ?? '').trim();
-      if (!question || answer.length === 0 || answer.length > 30) continue;
+      if (!question || answer.length === 0 || answer.length > 30 || readNumber(answer) === null) continue;
       out.push({ type: 'number', question, answer, hint: clean(s.hint) ?? '', explain: clean(s.explain) ?? '' });
     } else if (s.type === 'order') {
-      const question = clean(s.question);
+      const question = clean(s.question ?? s.text);
       const items = (s.items ?? []).map(clean);
       if (!question || items.length < 3 || items.some((i) => i === null) || new Set(items).size !== items.length) continue;
       out.push({ type: 'order', question, items: items as string[], explain: clean(s.explain) ?? '' });
@@ -331,6 +331,11 @@ export function tidySteps(raw: z.infer<typeof lessonSchema>['steps']): LessonSte
   return trimmed;
 }
 
+/** A slider's name: one letter, or a Greek letter's name (mu, sigma, lambda) — what statistics and the sciences call them. */
+const PARAM_NAME = /^(?:[a-wyzA-Z]|alpha|beta|gamma|delta|theta|lambda|mu|nu|rho|sigma|tau|phi|omega)$/;
+/** Names a formula already uses for something else. */
+const RESERVED = new Set(['e']);
+
 /**
  * An explore step only when everything in it can be drawn: formulas this can read, parameters with
  * real ranges, a window where the curve shows, and a numeric answer. Anything less is dropped.
@@ -342,7 +347,7 @@ function exploreStep(s: z.infer<typeof stepSchema>): LessonStep | null {
   const finite = (n: number | null | undefined): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e6;
   const params = [];
   for (const p of s.params ?? []) {
-    if (!/^[a-wyzA-Z]$/.test(p.name) || p.name === 'e' || !finite(p.min) || !finite(p.max) || p.max <= p.min) return null;
+    if (!PARAM_NAME.test(p.name) || RESERVED.has(p.name) || !finite(p.min) || !finite(p.max) || p.max <= p.min) return null;
     const step = finite(p.step) && p.step > 0 && p.step <= (p.max - p.min) / 2 ? p.step : (p.max - p.min) / 100;
     const start = finite(p.start) && p.start >= p.min && p.start <= p.max ? p.start : p.min;
     params.push({ name: p.name, min: p.min, max: p.max, step, start });
@@ -399,12 +404,12 @@ async function checkSteps(app: AtlasApp, topic: string, steps: LessonStep[]): Pr
         role: 'user',
         content: [
           `Below is a short lesson for university students on "${topic}", one JSON object per step.`,
-          'Check each step as a mathematician would. keep=false when the step states anything false (a wrong',
-          'interval, a dropped hypothesis, a wrong formula), when a choice marks a wrong option right or a right one',
+          'Check each step as an expert in this subject would. keep=false when the step states anything false (a wrong',
+          'fact, name, date or number, a dropped condition, a wrong formula, a cause or a stage out of place), when a choice marks a wrong option right or a right one',
           'wrong, when a number step\'s answer is wrong, when an order step\'s items (given in their intended order) are',
           'not really in that order or include a step that does not belong, when a true-or-false has the wrong truth,',
           'or when a story, analogy ("pairs") or memory hook ("cue") would teach something false. An analogy may be',
-          'imperfect when it says where it stops working; a story may be imagined, but its mathematics must be true.',
+          'imperfect when it says where it stops working; a story may be imagined, but its facts and its mathematics must be true.',
           'Otherwise keep=true. Say the problem in a line when keep=false. Give a verdict for every step, by its number.',
           '',
           shown,
@@ -440,8 +445,9 @@ export async function writeLesson(app: AtlasApp, nodeId: string): Promise<Result
           '- Open with a "story": a short scene — a person, a real use, a moment in history, a puzzle — with a problem',
           '  this topic solves, ending on a question the student wants answered. Then a question they can try before',
           '  being told anything (an intuition, a small case, a prediction): a wrong guess still makes the answer stick.',
-          '- Concrete before abstract: a small case with real numbers first, then the general rule.',
-          '- One small idea per step. Build up to the topic\'s main definition or theorem, then use it once on a',
+          '- Concrete before abstract: a small real case first — real numbers, a real organism or patient, a real',
+          '  classroom, a real text or event, whatever this subject works with — then the general rule.',
+          '- One small idea per step. Build up to the topic\'s main definition, theorem, law, principle or process, then use it once on a',
           '  concrete exam-style example, then one step that catches the usual mistake.',
           '- One "picture": a visual analogy that maps something familiar onto the idea, part by part, and says in a',
           '  line where the comparison stops working. Something the student can see in their mind.',
@@ -449,7 +455,7 @@ export async function writeLesson(app: AtlasApp, nodeId: string): Promise<Result
           '- One "memory" hook before the last questions: a vivid, slightly unusual image, a short rhyme or an',
           '  acronym, tied to the meaning (never arbitrary), that the student could call up in the exam.',
           '- End on questions that ask for the main idea back without showing it; one of them answered with the hook.',
-          '- The story may be imagined, but everything in it that is mathematics or fact is true and follows the',
+          '- The story may be imagined, but everything in it that is a fact or mathematics is true and follows the',
           '  material. An analogy or a hook never teaches something false.',
           '- 10 to 13 steps; at least six of them ask something. Never three non-question steps in a row; never end',
           '  on one.',
@@ -464,18 +470,28 @@ export async function writeLesson(app: AtlasApp, nodeId: string): Promise<Result
           '- choice: "question", 2 to 4 "options", exactly one with right=true, every option with its own "feedback"',
           '  saying why it is right or what exactly it gets wrong; "explain" — one line said after the right answer.',
           '- number: "question" with a single numeric answer; "answer" the number (or a fraction like 3/4); "hint" for',
-          '  a wrong try; "explain" the working in one or two lines.',
-          '- order: "question" (e.g. "Put the steps of the proof in order"), "items" — 3 to 6 short steps IN THE RIGHT',
+          '  a wrong try; "explain" the working in one or two lines. Only when the material has a quantity to work',
+          '  out — a topic without one is asked with choice, order and truefalse instead.',
+          '- order: "question" (e.g. "Put the steps of the proof in order", "Put the stages of mitosis in order",',
+          '  "Order the steps of the procedure"), "items" — 3 to 6 short steps IN THE RIGHT',
           '  ORDER (they are shuffled for the student); "explain".',
           '- truefalse: "statement", "truth", "explain" — why, in a line.',
           '- explore: a graph the student changes with sliders, then a question read off it — use it once or twice',
-          '  when the topic has a curve whose shape depends on a number (a parameter, a point, a step size).',
+          '  when the topic has a curve whose shape depends on a number (a parameter, a point, a step size, a rate) —',
+          '  in any subject: a population growing, a drug leaving the blood, a bell curve, an enzyme\'s rate, a',
+          '  charging capacitor, supply and demand. Never force one onto a topic that has no such curve.',
           '  "text" — what to try ("Move a and watch where the parabola meets the axis"). "fn" — the curve as a plain',
-          '  formula in x and the parameters, NOT LaTeX: a*x^2 + b, sin(k*x), (x^2 - a^2)/(x - a), p^2 + 2*p*(x - p).',
-          '  Functions allowed: sin cos tan exp ln log sqrt abs; constants pi and e. "ref" — optional fixed curve in x',
-          '  to compare with (e.g. x^2 when fn is a tangent line). "params" — 1 to 3 of {name: one letter, min, max,',
+          '  formula in x and the parameters, NOT LaTeX: a*x^2 + b, sin(k*x), (x^2 - a^2)/(x - a), p^2 + 2*p*(x - p),',
+          '  N*exp(r*x), d*exp(-k*x), exp(-(x - m)^2/(2*s^2)), v*x/(k + x).',
+          '  Functions allowed: sin cos tan exp ln log sqrt abs; constants pi and e. A parameter is one letter or a Greek',
+          '  letter\'s name (mu, sigma, lambda). "ref" — optional fixed curve in x',
+          '  to compare with (e.g. x^2 when fn is a tangent line). "params" — 1 to 3 of {name, min, max,',
           '  step, start}. "xmin","xmax","ymin","ymax" — the window. "question" with a numeric "answer" the student',
-          '  finds by moving the sliders; "hint"; "explain".',
+          '  finds by moving the sliders; "hint"; "explain". Every one of these fields, or the step cannot be drawn. A whole one:',
+          '  {"type":"explore","text":"Move sigma and watch the bell widen.","fn":"exp(-(x - mu)^2/(2*sigma^2))/(sigma*sqrt(2*pi))",',
+          '  "ref":null,"params":[{"name":"mu","min":-3,"max":3,"step":0.5,"start":0},{"name":"sigma","min":0.5,"max":3,"step":0.5,',
+          '  "start":1}],"xmin":-6,"xmax":6,"ymin":0,"ymax":0.9,"question":"Set mu to 2. At which x is the curve highest?",',
+          '  "answer":"2","hint":"The peak sits over the mean.","explain":"A normal curve peaks at its mean."}',
           '',
           '"title": a short inviting name for the lesson. "hook": one sentence on why this matters to the student.',
           'Every field holds only finished text for the student: no working, no second thoughts, no notes to yourself.',

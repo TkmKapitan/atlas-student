@@ -11,6 +11,20 @@ describe('lesson steps', () => {
     expect(readNumber('1/0')).toBeNull();
   });
 
+  it('reads a percentage and a number with its unit, as other subjects write them', () => {
+    expect(readNumber('95%')).toBe(95);
+    expect(readNumber('%95')).toBe(95);
+    expect(readNumber('1 saat')).toBe(1);
+    expect(readNumber('70 mg/dL')).toBe(70);
+    expect(readNumber('5cm')).toBe(5);
+    expect(readNumber('2e3')).toBe(2000);
+    // A range or a symbol is not a number to type.
+    expect(readNumber('7-11')).toBeNull();
+    expect(readNumber('2n')).toBeNull();
+    expect(numberRight('95%', '95')).toBe(true);
+    expect(numberRight('1 saat', '1')).toBe(true);
+  });
+
   it('accepts a number close enough, and text only when it matches', () => {
     expect(numberRight('0.333', '1/3')).toBe(true);
     expect(numberRight('3', '3.1')).toBe(false);
