@@ -5,7 +5,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { AtlasError } from '@atlas/contracts';
-import { AtlasApp, practiceView, startMixedSet, tagMistake, writeVariant } from '@atlas/services';
+import { AtlasApp, practiceView, scopeOf, startMixedSet, tagMistake, writeVariant } from '@atlas/services';
 
 const idParam = z.object({ id: z.string().regex(/^[0-9a-fA-F-]{36}$/) });
 
@@ -15,7 +15,7 @@ type Send = <T>(reply: FastifyReply, result: Res<T>) => FastifyReply;
 export function registerPracticeRoutes(server: FastifyInstance, app: AtlasApp, send: Send): void {
   const badId = (reply: FastifyReply): FastifyReply => reply.code(400).send({ error: 'validation_failed', message: 'invalid id' });
 
-  server.get('/api/practice', async () => practiceView(app));
+  server.get('/api/practice', async (request) => practiceView(app, scopeOf(request.query)));
 
   server.post('/api/practice/mixed', async (request, reply) => send(reply, startMixedSet(app, request.body)));
 

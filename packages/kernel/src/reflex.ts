@@ -6,6 +6,11 @@
  * it is not automatic. So they are drilled the way exam-prep apps drill reflexes: short, timed,
  * level by level.
  *
+ * Not only maths: a computing course drills reading binary and hex, two's complement, logic and
+ * Big-O; circuits and engineering drill unit prefixes, Ohm's law and resistors; statistics drills
+ * medians, means and z-scores; chemistry drills molar mass. A course with no drill of its own (law,
+ * history, a language) practises from its own material in Games, Bites and Cards instead.
+ *
  * Every item is built from its answer, never guessed at: an equation is generated *as* a
  * Bernoulli equation, from forms chosen so that it is not also separable or linear (the methods a
  * course tries first), so the answer key is right by construction. Items are generated from a seed,
@@ -20,7 +25,29 @@ export type ReflexSkill =
   | 'system-solutions'
   | 'matrix-entry'
   | 'determinant'
-  | 'sequence-limit';
+  | 'sequence-limit'
+  | 'number-base'
+  | 'boolean-value'
+  | 'twos-complement'
+  | 'big-o'
+  | 'si-units'
+  | 'ohms-law'
+  | 'resistors'
+  | 'center'
+  | 'z-score'
+  | 'molar-mass';
+
+/** The kinds of course a skill belongs to (see `skillDomains` in services for how a course is read). */
+export type SkillDomain =
+  | 'differential equations'
+  | 'calculus'
+  | 'linear algebra'
+  | 'real analysis'
+  | 'computing'
+  | 'circuits'
+  | 'science and engineering'
+  | 'statistics'
+  | 'chemistry';
 
 export interface ReflexItem {
   readonly id: string;
@@ -40,8 +67,8 @@ export interface ReflexItem {
 export interface SkillInfo {
   readonly skill: ReflexSkill;
   readonly label: string;
-  /** The course it belongs to, as `lessons.ts` labels course domains. */
-  readonly domain: 'differential equations' | 'calculus' | 'linear algebra' | 'real analysis';
+  /** The kind of course it belongs to. */
+  readonly domain: SkillDomain;
   /** The syllabus week from which it makes sense (the class must have reached it). */
   readonly fromWeek: number;
 }
@@ -55,6 +82,16 @@ export const SKILLS: readonly SkillInfo[] = [
   { skill: 'matrix-entry', label: 'An entry of a product', domain: 'linear algebra', fromWeek: 4 },
   { skill: 'determinant', label: 'Determinants', domain: 'linear algebra', fromWeek: 13 },
   { skill: 'sequence-limit', label: 'Does it converge?', domain: 'real analysis', fromWeek: 2 },
+  { skill: 'number-base', label: 'Binary, hex, decimal', domain: 'computing', fromWeek: 1 },
+  { skill: 'boolean-value', label: 'True or false: 1 or 0?', domain: 'computing', fromWeek: 2 },
+  { skill: 'twos-complement', label: "Two's complement", domain: 'computing', fromWeek: 3 },
+  { skill: 'big-o', label: 'How fast does it grow? (Big-O)', domain: 'computing', fromWeek: 4 },
+  { skill: 'si-units', label: 'Unit prefixes', domain: 'science and engineering', fromWeek: 1 },
+  { skill: 'ohms-law', label: "Ohm's law and power", domain: 'circuits', fromWeek: 2 },
+  { skill: 'resistors', label: 'Series and parallel', domain: 'circuits', fromWeek: 3 },
+  { skill: 'center', label: 'Median and mean', domain: 'statistics', fromWeek: 1 },
+  { skill: 'z-score', label: 'z-scores', domain: 'statistics', fromWeek: 4 },
+  { skill: 'molar-mass', label: 'Molar mass', domain: 'chemistry', fromWeek: 2 },
 ];
 
 // --- randomness, from a seed -------------------------------------------------------------------
@@ -398,9 +435,281 @@ function sequenceItem(r: () => number, level: 1 | 2 | 3): Omit<ReflexItem, 'id' 
   return { prompt: 'aₙ = … as n → ∞:', expression: `aₙ = ${c.s}`, kind: 'choice', options: shuffle(r, Object.values(CONV)), answer: CONV[c.c], why: c.why };
 }
 
+type Body = Omit<ReflexItem, 'id' | 'skill' | 'level' | 'targetMs'>;
+
+// --- computing --------------------------------------------------------------------------------------
+
+const bits = (n: number, width: number): string => n.toString(2).padStart(width, '0');
+
+/** "1011₂ = 8 + 2 + 1 = 11": the place values of the ones. */
+const placeSum = (n: number): string => {
+  const parts = [...n.toString(2)].map((b, i, all) => (b === '1' ? String(2 ** (all.length - 1 - i)) : null)).filter((x): x is string => x !== null);
+  return `${parts.join(' + ')} = ${n}`;
+};
+
+function numberBaseItem(r: () => number, level: 1 | 2 | 3): Body {
+  if (level === 1) {
+    const width = int(r, 4, 6);
+    const n = int(r, 2 ** (width - 1), 2 ** width - 1);
+    return { prompt: 'This binary number in decimal:', expression: `${bits(n, width)}₂`, kind: 'number', options: [], answer: String(n), why: `Add the place values of the ones: ${placeSum(n)}.` };
+  }
+  if (level === 2) {
+    const n = int(r, 17, 255);
+    const hex = n.toString(16).toUpperCase();
+    return { prompt: 'This hexadecimal number in decimal:', expression: `0x${hex}`, kind: 'number', options: [], answer: String(n), why: `0x${hex} = ${Math.floor(n / 16)}·16 + ${n % 16} = ${n}.` };
+  }
+  const n = int(r, 33, 255);
+  const width = n.toString(2).length;
+  const answer = bits(n, width);
+  // Wrong options are the answer with one bit flipped (never the leading one): each a near miss.
+  const positions = shuffle(r, Array.from({ length: width - 1 }, (_, i) => i + 1)).slice(0, 3);
+  const others = positions.map((p) => `${answer.slice(0, p)}${answer[p] === '1' ? '0' : '1'}${answer.slice(p + 1)}`);
+  return { prompt: 'This decimal number in binary:', expression: String(n), kind: 'choice', options: shuffle(r, [answer, ...others]), answer, why: `${placeSum(n)}, so the ones stand at those places: ${answer}.` };
+}
+
+const BOOL: Readonly<Record<1 | 2 | 3, readonly { text: string; f: (a: number, b: number, c: number) => number }[]>> = {
+  1: [
+    { text: 'A AND B', f: (a, b) => a & b },
+    { text: 'A OR B', f: (a, b) => a | b },
+    { text: 'A XOR B', f: (a, b) => a ^ b },
+    { text: 'NOT A AND B', f: (a, b) => (1 - a) & b },
+    { text: 'A AND NOT B', f: (a, b) => a & (1 - b) },
+    { text: 'NOT (A OR B)', f: (a, b) => 1 - (a | b) },
+  ],
+  2: [
+    { text: '(A AND B) OR C', f: (a, b, c) => (a & b) | c },
+    { text: 'A AND (B OR NOT C)', f: (a, b, c) => a & (b | (1 - c)) },
+    { text: '(A XOR B) AND C', f: (a, b, c) => (a ^ b) & c },
+    { text: 'NOT (A AND B) OR C', f: (a, b, c) => (1 - (a & b)) | c },
+    { text: '(A OR B) AND NOT C', f: (a, b, c) => (a | b) & (1 - c) },
+  ],
+  3: [
+    { text: 'A NAND (B OR C)', f: (a, b, c) => 1 - (a & (b | c)) },
+    { text: '(A XOR C) OR (B AND NOT A)', f: (a, b, c) => (a ^ c) | (b & (1 - a)) },
+    { text: '(A OR B) AND NOT (B AND C)', f: (a, b, c) => (a | b) & (1 - (b & c)) },
+    { text: 'NOT (A XOR B) AND (B OR C)', f: (a, b, c) => (1 - (a ^ b)) & (b | c) },
+    { text: '(A NOR B) OR (A AND C)', f: (a, b, c) => (1 - (a | b)) | (a & c) },
+  ],
+};
+
+function booleanItem(r: () => number, level: 1 | 2 | 3): Body {
+  const e = pick(r, BOOL[level]);
+  const [a, b, c] = [int(r, 0, 1), int(r, 0, 1), int(r, 0, 1)];
+  const value = e.f(a, b, c);
+  const uses = level === 1 ? `A = ${a}, B = ${b}` : `A = ${a}, B = ${b}, C = ${c}`;
+  const filled = e.text.replace(/\bA\b/g, String(a)).replace(/\bB\b/g, String(b)).replace(/\bC\b/g, String(c));
+  return { prompt: 'Its value, 1 or 0:', expression: `${uses}\n\n${e.text}`, kind: 'choice', options: ['0', '1'], answer: String(value), why: `${filled} = ${value}.` };
+}
+
+function twosComplementItem(r: () => number, level: 1 | 2 | 3): Body {
+  const width = level === 1 ? 4 : 8;
+  const top = 2 ** (width - 1);
+  const n = r() < 0.7 ? int(r, -top, -1) : int(r, 1, top - 1);
+  const pattern = bits(n < 0 ? n + 2 * top : n, width);
+  const why = n < 0 ? `The leading 1 counts as −${top}: −${top} + ${n + top} = ${n}.` : `The leading 0 means positive: ${placeSum(n)}.`;
+  return { prompt: `This ${width}-bit two's complement number in decimal:`, expression: pattern, kind: 'number', options: [], answer: String(n), why };
+}
+
+const GROWTH = { c: 'O(1)', log: 'O(log n)', n: 'O(n)', nlog: 'O(n log n)', n2: 'O(n²)', n3: 'O(n³)' } as const;
+
+const LOOPS: readonly { g: keyof typeof GROWTH; from: 1 | 2 | 3; code: string; why: string }[] = [
+  { g: 'c', from: 1, code: 'x = a[0] + a[len(a) - 1]', why: 'Two look-ups, whatever n is.' },
+  { g: 'n', from: 1, code: 'for i in range(n):\n    total += a[i]', why: 'One pass over n items.' },
+  { g: 'log', from: 1, code: 'i = n\nwhile i > 1:\n    i = i // 2', why: 'Halving n reaches 1 after about log₂ n steps.' },
+  { g: 'n2', from: 1, code: 'for i in range(n):\n    for j in range(n):\n        count += 1', why: 'n passes of n steps each: n·n.' },
+  { g: 'nlog', from: 1, code: 'for i in range(n):\n    j = n\n    while j > 1:\n        j = j // 2', why: 'n passes, each halving: n · log n.' },
+  { g: 'c', from: 2, code: 'for i in range(10):\n    total += a[i]', why: 'Ten steps, however large n is: a constant.' },
+  { g: 'n', from: 2, code: 'for i in range(n):\n    s += a[i]\nfor j in range(n):\n    t += a[j]', why: 'Two passes one after the other: 2n, which grows like n.' },
+  { g: 'n', from: 2, code: 'i = 0\nwhile i < n:\n    i += 2', why: 'n/2 steps still grow like n.' },
+  { g: 'log', from: 2, code: 'i = 1\nwhile i < n:\n    i = i * 3', why: 'Tripling reaches n after about log₃ n steps.' },
+  { g: 'n2', from: 2, code: 'for i in range(n):\n    for j in range(i):\n        count += 1', why: '0 + 1 + … + (n − 1) = n(n − 1)/2 steps.' },
+  { g: 'nlog', from: 3, code: 'for i in range(n):\n    j = 1\n    while j < n:\n        j = j * 2', why: 'n passes, each doubling up to n: n · log n.' },
+  { g: 'n3', from: 3, code: 'for i in range(n):\n    for j in range(n):\n        for k in range(n):\n            count += 1', why: 'Three nested passes of n: n³.' },
+  { g: 'n', from: 3, code: 'for i in range(n):\n    for j in range(5):\n        count += 1', why: 'The inner loop is a fixed 5 steps: 5n grows like n.' },
+];
+
+function bigOItem(r: () => number, level: 1 | 2 | 3): Body {
+  const c = pick(r, LOOPS.filter((l) => l.from <= level));
+  const name = pick(r, ['a', 'data', 'xs', 'nums', 'values']);
+  return { prompt: 'How does the running time grow with n?', expression: c.code.replace(/\ba\b/g, name), kind: 'choice', options: choices(r, GROWTH[c.g], Object.values(GROWTH)), answer: GROWTH[c.g], why: c.why };
+}
+
+// --- science and engineering ------------------------------------------------------------------------
+
+const SUP: Readonly<Record<string, string>> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+const power = (e: number): string => `10${[...String(e)].map((ch) => SUP[ch] ?? ch).join('')}`;
+
+/** m × 10^e written out exactly, with no floating-point dust: (47, -1) → "4.7", (33, 2) → "3300". */
+function decimal(m: number, e: number): string {
+  if (e >= 0) return `${m}${'0'.repeat(e)}`;
+  const digits = String(m).padStart(-e + 1, '0');
+  const cut = digits.length + e;
+  return `${digits.slice(0, cut)}.${digits.slice(cut)}`.replace(/\.?0+$/, '');
+}
+
+const PREFIX: Readonly<Record<string, number>> = { G: 9, M: 6, k: 3, '': 0, m: -3, 'µ': -6, n: -9 };
+/** Which prefixes a unit is really met with. */
+const UNITS: readonly { unit: string; prefixes: readonly string[] }[] = [
+  { unit: 'Ω', prefixes: ['k', 'M'] },
+  { unit: 'A', prefixes: ['m', 'µ'] },
+  { unit: 'V', prefixes: ['m', 'k'] },
+  { unit: 'F', prefixes: ['µ', 'n'] },
+  { unit: 'Hz', prefixes: ['k', 'M', 'G'] },
+  { unit: 'W', prefixes: ['k', 'M', 'm'] },
+  { unit: 'm', prefixes: ['k', 'm', 'µ', 'n'] },
+  { unit: 'g', prefixes: ['k', 'm', 'µ'] },
+];
+
+function siItem(r: () => number, level: 1 | 2 | 3): Body {
+  const u = pick(r, UNITS);
+  // No answer longer than a millionth or a million: a reflex is not counting zeros.
+  const near = (a: string, b: string): boolean => Math.abs(PREFIX[a]! - PREFIX[b]!) <= 6;
+  const common = u.prefixes.filter((p) => p === 'k' || p === 'm');
+  const usable = u.prefixes.filter((p) => near(p, ''));
+  const from = level === 1 && common.length > 0 ? pick(r, common) : pick(r, usable.length > 0 ? usable : u.prefixes);
+  const others = u.prefixes.filter((p) => p !== from && near(p, from));
+  const to = level === 3 && others.length > 0 ? pick(r, others) : '';
+  // The amount: a whole number, or one with one decimal (4.7, 2.2), never more digits than a label has.
+  const places = int(r, 0, 1);
+  const m = places === 1 ? int(r, 11, 99) : int(r, 1, 999);
+  const shift = PREFIX[from]! - PREFIX[to]!;
+  const answer = decimal(m, shift - places);
+  return {
+    prompt: `The same amount in ${to}${u.unit}:`,
+    expression: `${decimal(m, -places)} ${from}${u.unit}  =  ? ${to}${u.unit}`,
+    kind: 'number',
+    options: [],
+    answer,
+    why: `${from} = ${power(PREFIX[from]!)}${to ? `, ${to} = ${power(PREFIX[to]!)}` : ''}: multiply by ${power(shift)} → ${answer} ${to}${u.unit}.`,
+  };
+}
+
+function ohmItem(r: () => number, level: 1 | 2 | 3): Body {
+  const I = int(r, 1, 6);
+  const R = int(r, 2, 24);
+  const V = I * R;
+  if (level === 1) return { prompt: 'V = ? (volts)', expression: `I = ${I} A,  R = ${R} Ω`, kind: 'number', options: [], answer: String(V), why: `V = I·R = ${I}·${R} = ${V} V.` };
+  if (level === 2) {
+    return r() < 0.5
+      ? { prompt: 'I = ? (amperes)', expression: `V = ${V} V,  R = ${R} Ω`, kind: 'number', options: [], answer: String(I), why: `I = V/R = ${V}/${R} = ${I} A.` }
+      : { prompt: 'R = ? (ohms)', expression: `V = ${V} V,  I = ${I} A`, kind: 'number', options: [], answer: String(R), why: `R = V/I = ${V}/${I} = ${R} Ω.` };
+  }
+  const P = I * I * R;
+  return r() < 0.5
+    ? { prompt: 'P = ? (watts)', expression: `I = ${I} A,  R = ${R} Ω`, kind: 'number', options: [], answer: String(P), why: `P = I²R = ${I}²·${R} = ${P} W.` }
+    : { prompt: 'P = ? (watts)', expression: `V = ${V} V,  R = ${R} Ω`, kind: 'number', options: [], answer: String(P), why: `P = V²/R = ${V}²/${R} = ${P} W.` };
+}
+
+/** Pairs whose parallel resistance is a whole number of ohms. */
+const PARALLEL: readonly (readonly [number, number])[] = [[6, 3], [12, 6], [10, 10], [20, 5], [12, 4], [30, 6], [8, 8], [60, 30], [4, 12], [15, 10], [18, 9], [24, 8], [40, 10], [30, 20]];
+
+function resistorItem(r: () => number, level: 1 | 2 | 3): Body {
+  if (level === 1) {
+    const rs = Array.from({ length: int(r, 2, 3) }, () => int(r, 1, 47));
+    const sum = rs.reduce((a, b) => a + b, 0);
+    return { prompt: 'Equivalent resistance, in series (Ω):', expression: rs.map((x) => `${x} Ω`).join(' — '), kind: 'number', options: [], answer: String(sum), why: `In series they add: ${rs.join(' + ')} = ${sum} Ω.` };
+  }
+  const [a0, b0] = pick(r, PARALLEL);
+  const k = pick(r, [1, 2, 10]);
+  const [a, b] = [a0 * k, b0 * k];
+  const par = (a * b) / (a + b);
+  if (level === 2) {
+    return { prompt: 'Equivalent resistance, in parallel (Ω):', expression: `${a} Ω ∥ ${b} Ω`, kind: 'number', options: [], answer: String(par), why: `R₁R₂/(R₁ + R₂) = ${a * b}/${a + b} = ${par} Ω.` };
+  }
+  const s = int(r, 1, 20);
+  return { prompt: 'Equivalent resistance (Ω):', expression: `${s} Ω  +  (${a} Ω ∥ ${b} Ω)`, kind: 'number', options: [], answer: String(s + par), why: `The parallel pair is ${a * b}/${a + b} = ${par} Ω, then in series: ${s} + ${par} = ${s + par} Ω.` };
+}
+
+// --- statistics -------------------------------------------------------------------------------------
+
+function centerItem(r: () => number, level: 1 | 2 | 3): Body {
+  if (level === 2) {
+    const four = Array.from({ length: 4 }, () => int(r, 1, 20));
+    const sum4 = four.reduce((a, b) => a + b, 0);
+    const mean = Math.round(sum4 / 4);
+    const all = shuffle(r, [...four, 5 * mean - sum4]);
+    return { prompt: 'The mean:', expression: all.join(',  '), kind: 'number', options: [], answer: String(mean), why: `(${all.join(' + ')})/5 = ${5 * mean}/5 = ${mean}.` };
+  }
+  const count = level === 1 ? 5 : 6;
+  const xs = Array.from({ length: count }, () => int(r, 1, 40));
+  const sorted = [...xs].sort((a, b) => a - b);
+  const median = count % 2 === 1 ? sorted[2]! : (sorted[2]! + sorted[3]!) / 2;
+  const why = count % 2 === 1 ? `In order: ${sorted.join(', ')}; the middle one is ${median}.` : `In order: ${sorted.join(', ')}; the middle two are ${sorted[2]} and ${sorted[3]}, so (${sorted[2]} + ${sorted[3]})/2 = ${median}.`;
+  return { prompt: 'The median:', expression: xs.join(',  '), kind: 'number', options: [], answer: String(median), why };
+}
+
+function zItem(r: () => number, level: 1 | 2 | 3): Body {
+  const mu = pick(r, [50, 60, 70, 100]);
+  const sigma = pick(r, [2, 4, 8, 10]);
+  const z = level === 1 ? pick(r, [-2, -1, 1, 2]) : pick(r, [-1.5, -0.5, 0.5, 1.5, 2.5, -2.5]);
+  const x = mu + z * sigma;
+  if (level === 3) return { prompt: 'Which value x has this z-score?', expression: `μ = ${mu},  σ = ${sigma},  z = ${z}`, kind: 'number', options: [], answer: String(x), why: `x = μ + zσ = ${mu} + ${z}·${sigma} = ${x}.` };
+  return { prompt: 'z = ?', expression: `x = ${x},  μ = ${mu},  σ = ${sigma}`, kind: 'number', options: [], answer: String(z), why: `z = (x − μ)/σ = (${x} − ${mu})/${sigma} = ${z}.` };
+}
+
+// --- chemistry --------------------------------------------------------------------------------------
+
+/** Rounded atomic masses, as general-chemistry courses give them; the prompt always states them. */
+const MASS: Readonly<Record<string, number>> = { H: 1, C: 12, N: 14, O: 16, Na: 23, Mg: 24, S: 32, Cl: 35.5, K: 39, Ca: 40 };
+const SUB = (n: number): string => (n === 1 ? '' : [...String(n)].map((d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)]).join(''));
+
+const COMPOUNDS: Readonly<Record<1 | 2 | 3, readonly { formula: string; atoms: Readonly<Record<string, number>> }[]>> = {
+  1: [
+    { formula: `H${SUB(2)}O`, atoms: { H: 2, O: 1 } },
+    { formula: `CO${SUB(2)}`, atoms: { C: 1, O: 2 } },
+    { formula: 'NaCl', atoms: { Na: 1, Cl: 1 } },
+    { formula: `NH${SUB(3)}`, atoms: { N: 1, H: 3 } },
+    { formula: `CH${SUB(4)}`, atoms: { C: 1, H: 4 } },
+    { formula: 'HCl', atoms: { H: 1, Cl: 1 } },
+    { formula: 'KCl', atoms: { K: 1, Cl: 1 } },
+  ],
+  2: [
+    { formula: `H${SUB(2)}SO${SUB(4)}`, atoms: { H: 2, S: 1, O: 4 } },
+    { formula: 'NaOH', atoms: { Na: 1, O: 1, H: 1 } },
+    { formula: `CaCO${SUB(3)}`, atoms: { Ca: 1, C: 1, O: 3 } },
+    { formula: `HNO${SUB(3)}`, atoms: { H: 1, N: 1, O: 3 } },
+    { formula: 'MgO', atoms: { Mg: 1, O: 1 } },
+    { formula: `C${SUB(2)}H${SUB(6)}`, atoms: { C: 2, H: 6 } },
+    { formula: `SO${SUB(2)}`, atoms: { S: 1, O: 2 } },
+  ],
+  3: [
+    { formula: `C${SUB(6)}H${SUB(12)}O${SUB(6)}`, atoms: { C: 6, H: 12, O: 6 } },
+    { formula: `Ca(OH)${SUB(2)}`, atoms: { Ca: 1, O: 2, H: 2 } },
+    { formula: `Mg(NO${SUB(3)})${SUB(2)}`, atoms: { Mg: 1, N: 2, O: 6 } },
+    { formula: `Na${SUB(2)}CO${SUB(3)}`, atoms: { Na: 2, C: 1, O: 3 } },
+    { formula: `(NH${SUB(4)})${SUB(2)}SO${SUB(4)}`, atoms: { N: 2, H: 8, S: 1, O: 4 } },
+    { formula: `C${SUB(2)}H${SUB(5)}OH`, atoms: { C: 2, H: 6, O: 1 } },
+    { formula: `CaCl${SUB(2)}`, atoms: { Ca: 1, Cl: 2 } },
+  ],
+};
+
+function molarItem(r: () => number, level: 1 | 2 | 3): Body {
+  const c = pick(r, COMPOUNDS[level]);
+  const atoms = Object.entries(c.atoms);
+  const total = Math.round(atoms.reduce((s, [el, n]) => s + MASS[el]! * n, 0) * 10) / 10;
+  return {
+    prompt: `Molar mass in g/mol, with ${atoms.map(([el]) => `${el} = ${MASS[el]}`).join(', ')}:`,
+    expression: c.formula,
+    kind: 'number',
+    options: [],
+    answer: String(total),
+    why: `${atoms.map(([el, n]) => (n === 1 ? `${MASS[el]}` : `${n}·${MASS[el]}`)).join(' + ')} = ${total} g/mol.`,
+  };
+}
+
 // --- the drill ----------------------------------------------------------------------------------------
 
 const TARGET_MS: Readonly<Record<ReflexSkill, readonly [number, number, number]>> = {
+  'number-base': [12000, 15000, 15000],
+  'boolean-value': [8000, 12000, 15000],
+  'twos-complement': [12000, 20000, 20000],
+  'big-o': [8000, 10000, 12000],
+  'si-units': [8000, 10000, 12000],
+  'ohms-law': [7000, 9000, 12000],
+  resistors: [10000, 15000, 20000],
+  center: [12000, 15000, 18000],
+  'z-score': [12000, 15000, 15000],
+  'molar-mass': [12000, 18000, 25000],
   'ode-type': [8000, 10000, 12000],
   'limit-form': [7000, 9000, 11000],
   'derivative-rule': [5000, 7000, 9000],
@@ -422,7 +731,17 @@ export function reflexItem(skill: ReflexSkill, level: 1 | 2 | 3, seed: number, r
     : skill === 'system-solutions' ? systemItem(r, level)
     : skill === 'matrix-entry' ? matrixEntryItem(r, level)
     : skill === 'determinant' ? determinantItem(r, level)
-    : sequenceItem(r, level);
+    : skill === 'sequence-limit' ? sequenceItem(r, level)
+    : skill === 'number-base' ? numberBaseItem(r, level)
+    : skill === 'boolean-value' ? booleanItem(r, level)
+    : skill === 'twos-complement' ? twosComplementItem(r, level)
+    : skill === 'big-o' ? bigOItem(r, level)
+    : skill === 'si-units' ? siItem(r, level)
+    : skill === 'ohms-law' ? ohmItem(r, level)
+    : skill === 'resistors' ? resistorItem(r, level)
+    : skill === 'center' ? centerItem(r, level)
+    : skill === 'z-score' ? zItem(r, level)
+    : molarItem(r, level);
   return { id: `${skill}:${level}:${seed}:${reach}`, skill, level, targetMs: TARGET_MS[skill][level - 1]!, ...body };
 }
 

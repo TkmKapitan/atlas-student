@@ -5,6 +5,7 @@ import { MathText } from '../math.tsx';
 import { biteRef } from '@atlas/kernel/bite-run';
 import { LessonPlayer, LESSON_CSS } from '../lesson-player.tsx';
 import { t as say } from '../i18n.ts';
+import { useCourseScope } from '../scope.tsx';
 
 /**
  * Paths: a short interactive lesson for every topic the class has reached, laid out course by
@@ -19,14 +20,15 @@ export function Paths({ notify }: { notify: (text: string, danger?: boolean) => 
   /** A topic with nothing added to write from: what to do about it, said where the student clicked. */
   const [bare, setBare] = useState<{ title: string; course: string; weekNo: number | null } | null>(null);
 
+  const [course] = useCourseScope();
   const fail = useCallback((e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true), [notify]);
   const load = useCallback(async () => {
     try {
-      setView(await api.paths());
+      setView(await api.paths(course));
     } catch (e) {
       fail(e);
     }
-  }, [fail]);
+  }, [fail, course]);
 
   useEffect(() => {
     void load();

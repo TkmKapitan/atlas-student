@@ -1,4 +1,5 @@
 import { serverText } from './i18n.ts';
+import type { ReflexSkill } from '@atlas/kernel/reflex';
 /**
  * API client.
  *
@@ -482,7 +483,8 @@ export interface BitePack {
 }
 
 export interface ReflexSkillView {
-  skill: 'ode-type' | 'limit-form' | 'derivative-rule' | 'integral-method' | 'system-solutions' | 'matrix-entry' | 'determinant' | 'sequence-limit';
+  skill: ReflexSkill;
+  courseId: string;
   label: string;
   course: string;
   reach: number;
@@ -2179,6 +2181,10 @@ export interface FocusReport {
   note: string;
 }
 
+/** A path narrowed to one course (`?course=`), or left for every course. */
+const scoped = (path: string, course: string | null): string =>
+  course ? `${path}${path.includes('?') ? '&' : '?'}course=${encodeURIComponent(course)}` : path;
+
 export const api = {
   dashboard: () => get<Dashboard>('/api/dashboard'),
   mission: () => get<Mission>('/api/mission'),
@@ -2187,7 +2193,7 @@ export const api = {
   decideTask: (id: string, decision: 'again' | 'drop') => post<true>(`/api/tasks/${id}/decide`, { decision }),
   runway: () => get<Runway>('/api/runway'),
   search: (q: string) => get<{ query: string; hits: SearchHit[] }>(`/api/search?q=${encodeURIComponent(q)}`),
-  practice: () => get<PracticeData>('/api/practice'),
+  practice: (course: string | null = null) => get<PracticeData>(scoped('/api/practice', course)),
   phoneActivity: (since: number | null) =>
     get<{ seq: number; counts: Record<string, number> }>(`/api/phone/activity${since === null ? '' : `?since=${since}`}`),
   quests: () => get<QuestBoard>('/api/quests'),
@@ -2195,15 +2201,15 @@ export const api = {
   courage: () => get<Courage>('/api/courage'),
   paperTally: (body: { verdict: 'right' | 'partly' | 'wrong'; clientRef: string; nodeId?: string | null }) =>
     post<{ right: number; partly: number; wrong: number }>('/api/paper-tally', body),
-  paths: () => get<PathsView>('/api/paths'),
+  paths: (course: string | null = null) => get<PathsView>(scoped('/api/paths', course)),
   lesson: (nodeId: string) => get<LessonData>(`/api/paths/lesson/${nodeId}`),
   writeLesson: (nodeId: string) => post<LessonData>(`/api/paths/lesson/${nodeId}/write`, {}),
   finishLesson: (input: { pathId: string; firstTry: number; asked: number; clientRef: string }) =>
     post<{ stars: number; xp: number; best: number }>('/api/paths/done', input),
-  bites: () => get<BitePack>('/api/bites'),
-  games: (course: string | null = null) => get<GamePack>(`/api/games${course ? `?course=${encodeURIComponent(course)}` : ''}`),
+  bites: (course: string | null = null) => get<BitePack>(scoped('/api/bites', course)),
+  games: (course: string | null = null) => get<GamePack>(scoped('/api/games', course)),
   useTerm: (input: { term: string; sentence: string; context?: string | null }) => post<UseTermAnswer>('/api/games/use-term', input),
-  insights: (days = 35) => get<StudyInsights>(`/api/insights?days=${days}`),
+  insights: (days = 35, course: string | null = null) => get<StudyInsights>(scoped(`/api/insights?days=${days}`, course)),
   bitesToday: () => get<BitesToday>('/api/bites/today'),
   answerBite: (input: { kind: 'card' | 'statement' | 'reflex' | 'recap' | 'gap' | 'match' | 'use'; ref?: string | null; nodeId?: string | null; label: string; course?: string | null; correct: boolean; ms?: number; clientRef: string }) =>
     post<{ xp: number; today: BitesToday }>('/api/bites/answer', input),
@@ -2514,11 +2520,11 @@ export const api = {
   adoptNotesTopics: (courseId: string, topics: { weekNo: number | null; title: string }[]) =>
     post<{ added: number; placed: number }>('/api/courses/topics-from-notes/adopt', { courseId, topics }),
 
-  reflex: () => get<{ skills: ReflexSkillView[]; today: { answered: number; right: number } }>('/api/reflex'),
+  reflex: (course: string | null = null) => get<{ skills: ReflexSkillView[]; today: { answered: number; right: number } }>(scoped('/api/reflex', course)),
   recordReflex: (input: { skill: string; level: number; seed: number; reach: number; count: number; answers: { index: number; response: string; ms: number }[] }) =>
     post<{ right: number; total: number; meanMs: number; level: 1 | 2 | 3; change: 'up' | 'down' | 'same' }>('/api/reflex/record', input),
-  comprehension: () =>
-    get<{ recent: { title: string; course: string; readMs: number | null; score: number | null; at: string }[]; medianReadMs: number | null; meanScore: number | null }>('/api/comprehension'),
+  comprehension: (course: string | null = null) =>
+    get<{ recent: { title: string; course: string; readMs: number | null; score: number | null; at: string }[]; medianReadMs: number | null; meanScore: number | null }>(scoped('/api/comprehension', course)),
   nextComprehension: (courseId?: string) => post<ComprehensionItemView>('/api/comprehension/next', courseId ? { courseId } : {}),
   answerComprehension: (itemId: string, readMs: number, answers: string[]) =>
     post<{ marks: { correct: boolean | null; feedback: string; answer: string }[]; score: number | null; readMs: number }>('/api/comprehension/answer', { itemId, readMs, answers }),
@@ -2540,7 +2546,7 @@ export const api = {
   problemHint: (id: string) => post<ProblemView>('/api/problems/hint', { id }),
   problemSolution: (id: string) => post<ProblemView>('/api/problems/solution', { id }),
 
-  coach: () => get<CoachView>('/api/coach'),
+  coach: (course: string | null = null) => get<CoachView>(scoped('/api/coach', course)),
   coachReview: () => post<CoachNoteView>('/api/coach/review'),
   askCoach: (question: string) => post<CoachNoteView>('/api/coach/ask', { question }),
 
@@ -2666,7 +2672,7 @@ export const api = {
   nodeMaterials: (nodeId: string) => get<NodeMaterialsView>(`/api/nodes/${encodeURIComponent(nodeId)}/materials`),
   youtubeKey: () => get<{ set: boolean; source: 'saved' | 'environment' | null }>('/api/youtube-key'),
   spendLimit: () => get<SpendLimitView>('/api/ai/spend-limit'),
-  feynmanTopics: () => get<{ topics: FeynmanTopicView[] }>('/api/feynman/topics'),
+  feynmanTopics: (course: string | null = null) => get<{ topics: FeynmanTopicView[] }>(scoped('/api/feynman/topics', course)),
   teachBack: (nodeId: string, explanation: string, previous: string | null, lang: 'en' | 'tr') =>
     post<FeynmanFeedbackView>('/api/feynman', { nodeId, explanation, lang, ...(previous ? { previous } : {}) }),
   setSpendLimit: (monthlyTry: number, usdTry: number) => post<SpendLimitView>('/api/ai/spend-limit', { monthlyTry, usdTry }),

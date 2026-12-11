@@ -5,6 +5,7 @@ import { deskBytes, deskPost, unreachable } from './link.ts';
 import { Card, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
 import { t, tp, serverText } from '../../desktop/src/i18n.ts';
+import { useScopeLabel } from './scope.tsx';
 
 /**
  * Flashcards on the phone: review what the pack holds (with or without the desk), and add a card —
@@ -85,6 +86,12 @@ function Review() {
   // One course's cards, or all of them; and the cards put off for now, which wait at the back.
   const [course, setCourse] = useState('');
   const [skipped, setSkipped] = useState<string[]>([]);
+  // The course chosen on Play holds here too; the list below can still change it for this review.
+  const scopeLabel = useScopeLabel();
+  useEffect(() => {
+    setCourse(scopeLabel ?? '');
+    setSkipped([]);
+  }, [scopeLabel]);
   const courses = [...new Set(store.cards.map((c) => c.courseLabel ?? '').filter(Boolean))].sort();
   const inCourse = dueNow().filter((c) => course === '' || (c.courseLabel ?? '') === course);
   const queue = [

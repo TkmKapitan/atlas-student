@@ -9,6 +9,7 @@ import { Card, Stale, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
 import { Back, Masked, firstPicture } from './CardScreens.tsx';
 import { t } from '../../desktop/src/i18n.ts';
+import { scopedKey, scopedPath, useCourseScope } from './scope.tsx';
 
 /**
  * Bites, in the hand: twelve quick ones, swiped. Right for true (or "knew it"), left for false.
@@ -62,7 +63,8 @@ function labelOf(d: Dealt): string {
 }
 
 export function BitesScreen() {
-  const { data, at, message } = useDesk<Pack>('/api/mobile/bites', 'bites');
+  const [course] = useCourseScope();
+  const { data, at, message } = useDesk<Pack>(scopedPath('/api/mobile/bites', course), scopedKey('bites', course));
   const store = useSyncExternalStore(biteStore.subscribe, biteStore.get);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const [pos, setPos] = useState(0);

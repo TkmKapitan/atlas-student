@@ -81,8 +81,9 @@ export function bitesToday(app: AtlasApp): BitesToday {
   };
 }
 
-export function bitePack(app: AtlasApp, count = 40): BitePack {
-  const cards = reviewQueue(app, { limit: Math.min(30, count) }).cards;
+/** A run of bites from every course, or from one (`courseId`). */
+export function bitePack(app: AtlasApp, count = 40, courseId: string | null = null): BitePack {
+  const cards = reviewQueue(app, { limit: Math.min(30, count), ...(courseId ? { courseId } : {}) }).cards;
   const statements = app.store.db
     .all<{ id: string; statement: string; truth: number; why: string | null; node_id: string | null; topic: string | null; course: string | null; seen: string | null }>(
       `SELECT b.id, b.statement, b.truth, b.why, b.node_id, n.label AS topic, COALESCE(c.code, c.title) AS course,
@@ -90,15 +91,15 @@ export function bitePack(app: AtlasApp, count = 40): BitePack {
          FROM bite_item b
          LEFT JOIN kg_node n ON n.id = b.node_id
          LEFT JOIN course c ON c.id = b.course_id
-        WHERE b.deleted_at IS NULL AND b.kind = 'tf' AND length(b.statement) > 0
+        WHERE b.deleted_at IS NULL AND b.kind = 'tf' AND length(b.statement) > 0 AND (? IS NULL OR b.course_id = ?)
         ORDER BY seen IS NOT NULL, seen, random()
         LIMIT ?`,
-      [count],
+      [courseId, courseId, count],
     )
     // A statement with a model's thinking in it is never dealt (and is written again: see `retireLeaked`).
     .filter((r) => !leaked(r.statement) && !leaked(r.why))
     .map((r): StatementBite => ({ id: r.id, statement: mendLatex(r.statement), truth: num(r.truth) === 1, why: r.why === null ? null : mendLatex(r.why), nodeId: r.node_id, topic: r.topic, course: r.course }));
-  return { cards, statements, reflex: reflexView(app).skills, today: bitesToday(app) };
+  return { cards, statements, reflex: reflexView(app, courseId).skills, today: bitesToday(app) };
 }
 
 export const biteAnswerInput = z.object({

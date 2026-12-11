@@ -14,6 +14,7 @@ import { api, ApiError, type ComprehensionItemView, type ProblemView, type Refle
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
 import { t, tp, type Key } from '../i18n.ts';
+import { useCourseScope } from '../scope.tsx';
 
 type Tab = 'reflex' | 'comprehension' | 'problem';
 
@@ -60,13 +61,14 @@ function Reflexes({ notify }: { notify: (text: string, danger?: boolean) => void
   const [skills, setSkills] = useState<ReflexSkillView[] | null>(null);
   const [drill, setDrill] = useState<{ skill: ReflexSkillView; seed: number; items: ReflexItem[] } | null>(null);
 
+  const [course] = useCourseScope();
   const load = useCallback(async () => {
     try {
-      setSkills((await api.reflex()).skills);
+      setSkills((await api.reflex(course)).skills);
     } catch (e) {
       notify(e instanceof ApiError ? e.message : t('gym.couldNotReadDrills'), true);
     }
-  }, [notify]);
+  }, [notify, course]);
 
   useEffect(() => {
     void load();
@@ -261,13 +263,14 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
   const shownAt = useRef(0);
   const [, tick] = useState(0);
 
+  const [course] = useCourseScope();
   const load = useCallback(async () => {
     try {
-      setStats(await api.comprehension());
+      setStats(await api.comprehension(course));
     } catch {
       // The numbers are a bonus; the exercise works without them.
     }
-  }, []);
+  }, [course]);
 
   useEffect(() => {
     void load();
@@ -282,7 +285,7 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
   const start = async () => {
     setBusy(true);
     try {
-      const next = await api.nextComprehension();
+      const next = await api.nextComprehension(course ?? undefined);
       setItem(next);
       setAnswers(next.questions.map(() => ''));
       setResult(null);

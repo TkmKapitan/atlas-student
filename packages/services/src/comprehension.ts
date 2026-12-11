@@ -260,14 +260,16 @@ export async function answerComprehension(app: AtlasApp, input: unknown): Promis
   return ok({ marks, score, readMs: parsed.data.readMs });
 }
 
-export function comprehensionView(app: AtlasApp): ComprehensionView {
+/** Recent readings from every course, or from one (`courseId`). */
+export function comprehensionView(app: AtlasApp, courseId: string | null = null): ComprehensionView {
   const rows = app.store.db.all<{ title: string; course: string | null; read_ms: number | null; score: number | null; created_at: string }>(
     `SELECT i.title, c.title AS course, a.read_ms, a.score, a.created_at
        FROM comprehension_attempt a
        JOIN comprehension_item i ON i.id = a.item_id
   LEFT JOIN course c ON c.id = i.course_id
-      WHERE a.deleted_at IS NULL
+      WHERE a.deleted_at IS NULL AND (? IS NULL OR i.course_id = ?)
    ORDER BY a.created_at DESC LIMIT 10`,
+    [courseId, courseId],
   );
   const times = rows.map((r) => r.read_ms).filter((x): x is number => x !== null).sort((a, b) => a - b);
   const scores = rows.map((r) => r.score).filter((x): x is number => x !== null);

@@ -257,10 +257,13 @@ export interface CoachView {
   readonly examsSoon: CoachFacts['examsSoon'];
 }
 
-export function coachView(app: AtlasApp): CoachView {
+/** The coach's page; with `courseId`, the gaps are that course's only (the week's review stays whole). */
+export function coachView(app: AtlasApp, courseId: string | null = null): CoachView {
   const lessons = lessonsView(app);
-  const gaps = gapsView(app, { lessons });
-  const facts = coachFacts(app, gaps);
+  const all = gapsView(app, { lessons });
+  const facts = coachFacts(app, all);
+  const gaps: GapsView =
+    courseId === null ? all : { top: all.top.filter((g) => g.courseId === courseId), courses: all.courses.filter((c) => c.courseId === courseId) };
   const notes = app.store.db.all<Record<string, unknown>>(
     `SELECT * FROM coach_note WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 20`,
   );

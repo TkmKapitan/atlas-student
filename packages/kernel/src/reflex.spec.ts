@@ -15,7 +15,8 @@ describe('reflex items', () => {
             expect(item.options, item.id).toContain(item.answer);
             expect(new Set(item.options).size).toBe(item.options.length);
           } else {
-            expect(Number.isInteger(Number(item.answer)), item.id).toBe(true);
+            expect(Number.isFinite(Number(item.answer)), item.id).toBe(true);
+            expect(item.answer, item.id).toMatch(/^-?\d+(\.\d+)?$/);
           }
           expect(reflexCorrect(item, item.answer)).toBe(true);
           expect(item.why.length).toBeGreaterThan(10);
@@ -47,5 +48,72 @@ describe('levels', () => {
     expect(nextLevel(2, run(10, false, 4000))).toBe(1);
     expect(nextLevel(2, run(5, true, 4000))).toBe(2);
     expect(nextLevel(2, run(10, true, 20000))).toBe(2);
+  });
+});
+
+describe('drills beyond maths', () => {
+  const each = (skill: Parameters<typeof reflexDrill>[0], level: 1 | 2 | 3, n = 30) => reflexDrill(skill, level, 77 + level, n);
+
+  it('give every skill, at every level, at least five different items', () => {
+    for (const s of SKILLS) {
+      for (const level of [1, 2, 3] as const) expect(reflexDrill(s.skill, level, 9, 10).length, `${s.skill} ${level}`).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('read binary and hex, and write binary', () => {
+    for (const i of each('number-base', 1)) expect(Number(i.answer)).toBe(parseInt(i.expression.replace('₂', ''), 2));
+    for (const i of each('number-base', 2)) expect(Number(i.answer)).toBe(parseInt(i.expression.slice(2), 16));
+    for (const i of each('number-base', 3)) expect(i.answer).toBe(Number(i.expression).toString(2));
+  });
+
+  it("read two's complement", () => {
+    for (const level of [1, 2] as const) {
+      for (const i of each('twos-complement', level)) {
+        const w = i.expression.length;
+        const raw = parseInt(i.expression, 2);
+        expect(Number(i.answer), i.expression).toBe(raw >= 2 ** (w - 1) ? raw - 2 ** w : raw);
+      }
+    }
+  });
+
+  it('move unit prefixes exactly', () => {
+    const P: Record<string, number> = { G: 9, M: 6, k: 3, m: -3, 'µ': -6, n: -9 };
+    for (const level of [1, 2, 3] as const) {
+      for (const i of each('si-units', level)) {
+        const m = /^([\d.]+) (G|M|k|m|µ|n)?(Ω|A|V|F|Hz|W|m|g)  =  \? (G|M|k|m|µ|n)?(?:Ω|A|V|F|Hz|W|m|g)$/.exec(i.expression);
+        expect(m, i.expression).not.toBeNull();
+        const shift = (m![2] ? P[m![2]]! : 0) - (m![4] ? P[m![4]]! : 0);
+        expect(Number(i.answer) / (Number(m![1]) * 10 ** shift), i.expression).toBeCloseTo(1, 9);
+      }
+    }
+  });
+
+  it("apply Ohm's law and add resistors", () => {
+    for (const i of each('ohms-law', 1)) {
+      const [I, R] = i.expression.match(/\d+/g)!.map(Number);
+      expect(Number(i.answer)).toBe(I! * R!);
+    }
+    for (const level of [2, 3] as const) for (const i of each('resistors', level)) expect(Number.isInteger(Number(i.answer)), i.expression).toBe(true);
+  });
+
+  it('find medians, means and z-scores', () => {
+    for (const i of each('center', 1)) {
+      const xs = i.expression.split(',').map(Number).sort((a, b) => a - b);
+      expect(Number(i.answer)).toBe(xs[2]);
+    }
+    for (const i of each('center', 2)) {
+      const xs = i.expression.split(',').map(Number);
+      expect(Number(i.answer)).toBe(xs.reduce((a, b) => a + b, 0) / xs.length);
+    }
+    for (const i of each('z-score', 2)) {
+      const [x, mu, sigma] = i.expression.match(/-?[\d.]+/g)!.map(Number);
+      expect(Number(i.answer)).toBeCloseTo((x! - mu!) / sigma!, 9);
+    }
+  });
+
+  it('grade big-O and boolean items by their key', () => {
+    for (const i of each('big-o', 3)) expect(i.options).toContain(i.answer);
+    for (const i of each('boolean-value', 3)) expect(['0', '1']).toContain(i.answer);
+    for (const i of each('molar-mass', 3)) expect(reflexCorrect(i, i.answer.replace('.', ','))).toBe(true);
   });
 });

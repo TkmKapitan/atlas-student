@@ -141,7 +141,8 @@ function pastLabelOf(app: AtlasApp, questionId: string): string | null {
   return loadQuestion(app, questionId)?.past ?? null;
 }
 
-export function practiceView(app: AtlasApp): PracticeView {
+/** Mistakes and mixed sets from every course, or from one (`courseId`). */
+export function practiceView(app: AtlasApp, courseId: string | null = null): PracticeView {
   const rows = attempts(app);
   const causes = new Map(
     app.store
@@ -198,6 +199,7 @@ export function practiceView(app: AtlasApp): PracticeView {
         variantWaiting: waiting.has(row.question_id),
       };
     })
+    .filter((m) => courseId === null || m.courseId === courseId)
     .sort((a, b) => Number(a.status === 'fixed') - Number(b.status === 'fixed') || b.at.localeCompare(a.at));
 
   const byCause: Record<string, number> = {};
@@ -210,7 +212,7 @@ export function practiceView(app: AtlasApp): PracticeView {
   const courses: MixedCourse[] = app.store
     .repo('course')
     .findAll({ orderBy: [{ column: 'code' }, { column: 'title' }] })
-    .filter((c) => num(c.archived) !== 1)
+    .filter((c) => num(c.archived) !== 1 && (courseId === null || String(c.id) === courseId))
     .map((course) => {
       const pool = mixedPool(app, String(course.id));
       return {

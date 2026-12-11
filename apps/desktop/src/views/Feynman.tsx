@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, type FeynmanFeedbackView, type FeynmanTopicView } from '../api.ts';
 import { t, useLang, type Key } from '../i18n.ts';
+import { CourseScope, useCourseScope } from '../scope.tsx';
 import { MathText } from '../math.tsx';
 
 /**
@@ -46,15 +47,16 @@ export function Feynman({ notify }: { notify: (text: string, danger?: boolean) =
   const [heard, setHeard] = useState<FeynmanFeedbackView | null>(null);
   const [showSteps, setShowSteps] = useState(true);
 
+  const [course] = useCourseScope();
   useEffect(() => {
     void api
-      .feynmanTopics()
+      .feynmanTopics(course)
       .then((r) => {
         setTopics(r.topics);
-        if (r.topics[0]) setNodeId(r.topics[0].nodeId);
+        setNodeId((held) => (r.topics.some((x) => x.nodeId === held) ? held : r.topics[0]?.nodeId ?? ''));
       })
       .catch(() => setTopics([]));
-  }, []);
+  }, [course]);
 
   const topic = topics?.find((x) => x.nodeId === nodeId) ?? null;
 
@@ -89,6 +91,7 @@ export function Feynman({ notify }: { notify: (text: string, danger?: boolean) =
 
   return (
     <div className="page">
+      <CourseScope />
       <div className="card">
         <blockquote className="feynman-quote" style={{ margin: 0 }}>
           <p style={{ margin: 0 }}>“{t('feynman.quote1')}”</p>

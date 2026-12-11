@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type HabitKey, type StudyInsights } from '../api.ts';
 import { t, getLang, type Key } from '../i18n.ts';
+import { CourseScope, useCourseScope } from '../scope.tsx';
 
 /**
  * Your rhythm: the last five weeks of work, drawn so that a glance says how it is going.
@@ -106,17 +107,18 @@ const Check = () => (
 
 export function Insights() {
   const [view, setView] = useState<StudyInsights | null>(null);
+  const [course] = useCourseScope();
 
   useEffect(() => {
     let live = true;
     void api
-      .insights(35)
+      .insights(35, course)
       .then((v) => live && setView(v))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, []);
+  }, [course]);
 
   const ranked = useMemo(() => (view ? [...view.habits].filter((h) => h.total > 0).sort((a, b) => b.consistency - a.consistency || b.total - a.total) : []), [view]);
 
@@ -137,6 +139,7 @@ export function Insights() {
           <span className="ins-big-label">{t('insights.consistency')}</span>
           {any && <span className={`ins-trend ${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}`}>{delta > 0 ? '▲ ' : delta < 0 ? '▼ ' : ''}{trend}</span>}
         </div>
+        <CourseScope className="ins-scope" />
         <div className="ins-flames">
           <span className="ins-flame">🔥 {t('insights.streak', { n: view.streak })}</span>
           <span className="ins-star">★ {t('insights.best', { n: view.best })}</span>

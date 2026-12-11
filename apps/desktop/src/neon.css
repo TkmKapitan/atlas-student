@@ -294,3 +294,10 @@
   .ins-now, .ins-dot, .ins-rank-bar span, .match-cell, .blitz-card, .ctx-gap, .ctx-after, .ctx-reply, .game-end-score, .blitz-flash span { animation: none !important; }
 }
 .ins-quiet { margin: -6px 0 0; color: var(--dim); font-size: 12.5px; }
+
+/* --- one course or all (scope.tsx) ------------------------------------------------------------- */
+
+.scope { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.grid > .scope, .page > .scope { margin: 0; }
+.play-scope { margin: 0; }
+.ins-scope { order: 9; flex-basis: 100%; margin: 0; }

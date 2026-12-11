@@ -6,6 +6,7 @@ import { biteStore, keepLessonDone } from './bites.ts';
 import { Card, Stale, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
 import { t as say } from '../../desktop/src/i18n.ts';
+import { scopedKey, scopedPath, useCourseScope } from './scope.tsx';
 
 /**
  * Paths on the phone: every lesson the desk has written, carried here and played offline with the
@@ -30,7 +31,8 @@ interface Overview {
 
 export function PathsScreen() {
   const all = useDesk<{ lessons: Lesson[] }>('/api/mobile/paths/all', 'paths-all');
-  const overview = useDesk<Overview>('/api/mobile/paths', 'paths');
+  const [course] = useCourseScope();
+  const overview = useDesk<Overview>(scopedPath('/api/mobile/paths', course), scopedKey('paths', course));
   const store = useSyncExternalStore(biteStore.subscribe, biteStore.get);
   const [playing, setPlaying] = useState<Lesson | null>(null);
 

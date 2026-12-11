@@ -9,7 +9,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AtlasError } from '@atlas/contracts';
 import { z } from 'zod';
-import { AtlasApp, puzzlesView, checkPuzzle, puzzleHint, revealPuzzle, checkPuzzleCase, dropPuzzle, refreshPuzzles, proposeTopicsFromNotes, adoptNotesTopics, gapsView, coachView, writeWeeklyReview, askCoach, reflexView, recordReflex, comprehensionView, nextComprehension, answerComprehension, recentProblems, problemFromText, problemFromPhoto, problemHint, problemSolution } from '@atlas/services';
+import { AtlasApp, puzzlesView, checkPuzzle, puzzleHint, revealPuzzle, checkPuzzleCase, dropPuzzle, refreshPuzzles, proposeTopicsFromNotes, adoptNotesTopics, gapsView, coachView, writeWeeklyReview, askCoach, reflexView, recordReflex, comprehensionView, nextComprehension, answerComprehension, recentProblems, problemFromText, problemFromPhoto, problemHint, problemSolution, scopeOf } from '@atlas/services';
 
 const courseParam = z.object({ id: z.string().regex(/^[0-9a-fA-F-]{36}$/) });
 
@@ -28,16 +28,16 @@ export function registerGymRoutes(server: FastifyInstance, app: AtlasApp, send: 
 
     // --- the gap panel and the coach ------------------------------------------------------
     server.get(`${api}/gaps`, async () => gapsView(app));
-    server.get(`${api}/coach`, async () => coachView(app));
+    server.get(`${api}/coach`, async (request) => coachView(app, scopeOf(request.query)));
     server.post(`${api}/coach/review`, async (_request, reply) => send(reply, await writeWeeklyReview(app)));
     server.post(`${api}/coach/ask`, async (request, reply) => send(reply, await askCoach(app, request.body)));
 
     // --- reflex drills (the items are generated where they are answered; answers are checked here) ---
-    server.get(`${api}/reflex`, async () => reflexView(app));
+    server.get(`${api}/reflex`, async (request) => reflexView(app, scopeOf(request.query)));
     server.post(`${api}/reflex/record`, async (request, reply) => send(reply, recordReflex(app, request.body)));
 
     // --- fast comprehension ---------------------------------------------------------------
-    server.get(`${api}/comprehension`, async () => comprehensionView(app));
+    server.get(`${api}/comprehension`, async (request) => comprehensionView(app, scopeOf(request.query)));
     server.post(`${api}/comprehension/next`, async (request, reply) => send(reply, await nextComprehension(app, request.body)));
     server.post(`${api}/comprehension/answer`, async (request, reply) => send(reply, await answerComprehension(app, request.body)));
 

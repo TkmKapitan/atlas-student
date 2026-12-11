@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type BlitzItem, type GamePack, type GapItem, type MatchPair, type UseTermAnswer } from '../api.ts';
 import { MathText } from '../math.tsx';
 import { t, type Key } from '../i18n.ts';
+import { useCourseScope } from '../scope.tsx';
 
 /**
  * Games: the student's own cards, played — in every course, because they are made from what the
@@ -56,7 +57,7 @@ const clock = (ms: number): string => {
 const MIN: Record<Exclude<Mode, 'menu'>, number> = { match: 3, blitz: 5, context: 1 };
 
 export function Games({ notify }: { notify: Notify }) {
-  const [course, setCourse] = useState<string | null>(null);
+  const [course] = useCourseScope();
   const [pack, setPack] = useState<GamePack | null>(null);
   const [mode, setMode] = useState<Mode>('menu');
   const [round, setRound] = useState(0);
@@ -94,19 +95,6 @@ export function Games({ notify }: { notify: Notify }) {
 
   return (
     <div className="games">
-      {pack.courses.length > 1 && (
-        <div className="games-courses" role="group">
-          <button className={`chip${course === null ? ' on' : ''}`} aria-pressed={course === null} onClick={() => setCourse(null)}>
-            {t('games.allCourses')}
-          </button>
-          {pack.courses.map((c) => (
-            <button key={c.id} className={`chip${course === c.id ? ' on' : ''}`} aria-pressed={course === c.id} onClick={() => setCourse(c.id)}>
-              {c.name}
-            </button>
-          ))}
-        </div>
-      )}
-
       {nothing && <p className="games-empty">{t('games.emptyCards')}</p>}
 
       <div className="games-tiles">

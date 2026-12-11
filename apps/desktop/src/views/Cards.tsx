@@ -9,6 +9,7 @@ import { HarvestPanel } from './CardHarvest.tsx';
 import { clozeFront, clozeFull, hasCloze } from '@atlas/kernel/cloze';
 import { t, tp, dateLocale, serverText, type Key } from '../i18n.ts';
 import { play } from '../sound.ts';
+import { CourseScope, useCourseScope } from '../scope.tsx';
 
 /**
  * Flashcards: the decks (a course, its topics), the review, and the cards themselves.
@@ -50,6 +51,7 @@ export function Cards({
   const [reviewing, setReviewing] = useState<Scope | null>(null);
   const [making, setMaking] = useState(false);
   const [stats, setStats] = useState<CardStats | null>(null);
+  const [scope] = useCourseScope();
 
   const fail = useCallback((e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true), [notify]);
   const load = useCallback(async () => {
@@ -80,7 +82,10 @@ export function Cards({
     );
   }
 
-  const courses = [...new Map(decks.map((d) => [d.courseId ?? 'none', d.courseLabel])).entries()];
+  // With one course chosen, its decks only, and "review all" means all of that course.
+  const shown = scope ? decks.filter((d) => d.courseId === scope) : decks;
+  const courses = [...new Map(shown.map((d) => [d.courseId ?? 'none', d.courseLabel])).entries()];
+  const scopeLabel = scope ? shown[0]?.courseLabel ?? null : null;
   const waiting = (d: CardDeck) => d.due + Math.min(d.fresh, summary.newLeft);
 
   return (
@@ -95,17 +100,19 @@ export function Cards({
           <button role="tab" aria-selected={tab === 'browse'} className={`btn small${tab === 'browse' ? ' on' : ''}`} onClick={() => setTab('browse')}>{t('cards.browse')}</button>
         </div>
         <button className="btn small" onClick={() => setMaking(true)}>{t('cards.new_card')}</button>
-        <button className="btn small primary" disabled={summary.dueNow + summary.newLeft === 0 || decks.length === 0} onClick={() => setReviewing({ labelKey: 'cards.allCards' })}>
+        <button className="btn small primary" disabled={summary.dueNow + summary.newLeft === 0 || decks.length === 0} onClick={() => setReviewing(scope && scopeLabel ? { courseId: scope, label: scopeLabel } : { labelKey: 'cards.allCards' })}>
           {t('cards.review_all')}
         </button>
       </div>
+
+      <CourseScope />
 
       {tab === 'decks' && <HarvestPanel notify={notify} onChanged={() => { void load(); onChanged?.(); }} />}
       {tab === 'decks' && stats && stats.total > 0 && <StatsPanel stats={stats} />}
 
       {tab === 'decks' && (
         <Card>
-          {decks.length === 0 ? (
+          {shown.length === 0 ? (
             <Empty>
               {t('cards.no_cards_yet_make_them')}
             </Empty>
@@ -413,14 +420,15 @@ function Browse({ notify, onChanged, initial }: { notify: (text: string, danger?
   const [cards, setCards] = useState<CardRow[]>([]);
   const [editing, setEditing] = useState<CardRow | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [scope] = useCourseScope();
 
   const load = useCallback(async () => {
     try {
-      setCards((await api.cards(query.trim() ? { q: query.trim() } : {})).cards);
+      setCards((await api.cards({ ...(query.trim() ? { q: query.trim() } : {}), ...(scope ? { courseId: scope } : {}) })).cards);
     } catch (e) {
       notify(e instanceof ApiError ? e.message : String(e), true);
     }
-  }, [notify, query]);
+  }, [notify, query, scope]);
   useEffect(() => {
     const t = setTimeout(() => void load(), 200);
     return () => clearTimeout(t);

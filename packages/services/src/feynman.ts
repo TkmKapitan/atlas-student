@@ -33,8 +33,9 @@ export interface FeynmanTopic {
 }
 
 /** The topics the class has reached, the current week first: what there is to teach back. */
-export function feynmanTopics(app: AtlasApp): FeynmanTopic[] {
+export function feynmanTopics(app: AtlasApp, courseId: string | null = null): FeynmanTopic[] {
   return reachedTopics(app)
+    .filter((t) => courseId === null || t.courseId === courseId)
     .sort((a, b) => (b.weekNo ?? 0) - (a.weekNo ?? 0))
     .map((t) => ({ nodeId: t.nodeId, title: t.title, course: t.course, weekNo: t.weekNo }));
 }

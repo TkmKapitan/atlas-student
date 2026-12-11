@@ -3,6 +3,7 @@ import { PathsScreen } from './PathsScreen.tsx';
 import { BitesScreen } from './BitesScreen.tsx';
 import { GymScreen } from './GymScreens.tsx';
 import { t as say } from '../../desktop/src/i18n.ts';
+import { CourseScope } from './scope.tsx';
 
 /**
  * Play on the phone: Paths (learn a topic), Bites (quick recall) and the Gym (reflexes), one screen
@@ -28,6 +29,7 @@ export function PlayScreen({ paired, initial }: { paired: boolean; initial?: Pla
           </button>
         ))}
       </div>
+      <CourseScope />
       {tab === 'paths' && <PathsScreen />}
       {tab === 'bites' && <BitesScreen />}
       {tab === 'gym' && (paired ? <GymScreen /> : <p className="muted">{say('m_play.pair_with_the_desk_first')}</p>)}

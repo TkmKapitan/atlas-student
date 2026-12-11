@@ -7,6 +7,7 @@ import { planBiteRun, biteRef, RUN_LENGTH, type BiteSlot } from '@atlas/kernel/b
 import { reflexDrill, reflexCorrect, type ReflexItem } from '@atlas/kernel/reflex';
 import { clozeFront, clozeFull } from '@atlas/kernel/cloze';
 import { t } from '../i18n.ts';
+import { useCourseScope } from '../scope.tsx';
 import { play, runPitch } from '../sound.ts';
 
 /**
@@ -58,9 +59,10 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
   const [xpFloat, setXpFloat] = useState<{ n: number; key: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [course] = useCourseScope();
   const load = useCallback(async () => {
     try {
-      const p = await api.bites();
+      const p = await api.bites(course);
       setPack(p);
       setToday(p.today);
       setPos(0);
@@ -71,7 +73,7 @@ export function Bites({ notify }: { notify: (text: string, danger?: boolean) => 
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
     }
-  }, []);
+  }, [course]);
 
   useEffect(() => {
     void load();

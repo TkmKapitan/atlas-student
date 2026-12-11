@@ -63,7 +63,8 @@ export interface LessonView extends Lesson {
 
 // --- reading -----------------------------------------------------------------------------------------
 
-export function pathsView(app: AtlasApp): PathsView {
+/** Every course's paths, or one course's (`courseId`). */
+export function pathsView(app: AtlasApp, courseId: string | null = null): PathsView {
   const lessons = new Map(
     app.store.db
       .all<{ id: string; node_id: string; title: string; steps_json: string }>(
@@ -81,6 +82,7 @@ export function pathsView(app: AtlasApp): PathsView {
   const material = materialIndex(app);
   const byCourse = new Map<string, { courseId: string; course: string; classWeek: number; topics: PathTopic[] }>();
   for (const t of reachedTopics(app)) {
+    if (courseId !== null && t.courseId !== courseId) continue;
     const lesson = lessons.get(t.nodeId);
     const run = runs.get(t.nodeId);
     const entry = byCourse.get(t.courseId) ?? { courseId: t.courseId, course: t.course, classWeek: t.classWeek, topics: [] };

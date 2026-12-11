@@ -6,6 +6,7 @@ import { CardEditor } from '../card-editor.tsx';
 import { ExamRoom } from './ExamRoom.tsx';
 import { RecallCard } from './Recall.tsx';
 import { t, tp } from '../i18n.ts';
+import { CourseScope, useCourseScope } from '../scope.tsx';
 
 /**
  * Mixed sets and the mistakes notebook.
@@ -34,13 +35,14 @@ export function Practice({
   const [openId, setOpenId] = useState<string | null>(null);
   const [cardDraft, setCardDraft] = useState<CardDraft | null>(null);
 
+  const [course] = useCourseScope();
   const load = useCallback(async () => {
     try {
-      setData(await api.practice());
+      setData(await api.practice(course));
     } catch (e) {
       notify(e instanceof ApiError ? e.message : String(e), true);
     }
-  }, [notify]);
+  }, [notify, course]);
   useEffect(() => void load(), [load]);
 
   const fail = (e: unknown) => notify(e instanceof ApiError ? e.message : String(e), true);
@@ -142,6 +144,7 @@ export function Practice({
           <div className="page-sub">{t('practice.mixed_sets_across_the_weeks')}</div>
         </div>
       </div>
+      <CourseScope />
 
       <Card
         title={t('practice.mixed_set')}

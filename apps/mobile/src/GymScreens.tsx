@@ -5,6 +5,7 @@ import { deskBytes, deskPost, unreachable } from './link.ts';
 import { Card, Stale, ago, useDesk } from './DeskScreens.tsx';
 import { MathText } from './math.tsx';
 import { t, tp, serverText, type Key } from '../../desktop/src/i18n.ts';
+import { CourseScope, scopedKey, scopedPath, useCourseScope } from './scope.tsx';
 
 /**
  * The coach and the gym, on the phone.
@@ -38,7 +39,8 @@ interface Coach {
 const KIND: Record<Gap['kind'], Key> = { untested: 'coach.kind.untested', weak: 'coach.kind.weak', shaky: 'coach.kind.shaky', slipping: 'coach.kind.slipping' };
 
 export function CoachScreen() {
-  const { data, at, message, busy, load } = useDesk<Coach>('/api/mobile/coach', 'coach');
+  const [course] = useCourseScope();
+  const { data, at, message, busy, load } = useDesk<Coach>(scopedPath('/api/mobile/coach', course), scopedKey('coach', course));
   const state = useSyncExternalStore(phone.subscribe, phone.get);
   const home = state.link.state === 'home';
   const [question, setQuestion] = useState('');
@@ -60,6 +62,7 @@ export function CoachScreen() {
 
   return (
     <>
+      <CourseScope />
       <Card title={t('m_gym.this_week')}>
         {r === null ? (
           <p className="muted">{t('m_gym.no_review_yet_one_is')}</p>
@@ -142,7 +145,8 @@ export function GymScreen() {
 }
 
 function Reflexes() {
-  const { data, at, message } = useDesk<{ skills: Skill[] }>('/api/mobile/reflex', 'reflex');
+  const [course] = useCourseScope();
+  const { data, at, message } = useDesk<{ skills: Skill[] }>(scopedPath('/api/mobile/reflex', course), scopedKey('reflex', course));
   const state = useSyncExternalStore(phone.subscribe, phone.get);
   const [drill, setDrill] = useState<{ skill: Skill; seed: number; items: ReflexItem[] } | null>(null);
 
@@ -250,6 +254,7 @@ interface Statement {
 }
 
 function Comprehension() {
+  const [course] = useCourseScope();
   const state = useSyncExternalStore(phone.subscribe, phone.get);
   const [item, setItem] = useState<Statement | null>(null);
   const [phase, setPhase] = useState<'read' | 'answer' | 'marked'>('read');
@@ -262,7 +267,7 @@ function Comprehension() {
 
   const start = async () => {
     setBusy(true);
-    const result = await deskPost<Statement>('/api/mobile/comprehension/next', {});
+    const result = await deskPost<Statement>('/api/mobile/comprehension/next', course ? { courseId: course } : {});
     setBusy(false);
     if (!result.ok || !result.value) {
       setNote(unreachable(result.message) ? t('m_gym.needsDeskTryAtHome') : serverText(result.message));

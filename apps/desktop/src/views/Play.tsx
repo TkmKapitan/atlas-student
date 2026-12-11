@@ -5,6 +5,7 @@ import { Bites } from './Bites.tsx';
 import { GymPage } from './GymPage.tsx';
 import { Games } from './Games.tsx';
 import { t, t as say, serverText, type Key } from '../i18n.ts';
+import { CourseScope } from '../scope.tsx';
 
 /**
  * Play: the three quick, game-like ways to learn in one place, under one day's score.
@@ -81,6 +82,7 @@ export function Play({
             {board.streakDays > 1 && <span className="play-quest">{t('play.days', { streakDays: board.streakDays })}</span>}
           </div>
         )}
+        <CourseScope className="play-scope" />
       </div>
 
       {tab === 'paths' && <Paths notify={notify} />}

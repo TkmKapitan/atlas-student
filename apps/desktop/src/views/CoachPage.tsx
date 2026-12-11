@@ -11,6 +11,7 @@ import { api, ApiError, type CoachView, type GapView } from '../api.ts';
 import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
 import { t, tp, serverText, serverSentences, type Key } from '../i18n.ts';
+import { CourseScope, useCourseScope } from '../scope.tsx';
 
 const KIND: Record<GapView['kind'], { label: Key; tone?: 'warn' | 'danger' }> = {
   untested: { label: 'coach.kind.untested' },
@@ -37,13 +38,14 @@ export function CoachPage({
   const [busy, setBusy] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
 
+  const [course] = useCourseScope();
   const load = useCallback(async () => {
     try {
-      setView(await api.coach());
+      setView(await api.coach(course));
     } catch (e) {
       notify(e instanceof ApiError ? e.message : t('coach.couldNotReach'), true);
     }
-  }, [notify]);
+  }, [notify, course]);
 
   useEffect(() => {
     void load();
@@ -86,6 +88,7 @@ export function CoachPage({
           <div className="page-sub">{t('coach.how_the_week_went_what')}</div>
         </div>
       </div>
+      <CourseScope />
 
       <div className="grid">
         <Card

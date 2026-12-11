@@ -10,10 +10,43 @@
 import { z } from 'zod';
 import { ok, err, isErr, atlasError, type Result, type AtlasError } from '@atlas/contracts';
 import { studentContext } from '@atlas/store';
-import { SKILLS, courseDomain, nextLevel, reflexCorrect, reflexDrill, type ReflexSkill } from '@atlas/kernel';
+import { SKILLS, courseDomain, nextLevel, reflexCorrect, reflexDrill, type ReflexSkill, type SkillDomain } from '@atlas/kernel';
 import type { AtlasApp } from './app.ts';
 import { classPace } from './pace.ts';
 import { num, parseJson } from './util.ts';
+
+const fold = (text: string): string =>
+  text.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
+
+/**
+ * Which drills a course gets, read from its name and code. A course can be more than one kind
+ * (a digital-electronics course is computing and circuits). Course codes count only when a number
+ * follows them, so "COMP 101" is computing but "comparative politics" is not.
+ */
+const KINDS: readonly { domain: SkillDomain; match: RegExp }[] = [
+  {
+    domain: 'computing',
+    match:
+      /bilgisayar|computer|programlama|programming|algoritma|algorithm|yazilim|software|veri yapi|data structure|nesne yonelimli|object.oriented|isletim sistem|operating system|dijital (tasarim|sistem|elektronik|devre|mantik)|digital (logic|design|system|electronic)|sayisal (tasarim|devre|sistem)|lojik|logic design|mantik devre|mikroislemci|microprocessor|\bpython\b|\bjava\b|\b(ceng|cmpe|cse|comp|bil|bbm|blm|cs)\s*-?\d{3}/,
+  },
+  { domain: 'circuits', match: /devre|circuit|elektri[kg]|electric|elektroni[kg]|electronic|\b(ee|eee|eem|ece|elk|elm)\s*-?\d{3}/ },
+  {
+    domain: 'science and engineering',
+    match:
+      /devre|circuit|elektri[kg]|electric|elektroni[kg]|electronic|muhendis|engineering|fizi[kg]|physics|stati[kg]|statics|dinami[kg]|dynamics|mukavemet|strength of material|termodinami[kg]|thermodynamic|akiskan|fluid|mekani[kg]|mechanic|malzeme|material science|kimya|chemistry/,
+  },
+  { domain: 'statistics', match: /istatisti[kg]|statistic|olasili[kg]|probability|ekonometri|econometric|veri analizi|data analysis/ },
+  { domain: 'chemistry', match: /kimya|chemistry|chemical/ },
+];
+
+export function skillDomains(title: string, code: string | null): Set<SkillDomain> {
+  const text = fold(`${title} ${code ?? ''}`);
+  const found = new Set<SkillDomain>(KINDS.filter((k) => k.match.test(text)).map((k) => k.domain));
+  const maths = courseDomain(title, code)?.label;
+  if (maths === 'calculus' || maths === 'differential equations' || maths === 'linear algebra' || maths === 'real analysis') found.add(maths);
+  if (maths === 'statistics' || maths === 'probability') found.add('statistics');
+  return found;
+}
 
 const LEVELS = 'reflex.levels';
 
@@ -34,6 +67,7 @@ export interface ReflexSkillView {
   readonly skill: ReflexSkill;
   readonly label: string;
   readonly course: string;
+  readonly courseId: string;
   /** How far the class has reached: only what has been taught is drilled. */
   readonly reach: number;
   readonly level: 1 | 2 | 3;
@@ -48,15 +82,17 @@ export interface ReflexView {
   readonly today: { answered: number; right: number };
 }
 
-export function reflexView(app: AtlasApp): ReflexView {
+/** The drills the student's courses have reached — every course, or only `courseId`'s. */
+export function reflexView(app: AtlasApp, courseId: string | null = null): ReflexView {
   const current = levels(app);
-  const reached = new Map<string, { reach: number; course: string }>();
+  const reached = new Map<string, { reach: number; course: string; courseId: string }>();
   for (const p of classPace(app)) {
-    const domain = courseDomain(p.title, p.code);
-    if (!domain) continue;
+    if (courseId !== null && p.courseId !== courseId) continue;
     const reach = Math.max(p.classWeek ?? 0, p.nextTopic?.weekNo ?? 0);
-    const held = reached.get(domain.label);
-    if (!held || reach > held.reach) reached.set(domain.label, { reach, course: p.title });
+    for (const domain of skillDomains(p.title, p.code)) {
+      const held = reached.get(domain);
+      if (!held || reach > held.reach) reached.set(domain, { reach, course: p.title, courseId: p.courseId });
+    }
   }
 
   const skills = SKILLS.flatMap((s): ReflexSkillView[] => {
@@ -71,6 +107,7 @@ export function reflexView(app: AtlasApp): ReflexView {
       skill: s.skill,
       label: s.label,
       course: course.course,
+      courseId: course.courseId,
       reach: course.reach,
       level: current[s.skill] ?? 1,
       answered: num(app.store.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM reflex_attempt WHERE deleted_at IS NULL AND skill = ?', [s.skill])?.n),

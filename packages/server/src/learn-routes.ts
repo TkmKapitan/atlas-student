@@ -44,6 +44,7 @@ import {
   teachBack,
   setPhoneTrip,
   phoneTripUntil,
+  scopeOf,
 } from '@atlas/services';
 import { sealedCaller } from './link-seal.ts';
 
@@ -79,24 +80,23 @@ export function registerLearnRoutes(server: FastifyInstance, app: AtlasApp, send
     server.get(`${api}/web-graph`, async () => webGraph(app));
 
     /** A run's worth of bites: cards due, statements, the reflexes reached; and the day so far. */
-    server.get(`${api}/bites`, async () => bitePack(app));
+    server.get(`${api}/bites`, async (request) => bitePack(app, 40, scopeOf(request.query)));
     server.get(`${api}/bites/today`, async () => bitesToday(app));
     /** The last weeks of work, day by day: the grid, the curve and the ranking on Progress. */
     server.get(`${api}/insights`, async (request) => {
       const query = z.object({ days: z.coerce.number().int().min(7).max(182).optional() }).safeParse(request.query);
-      return studyInsights(app, query.success ? (query.data.days ?? 35) : 35);
+      return studyInsights(app, query.success ? (query.data.days ?? 35) : 35, scopeOf(request.query));
     });
     /** Games built from the student's own cards: pairs to match, statements to blitz, terms in context. */
     server.get(`${api}/games`, async (request) => {
-      const query = z.object({ course: z.string().regex(/^[0-9a-fA-F-]{36}$/).optional() }).safeParse(request.query);
-      return gamePack(app, query.success ? (query.data.course ?? null) : null);
+      return gamePack(app, scopeOf(request.query));
     });
     /** A sentence of the student's own with a term in it, read by the AI as a guide. */
     server.post(`${api}/games/use-term`, async (request, reply) => send(reply, await useTerm(app, request.body)));
     server.post(`${api}/bites/answer`, async (request, reply) => send(reply, answerBite(app, request.body, api === '/api' ? 'desk' : device(request))));
 
     /** Paths: a lesson per topic reached, where each stands, and a lesson finished. */
-    server.get(`${api}/paths`, async () => pathsView(app));
+    server.get(`${api}/paths`, async (request) => pathsView(app, scopeOf(request.query)));
     server.get(`${api}/paths/lesson/:id`, async (request, reply) => {
       const params = idParam.safeParse(request.params);
       if (!params.success) return badId(reply);
@@ -112,7 +112,7 @@ export function registerLearnRoutes(server: FastifyInstance, app: AtlasApp, send
    * and not past a size a phone can hold and decrypt in one piece.
    */
   /** Teach it back (Feynman): the topics there are to explain, and the AI listening to an explanation. */
-  server.get('/api/feynman/topics', async () => ({ topics: feynmanTopics(app) }));
+  server.get('/api/feynman/topics', async (request) => ({ topics: feynmanTopics(app, scopeOf(request.query)) }));
   server.post('/api/feynman', async (request, reply) => send(reply, await teachBack(app, request.body ?? {})));
 
   /** Every PDF of the current courses, listed for the phone to keep before a trip; and the trip's end. */
