@@ -71,7 +71,8 @@ const viewTop = (box: HTMLElement): number =>
   box === document.scrollingElement || box === document.documentElement || box === document.body ? 0 : box.getBoundingClientRect().top;
 
 const typing = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable);
+  target instanceof HTMLElement &&
+  (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable || target.closest('[contenteditable=""], [contenteditable="true"], [role="textbox"]') !== null);
 
 /**
  * One page's surface: the drawing, and the box dragged over it while clipping. Coordinates are the
@@ -580,15 +581,43 @@ export function Reader({
    * It used to be held down while dragging, and a laptop's touchpad stops working while a key is
    * held (the system takes it for a palm resting while typing), so the box could not be drawn at
    * all. C again, Esc, or a finished box turns it off.
+   *
+   * Typing a C is never taken for it:
+   * - not in any box that takes text (a note, Ask, the find box, a card's back), wherever the
+   *   cursor is — the focused element is checked as well as the key's target;
+   * - not while another part of the window has the focus: only when the reader itself has it, or
+   *   nothing does (after a click on the page);
+   * - not with Ctrl, Alt, AltGr or Cmd, and not while an input method is composing;
+   * - and a C that was the first letter of a word typed where nothing takes text ("Calculus") is
+   *   let go of at the next letter: words, not a clip.
    */
+  const armedByKey = useRef(false);
+  useEffect(() => {
+    if (!armed) armedByKey.current = false;
+  }, [armed]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'c' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      // Not while typing a note that happens to contain the letter c.
-      if (typing(e.target)) return;
-      setForCard(false);
-      setReclipFor(null);
-      setArmed((was) => !was);
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const active = document.activeElement;
+      if (typing(e.target) || typing(active)) return;
+      const key = e.key.length === 1 ? e.key.toLocaleLowerCase('en') : '';
+      if (key === 'c') {
+        if (e.repeat) return;
+        const reader = readerRef.current;
+        if (!reader || reader.offsetParent === null) return; // not on screen
+        if (active && active !== document.body && !reader.contains(active)) return;
+        setForCard(false);
+        setReclipFor(null);
+        setArmed((was) => {
+          armedByKey.current = !was;
+          return !was;
+        });
+        return;
+      }
+      if (armedByKey.current && /^\p{L}$/u.test(key)) {
+        armedByKey.current = false;
+        setArmed(false);
+      }
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
