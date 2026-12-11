@@ -517,3 +517,86 @@ export function locateReading(
     reason: top.why.join('; '),
   };
 }
+
+/** A lecturer's file for one week is read up to this many pages for one topic, however clear the run. */
+export const WEEK_FILE_MAX_SPAN = 80;
+
+/**
+ * How much of the lecturer's file for this very week is this topic's.
+ *
+ * `locateReading` grows a span while the pages keep naming the topic, which is right in a book and
+ * wrong in a week's handout: the heading is on page 4, and pages 5–30 work the topic's examples
+ * without saying its name again, so "the first three pages" was all that was offered. Nor is the
+ * whole file the answer by default — a week's file can carry two topics, or the start of the next
+ * week. So the file is read page by page: a page stays with this topic unless another topic of the
+ * course clearly claims it (scores well for that topic, and well above this one). The span runs back
+ * from the found pages to the start of the lecture (when no other topic comes before it) and on to
+ * where another topic takes over; one
+ * stray page in the middle is stepped over, two in a row end it.
+ *
+ * Pure, like the rest of this file.
+ */
+export function weekFileSpan(
+  pages: readonly ReadingPage[],
+  subject: ReadingSubject,
+  others: readonly ReadingSubject[],
+  found: { readonly firstPage: number; readonly lastPage: number },
+  maxSpan: number = WEEK_FILE_MAX_SPAN,
+): { firstPage: number; lastPage: number; stoppedBy: string | null } {
+  const sorted = [...pages].sort((a, b) => a.pageNo - b.pageNo);
+  const claims = new Map<number, string | null>();
+  /** The other topic that clearly owns a page, or null when the page is still this topic's. */
+  const claimedBy = (page: ReadingPage): string | null => {
+    const known = claims.get(page.pageNo);
+    if (known !== undefined) return known;
+    const own = scorePage(page, subject).score;
+    let best = 0;
+    let who: string | null = null;
+    for (const other of others) {
+      const s = scorePage(page, other).score;
+      if (s > best) {
+        best = s;
+        who = other.label;
+      }
+    }
+    const owner = best >= READING_FOUND_SCORE && best > own * 1.5 ? who : null;
+    claims.set(page.pageNo, owner);
+    return owner;
+  };
+
+  // Back to the start of the lecture, but only when nothing before the heading belongs to another
+  // topic: the unnamed pages after another topic's heading are that topic's working, not this one's.
+  let first = found.firstPage;
+  let opening = found.firstPage;
+  let open = true;
+  for (let i = sorted.length - 1; i >= 0; i -= 1) {
+    const page = sorted[i]!;
+    if (page.pageNo >= found.firstPage) continue;
+    if (found.lastPage - page.pageNo + 1 > maxSpan || claimedBy(page) !== null) {
+      open = false;
+      break;
+    }
+    opening = page.pageNo;
+  }
+  if (open) first = opening;
+
+  let last = Math.max(found.lastPage, first);
+  let stoppedBy: string | null = null;
+  const after = sorted.filter((p) => p.pageNo > last);
+  for (let i = 0; i < after.length; i += 1) {
+    const page = after[i]!;
+    if (page.pageNo - first + 1 > maxSpan) break;
+    const owner = claimedBy(page);
+    if (owner === null) {
+      last = page.pageNo;
+      continue;
+    }
+    // One page about something else (a worked example borrowing another topic's words) is
+    // stepped over; two in a row are where the other topic begins.
+    const next = after[i + 1];
+    if (next !== undefined && next.pageNo - first + 1 <= maxSpan && claimedBy(next) === null) continue;
+    stoppedBy = owner;
+    break;
+  }
+  return { firstPage: first, lastPage: last, stoppedBy };
+}

@@ -79,6 +79,8 @@ export interface PhoneAiConfig {
   readonly allowPaid: boolean;
   /** Dollars left this month under the limit, as the desk counts them now. */
   readonly monthlyUsdLeft: number;
+  /** The student's own name: taken out on the phone before anything goes to a model (@atlas/ai personal.ts). */
+  readonly personalNames?: readonly string[];
 }
 
 /** For the phone, sealed: the keys it may use and the money left. Empty when nothing is allowed. */
@@ -92,6 +94,10 @@ export function phoneAiConfig(app: AtlasApp): PhoneAiConfig {
       .map((e) => ({ id: e.view.id, kind: e.view.kind, label: e.view.label, baseUrl: e.view.baseUrl, apiKey: e.key ?? '', models: e.view.models })),
     allowPaid: limit.monthlyTry > 0,
     monthlyUsdLeft: Math.max(0, Math.round((monthlyUsd - limit.spentUsd) * 10_000) / 10_000),
+    personalNames: app.store.db
+      .all<{ display_name: string }>('SELECT display_name FROM student_profile WHERE deleted_at IS NULL')
+      .map((r) => String(r.display_name))
+      .filter((n) => n.trim().length >= 3),
   };
 }
 

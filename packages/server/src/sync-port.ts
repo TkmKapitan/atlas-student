@@ -85,6 +85,11 @@ export interface SyncSetup {
    * are kept, side by side. Without it, that case is refused and explained (two of each).
    */
   readonly together?: boolean;
+  /**
+   * In that case, leave this computer's own semester (deleted the way the student deletes one, so
+   * it can be brought back) and use the other computers'.
+   */
+  readonly replace?: boolean;
 }
 
 export interface SyncPort {

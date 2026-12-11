@@ -1035,7 +1035,6 @@ function ReadingRoom({
             <TutorPane
               session={session}
               page={page}
-              fail={fail}
               onToNote={(markdown, pageNo) => {
                 void appendToNote(markdown, { pageNo, kind: 'quote' }).then(() => notify(t('tutor.addedToNote')));
               }}
@@ -1287,30 +1286,49 @@ function saveTurns(nodeId: string, turns: readonly TutorTurn[]): void {
  * Questions on their way to the tutor, kept outside the pane: switching to Notes while the answer
  * is being written unmounts the pane, and the answer must still arrive and be kept when it does.
  */
-const pendingAsks = new Map<string, { q: string; page: number }>();
+const pendingAsks = new Map<string, { q: string; page: number; token: number }>();
 const failedAsks = new Map<string, string>();
+/** Why the last question did not go: said in the conversation, beside a way to send it again. */
+const failedWhy = new Map<string, string>();
 const askListeners = new Set<() => void>();
 const askChanged = () => askListeners.forEach((listener) => listener());
+let askToken = 0;
 
-function sendAsk(sessionId: string, nodeId: string, q: string, page: number, onError: (e: unknown) => void): void {
-  if (pendingAsks.has(nodeId)) return;
-  pendingAsks.set(nodeId, { q, page });
-  failedAsks.delete(nodeId);
+/** Stop waiting for an answer: the question goes back into the box, and a late answer is dropped. */
+function cancelAsk(nodeId: string): void {
+  const pending = pendingAsks.get(nodeId);
+  if (!pending) return;
+  pendingAsks.delete(nodeId);
+  failedAsks.set(nodeId, pending.q);
+  failedWhy.delete(nodeId);
   askChanged();
+}
+
+function sendAsk(sessionId: string, nodeId: string, q: string, page: number): void {
+  if (pendingAsks.has(nodeId)) return;
+  const token = ++askToken;
+  pendingAsks.set(nodeId, { q, page, token });
+  failedAsks.delete(nodeId);
+  failedWhy.delete(nodeId);
+  askChanged();
+  const current = () => pendingAsks.get(nodeId)?.token === token;
   // Cut to what the tutor reads of each turn anyway: a long answer must never make the next
   // question too big to send.
   const history = loadTurns(nodeId).slice(-6).map((t) => ({ q: t.q.slice(0, 2000), a: t.a.answer.slice(0, 4000) }));
   void api
     .askTutor(sessionId, q, page, history)
     .then((answer) => {
+      if (!current()) return; // stopped: the student no longer wants it
       // Read again: the list may have changed (cleared, another topic) while this was waiting.
       saveTurns(nodeId, [...loadTurns(nodeId), { q, a: answer, page, at: new Date().toISOString() }]);
     })
     .catch((e: unknown) => {
+      if (!current()) return;
       failedAsks.set(nodeId, q);
-      onError(e);
+      failedWhy.set(nodeId, e instanceof ApiError ? serverText(e.message) : e instanceof Error ? e.message : String(e));
     })
     .finally(() => {
+      if (!current()) return;
       pendingAsks.delete(nodeId);
       askChanged();
     });
@@ -1339,12 +1357,10 @@ const SUGGESTIONS: readonly Key[] = ['tutor.s.explain', 'tutor.s.example', 'tuto
 function TutorPane({
   session,
   page,
-  fail,
   onToNote,
 }: {
   session: StudySession;
   page: number;
-  fail: (e: unknown) => void;
   /** Keeps an answer in the topic's note, anchored to the page it was asked on. */
   onToNote: (markdown: string, page: number) => void;
 }) {
@@ -1352,6 +1368,10 @@ function TutorPane({
   const [turns, setTurns] = useState<TutorTurn[]>(() => loadTurns(session.nodeId));
   const [asking, setAsking] = useState<string | null>(() => pendingAsks.get(session.nodeId)?.q ?? null);
   const [copied, setCopied] = useState<string | null>(null);
+  /** Why the last question did not go, shown in the conversation. */
+  const [why, setWhy] = useState<string | null>(() => failedWhy.get(session.nodeId) ?? null);
+  /** The question being changed: on sending, it and every answer after it are replaced. */
+  const [editing, setEditing] = useState<number | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -1375,6 +1395,7 @@ function TutorPane({
         failedAsks.delete(session.nodeId);
         setQuestion((current) => current || failed);
       }
+      setWhy(failedWhy.get(session.nodeId) ?? null);
     };
     sync();
     askListeners.add(sync);
@@ -1397,7 +1418,26 @@ function TutorPane({
     const q = text.trim();
     if (q.length === 0 || asking) return;
     setQuestion('');
-    sendAsk(session.id, session.nodeId, q, page, fail);
+    if (editing !== null) {
+      // An edited question takes the place of the old one, and the answers after it go with it.
+      const kept = loadTurns(session.nodeId).slice(0, editing);
+      saveTurns(session.nodeId, kept);
+      setTurns(kept);
+      setEditing(null);
+    }
+    sendAsk(session.id, session.nodeId, q, page);
+  };
+
+  const startEdit = (i: number, q: string) => {
+    setEditing(i);
+    setQuestion(q);
+    setTimeout(() => {
+      const box = inputRef.current;
+      if (box) {
+        box.focus();
+        box.setSelectionRange(box.value.length, box.value.length);
+      }
+    }, 0);
   };
 
   const copy = (id: string, text: string) => {
@@ -1438,14 +1478,23 @@ function TutorPane({
                     <span>{t('tutor.page', { n: turn.page })}</span>
                   </div>
                 )}
-                <div className="chat-msg me">
+                <div className={`chat-msg me${editing === i ? ' editing' : ''}`}>
                   <div className="chat-bubble">{turn.q}</div>
+                  <div className="chat-me-actions">
+                    <button type="button" className="chat-act" title={t('tutor.copy')} aria-label={t('tutor.copy')} onClick={() => copy(`${id}-q`, turn.q)}>
+                      {copied === `${id}-q` ? <Icon name="check" size={14} /> : <CopyGlyph />}
+                    </button>
+                    <button type="button" className="chat-act" title={t('tutor.edit')} aria-label={t('tutor.edit')} disabled={asking !== null} onClick={() => startEdit(i, turn.q)}>
+                      <EditGlyph />
+                    </button>
+                  </div>
                 </div>
                 <div className="chat-msg ai">
                   <ChatMark />
                   <div className="chat-body">
                     <TutorAnswerText text={turn.a.answer} />
                     {turn.a.pointsAt && <div className="chat-from">↳ {turn.a.pointsAt}</div>}
+                    {turn.a.weaker && <div className="chat-weaker">{t('tutor.weaker')}</div>}
                     <div className="chat-actions">
                       <button type="button" className="chat-act" onClick={() => copy(id, plainAnswer(turn.a.answer))}>
                         {copied === id ? <Icon name="check" size={14} /> : <CopyGlyph />}
@@ -1455,7 +1504,7 @@ function TutorPane({
                         <Icon name="notes" size={14} />
                         <span>{t('tutor.toNote')}</span>
                       </button>
-                      <button type="button" className="chat-act" disabled={asking !== null} onClick={() => sendAsk(session.id, session.nodeId, turn.q, turn.page, fail)}>
+                      <button type="button" className="chat-act" disabled={asking !== null} onClick={() => sendAsk(session.id, session.nodeId, turn.q, turn.page)}>
                         <AgainGlyph />
                         <span>{t('tutor.again')}</span>
                       </button>
@@ -1487,6 +1536,44 @@ function TutorPane({
         )}
       </div>
 
+      {why && !asking && (
+        <div className="chat-error" role="alert">
+          <span>{t('tutor.failed', { why })}</span>
+          <div className="row" style={{ gap: 6 }}>
+            {question.trim().length > 0 && (
+              <button type="button" className="chat-act" onClick={() => send(question)}>
+                <AgainGlyph />
+                <span>{t('tutor.retry')}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="chat-act"
+              onClick={() => {
+                failedWhy.delete(session.nodeId);
+                setWhy(null);
+              }}
+            >
+              {t('tutor.dismiss')}
+            </button>
+          </div>
+        </div>
+      )}
+      {editing !== null && (
+        <div className="chat-editing">
+          <span>{t('tutor.editing')}</span>
+          <button
+            type="button"
+            className="chat-link"
+            onClick={() => {
+              setEditing(null);
+              setQuestion('');
+            }}
+          >
+            {t('tutor.cancelEdit')}
+          </button>
+        </div>
+      )}
       <form
         className="chat-composer"
         onSubmit={(e) => {
@@ -1515,11 +1602,19 @@ function TutorPane({
             {t('tutor.pageCtx', { n: page })}
           </span>
           <div className="spacer" />
-          <button type="submit" className="chat-send" disabled={asking !== null || question.trim().length === 0} aria-label={t('tutor.send')} title={t('tutor.send')}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          {asking !== null ? (
+            <button type="button" className="chat-send stop" onClick={() => cancelAsk(session.nodeId)} aria-label={t('tutor.stop')} title={t('tutor.stop')}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <rect x="3.5" y="3.5" width="9" height="9" rx="1.6" fill="currentColor" />
+              </svg>
+            </button>
+          ) : (
+            <button type="submit" className="chat-send" disabled={question.trim().length === 0} aria-label={t('tutor.send')} title={t('tutor.send')}>
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
         </div>
       </form>
       <div className="chat-foot">
@@ -1539,6 +1634,14 @@ function TutorPane({
         )}
       </div>
     </div>
+  );
+}
+
+function EditGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path d="M10.8 2.7 13.3 5.2 6 12.5l-3.2.7.7-3.2z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+    </svg>
   );
 }
 

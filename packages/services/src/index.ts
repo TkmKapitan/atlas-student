@@ -14,6 +14,7 @@ export * from './updates.ts';
 export * from './student-language.ts';
 export * from './academic-calendar.ts';
 export * from './setup.ts';
+export * from './trash.ts';
 export * from './learning.ts';
 export * from './mission.ts';
 export * from './documents.ts';

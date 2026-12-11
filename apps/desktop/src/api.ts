@@ -203,7 +203,17 @@ const post = <T>(path: string, body?: unknown): Promise<T> =>
   call<T>(path, { method: 'POST', ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
 const patch = <T>(path: string, body: unknown): Promise<T> =>
   call<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
-const del = <T>(path: string): Promise<T> => call<T>(path, { method: 'DELETE' });
+/**
+ * A deletion says so afterwards, with the moment just before it: the desk then offers Undo for
+ * whatever the student removed in that request (nothing is erased; see views/Trash.tsx).
+ */
+const del = <T>(path: string): Promise<T> => {
+  const since = new Date(Date.now() - 1500).toISOString();
+  return call<T>(path, { method: 'DELETE' }).then((value) => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('atlas:deleted', { detail: since }));
+    return value;
+  });
+};
 const put = <T>(path: string, body: unknown): Promise<T> =>
   call<T>(path, { method: 'PUT', body: JSON.stringify(body) });
 
@@ -1782,6 +1792,8 @@ export interface PhoneAiConfigView {
   endpoints: { id: string; kind: 'openai_compatible' | 'openrouter'; label: string; baseUrl: string; apiKey: string; models: string[] }[];
   allowPaid: boolean;
   monthlyUsdLeft: number;
+  /** The student's own name, taken out on the phone before a request leaves it. */
+  personalNames?: string[];
 }
 
 /** A topic the phone studies away from home, with its sources (names taken out). */
@@ -1845,12 +1857,21 @@ export interface FocusMusicView {
   weekly: { embedUrl: string; openUrl: string; title: string };
 }
 
+export interface DeletedEntry {
+  key: string;
+  at: string;
+  head: { kind: string; id: string; label: string };
+  more: number;
+}
+
 export interface TutorReply {
   answer: string;
   pointsAt: string | null;
   groundedOnPage: number | null;
   model: string | null;
   ranLocally: boolean;
+  /** Answered by the best model free, not one that measured well: to be checked against the notes. */
+  weaker?: boolean;
 }
 
 export interface ReadingOption {
@@ -2238,6 +2259,8 @@ export const api = {
   updateCourse: (id: string, body: { attendanceRequired?: boolean; title?: string }) =>
     patch<{ ok: true }>(`/api/courses/${id}`, body),
   deleteCourse: (id: string) => del<{ ok: true }>(`/api/courses/${id}`),
+  trash: (since?: string) => get<DeletedEntry[]>(`/api/trash${since ? `?since=${encodeURIComponent(since)}` : ''}`),
+  restoreDeleted: (key: string) => post<{ restored: number }>('/api/trash/restore', { key }),
   topics: (courseId: string) => get<Topic[]>(`/api/courses/${courseId}/topics`),
   addTopic: (courseId: string, body: unknown) =>
     post<{ topicId: string; nodeId: string }>(`/api/courses/${courseId}/topics`, body),

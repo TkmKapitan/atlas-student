@@ -164,13 +164,29 @@ describe('two computers and a shared folder', () => {
         await c.control.close();
         c.store.close();
       }
+
+      // Or it leaves its own semester (kept as deleted, so it can be brought back) and uses the others’.
+      const d = computer('arch');
+      try {
+        addCourse(d.store, 'Physics I', 'PHYS101');
+        const left = await d.control.setup({ passphrase: PASS, folder: shared, git: null, nearby: false, peers: [], replace: true });
+        if (isErr(left)) throw new Error(left.error.message);
+        await d.control.now();
+        const titles = d.store.repo('course').findAll().map((r) => String(r.title)).sort();
+        // The others' courses (the mac kept its own Calculus beside the first one's), not this one's.
+        expect(titles).toEqual(['Calculus I', 'Calculus I', 'Linear Algebra']);
+        expect(d.store.repo('course').findAll({ includeDeleted: true }).some((r) => r.title === 'Physics I' && r.deleted_at !== null)).toBe(true);
+      } finally {
+        await d.control.close();
+        d.store.close();
+      }
     } finally {
       await a.control.close();
       await b.control.close();
       a.store.close();
       b.store.close();
     }
-  });
+  }, 240_000);
 
   it('does not write into a folder that is not there (a disk not mounted), and says so', async () => {
     const shared = join(dir, 'Stick');

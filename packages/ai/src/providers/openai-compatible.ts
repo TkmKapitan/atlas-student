@@ -37,6 +37,7 @@ import {
   type ModelRole,
 } from '@atlas/contracts';
 import { readJsonCapped, readJsonObjectCapped } from './read-capped.ts';
+import { withoutKeys } from './no-keys.ts';
 import { tokenCount } from './usage.ts';
 import { isChatOrEmbeddingModel, strengthTier } from '../model-strength.ts';
 
@@ -327,6 +328,7 @@ export class OpenAICompatibleProvider implements Provider {
             const b = raw as { error?: { message?: string } | string };
             return typeof b.error === 'string' ? b.error : b.error?.message ?? '';
           })
+          .then((text) => withoutKeys(String(text), this.#apiKey))
           .catch(() => '');
         const kind = response.status === 400 || response.status === 422 ? 'validation_failed' : 'provider_error';
         return err(atlasError(kind, `the server answered ${response.status}${detail ? `: ${String(detail).slice(0, 300)}` : ''}`, { retryable: response.status >= 500 }));

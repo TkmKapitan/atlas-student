@@ -6,6 +6,7 @@ import { PasswordInput } from '../password-input.tsx';
 import { OffsiteCard } from './Offsite.tsx';
 import { SyncCard } from './SyncCard.tsx';
 import { UpdatesCard } from './Updates.tsx';
+import { RecentlyDeletedCard } from './Trash.tsx';
 
 /**
  * Data safety.
@@ -196,6 +197,8 @@ export function Data({ session, notify }: { session: Session; notify: (t: string
         </div>
 
         <div className="grid">
+          <RecentlyDeletedCard notify={notify} />
+
           <SyncCard notify={notify} />
 
           <OffsiteCard notify={notify} />

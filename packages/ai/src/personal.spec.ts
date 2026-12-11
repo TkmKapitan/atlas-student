@@ -1,0 +1,91 @@
+/**
+ * Personal details never reach a cloud model: taken out on this computer, by rules, before the
+ * request is built; put back into the answer; and a model on this computer sees the text as it is.
+ */
+
+import { describe, it, expect } from 'vitest';
+import { instant } from '@atlas/contracts';
+import { scrubPersonal, restorePersonal, isTurkishId } from './personal.ts';
+import { withoutKeys } from './providers/no-keys.ts';
+import { Orchestrator } from './orchestrator.ts';
+import { ProviderRegistry, type ModelEntry } from './registry.ts';
+import { MockProvider } from './providers/mock.ts';
+import { BudgetGovernor } from './budget.ts';
+
+describe('taking personal details out', () => {
+  it('replaces the name, e-mail, phone, ID number, IBAN and card, and leaves mathematics alone', () => {
+    const text = [
+      'Homework 3 — Ayşe Yılmaz Kara (ayse.kara@ogr.example.edu.tr), tel 0532 123 45 67, +44 20 7946 0958', // privacy-scan: allow (made-up test values)
+      'TC 10000000146, IBAN TR33 0006 1005 1978 6457 8413 26, card 4111 1111 1111 1111', // privacy-scan: allow (made-up test values)
+      'Ayse wrote: solve 12345678901 + 2 and x^2 - 5x + 6 = 0 for x in 3 4 5 6 7 8 9 10 11 12 13 14 15.', // privacy-scan: allow (made-up test values)
+      'We can see demir oksit forms; Kara is the student.',
+    ].join('\n');
+    const { text: out, back, replaced } = scrubPersonal(text, ['Ayşe Yılmaz Kara']);
+    expect(out).not.toMatch(/Ayşe|Ayse|Kara|ayse\.kara|0532|7946|10000000146|TR33|4111/); // privacy-scan: allow (made-up test values)
+    expect(out).toMatch(/\[PERSON_1\]/);
+    expect(out).toMatch(/\[email\]/);
+    expect(out.match(/\[phone\]/g)).toHaveLength(2);
+    expect(out).toMatch(/\[id number\]/);
+    expect(out).toMatch(/\[iban\]/);
+    expect(out).toMatch(/\[card\]/);
+    // Not an ID (fails the checksum), an equation, a list of numbers, everyday words: as written.
+    expect(out).toMatch(/12345678901 \+ 2/);
+    expect(out).toMatch(/x\^2 - 5x \+ 6 = 0/);
+    expect(out).toMatch(/3 4 5 6 7 8 9 10 11 12 13 14 15/);
+    expect(out).toMatch(/We can see demir oksit/);
+    expect(replaced).toBeGreaterThan(6);
+    // The answer gets the name back.
+    expect(restorePersonal('Well done, [PERSON_1].', back)).toMatch(/Well done, Ay[sş]e/);
+  });
+
+  it('checks a Turkish ID number before taking it for one', () => {
+    expect(isTurkishId('10000000146')).toBe(true); // privacy-scan: allow (made-up test values)
+    expect(isTurkishId('10000000147')).toBe(false); // privacy-scan: allow (made-up test values)
+    expect(isTurkishId('01234567890')).toBe(false);
+  });
+
+  it('a single name that is an everyday word is only taken out whole', () => {
+    const { text } = scrubPersonal('Deniz: the sea is called deniz. Can we go?', ['Deniz']);
+    expect(text).toBe('Deniz: the sea is called deniz. Can we go?');
+    const { text: full } = scrubPersonal('Deniz Can wrote this. Can we go?', ['Deniz Can']);
+    expect(full).toBe('[PERSON_1] wrote this. Can we go?');
+  });
+});
+
+describe('keys in what a host writes back', () => {
+  it('are taken out, the provider’s own and anything key-shaped', () => {
+    const said = withoutKeys('Incorrect API key provided: my-secret-key-123456. Also sk-or-v1-abcdef0123456789abcdef and Bearer xyz.abc', 'my-secret-key-123456'); // privacy-scan: allow (made-up test values)
+    expect(said).not.toMatch(/my-secret|sk-or-v1-abc|xyz\.abc/);
+    expect(said).toMatch(/\[key\]/);
+  });
+});
+
+describe('at the call', () => {
+  const NOW = instant('2026-09-03T09:00:00.000Z');
+  const entry = (provider: string, local: boolean): ModelEntry => ({
+    provider, model: 'm', roles: ['reasoning', 'light'], capabilities: ['text', 'structured'],
+    contextTokens: 32_768, local, costInPerMTok: 0, costOutPerMTok: 0, enabled: true,
+  });
+  const ask = async (local: boolean) => {
+    const registry = new ProviderRegistry(0);
+    const model = new MockProvider({ id: local ? 'here' : 'cloud', local }).always({ kind: 'reply', text: 'Hello [PERSON_1].' });
+    registry.register(model).addModels(entry(model.id, local));
+    const ai = new Orchestrator({ registry, now: () => NOW, budget: new BudgetGovernor({ monthlyUsd: 10, dailyUsd: 1 }), personalNames: () => ['Selin Okyanusoğlu'] });
+    const said = await ai.text('explain_concept', [{ role: 'user', content: 'I am Selin Okyanusoğlu, selin@example.com. Explain limits.' }], {
+      requires: [], sensitivity: ['coursework', 'student_response'],
+    });
+    return { sent: model.calls[0]?.messages.map((m) => m.content).join('\n') ?? '', said: said.ok ? said.value.text : '' };
+  };
+
+  it('sends a cloud model nothing personal, and the answer gets the name back', async () => {
+    const { sent, said } = await ask(false);
+    expect(sent).not.toMatch(/Selin|Okyanuso|selin@/);
+    expect(sent).toMatch(/Explain limits/);
+    expect(said).toBe('Hello Selin Okyanusoğlu.');
+  });
+
+  it('gives a model on this computer the text as it is', async () => {
+    const { sent } = await ask(true);
+    expect(sent).toMatch(/Selin Okyanusoğlu, selin@example\.com/);
+  });
+});

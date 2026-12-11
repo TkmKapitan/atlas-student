@@ -30,6 +30,7 @@ const setupSchema = z
     peers: z.array(z.string().max(64)).max(8),
     everyMinutes: z.number().int().min(1).max(1440).optional(),
     together: z.boolean().optional(),
+    replace: z.boolean().optional(),
   })
   .strict();
 
@@ -46,12 +47,13 @@ export function registerSyncRoutes(server: FastifyInstance, port: SyncPort | nul
     if (!port) return unavailable(reply);
     const parsed = setupSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'validation_failed', message: 'those sync settings are not complete' });
-    const { passphrase, everyMinutes, together, ...rest } = parsed.data;
+    const { passphrase, everyMinutes, together, replace, ...rest } = parsed.data;
     const result = await port.setup({
       ...rest,
       ...(passphrase === undefined ? {} : { passphrase }),
       ...(everyMinutes === undefined ? {} : { everyMinutes }),
       ...(together === undefined ? {} : { together }),
+      ...(replace === undefined ? {} : { replace }),
     });
     if (isErr(result)) return reply.code(400).send({ error: result.error.kind, message: result.error.message });
     return reply.send({ available: true, ...result.value });

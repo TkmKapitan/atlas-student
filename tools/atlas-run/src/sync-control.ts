@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writ
 import { networkInterfaces } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { ok, err, atlasError, isErr, type Result, type AtlasError } from '@atlas/contracts';
-import type { Store } from '@atlas/store';
+import { studentContext, type Store } from '@atlas/store';
 import type { AtlasApp } from '@atlas/services';
 import {
   deviceId,
@@ -35,6 +35,7 @@ import {
   NearbyBeacon,
   NonceMemory,
   nearbyKeys,
+  askWhoIsHere,
   checkRequest,
   markAnswer,
   parsePeerAddress,
@@ -744,16 +745,32 @@ export class SyncControl implements SyncPort {
       others = Math.max(others, opened.value);
     }
 
+    const firstJoin = !old || newGroup;
+    const ownSemester = (): boolean => this.#store.repo('academic_term').count() > 0 || this.#store.repo('course').count() > 0;
+
+    /*
+     * On the network alone there is no folder to look in: the others are asked. Who of the group is
+     * here (they answer a question at once; this computer is not announced before it joins), then
+     * what they hold. A computer that is off cannot be asked; with one that is on — and Nearby needs
+     * both on to work at all — the two-of-each case is seen before it happens.
+     */
+    if (nearby && firstJoin && others === 0 && ownSemester()) {
+      others = Math.max(others, await this.#othersNearby(passphrase, me, nearby.peers));
+    }
+
     // Two computers that each set up a semester of their own, joined, hold two of everything: two
     // terms, two of each course. Nothing marks them as the same, so nothing could put them together
     // afterwards. Said before anything is kept, the first time this computer joins a group whose
-    // other computers have work of their own (on the network alone, nothing can be seen yet: the
-    // guide says it instead).
-    const firstJoin = !old || newGroup;
-    const ownSemester = this.#store.repo('academic_term').count() > 0 || this.#store.repo('course').count() > 0;
-    if (firstJoin && others > 0 && ownSemester && input.together !== true) {
-      if (git && git.name !== old?.git?.name) this.#removeClone(git.name);
-      return err(atlasError('conflict', "this computer already has its own semester, and your other computer has one too: joined, you would have two of each. To bring the other computer’s work here, start ATLAS on this computer fresh and join from its first screen — or keep both"));
+    // other computers have work of their own; the student chooses: leave this computer's semester
+    // (kept as deleted, so it can be brought back) and use the other's, or keep both.
+    if (firstJoin && others > 0 && ownSemester() && input.together !== true) {
+      if (input.replace === true) {
+        const left = this.#leaveOwnSemester();
+        if (isErr(left)) return left;
+      } else {
+        if (git && git.name !== old?.git?.name) this.#removeClone(git.name);
+        return err(atlasError('conflict', "this computer already has its own semester, and your other computer has one too: joined, you would have two of each. Leave this computer’s semester and use the other one’s (what is left goes to Recently deleted, and can be brought back), or keep both"));
+      }
     }
 
     const kept = this.#store.secrets.set(SECRET, passphrase);
@@ -789,6 +806,47 @@ export class SyncControl implements SyncPort {
     if (!this.#started) this.#started = true;
     this.#arm();
     return ok(this.view());
+  }
+
+  /** How many other computers of the group, on this network, have left work: 0 when none answered. */
+  async #othersNearby(passphrase: string, me: string, typed: readonly string[]): Promise<number> {
+    const keys = nearbyKeys(passphrase);
+    const heard = this.#announce ? await askWhoIsHere(keys, me) : [];
+    const peers = new Map<string, Pick<Peer, 'host' | 'port'>>();
+    for (const p of heard) peers.set(`${p.host}:${p.port}`, p);
+    for (const t of typed) {
+      const parsed = parsePeerAddress(t, this.#port);
+      if (parsed) peers.set(`${parsed.host}:${parsed.port}`, parsed);
+    }
+    if (peers.size === 0) return 0;
+    const list = [...peers.values()];
+    // Their outboxes only: nothing of this computer's is offered, and nothing is kept.
+    const nothing: Remote = {
+      name: 'nearby-look',
+      list: async () => ok([]),
+      get: async () => err(atlasError('not_found', 'not here')),
+      put: async () => err(atlasError('unsupported', 'looking only')),
+    };
+    const stop = AbortSignal.timeout(8000);
+    const opened = await opensWhatIsThere(new NearbyRemote({ outbox: nothing, peers: () => list, auth: keys.auth, name: 'nearby-look', stop }), passphrase, me);
+    return isErr(opened) ? 0 : opened.value;
+  }
+
+  /**
+   * This computer's own semester, left for the other computer's: its terms, courses and
+   * institutions are deleted the way the student deletes one (kept, marked deleted), in one go, so
+   * Recently deleted brings them all back with one press.
+   */
+  #leaveOwnSemester(): Result<true, AtlasError> {
+    const ctx = studentContext(new Date().toISOString() as never);
+    for (const table of ['course', 'academic_term', 'institution']) {
+      const repo = this.#store.repo(table);
+      for (const row of repo.findAll()) {
+        const gone = repo.softDelete(ctx, String(row.id), 'left for the other computer’s semester');
+        if (isErr(gone)) return gone;
+      }
+    }
+    return ok(true);
   }
 
   #removeClone(name: string): void {

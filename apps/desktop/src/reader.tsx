@@ -335,7 +335,6 @@ export function Reader({
     setModeState(next);
     remember('atlas.reader.mode', next);
   };
-  const [held, setClipping] = useState(false);
   const [armed, setArmed] = useState(false);
   /** The box being dragged is for a card, not for the note. */
   const [forCard, setForCard] = useState(false);
@@ -452,7 +451,7 @@ export function Reader({
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, [markMenu]);
-  const clipping = held || armed;
+  const clipping = armed;
   const [pageInput, setPageInput] = useState(String(page));
   const [query, setQuery] = useState('');
   const [found, setFound] = useState('');
@@ -576,24 +575,23 @@ export function Reader({
     return () => clearTimeout(timer);
   }, [reading, page, isPdf]);
 
-  /** Hold C to clip. A modifier rather than a mode, so it cannot be left switched on. */
+  /*
+   * C, pressed once, does what the Clip button does: the box is then dragged with the key let go.
+   * It used to be held down while dragging, and a laptop's touchpad stops working while a key is
+   * held (the system takes it for a palm resting while typing), so the box could not be drawn at
+   * all. C again, Esc, or a finished box turns it off.
+   */
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey) {
-        // Not while typing a note that happens to contain the letter c.
-        if (typing(e.target)) return;
-        setClipping(true);
-      }
-    };
-    const up = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'c') setClipping(false);
+      if (e.key.toLowerCase() !== 'c' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Not while typing a note that happens to contain the letter c.
+      if (typing(e.target)) return;
+      setForCard(false);
+      setReclipFor(null);
+      setArmed((was) => !was);
     };
     window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-    };
+    return () => window.removeEventListener('keydown', down);
   }, []);
 
   // --- the long scroll ----------------------------------------------------------------------
@@ -1184,7 +1182,7 @@ export function Reader({
           </button>
         )}
         <span style={{ marginLeft: 6 }}>
-          {armed ? (reclipFor ? t('reader.drag_the_new_box_for') : forCard ? t('reader.drag_a_box_around_what') : t('reader.drag_a_box_on_the_2')) : <>{t('reader.orHold')} <kbd>C</kbd> {t('reader.andDrag')}</>}
+          {armed ? (reclipFor ? t('reader.drag_the_new_box_for') : forCard ? t('reader.drag_a_box_around_what') : t('reader.drag_a_box_on_the_2')) : <>{t('reader.orPress')} <kbd>C</kbd> {t('reader.thenDrag')}</>}
         </span>
         {clipping && <Pill tone="ok">{t('reader.clipping')}</Pill>}
         <div className="spacer" />

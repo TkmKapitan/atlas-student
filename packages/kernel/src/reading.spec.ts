@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { locateReading, scorePage, READING_FOUND_SCORE, type ReadingPage } from './reading.ts';
+import { locateReading, scorePage, weekFileSpan, READING_FOUND_SCORE, type ReadingPage } from './reading.ts';
 
 const page = (
   pageNo: number,
@@ -266,5 +266,50 @@ describe('a course whose every page says "differential equations"', () => {
     const toc = page('notes.pdf', 1, '1 Ocak 2031 Çarşamba 10:00\nTable of Contents\nVector Spaces\nLinear Maps\nEigenvalues\nInner Products');
     const scored = scorePage(toc, { label: 'Eigenvalues' });
     expect(scored.why.join(' ')).toMatch(/preface or contents/);
+  });
+});
+
+describe('the lecturer’s file for the week', () => {
+  const more = ' We read the definition slowly, then the rules that follow from it, and then we try them on the examples below before the exercises at the end of the section.';
+  const work = (n: number) =>
+    `Example ${n}. Let f(x) = (x^2 - 1)/(x - 1). As x approaches 1 the values get as close as we like to 2: ` +
+    `for every epsilon > 0 there is a delta > 0 with |f(x) - 2| < epsilon whenever 0 < |x - 1| < delta. Exercise ${n}: find delta for epsilon = 0.01.`;
+  const file = [
+    page(1, 'MATH 101 Week 1 Lecture Notes Fall 2026', 'w1', 'Week 1.pdf'),
+    page(2, 'Limits\nThe limit of a function describes the value it approaches. Limits of sums and products.' + more, 'w1', 'Week 1.pdf'),
+    ...[3, 4, 5, 6, 7].map((n) => page(n, work(n), 'w1', 'Week 1.pdf')),
+    page(8, 'Remark. A function whose limit equals its value is continuous; continuity is the subject of a later section.', 'w1', 'Week 1.pdf'),
+    ...[9, 10, 11, 12].map((n) => page(n, work(n), 'w1', 'Week 1.pdf')),
+    page(13, 'Continuity\nA function is continuous at a when its limit equals f(a). Continuity on an interval. Continuous functions.' + more, 'w1', 'Week 1.pdf'),
+    page(14, 'Continuity of sums and products. The intermediate value theorem for continuous functions; continuity of polynomials.' + more, 'w1', 'Week 1.pdf'),
+    page(15, 'Continuity exercises: decide where each function is continuous, and justify continuity at each point.' + more, 'w1', 'Week 1.pdf'),
+  ];
+  const limits = { label: 'Limits' };
+  const continuity = { label: 'Continuity' };
+
+  it('runs on through the pages that work the topic without naming it, and stops where another topic begins', () => {
+    const found = locateReading(file, limits).found!;
+    expect(found.lastPage - found.firstPage).toBeLessThan(4);
+    const span = weekFileSpan(file, limits, [continuity], found);
+    expect(span).toEqual({ firstPage: 1, lastPage: 12, stoppedBy: 'Continuity' });
+  });
+
+  it('gives the other topic its own pages', () => {
+    const found = locateReading(file, continuity).found!;
+    const span = weekFileSpan(file, continuity, [limits], found);
+    expect(span.firstPage).toBe(13);
+    expect(span.lastPage).toBe(15);
+  });
+
+  it('takes the whole file when nothing else in it belongs to another topic', () => {
+    const only = file.slice(0, 12);
+    const span = weekFileSpan(only, limits, [continuity], locateReading(only, limits).found!);
+    expect(span).toEqual({ firstPage: 1, lastPage: 12, stoppedBy: null });
+  });
+
+  it('never runs longer than its cap', () => {
+    const long = Array.from({ length: 120 }, (_, i) => page(i + 1, i === 0 ? 'Limits\nThe limit of a function.' + more : work(i + 1), 'w1', 'Week 1.pdf'));
+    const span = weekFileSpan(long, limits, [], { firstPage: 1, lastPage: 1 });
+    expect(span.lastPage).toBe(80);
   });
 });

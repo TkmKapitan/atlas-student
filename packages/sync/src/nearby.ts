@@ -204,6 +204,20 @@ interface Announcement {
 }
 
 /**
+ * "Is anyone of this group here?", from a computer about to join it. Answered at once, to the
+ * asking port only, by a computer of the group, with its ordinary announcement. The asker does not
+ * announce itself: it is not a member yet, and a computer that heard it would ask it for batches it
+ * cannot mark yet, and leave it alone for minutes after.
+ */
+interface Question {
+  readonly atlas: 'nearby/1';
+  readonly ask: string;
+}
+
+/** At most one answer a second to any one address: a question cannot be used to make noise. */
+const ANSWER_EVERY_MS = 1000;
+
+/**
  * Says this computer is here, and hears the others. Nothing it hears is trusted beyond "there may
  * be a computer of the group at this address": every request to it is still marked and every
  * answer still sealed.
@@ -218,6 +232,8 @@ export class NearbyBeacon {
   readonly #others = new Map<string, number>();
   #socket: Socket | null = null;
   #timer: NodeJS.Timeout | null = null;
+  /** When each address was last answered a question. */
+  readonly #answered = new Map<string, number>();
 
   constructor(keys: NearbyKeys, deviceId: string, port: number, onNewPeer: (peer: Peer) => void) {
     this.#keys = keys;
@@ -234,7 +250,7 @@ export class NearbyBeacon {
       // computers it knows and those typed in; it only stops hearing new ones.
       this.#closeSocket();
     });
-    socket.on('message', (data, from) => this.#heard(data, from.address));
+    socket.on('message', (data, from) => this.#heard(data, from.address, from.port));
     socket.bind(NEARBY_PORT, () => {
       try {
         socket.setBroadcast(true);
@@ -280,6 +296,17 @@ export class NearbyBeacon {
     return [...this.#peers.values()];
   }
 
+  #answer(address: string, port: number): void {
+    const socket = this.#socket;
+    if (!socket || !Number.isInteger(port) || port < 1 || port > 65535) return;
+    const now = Date.now();
+    for (const [at, when] of this.#answered) if (now - when > ANSWER_EVERY_MS) this.#answered.delete(at);
+    if (this.#answered.has(address) || this.#answered.size >= 64) return;
+    this.#answered.set(address, now);
+    const message: Announcement = { atlas: 'nearby/1', tag: this.#keys.tag, device: this.#me, port: this.#port };
+    socket.send(Buffer.from(JSON.stringify(message)), port, address, () => undefined);
+  }
+
   #announce(): void {
     const socket = this.#socket;
     if (!socket) return;
@@ -288,15 +315,20 @@ export class NearbyBeacon {
     for (const address of broadcastAddresses()) socket.send(data, NEARBY_PORT, address, () => undefined);
   }
 
-  #heard(data: Buffer, address: string): void {
+  #heard(data: Buffer, address: string, fromPort = NEARBY_PORT): void {
     if (data.length > 512 || !isPrivateV4(address)) return;
-    let message: Partial<Announcement>;
+    let message: Partial<Announcement & Question>;
     try {
-      message = JSON.parse(data.toString('utf8')) as Partial<Announcement>;
+      message = JSON.parse(data.toString('utf8')) as Partial<Announcement & Question>;
     } catch {
       return;
     }
     if (message.atlas !== 'nearby/1') return;
+    if (typeof message.ask === 'string') {
+      // A question, not a member: answered when it is this group's, never counted or remembered.
+      if (message.ask === this.#keys.tag) this.#answer(address, fromPort);
+      return;
+    }
     if (message.tag !== this.#keys.tag) {
       // Another group: only counted, so the student can see it is there and kept apart.
       if (typeof message.tag === 'string' && /^[0-9a-f]{32}$/.test(message.tag) && (this.#others.has(message.tag) || this.#others.size < 16)) {
@@ -315,6 +347,70 @@ export class NearbyBeacon {
     this.#peers.set(key, peer);
     if (!known) this.#onNewPeer(peer);
   }
+}
+
+/**
+ * The computers of a group on this network, found by asking (see Question) for a moment: before a
+ * computer joins, to see whether the others already have work of their own. Not one of them yet,
+ * this computer is never announced. Answers with no one when the network cannot be used.
+ */
+export async function askWhoIsHere(keys: Pick<NearbyKeys, 'tag' | 'device'>, deviceId: string, waitMs = 2500): Promise<Peer[]> {
+  const me = keys.device(deviceId);
+  const found = new Map<string, Peer>();
+  return new Promise((resolve) => {
+    let socket: Socket;
+    try {
+      socket = createSocket({ type: 'udp4' });
+    } catch {
+      resolve([]);
+      return;
+    }
+    let done = false;
+    const timers: NodeJS.Timeout[] = [];
+    const finish = () => {
+      if (done) return;
+      done = true;
+      for (const timer of timers) clearTimeout(timer);
+      try {
+        socket.close();
+      } catch {
+        /* already closed */
+      }
+      resolve([...found.values()]);
+    };
+    socket.on('error', finish);
+    socket.on('message', (data, from) => {
+      if (data.length > 512 || !isPrivateV4(from.address)) return;
+      let message: Partial<Announcement>;
+      try {
+        message = JSON.parse(data.toString('utf8')) as Partial<Announcement>;
+      } catch {
+        return;
+      }
+      if (message.atlas !== 'nearby/1' || message.tag !== keys.tag || message.device === me) return;
+      const port = Number(message.port);
+      if (!Number.isInteger(port) || port < 1024 || port > 65535 || found.size >= 32) return;
+      found.set(`${from.address}:${port}`, { host: from.address, port, lastSeen: Date.now(), manual: false });
+    });
+    const question = Buffer.from(JSON.stringify({ atlas: 'nearby/1', ask: keys.tag } satisfies Question));
+    const ask = () => {
+      if (done) return;
+      for (const address of broadcastAddresses()) socket.send(question, NEARBY_PORT, address, () => undefined);
+    };
+    // Any free port: the answers come back to it, and the beacon on this computer (if one runs) is
+    // left alone on its own.
+    socket.bind(0, () => {
+      try {
+        socket.setBroadcast(true);
+      } catch {
+        finish();
+        return;
+      }
+      ask();
+      timers.push(setTimeout(ask, Math.min(800, waitMs / 3)));
+      timers.push(setTimeout(finish, waitMs));
+    });
+  });
 }
 
 // --- reading another computer's outbox -----------------------------------------------------

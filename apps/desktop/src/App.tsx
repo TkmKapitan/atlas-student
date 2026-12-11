@@ -36,6 +36,7 @@ import { Share } from './views/Share.tsx';
 import { Settings, ImportantNotices } from './views/Settings.tsx';
 import { watchShareAddress } from './share-handoff.ts';
 import { SyncPulse } from './views/SyncProgress.tsx';
+import { UndoDelete, RESTORED_EVENT } from './views/Trash.tsx';
 
 export type View =
   | 'today' | 'day' | 'focus' | 'courses' | 'map' | 'import'
@@ -202,6 +203,13 @@ export function App() {
    */
   const phoneSeq = useRef<number | null>(null);
   const [dataStamp, setDataStamp] = useState(0);
+  /** Bumped when something deleted is brought back: the open screen loads again and shows it. */
+  const [restoredStamp, setRestoredStamp] = useState(0);
+  useEffect(() => {
+    const back = () => setRestoredStamp((n) => n + 1);
+    window.addEventListener(RESTORED_EVENT, back);
+    return () => window.removeEventListener(RESTORED_EVENT, back);
+  }, []);
   useEffect(() => {
     let live = true;
     const look = async () => {
@@ -455,7 +463,7 @@ export function App() {
         ))}
         <TermSourceBanner notify={notify} />
 
-        <Fragment key={RELOADS.has(view) ? `${view}-${dataStamp}` : view}>
+        <Fragment key={`${RELOADS.has(view) ? `${view}-${dataStamp}` : view}-${restoredStamp}`}>
         {view === 'today' && (
           <Today dashboard={dashboard} refresh={refresh} notify={notify} onStudy={openStudy} onOpen={(next) => setView(next as View)} />
         )}
@@ -516,6 +524,7 @@ export function App() {
 
       {palette && <Palette screens={screens} onChoose={choose} onClose={() => setPalette(false)} />}
       <ImportantNotices notify={notify} />
+      <UndoDelete notify={notify} />
       <MusicDock />
       {toast && <div className={`toast${toast.danger ? ' danger' : ''}`}>{toast.text}</div>}
     </div>

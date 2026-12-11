@@ -254,7 +254,9 @@ function orchestrator(): Orchestrator | null {
   }
   // Free models only, unless the desk's limit allows paid ones — and then only what is left of it.
   const left = config.allowPaid ? Math.max(0, config.monthlyUsdLeft - unreported()) : 0;
-  const ai = new Orchestrator({ registry, budget: new BudgetGovernor({ monthlyUsd: left, dailyUsd: left }), cache: new MemoryCache(50), onCall: noteCall });
+  // The student's name, e-mails, phone and ID numbers are taken out here, on the phone, before a request leaves it.
+  const names = (config.personalNames ?? []).filter((n): n is string => typeof n === 'string').slice(0, 4);
+  const ai = new Orchestrator({ registry, budget: new BudgetGovernor({ monthlyUsd: left, dailyUsd: left }), cache: new MemoryCache(50), onCall: noteCall, personalNames: () => names });
   built = { at: fetchedAt, ai };
   return ai;
 }

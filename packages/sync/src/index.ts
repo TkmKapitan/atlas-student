@@ -27,6 +27,7 @@ export {
   NearbyBeacon,
   NonceMemory,
   nearbyKeys,
+  askWhoIsHere,
   markRequest,
   checkRequest,
   isPrivateV4,

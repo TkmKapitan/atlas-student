@@ -44,7 +44,7 @@ import {
   type QuestionLevel,
 } from '@atlas/contracts';
 import { studentContext, systemContext } from '@atlas/store';
-import { commonWords, fold, locateReading, READING_FOUND_SCORE, type ReadingPage, type ReadingSpan } from '@atlas/kernel';
+import { commonWords, fold, locateReading, weekFileSpan, READING_FOUND_SCORE, type ReadingPage, type ReadingSpan, type ReadingSubject } from '@atlas/kernel';
 import { conceptsFor } from './concepts.ts';
 import type { AtlasApp } from './app.ts';
 import { loadDifficulty } from './difficulty.ts';
@@ -352,7 +352,16 @@ function locateForTopic(app: AtlasApp, courseId: string | null, nodeId: string, 
     }
   }
 
-  if (chosen) {
+  // Pages ATLAS found before in the lecturer's file for this very week are looked for again: that
+  // file is read as far as the topic goes now, not only the few pages that named it.
+  const refound =
+    chosen?.origin === 'atlas' &&
+    (() => {
+      const doc = app.store.repo('document').findById(chosen.documentId);
+      const week = weekOfNode(app, nodeId);
+      return doc !== null && doc !== undefined && week !== null && weekOfFile(String(doc.filename)) === week;
+    })();
+  if (chosen && !refound) {
     const doc = app.store.repo('document').findById(chosen.documentId);
     if (doc) {
       return {
@@ -632,6 +641,35 @@ export interface TutorAnswer {
   readonly model: string | null;
   /** Whether the answer came off this machine. Worth showing next to the answer. */
   readonly ranLocally: boolean;
+  /**
+   * No model that measured well was free (the cloud's daily allowance spent, say), so the best one
+   * that was answered: shown beside the answer, so it is checked against the notes.
+   */
+  readonly weaker?: boolean;
+}
+
+/** The kinds of refusal a router gives, each in one sentence the student can act on. */
+const NO_MODEL = {
+  resting: 'the cloud AI has used up its free allowance for now (it comes back later, usually tomorrow) and no model on this computer can answer — try again later, or start Ollama',
+  budget: 'the spending limit for AI is reached — raise it under AI, or try again next month',
+  down: 'no AI is reachable right now — check the internet connection, or start Ollama on this computer',
+  policy: 'this question may not leave this computer, and no model on it can answer — start Ollama',
+  none: 'no AI model is set up to answer questions — add one under AI',
+} as const;
+
+/** Failures after which a model below the quality bar is asked instead of leaving the question unanswered. */
+const BUSY = new Set<AtlasError['kind']>(['no_route_available', 'provider_rate_limited', 'provider_unavailable', 'provider_timeout']);
+
+/** Why no model could answer, from the router's list of what it turned down and why. */
+export function whyNoModel(error: AtlasError): string {
+  const details = error.details as { rejected?: readonly { reason?: string }[] } | undefined;
+  const reasons = (details?.rejected ?? []).map((r) => String(r.reason ?? ''));
+  if (reasons.length === 0) return error.kind === 'no_route_available' ? NO_MODEL.none : error.message;
+  if (reasons.some((r) => /resting|rate limit|allowance/i.test(r))) return NO_MODEL.resting;
+  if (reasons.some((r) => /budget|spend|limit reached|cap/i.test(r))) return NO_MODEL.budget;
+  if (reasons.some((r) => /down|unreachable|not registered/i.test(r))) return NO_MODEL.down;
+  if (reasons.some((r) => /policy|may not (leave|receive)|local only|private/i.test(r))) return NO_MODEL.policy;
+  return NO_MODEL.down;
 }
 
 /**
@@ -750,15 +788,37 @@ export async function askTutor(
       },
     ];
 
-  const answered = await app.ai.text('explain_concept', messages, {
+  const hints = {
     // The page is coursework; the question is the student's own writing. Both are declared,
     // which is what lets the router decide where this may run instead of guessing.
-    sensitivity: ['coursework', 'student_response'],
+    sensitivity: ['coursework', 'student_response'] as ('coursework' | 'student_response')[],
     requires: [],
-    // The student takes these answers as true. Only a model that measured well may give them.
-    minQuality: 0.8,
-  });
-  if (isErr(answered)) return answered;
+  };
+  // The student takes these answers as true: a model that measured well is asked first.
+  let answered = await app.ai.text('explain_concept', messages, { ...hints, minQuality: 0.8 });
+  let weaker = false;
+  /*
+   * None that measured well is free — the cloud's free allowance spent for the day, and the model
+   * on this computer below the bar. A dead box ("it sends and comes straight back") helps nobody:
+   * the best model that is free answers, and the answer says so, to be checked against the notes.
+   */
+  if (isErr(answered) && BUSY.has(answered.error.kind)) {
+    const rejected = (answered.error.details as { rejected?: readonly { reason?: string }[] } | undefined)?.rejected ?? [];
+    // Refused just now for the allowance (that provider rests from here on), or no route because the
+    // only free models are under the bar: either way a weaker model may still be free.
+    if (answered.error.kind !== 'no_route_available' || rejected.some((r) => /below required/.test(String(r.reason ?? '')))) {
+      const again = await app.ai.text('explain_concept', messages, hints);
+      if (!isErr(again)) {
+        answered = again;
+        weaker = true;
+      }
+    }
+  }
+  if (isErr(answered)) {
+    if (answered.error.kind === 'no_route_available') return err(atlasError('no_route_available', whyNoModel(answered.error), { retryable: true }));
+    if (answered.error.kind === 'provider_rate_limited') return err(atlasError('provider_rate_limited', NO_MODEL.resting, { retryable: true }));
+    return answered;
+  }
 
   const { answer, pointsAt } = tidyTutorText(answered.value.text);
   if (answer.length === 0) return err(atlasError('provider_error', 'the tutor gave an empty answer — ask again'));
@@ -769,6 +829,7 @@ export async function askTutor(
     groundedOnPage: context === null ? null : pageNo,
     model: answered.value.report.route.model,
     ranLocally: answered.value.report.route.local,
+    ...(weaker ? { weaker: true } : {}),
   });
 }
 
@@ -2062,6 +2123,9 @@ function weekOfNode(app: AtlasApp, nodeId: string): number | null {
   return null;
 }
 
+/** A "week" file longer than this is a book named oddly, not one week's handout: searched like a book. */
+const MAX_WEEK_FILE_PAGES = 200;
+
 /** The week a lecturer's file is for, when its name says so: "Week 3.pdf", "week-2b", "hafta_4", "W5". */
 export function weekOfFile(filename: string): number | null {
   const m = /(?:^|[^a-z])(?:week|hafta|wk|w)[\s+_.-]*(\d{1,2})(?!\d)/i.exec(filename);
@@ -2118,6 +2182,18 @@ export function sourcesFor(
   // about a few topics and would call their words common.
   const common = commonWords(byDocument.flatMap((d) => d.pages));
   const searched = { ...subject, common };
+  // The course's other topics, to see where this one's pages end in a week's file (made once, when needed).
+  let others: ReadingSubject[] | null = null;
+  const otherTopics = (): ReadingSubject[] => {
+    if (others) return others;
+    const mine = new Set([label, ...aliases].map((a) => fold(a).trim()));
+    others = app.store.db
+      .all<{ title: string }>('SELECT DISTINCT title FROM syllabus_topic WHERE course_id = ? AND deleted_at IS NULL', [courseId])
+      .map((t) => String(t.title))
+      .filter((title) => title.trim().length >= 3 && !mine.has(fold(title).trim()))
+      .map((title) => ({ label: title, common }));
+    return others;
+  };
 
   const out: (ReadingSpan & { role: DocumentRole | null; weekFit: boolean; ranked: number })[] = [];
   for (const { doc, pages } of byDocument) {
@@ -2125,7 +2201,36 @@ export function sourcesFor(
     const search = locateReading(pages, searched);
     // One document at a time, so a weaker match than a whole-course search accepts still says
     // where this document treats the topic.
-    const span = search.found ?? search.alternatives.find((a) => a.score >= WEAK_MATCH) ?? null;
+    let span: ReadingSpan | null = search.found ?? search.alternatives.find((a) => a.score >= WEAK_MATCH) ?? null;
+    /*
+     * The lecturer's file for this very week. Its heading names the topic once and the next pages
+     * work it without naming it again, so the search above stops after a few pages ("pages 1–3 are
+     * enough" of a forty-page week). Read as far as the topic goes: page by page, until another of
+     * the course's topics clearly takes over. Not the whole file by default — only the pages no
+     * other topic claims. A file whose words never matched the topic's name is still the week's.
+     */
+    const ownWeek = week !== null && weekOfFile(doc.filename) === week && pages.length <= MAX_WEEK_FILE_PAGES;
+    if (ownWeek) {
+      const from = span ?? { firstPage: pages[0]!.pageNo, lastPage: pages[0]!.pageNo };
+      const wide = weekFileSpan(pages, searched, otherTopics(), from);
+      if (!span || wide.lastPage - wide.firstPage > span.lastPage - span.firstPage) {
+        const said =
+          `pages ${wide.firstPage}–${wide.lastPage} of the lecturer's file for week ${week} are this topic's` +
+          (wide.stoppedBy ? ` (from page ${wide.lastPage + 1} it moves on to "${wide.stoppedBy}")` : '');
+        span = span
+          ? { ...span, firstPage: wide.firstPage, lastPage: wide.lastPage, why: [...span.why, said] }
+          : {
+              documentId: doc.id,
+              documentTitle: doc.filename,
+              firstPage: wide.firstPage,
+              lastPage: wide.lastPage,
+              bestPage: wide.firstPage,
+              score: WEAK_MATCH,
+              why: [said],
+              coverage: 0,
+            };
+      }
+    }
     if (!span) continue;
     // Handouts numbered in the lecturer's order settle a tie the same way, more gently: an early
     // week leans to an early handout ("0_intro" rather than a later handout that happens to use

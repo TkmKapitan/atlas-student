@@ -35,6 +35,8 @@ import { Router, type ResolvedRoute } from './router.ts';
 import { BudgetGovernor, type Spend } from './budget.ts';
 import { systemPromptFor, schemaInstruction, repairInstruction } from './prompts.ts';
 import { estimateTokens } from './providers/mock.ts';
+import { withoutKeys } from './providers/no-keys.ts';
+import { scrubPersonal, restorePersonal } from './personal.ts';
 
 export interface CallRecord {
   readonly providerId: string;
@@ -58,6 +60,11 @@ export interface OrchestratorOptions {
   readonly cache?: ResponseCache;
   readonly now?: () => IsoInstant;
   readonly maxAttemptsPerRoute?: number;
+  /**
+   * Names that are personal (the student's own): taken out, with e-mails, phone and ID numbers,
+   * before any request goes to a model that is not on this computer (personal.ts). Read per call.
+   */
+  readonly personalNames?: () => readonly string[];
 }
 
 /**
@@ -140,6 +147,7 @@ export class Orchestrator {
   readonly #onCall: (record: CallRecord) => void;
   readonly #cache: ResponseCache;
   readonly #now: () => IsoInstant;
+  readonly #personalNames: () => readonly string[];
 
   constructor(options: OrchestratorOptions) {
     this.#registry = options.registry;
@@ -148,6 +156,7 @@ export class Orchestrator {
     this.#onCall = options.onCall ?? (() => {});
     this.#cache = options.cache ?? new MemoryCache();
     this.#now = options.now ?? (() => instant(Date.now()));
+    this.#personalNames = options.personalNames ?? (() => []);
   }
 
   get budget(): BudgetGovernor {
@@ -301,9 +310,32 @@ export class Orchestrator {
       return err(atlasError('provider_unavailable', `${route.providerId} is not registered`));
     }
 
+    /*
+     * Off this computer, nothing personal: the student's name, e-mails, phone and ID numbers are
+     * replaced here, by rules, before the request is built. A model on this computer gets the text
+     * as it is. Names come back into the answer from their stand-ins.
+     */
+    let back: ReadonlyMap<string, string> = new Map();
+    let sent = messages;
+    if (!route.local) {
+      let names: readonly string[] = [];
+      try {
+        names = this.#personalNames();
+      } catch {
+        names = [];
+      }
+      const stands = new Map<string, string>();
+      sent = messages.map((m) => {
+        const cleaned = scrubPersonal(m.content, names);
+        for (const [token, original] of cleaned.back) if (!stands.has(token)) stands.set(token, original);
+        return cleaned.replaced > 0 ? { ...m, content: cleaned.text } : m;
+      });
+      back = stands;
+    }
+
     const req: CompletionRequest = {
       model: route.model,
-      messages,
+      messages: sent,
       ...(jsonSchema ? { jsonSchema } : {}),
       ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
       ...(options.maxTokens !== undefined ? { maxTokens: options.maxTokens } : {}),
@@ -332,7 +364,8 @@ export class Orchestrator {
         costUsd: 0,
         cached: false,
         success: false,
-        error: response.error.message,
+        // Kept in the AI log, which travels: nothing key-shaped, whatever a host wrote.
+        error: withoutKeys(response.error.message),
         at,
       });
       return response;
@@ -340,7 +373,7 @@ export class Orchestrator {
 
     const { promptTokens, completionTokens, latencyMs } = response.value;
     // A hostile endpoint can ignore max_tokens; nothing downstream is handed an unbounded string.
-    const text = response.value.text.slice(0, MAX_TEXT_CHARS);
+    const text = restorePersonal(response.value.text.slice(0, MAX_TEXT_CHARS), back);
     const costUsd = BudgetGovernor.estimate(
       promptTokens,
       completionTokens,

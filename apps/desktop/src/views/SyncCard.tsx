@@ -104,7 +104,8 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
   const passOk = firstTime || view.needsPassphrase ? passphrase.trim().length >= 12 && (!needAgain || passphrase === again) : passphrase.length === 0 || passphrase.trim().length >= 12;
   const anyWay = folder.trim().length > 0 || git.trim().length > 0 || nearby;
 
-  const save = async (together = false) => {
+  const save = async (choice: 'together' | 'replace' | null = null) => {
+    const together = choice !== null;
     setBusy(true);
     setBoth(null);
     try {
@@ -117,7 +118,8 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
           .split(/[,\s]+/)
           .map((p) => p.trim())
           .filter((p) => p.length > 0),
-        ...(together ? { together: true } : {}),
+        ...(choice === 'together' ? { together: true } : {}),
+        ...(choice === 'replace' ? { replace: true } : {}),
       });
       fill(next);
       setPassphrase('');
@@ -291,8 +293,11 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
             <button className="btn ghost" disabled={busy} onClick={() => setBoth(null)}>
               {t('sync.both.cancel')}
             </button>
-            <button className="btn" disabled={busy} onClick={() => void save(true)}>
+            <button className="btn" disabled={busy} onClick={() => void save('together')}>
               {t('sync.both.keep')}
+            </button>
+            <button className="btn primary" disabled={busy} onClick={() => void save('replace')}>
+              {t('sync.both.replace')}
             </button>
           </div>
         </div>

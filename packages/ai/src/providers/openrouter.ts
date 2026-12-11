@@ -42,6 +42,7 @@ import {
   type ModelRole,
 } from '@atlas/contracts';
 import { readJsonCapped, readJsonObjectCapped } from './read-capped.ts';
+import { withoutKeys } from './no-keys.ts';
 import { tokenCount } from './usage.ts';
 
 /** Without its trailing slashes — a loop, as /\/+$/ is quadratic on a long run of them. */
@@ -387,7 +388,8 @@ export class OpenRouterProvider implements Provider {
   async #reason(response: Response): Promise<string> {
     try {
       const body = (await readJsonCapped(response)) as { error?: { message?: string } };
-      return body.error?.message ?? '';
+      // A host may echo the key back in its error: never kept or shown.
+      return withoutKeys(String(body.error?.message ?? ''), this.#apiKey);
     } catch {
       return '';
     }

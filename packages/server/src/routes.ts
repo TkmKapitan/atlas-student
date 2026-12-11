@@ -97,6 +97,7 @@ import { registerNotificationRoutes } from './notifications-routes.ts';
 import { registerDiscoveryRoutes } from './discovery-routes.ts';
 import { registerIntakeRoutes } from './intake-routes.ts';
 import { registerStudyRoutes } from './study-routes.ts';
+import { registerTrashRoutes } from './trash-routes.ts';
 import { registerCaptureRoutes } from './capture-routes.ts';
 import { registerShareRoutes } from './share-routes.ts';
 import { registerPrepareRoutes } from './prepare-routes.ts';
@@ -237,6 +238,7 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
   registerSourcesRoutes(server, app, send);
   registerIntakeRoutes(server, app, send);
   registerStudyRoutes(server, app, send);
+  registerTrashRoutes(server, app, send);
 
   // The knowledge map. Laid out on the server because the layout is deterministic arithmetic
   // and belongs with the engine that owns the graph — a client that positioned nodes itself

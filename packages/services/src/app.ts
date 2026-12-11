@@ -121,6 +121,12 @@ export class AtlasApp {
       }),
       cache: new MemoryCache(),
       now: () => clock.now(),
+      // The student's own name, taken out before anything goes to a cloud model (@atlas/ai personal.ts).
+      personalNames: () =>
+        store.db
+          .all<{ display_name: string }>('SELECT display_name FROM student_profile WHERE deleted_at IS NULL')
+          .map((r) => String(r.display_name))
+          .filter((n) => n.trim().length >= 3 && !/^(student|test student|öğrenci|ogrenci)$/i.test(n.trim())),
       onCall: (record) => {
         // Every call is recorded, local ones included: volume and latency matter even at £0.
         try {
