@@ -15,6 +15,7 @@ import { Card, Empty, Pill } from '../ui.tsx';
 import { MathText } from '../math.tsx';
 import { t, tp, type Key } from '../i18n.ts';
 import { useCourseScope } from '../scope.tsx';
+import { play, runPitch } from '../sound.ts';
 
 type Tab = 'reflex' | 'comprehension' | 'problem';
 
@@ -144,6 +145,7 @@ function Drill({
   const [answers, setAnswers] = useState<{ index: number; response: string; ms: number }[]>([]);
   const [summary, setSummary] = useState<string | null>(null);
   const started = useRef(Date.now());
+  const run = useRef(0);
   const item = items[index];
 
   useEffect(() => {
@@ -157,6 +159,7 @@ function Drill({
         t('gym.drillSummary', { right: r.right, total: r.total, sec: (r.meanMs / 1000).toFixed(1) }) +
           (r.change === 'up' ? t('gym.levelUp', { level: r.level }) : r.change === 'down' ? t('gym.levelDown', { level: r.level }) : ''),
       );
+      play('done');
     } catch (e) {
       notify(e instanceof ApiError ? e.message : t('gym.couldNotSaveDrill'), true);
     }
@@ -166,6 +169,9 @@ function Drill({
     if (!item || feedback) return;
     const ms = Date.now() - started.current;
     const correct = reflexCorrect(item, response);
+    run.current = correct ? run.current + 1 : 0;
+    // The last answer is answered by the drill's own end sound.
+    if (correct && index < items.length - 1) play('right', { pitch: runPitch(run.current) });
     const all = [...answers, { index, response, ms }];
     setAnswers(all);
     setFeedback({ correct, response });
@@ -302,8 +308,14 @@ function Comprehension({ notify }: { notify: (text: string, danger?: boolean) =>
     if (!item) return;
     setBusy(true);
     try {
-      setResult(await api.answerComprehension(item.id, readMs, answers));
+      const marked = await api.answerComprehension(item.id, readMs, answers);
+      setResult(marked);
       setPhase('marked');
+      if (marked.score !== null) {
+        if (marked.score >= 0.999) play('done');
+        else if (marked.score >= 0.5) play('right');
+        else if (marked.score > 0) play('partly');
+      }
       await load();
     } catch (e) {
       notify(e instanceof ApiError ? e.message : t('gym.couldNotMarkAnswers'), true);

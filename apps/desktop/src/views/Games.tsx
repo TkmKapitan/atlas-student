@@ -3,6 +3,7 @@ import { api, ApiError, type BlitzItem, type GamePack, type GapItem, type MatchP
 import { MathText } from '../math.tsx';
 import { t, type Key } from '../i18n.ts';
 import { useCourseScope } from '../scope.tsx';
+import { play, runPitch } from '../sound.ts';
 
 /**
  * Games: the student's own cards, played — in every course, because they are made from what the
@@ -129,6 +130,7 @@ export function Games({ notify }: { notify: Notify }) {
 
 function RoundEnd({ mode, score, lines, children, onAgain, onBack }: { mode: Mode; score: number; lines: [string, string][]; children?: React.ReactNode; onAgain: () => void; onBack: () => void }) {
   const [best] = useState(() => keepBest(mode, score));
+  useEffect(() => play('done'), []);
   return (
     <div className="game-end" role="status">
       <p className="game-end-title">{t('games.done')}</p>
@@ -177,6 +179,7 @@ function MatchGame({ pairs, onAgain, onBack }: { pairs: readonly MatchPair[]; on
   const [missed, setMissed] = useState<Set<string>>(new Set());
   const [shake, setShake] = useState<string | null>(null);
   const [mistakes, setMistakes] = useState(0);
+  const streak = useRef(0);
   const started = useRef(Date.now());
   const [now, setNow] = useState(Date.now());
   const finished = done.size === set.length;
@@ -201,7 +204,11 @@ function MatchGame({ pairs, onAgain, onBack }: { pairs: readonly MatchPair[]; on
     if (picked.id === id) {
       setDone((d) => new Set(d).add(id));
       record('match', pair, pair.prompt, !missed.has(id));
+      streak.current += 1;
+      // The last pair is answered by the round's own end sound.
+      if (done.size + 1 < set.length) play('right', { pitch: runPitch(streak.current) });
     } else {
+      streak.current = 0;
       setMistakes((m) => m + 1);
       setMissed((m) => new Set(m).add(picked.id).add(id));
       setShake(`${picked.side}:${picked.id}|${side}:${id}`);
@@ -276,6 +283,7 @@ function BlitzGame({ items, onAgain, onBack }: { items: readonly BlitzItem[]; on
       record('statement', item, item.statement, ok, Date.now() - shown.current);
       shown.current = Date.now();
       if (ok) {
+        play('right', { pitch: runPitch(combo + 1) });
         setScore((s) => s + 10 * multiplier);
         setCombo((c) => c + 1);
         setRight((r) => r + 1);
@@ -286,7 +294,7 @@ function BlitzGame({ items, onAgain, onBack }: { items: readonly BlitzItem[]; on
       setFlash({ ok, why: ok ? null : item.why, key: Date.now() });
       setAt((i) => i + 1);
     },
-    [at, deck, multiplier, over],
+    [at, combo, deck, multiplier, over],
   );
 
   useEffect(() => {
@@ -389,7 +397,10 @@ function ContextGame({ items, notify, onAgain, onBack }: { items: readonly GapIt
   const pick = (choice: string) => {
     if (chosen) return;
     setChosen(choice);
-    if (choice === item.term) setRight((r) => r + 1);
+    if (choice === item.term) {
+      setRight((r) => r + 1);
+      play('right');
+    }
     record('gap', item, item.term, choice === item.term, Date.now() - shown.current);
   };
   const check = async () => {
@@ -399,6 +410,8 @@ function ContextGame({ items, notify, onAgain, onBack }: { items: readonly GapIt
       const answer = await api.useTerm({ term: item.term, sentence: own.trim(), context: item.sentence.replace('___', item.term) });
       setReply(answer);
       record('use', item, item.term, answer.verdict === 'right');
+      if (answer.verdict === 'right') play('right');
+      else if (answer.verdict === 'almost') play('partly');
     } catch (e) {
       notify(e instanceof ApiError ? e.message : String(e), true);
     } finally {
