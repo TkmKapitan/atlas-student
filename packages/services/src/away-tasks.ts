@@ -15,6 +15,7 @@
 import { z } from 'zod';
 import type { AiTask } from '@atlas/contracts';
 import { MATH_NOTATION } from './notation.ts';
+import { GUIDE, GUIDE_FEEDBACK } from './pedagogy.ts';
 
 export type Lang = 'en' | 'tr';
 
@@ -175,6 +176,7 @@ export function tutorTask(input: TutorInput): AiTask<TutorAnswer> {
           'the next step or the idea it needs, never the whole solution. Keep it short — a few sentences, an example',
           'if it helps. "reread": which part of the sources to read next (empty if none). "check": one short question',
           'back to the student that shows whether they followed.',
+          GUIDE,
           `Write every field in ${languageOf(input.lang)}. Mathematics in LaTeX between single dollar signs.`,
           MATH_NOTATION,
           '',
@@ -276,6 +278,7 @@ export function markTask(input: MarkInput): AiTask<Marks> {
           'give score 1 if the answer says what the key says (in any words, any correct method), 0.5 if it is partly',
           'right or misses a needed step, 0 if it is wrong, empty or off the point. feedback: one or two sentences —',
           'what was right, and what was missing or wrong. Judge the content and any mathematics, not the spelling.',
+          GUIDE_FEEDBACK,
           `Write the feedback in ${languageOf(input.lang)}. Mathematics in LaTeX between single dollar signs.`,
           '',
           ...input.items.flatMap((item, i) => [

@@ -9,6 +9,7 @@ import {
 } from '../api.ts';
 import { Card, Bar, Pill, Empty, pct } from '../ui.tsx';
 import { t, tp, serverText } from '../i18n.ts';
+import { Insights } from './Insights.tsx';
 
 /**
  * Progress: the gamification surface, kept honest.
@@ -55,6 +56,8 @@ export function Progress({ notify }: { notify: (text: string, danger?: boolean) 
           </div>
         </div>
       </div>
+
+      <Insights />
 
       {level && (
         <Card title={t('progress.level')}>

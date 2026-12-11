@@ -43,6 +43,7 @@ import { listTopics } from './setup.ts';
 import { documentText } from './intake.ts';
 import { num, parseJson } from './util.ts';
 import { MATH_NOTATION } from './notation.ts';
+import { GUIDE_FEEDBACK } from './pedagogy.ts';
 
 export interface ConceptDefinition {
   readonly text: string;
@@ -375,6 +376,7 @@ export async function checkConcept(app: AtlasApp, raw: unknown): Promise<Result<
           'Is the essential idea right? Wording does not matter; a missing condition that changes the',
           'meaning does. Return { correct, feedback } — feedback one or two sentences, naming what is',
           'missing if anything.',
+          GUIDE_FEEDBACK,
         ].join('\n'),
       },
     ],

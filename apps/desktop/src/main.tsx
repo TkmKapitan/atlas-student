@@ -6,6 +6,7 @@ import { ErrorBoundary } from './error-boundary.tsx';
 import '@fontsource-variable/bricolage-grotesque/opsz.css';
 import './styles.css';
 import './theme.css';
+import './neon.css';
 // Applied before the first paint.
 import './theme.ts';
 

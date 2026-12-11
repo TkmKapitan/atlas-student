@@ -85,6 +85,8 @@ export * from './card-harvest.ts';
 export * from './summaries.ts';
 export * from './web-graph.ts';
 export * from './bites.ts';
+export * from './games.ts';
+export * from './insights.ts';
 export * from './paths.ts';
 export * from './share.ts';
 export * from './phone-access.ts';

@@ -22,6 +22,7 @@ import { listTopics } from './setup.ts';
 import { conceptsFor } from './concepts.ts';
 import { num, parseJson } from './util.ts';
 import { MATH_NOTATION } from './notation.ts';
+import { GUIDE_FEEDBACK } from './pedagogy.ts';
 
 interface Question {
   prompt: string;
@@ -229,6 +230,7 @@ export async function answerComprehension(app: AtlasApp, input: unknown): Promis
           'Mark each answer: correct if the essential point is there, in any words; a missing hypothesis or a',
           'wrong conclusion is not correct. Return { marks: [{ correct, feedback }] } — feedback one sentence,',
           'in the language the student wrote in, saying what is missing if anything.',
+          GUIDE_FEEDBACK,
         ].join('\n'),
       },
     ],

@@ -174,6 +174,7 @@ export function Settings({ notify }: { notify: Notify }) {
   };
 
   const themes: [ThemeChoice, string][] = [
+    ['neon', t('nav.theme.neon')],
     ['dark', t('nav.theme.dark')],
     ['light', t('nav.theme.light')],
     ['system', t('nav.theme.system')],

@@ -210,6 +210,9 @@ export const CHANNELS: readonly { id: string; name: string; subjects: readonly S
   { id: 'UCUHW94eEFW7hkUMVaZz4eDg', name: 'minutephysics', subjects: ['physics'] },
   { id: 'UC7_gcs09iThXybpVgjHZ_7g', name: 'PBS Space Time', subjects: ['physics'] },
   { id: 'UCX6b17PVsYBQ0ip5gyeme-Q', name: 'CrashCourse', subjects: ['biology', 'chemistry', 'economics', 'humanities'] },
+  // Verified live on 2026-12-10.
+  { id: 'UCb2GCoLSBXjmI_Qj1vk-44g', name: 'Amoeba Sisters', subjects: ['biology'] },
+  { id: 'UCLv7Gzc3VTO6ggFlXY0sOyw', name: 'Harvard University', subjects: ['humanities'] },
 ];
 
 /** How many channels one subject may pull per sweep. The ceiling still applies over all. */

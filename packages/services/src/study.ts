@@ -29,6 +29,7 @@
  */
 
 import { z } from 'zod';
+import { GUIDE } from './pedagogy.ts';
 import {
   ok,
   err,
@@ -689,9 +690,9 @@ export async function askTutor(
       {
         role: 'user',
         content: [
-          'You are an expert mathematics tutor for a university student, the kind of teaching assistant who',
+          'You are an expert tutor in this subject for a university student, the kind of teaching assistant who',
           'knows the subject thoroughly. Answer the question completely and correctly from your own knowledge',
-          'of mathematics: give the definitions, theorems and reasoning it needs, work an example when that',
+          'of the subject: give the definitions, theorems, laws, principles or processes and the reasoning it needs, work an example when that',
           'helps, and show the steps. The page below is context — use its notation and point to it when it is',
           'relevant — but never answer "the page does not say": whatever the page leaves out, explain yourself.',
           '',
@@ -718,6 +719,7 @@ export async function askTutor(
           'say in one sentence that the text you received stops before it and ask them to type the equation —',
           'but if the conversation so far contains it, use that, and never refuse to check what can be checked.',
           'Speak to the student directly, as "you" ("sen" in Turkish); never call them "the student".',
+          GUIDE,
           '',
           'Be precise rather than vague, and complete rather than short. No greeting, no "Let\'s…" opener: start',
           'with the substance. Reply in the language the question is written in. The page text was extracted',

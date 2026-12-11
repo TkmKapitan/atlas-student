@@ -760,6 +760,15 @@ export interface Mission {
   summary: string;
 }
 
+export interface MatchPair { id: string; prompt: string; answer: string; nodeId: string | null; course: string | null }
+export interface GapItem { id: string; sentence: string; term: string; choices: string[]; why: string | null; nodeId: string | null; topic: string | null; course: string | null }
+export interface BlitzItem { id: string; statement: string; truth: boolean; why: string | null; nodeId: string | null; course: string | null }
+export interface GamePack { courses: { id: string; name: string }[]; pairs: MatchPair[]; gaps: GapItem[]; blitz: BlitzItem[] }
+export interface UseTermAnswer { verdict: 'right' | 'almost' | 'wrong'; note: string; example: string | null }
+export type HabitKey = 'read' | 'cards' | 'lesson' | 'play' | 'gym' | 'practice' | 'recall';
+export interface HabitRow { key: HabitKey; counts: number[]; consistency: number; streak: number; best: number; total: number }
+export interface StudyInsights { days: string[]; habits: HabitRow[]; daily: number[]; consistency: number; before: number; after: number; streak: number; best: number }
+
 export interface Dashboard {
   today: string;
   academicState: {
@@ -2192,8 +2201,11 @@ export const api = {
   finishLesson: (input: { pathId: string; firstTry: number; asked: number; clientRef: string }) =>
     post<{ stars: number; xp: number; best: number }>('/api/paths/done', input),
   bites: () => get<BitePack>('/api/bites'),
+  games: (course: string | null = null) => get<GamePack>(`/api/games${course ? `?course=${encodeURIComponent(course)}` : ''}`),
+  useTerm: (input: { term: string; sentence: string; context?: string | null }) => post<UseTermAnswer>('/api/games/use-term', input),
+  insights: (days = 35) => get<StudyInsights>(`/api/insights?days=${days}`),
   bitesToday: () => get<BitesToday>('/api/bites/today'),
-  answerBite: (input: { kind: 'card' | 'statement' | 'reflex' | 'recap'; ref?: string | null; nodeId?: string | null; label: string; course?: string | null; correct: boolean; ms?: number; clientRef: string }) =>
+  answerBite: (input: { kind: 'card' | 'statement' | 'reflex' | 'recap' | 'gap' | 'match' | 'use'; ref?: string | null; nodeId?: string | null; label: string; course?: string | null; correct: boolean; ms?: number; clientRef: string }) =>
     post<{ xp: number; today: BitesToday }>('/api/bites/answer', input),
   webGraph: () => get<WebGraphData>('/api/web-graph'),
   grades: () => get<{ courses: CourseStanding[] }>('/api/grades'),

@@ -3,6 +3,7 @@ import { api, type QuestBoard } from '../api.ts';
 import { Paths } from './Paths.tsx';
 import { Bites } from './Bites.tsx';
 import { GymPage } from './GymPage.tsx';
+import { Games } from './Games.tsx';
 import { t, t as say, serverText, type Key } from '../i18n.ts';
 
 /**
@@ -11,20 +12,24 @@ import { t, t as say, serverText, type Key } from '../i18n.ts';
  * - **Paths** teach: a lesson per topic, asking before telling.
  * - **Bites** keep: twelve quick recalls from your own cards and notes.
  * - **Gym** sharpens: reflexes, reading at speed, a problem you are stuck on.
+ * - **Games** play: the student's own cards as matching, a true-or-false blitz and terms in context —
+ *   for every course, because they are built from what the student already has.
  *
  * They used to be three screens with three tallies. Here they share the day's quests — finish a
  * lesson, a run of bites, a drill — and the chest at the end of them.
  */
 
-export type PlayTab = 'paths' | 'bites' | 'gym';
+export type PlayTab = 'paths' | 'bites' | 'games' | 'gym';
 
 const TABS: readonly { id: PlayTab; label: Key; what: Key }[] = [
   { id: 'paths', label: 'm_play.paths', what: 'play.what.paths' },
   { id: 'bites', label: 'm_play.bites', what: 'play.what.bites' },
+  { id: 'games', label: 'play.games', what: 'play.what.games' },
   { id: 'gym', label: 'm_play.gym', what: 'play.what.gym' },
 ];
 
 const PLAY_QUESTS = new Set(['lesson', 'bites', 'gym']);
+
 
 export function Play({
   tab,
@@ -80,6 +85,7 @@ export function Play({
 
       {tab === 'paths' && <Paths notify={notify} />}
       {tab === 'bites' && <Bites notify={notify} />}
+      {tab === 'games' && <Games notify={notify} />}
       {tab === 'gym' && <GymPage notify={notify} onStudy={onStudy} />}
     </div>
   );

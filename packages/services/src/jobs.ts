@@ -36,6 +36,7 @@ import { weeklyReviewIfDue } from './coach.ts';
 import { markWaitingRecalls } from './recall.ts';
 import { harvestPending } from './card-harvest.ts';
 import { makeStatements } from './bites.ts';
+import { makeGaps } from './games.ts';
 import { writePendingLessons } from './paths.ts';
 import { keepLocalModelsUp } from './local-models.ts';
 import { refreshPuzzles } from './puzzle-feed.ts';
@@ -507,6 +508,17 @@ export function defineStandardJobs(): void {
       'is usually got wrong, with why — for the quick true-or-false bites. A few cards at a time.',
     schedule: { kind: 'interval', everyMinutes: 120 },
     handler: (app) => makeStatements(app, { budgetMs: 15 * 60_000 }),
+  });
+
+  defineTask({
+    key: 'games.gaps',
+    shared: true,
+    label: 'Write in-context sentences for the games',
+    description:
+      'For cards that have none yet, writes a real sentence of the subject with the card’s key term left out, the ' +
+      'term and three it is easily confused with — the “In context” game. A few cards at a time.',
+    schedule: { kind: 'interval', everyMinutes: 120 },
+    handler: (app) => makeGaps(app, { budgetMs: 15 * 60_000 }),
   });
 
   defineTask({

@@ -35,7 +35,8 @@ export interface Teacher {
 
 /**
  * Channels that teach whole courses, lecture by lecture. Ids checked against each channel's own
- * feed on 2026-10-03. Distinct from Discover's edutainment channels: these are what a student
+ * feed on 2026-10-03; the health, social-science, statistics and Turkish ones on 2026-12-10. A
+ * starting list only: a student adds any channel they like by its link or @handle. Distinct from Discover's edutainment channels: these are what a student
  * watches *instead of* missing a class, not as well as it.
  */
 export const TEACHERS: readonly Teacher[] = [
@@ -43,7 +44,19 @@ export const TEACHERS: readonly Teacher[] = [
   { id: 'UC9rTsvTxJnx1DNrDA3Rqa6A', name: 'Dr. Trefor Bazett', subjects: ['mathematics'] },
   { id: 'UCEWpbFLzoYGPfuWUMFPSaoA', name: 'The Organic Chemistry Tutor', subjects: ['mathematics', 'chemistry', 'physics'] },
   { id: 'UC4a-Gbdw7vOaccHmFo40b9g', name: 'Khan Academy', subjects: ['mathematics', 'physics', 'chemistry', 'biology', 'economics'] },
-  { id: 'UCEBb1b_L6zDS3xTUrIALZOw', name: 'MIT OpenCourseWare', subjects: ['mathematics', 'computer-science', 'physics', 'engineering'] },
+  { id: 'UC8hgx5hCiyDmO3UeBl95_1Q', name: 'Khan Academy Türkçe', subjects: ['mathematics', 'physics', 'chemistry', 'biology', 'economics'] },
+  { id: 'UCEBb1b_L6zDS3xTUrIALZOw', name: 'MIT OpenCourseWare', subjects: ['mathematics', 'computer-science', 'physics', 'engineering', 'chemistry', 'biology', 'economics'] },
+  { id: 'UC0cd_-e49hZpWLH3UIwoWRA', name: 'Professor Dave Explains', subjects: ['chemistry', 'biology', 'physics', 'mathematics'] },
+  { id: 'UC6QYFutt9cluQ3uSM963_KQ', name: 'Ninja Nerd', subjects: ['biology'] },
+  { id: 'UCesNt4_Z-Pm41RzpAClfVcg', name: 'Armando Hasudungan', subjects: ['biology'] },
+  { id: 'UCNI0qOojpkhsUtaQ4_2NUhQ', name: 'Osmosis from Elsevier', subjects: ['biology'] },
+  { id: 'UCtYLUTtgS3k1Fg4y5tAhLbw', name: 'StatQuest with Josh Starmer', subjects: ['mathematics', 'computer-science'] },
+  { id: 'UCiHi6xXLzi9FMr9B0zgoHqA', name: 'jbstatistics', subjects: ['mathematics'] },
+  { id: 'UCJlxVgf3-tkoJZa8-1toUXg', name: 'Ben Lambert', subjects: ['economics', 'mathematics'] },
+  { id: 'UCnkEhPBMZcEO0QGu51fDFDg', name: 'Marginal Revolution University', subjects: ['economics'] },
+  { id: 'UC4EY_qnSeAP1xGsh61eOoJA', name: 'Yale Courses', subjects: ['humanities', 'economics'] },
+  { id: 'UC74qnYewxicwys2e4BJfhSA', name: 'Wireless Philosophy', subjects: ['humanities'] },
+  { id: 'UCdksaQxXH13BMeHo09MorBg', name: 'Edutopia', subjects: ['humanities'] },
   { id: 'UCm5mt-A4w61lknZ9lCsZtBw', name: 'Steve Brunton', subjects: ['engineering', 'mathematics'] },
   { id: 'UCZCFT11CWBi3MHNlGf019nw', name: 'Abdul Bari', subjects: ['computer-science'] },
   { id: 'UC8butISFwT-Wl7EV0hUK0BQ', name: 'freeCodeCamp.org', subjects: ['computer-science'] },

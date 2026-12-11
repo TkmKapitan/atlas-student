@@ -21,6 +21,7 @@ import type { AtlasApp } from './app.ts';
 import { materialIndex, reachedTopics, topicMaterial } from './card-harvest.ts';
 import { grantXp } from './learning.ts';
 import { MATH_NOTATION } from './notation.ts';
+import { IN_CONTEXT } from './pedagogy.ts';
 import { num } from './util.ts';
 
 export interface PathTopic {
@@ -493,6 +494,7 @@ export async function writeLesson(app: AtlasApp, nodeId: string): Promise<Result
           '  "start":1}],"xmin":-6,"xmax":6,"ymin":0,"ymax":0.9,"question":"Set mu to 2. At which x is the curve highest?",',
           '  "answer":"2","hint":"The peak sits over the mean.","explain":"A normal curve peaks at its mean."}',
           '',
+          IN_CONTEXT,
           '"title": a short inviting name for the lesson. "hook": one sentence on why this matters to the student.',
           'Every field holds only finished text for the student: no working, no second thoughts, no notes to yourself.',
           'Mathematics in LaTeX between single dollar signs. Write in the language of the material.',

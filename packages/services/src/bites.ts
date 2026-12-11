@@ -102,7 +102,7 @@ export function bitePack(app: AtlasApp, count = 40): BitePack {
 }
 
 export const biteAnswerInput = z.object({
-  kind: z.enum(['card', 'statement', 'reflex', 'recap']),
+  kind: z.enum(['card', 'statement', 'reflex', 'recap', 'gap', 'match', 'use']),
   /** The card, the statement, or the reflex skill. */
   ref: z.string().max(120).nullish(),
   nodeId: z.string().max(64).nullish(),
@@ -193,7 +193,7 @@ export async function makeStatements(app: AtlasApp, options: { budgetMs?: number
     const cards = app.store.db.all<{ id: string; front: string; back: string; back_text: string | null; node_id: string | null; course_id: string | null }>(
       `SELECT c.id, c.front, c.back, c.back_text, c.node_id, c.course_id FROM card c
         WHERE c.deleted_at IS NULL AND c.state <> 'suspended'
-          AND NOT EXISTS (SELECT 1 FROM bite_item b WHERE b.source_card_id = c.id AND b.deleted_at IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM bite_item b WHERE b.source_card_id = c.id AND b.kind IN ('tf', 'none') AND b.deleted_at IS NULL)
         ORDER BY c.created_at DESC LIMIT ?`,
       [perCall],
     );

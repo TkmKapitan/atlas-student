@@ -11,6 +11,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { isErr, ok, type AtlasError } from '@atlas/contracts';
 import {
+  gamePack,
+  studyInsights,
+  useTerm,
   AtlasApp,
   standingView,
   recordGrade,
@@ -78,6 +81,18 @@ export function registerLearnRoutes(server: FastifyInstance, app: AtlasApp, send
     /** A run's worth of bites: cards due, statements, the reflexes reached; and the day so far. */
     server.get(`${api}/bites`, async () => bitePack(app));
     server.get(`${api}/bites/today`, async () => bitesToday(app));
+    /** The last weeks of work, day by day: the grid, the curve and the ranking on Progress. */
+    server.get(`${api}/insights`, async (request) => {
+      const query = z.object({ days: z.coerce.number().int().min(7).max(182).optional() }).safeParse(request.query);
+      return studyInsights(app, query.success ? (query.data.days ?? 35) : 35);
+    });
+    /** Games built from the student's own cards: pairs to match, statements to blitz, terms in context. */
+    server.get(`${api}/games`, async (request) => {
+      const query = z.object({ course: z.string().regex(/^[0-9a-fA-F-]{36}$/).optional() }).safeParse(request.query);
+      return gamePack(app, query.success ? (query.data.course ?? null) : null);
+    });
+    /** A sentence of the student's own with a term in it, read by the AI as a guide. */
+    server.post(`${api}/games/use-term`, async (request, reply) => send(reply, await useTerm(app, request.body)));
     server.post(`${api}/bites/answer`, async (request, reply) => send(reply, answerBite(app, request.body, api === '/api' ? 'desk' : device(request))));
 
     /** Paths: a lesson per topic reached, where each stands, and a lesson finished. */
