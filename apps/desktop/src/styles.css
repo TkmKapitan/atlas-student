@@ -1456,3 +1456,17 @@ kbd { font: 11px var(--mono); border: 1px solid var(--line); border-bottom-width
 .m-expr { font-size: 1.06em; }
 .m-var { font-style: italic; padding-right: 0.04em; }
 .m-expr .m-var { font-size: inherit; }
+
+/* Sync going on (SyncProgress.tsx): on the card, and a line at the foot of the menu. */
+.sync-activity { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); }
+.sync-bar { margin-top: 6px; }
+.sync-bar.busy > i { width: 30%; animation: sync-slide 1.4s ease-in-out infinite; }
+@keyframes sync-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.sync-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--accent); vertical-align: 1px; animation: sync-breathe 1.6s ease-in-out infinite; }
+.sync-dot.out { background: var(--ok); }
+@keyframes sync-breathe { 50% { opacity: .35; } }
+.sync-pulse { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 10px; padding: 6px 8px; border: 1px solid var(--line, rgba(148, 163, 214, .25)); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.sync-pulse .sync-dot { margin-right: 0; }
+.sync-pulse .dim { margin-left: auto; }
+.sync-pulse:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .sync-dot, .sync-bar.busy > i { animation: none; } .sync-bar.busy > i { width: 100%; opacity: .5; } }

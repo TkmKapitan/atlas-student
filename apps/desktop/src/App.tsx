@@ -35,6 +35,7 @@ import { SpendLimitCard, PhoneAiCard } from './views/AiKeys.tsx';
 import { Share } from './views/Share.tsx';
 import { Settings, ImportantNotices } from './views/Settings.tsx';
 import { watchShareAddress } from './share-handoff.ts';
+import { SyncPulse } from './views/SyncProgress.tsx';
 
 export type View =
   | 'today' | 'day' | 'focus' | 'courses' | 'map' | 'import'
@@ -438,6 +439,7 @@ export function App() {
           <NavItem id={settingsItem.id} view={view} set={setView} label={settingsItem.label} />
         </div>
         <div className="sidebar-foot">
+          <SyncPulse onOpen={() => setView('data')} />
           <div className="level-chip"><span className="level-n">{dashboard.level.level}</span><span>{serverText(dashboard.level.title)}</span></div>
           <div style={{ margin: '6px 0' }}>
             <div className="bar"><i style={{ width: `${xpPct(dashboard)}%` }} /></div>

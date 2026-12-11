@@ -22,6 +22,25 @@ export interface SyncRunView {
   readonly line: string;
 }
 
+/** A run going now: which way, at which step, how far (see the sync engine's SyncProgress). */
+export interface SyncProgressView {
+  readonly way: 'folder' | 'git' | 'nearby';
+  readonly step: 'look' | 'receive' | 'send' | 'files';
+  readonly done: number;
+  readonly total: number | null;
+  readonly bytes: number;
+  /** Seconds since the run began. */
+  readonly seconds: number;
+}
+
+/** What the student's other computers fetched from this one lately (Nearby). */
+export interface SyncServingView {
+  readonly batches: number;
+  readonly files: number;
+  readonly bytes: number;
+  readonly seconds: number;
+}
+
 export interface SyncView {
   /** Set up on this computer. */
   readonly on: boolean;
@@ -35,9 +54,15 @@ export interface SyncView {
     readonly peers: readonly { readonly address: string; readonly manual: boolean; readonly seenSecondsAgo: number | null }[];
     /** False when the announcement port could not be opened: only typed-in computers are asked. */
     readonly listening: boolean;
+    /** Other ATLAS groups (another passphrase) heard on this network: kept apart, never asked. */
+    readonly otherGroups?: number;
   } | null;
   readonly everyMinutes: number;
   readonly running: boolean;
+  /** How far the run going now is; null when none is. */
+  readonly progress?: SyncProgressView | null;
+  /** The other computers fetching from this one, while they are. */
+  readonly serving?: SyncServingView | null;
   /** Whether git is installed here (a private repository needs it). */
   readonly gitFound: boolean;
   /** This computer's address on the network and its port, to type in on another. */

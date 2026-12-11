@@ -3,6 +3,7 @@ import { api, ApiError, type SyncRun, type SyncView } from '../api.ts';
 import { Card, Pill } from '../ui.tsx';
 import { t, dateLocale, serverText } from '../i18n.ts';
 import { PasswordInput } from '../password-input.tsx';
+import { SyncActivity } from './SyncProgress.tsx';
 
 /** Letters and digits that cannot be mistaken for one another when copied by hand. */
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -45,6 +46,8 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
   const [peers, setPeers] = useState('');
   const [busy, setBusy] = useState(false);
   const [joining, setJoining] = useState(false);
+  /** "Sync now" pressed and not answered yet: the card looks at how far it is meanwhile. */
+  const [kicked, setKicked] = useState(false);
   /** Both computers set up a semester of their own: what the core said, until kept or cancelled. */
   const [both, setBoth] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<{ label: string; path: string }[]>([]);
@@ -72,9 +75,9 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
     };
   }, []);
 
-  // While a run is going, look again every two seconds; on a fresh start, reload once it is done.
+  // While a run is going, look again every second and a half; on a fresh start, reload once it is done.
   useEffect(() => {
-    if (!view?.running && !joining) return;
+    if (!view?.running && !joining && !kicked && !view?.serving) return;
     poll.current = window.setTimeout(() => {
       void api
         .sync()
@@ -87,11 +90,11 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
           }
         })
         .catch(() => undefined);
-    }, 2000);
+    }, 1500);
     return () => {
       if (poll.current !== null) window.clearTimeout(poll.current);
     };
-  }, [view, joining]);
+  }, [view, joining, kicked]);
 
   if (!view || !view.available) return null;
 
@@ -132,6 +135,19 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
     }
   };
 
+  /** Sync now, with the card showing each step while the core works (it answers when all is done). */
+  const syncNow = async () => {
+    setKicked(true);
+    try {
+      fill(await api.syncNow());
+      notify(t('sync.done'));
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : String(e), true);
+    } finally {
+      setKicked(false);
+    }
+  };
+
   const act = async (work: () => Promise<SyncView>, done: string) => {
     setBusy(true);
     try {
@@ -153,6 +169,7 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
 
   const status = (
     <>
+      <SyncActivity view={view} starting={kicked} />
       <div className="list">
         {ways.map((w) => (
           <div key={w.key} className="list-row" style={{ alignItems: 'flex-start', gap: 10 }}>
@@ -174,6 +191,7 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
             : view.nearby.peers.map((p) => `${p.address} (${p.seenSecondsAgo !== null ? t('sync.peerHeard', { s: p.seenSecondsAgo }) : t('sync.peerTyped')})`).join(' · ')}
           {here && <div>{t('sync.here', { addresses: here })}</div>}
           {!view.nearby.listening && <div>{t('sync.notListening')}</div>}
+          {(view.nearby.otherGroups ?? 0) > 0 && <div>{t('sync.otherGroups', { n: view.nearby.otherGroups ?? 0 })}</div>}
         </div>
       )}
       {(view.conflicts ?? 0) > 0 && <p className="small dim">{t('sync.conflicts', { n: view.conflicts ?? 0 })}</p>}
@@ -222,6 +240,8 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
         </label>
       )}
       {needAgain && again.length > 0 && passphrase !== again && <p className="small" style={{ color: 'var(--danger)' }}>{t('sync.mismatch')}</p>}
+
+      <p className="small dim" style={{ marginTop: 6 }}>{t('sync.groupsHint')}</p>
 
       <p className="small" style={{ margin: '12px 0 4px' }}>{t('sync.ways')}</p>
 
@@ -317,8 +337,8 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
         <>
           {status}
           <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
-            <button className="btn primary" disabled={busy || view.running} onClick={() => void act(api.syncNow, t('sync.done'))}>
-              {busy || view.running ? t('sync.syncing') : t('sync.now')}
+            <button className="btn primary" disabled={busy || kicked || view.running} onClick={() => void syncNow()}>
+              {busy || kicked || view.running ? t('sync.syncing') : t('sync.now')}
             </button>
             <button className="btn ghost" disabled={busy} onClick={() => setEditing(true)}>
               {t('sync.change')}

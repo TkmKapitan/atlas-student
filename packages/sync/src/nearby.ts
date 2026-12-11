@@ -214,6 +214,8 @@ export class NearbyBeacon {
   readonly #port: number;
   readonly #onNewPeer: (peer: Peer) => void;
   readonly #peers = new Map<string, Peer>();
+  /** Other ATLAS groups heard here (another passphrase): when, by their tag. Never asked, never answered. */
+  readonly #others = new Map<string, number>();
   #socket: Socket | null = null;
   #timer: NodeJS.Timeout | null = null;
 
@@ -266,6 +268,12 @@ export class NearbyBeacon {
     return this.#socket !== null;
   }
 
+  /** How many other ATLAS groups (computers set up with another passphrase) were heard lately. */
+  otherGroups(now = Date.now()): number {
+    for (const [tag, at] of this.#others) if (now - at > PEER_FORGOTTEN_AFTER_MS) this.#others.delete(tag);
+    return this.#others.size;
+  }
+
   /** The computers heard from lately. */
   peers(now = Date.now()): Peer[] {
     for (const [key, peer] of this.#peers) if (now - peer.lastSeen > PEER_FORGOTTEN_AFTER_MS) this.#peers.delete(key);
@@ -288,7 +296,15 @@ export class NearbyBeacon {
     } catch {
       return;
     }
-    if (message.atlas !== 'nearby/1' || message.tag !== this.#keys.tag || message.device === this.#me) return;
+    if (message.atlas !== 'nearby/1') return;
+    if (message.tag !== this.#keys.tag) {
+      // Another group: only counted, so the student can see it is there and kept apart.
+      if (typeof message.tag === 'string' && /^[0-9a-f]{32}$/.test(message.tag) && (this.#others.has(message.tag) || this.#others.size < 16)) {
+        this.#others.set(message.tag, Date.now());
+      }
+      return;
+    }
+    if (message.device === this.#me) return;
     const port = Number(message.port);
     if (!Number.isInteger(port) || port < 1024 || port > 65535) return;
     const host = address.startsWith('::ffff:') ? address.slice(7) : address;
@@ -489,6 +505,8 @@ export interface NearbyFilesResult {
   readonly downloaded: number;
   /** Named by a row, here on no computer asked. */
   readonly missing: number;
+  /** Not asked for in this run (its budget was spent, or it was stopped): asked for in the next. */
+  readonly waiting: number;
   readonly warnings: readonly string[];
 }
 
@@ -500,18 +518,35 @@ export async function fetchNearbyFiles(
   tables: readonly string[],
   distrust: Distrust = () => undefined,
   stop?: AbortSignal,
+  /** Told before each file is asked for and after each arrives: how many of those wanted, and the bytes. */
+  onProgress?: (done: number, total: number, bytes: number) => void,
 ): Promise<NearbyFilesResult> {
   const warnings: string[] = [];
   const refused = new Set<string>();
   let downloaded = 0;
   let missing = 0;
+  let waiting = 0;
   let spent = 0;
+  let asked = 0;
   const wanted = [...referencedBlobs(store, tables)].filter((hash) => HASH.test(hash) && !store.blobs.has(hash));
+  const tell = (): void => {
+    try {
+      onProgress?.(asked, wanted.length, spent);
+    } catch {
+      /* only a screen */
+    }
+  };
+  if (wanted.length > 0 && peers.length > 0) tell();
   for (const hash of wanted) {
-    if (peers.length === 0 || spent >= NEARBY_FILE_BUDGET_BYTES || stop?.aborted) {
+    if (peers.length === 0) {
       missing++;
       continue;
     }
+    if (spent >= NEARBY_FILE_BUDGET_BYTES || stop?.aborted) {
+      waiting++;
+      continue;
+    }
+    asked++;
     const name = nearbyFileName(keys, hash);
     let found = false;
     for (const peer of peers) {
@@ -542,6 +577,7 @@ export async function fetchNearbyFiles(
       break;
     }
     if (!found) missing++;
+    tell();
   }
-  return { downloaded, missing, warnings };
+  return { downloaded, missing, waiting, warnings };
 }

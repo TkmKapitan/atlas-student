@@ -185,6 +185,8 @@ export async function syncBlobs(
   passphrase: string,
   tables: readonly string[],
   budgetBytes: number = UPLOAD_BUDGET_BYTES,
+  /** Told after each file sent or received: how many of those that will move, and the bytes. */
+  onProgress?: (done: number, total: number, bytes: number) => void,
 ): Promise<Result<BlobSyncResult, AtlasError>> {
   const listed = await remote.list();
   if (isErr(listed)) return listed;
@@ -205,6 +207,8 @@ export async function syncBlobs(
   let missing = 0;
   let spent = 0;
 
+  // Which way each file goes, worked out before any moves, so "3 of 12" has its 12.
+  const plan: { hash: string; name: string; local: boolean; found: { name: string; key: Buffer } | null }[] = [];
   for (const hash of referencedBlobs(store, tables)) {
     const name = blobName(key, hash);
     const local = store.blobs.has(hash);
@@ -215,6 +219,29 @@ export async function syncBlobs(
       const otherName = blobName(other, hash);
       if (present.has(otherName)) found = { name: otherName, key: other };
     }
+    plan.push({ hash, name, local, found });
+  }
+  const toMove = plan.filter((p) => p.local !== (p.found !== null)).length;
+  let moved = 0;
+  let bytes = 0;
+  const step = (size: number): void => {
+    moved++;
+    bytes += size;
+    try {
+      onProgress?.(moved, toMove, bytes);
+    } catch {
+      /* only a screen */
+    }
+  };
+  if (toMove > 0) {
+    try {
+      onProgress?.(0, toMove, 0);
+    } catch {
+      /* only a screen */
+    }
+  }
+
+  for (const { hash, name, local, found } of plan) {
     const remoteHas = found !== null;
 
     if (local && !remoteHas) {
@@ -242,6 +269,7 @@ export async function syncBlobs(
       if (isErr(put)) return put;
       spent += size;
       uploaded++;
+      step(size);
     } else if (!local && found) {
       const got = await remote.get(found.name);
       if (isErr(got)) {
@@ -264,6 +292,7 @@ export async function syncBlobs(
         continue;
       }
       downloaded++;
+      step(opened.value.length);
     } else if (!local && !remoteHas) {
       missing++;
     }

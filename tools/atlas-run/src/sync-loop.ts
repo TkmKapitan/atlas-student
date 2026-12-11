@@ -20,7 +20,7 @@
 
 import { isErr, type AtlasError } from '@atlas/contracts';
 import { Store } from '@atlas/store';
-import { sync, FolderRemote, GitRemote, type Remote } from '@atlas/sync';
+import { sync, FolderRemote, GitRemote, type Remote, type SyncProgress } from '@atlas/sync';
 import { join } from 'node:path';
 import type { SyncConfig } from './config.ts';
 
@@ -46,8 +46,9 @@ export async function syncOnce(
   store: Store,
   remote: Remote,
   passphrase: string,
+  onProgress?: (progress: SyncProgress) => void,
 ): Promise<SyncReport> {
-  const result = await sync(store, remote, { passphrase });
+  const result = await sync(store, remote, { passphrase, ...(onProgress ? { onProgress } : {}) });
 
   if (isErr(result)) {
     return { ok: false, line: describe(result.error) };

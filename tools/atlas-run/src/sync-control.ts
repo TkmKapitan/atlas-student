@@ -49,6 +49,7 @@ import {
   type Remote,
   type NearbyKeys,
   type Peer,
+  type SyncProgress,
 } from '@atlas/sync';
 import {
   NEARBY_REQUEST_HEADER,
@@ -78,6 +79,8 @@ const MAX_PEERS = 8;
 const TICK_MS = 60_000;
 /** A computer that answered without the group's mark is not asked again for this long. */
 const DISTRUST_MS = 10 * 60_000;
+/** Fetching from this computer counts as going on until it has been quiet this long. */
+const SERVING_QUIET_MS = 15_000;
 
 export interface FolderTarget {
   readonly dir: string;
@@ -341,6 +344,11 @@ export class SyncControl implements SyncPort {
   #last: Record<Way, SyncRunView | null> = { folder: null, git: null, nearby: null };
   #said: Record<Way, string | null> = { folder: null, git: null, nearby: null };
   #running: Promise<void> | null = null;
+  /** How far the run going now is, for the desk to show. */
+  #progress: { way: Way; step: SyncProgress['step']; done: number; total: number | null; bytes: number } | null = null;
+  #runSince = 0;
+  /** What the group fetched from this computer lately: shown while it goes on. */
+  #served: { batches: number; files: number; bytes: number; first: number; last: number } | null = null;
   #timer: NodeJS.Timeout | null = null;
   #soon: NodeJS.Timeout | null = null;
   #lastGitAt = 0;
@@ -431,6 +439,8 @@ export class SyncControl implements SyncPort {
     const settings = this.#settings;
     const passphrase = this.#passphrase;
     if (!settings || !passphrase) return Promise.resolve();
+    this.#runSince = Date.now();
+    this.#progress = null;
     const run = (async () => {
       try {
         if (settings.folder) await this.#runFolder(settings.folder, passphrase);
@@ -443,11 +453,32 @@ export class SyncControl implements SyncPort {
         this.#log(`  Sync      stopped: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
         this.#running = null;
+        this.#progress = null;
         this.#fileNames = null;
       }
     })();
     this.#running = run;
     return run;
+  }
+
+  /** Keeps how far a way's run is, as the engine says. */
+  #tell(way: Way): (progress: SyncProgress) => void {
+    return (p) => {
+      this.#progress = { way, step: p.step, done: p.done, total: p.total, bytes: p.bytes };
+    };
+  }
+
+  /** A batch or a file handed to a computer of the group. */
+  #serve(kind: 'batch' | 'file', bytes: number): void {
+    const now = Date.now();
+    const s = this.#served && now - this.#served.last < SERVING_QUIET_MS ? this.#served : { batches: 0, files: 0, bytes: 0, first: now, last: now };
+    this.#served = {
+      batches: s.batches + (kind === 'batch' ? 1 : 0),
+      files: s.files + (kind === 'file' ? 1 : 0),
+      bytes: s.bytes + bytes,
+      first: s.first,
+      last: now,
+    };
   }
 
   #record(way: Way, report: { ok: boolean; line: string }): void {
@@ -475,7 +506,7 @@ export class SyncControl implements SyncPort {
       this.#record('folder', { ok: false, line: 'the shared folder is not there right now (a disk not connected?) — tried again in a minute' });
       return;
     }
-    this.#record('folder', await syncOnce(this.#store, new FolderRemote(target.dir, target.name), passphrase));
+    this.#record('folder', await syncOnce(this.#store, new FolderRemote(target.dir, target.name), passphrase, this.#tell('folder')));
   }
 
   #gitRemote(target: GitTarget): GitRemote {
@@ -490,7 +521,7 @@ export class SyncControl implements SyncPort {
       this.#record('git', { ok: false, line: e instanceof Error ? e.message : 'the repository settings are not usable' });
       return;
     }
-    this.#record('git', await syncOnce(this.#store, remote, passphrase));
+    this.#record('git', await syncOnce(this.#store, remote, passphrase, this.#tell('git')));
   }
 
   #outbox(): FolderRemote {
@@ -523,7 +554,8 @@ export class SyncControl implements SyncPort {
     const peers = askOthers ? this.#peers(target) : [];
     const stop = this.#stop.signal;
     const remote = new NearbyRemote({ outbox: this.#outbox(), peers: () => peers, auth: keys.auth, name: target.name, distrust: this.#distrust, stop });
-    const report = await syncOnce(this.#store, remote, passphrase);
+    // The outbox alone (nobody asked) is not shown: it is this computer writing to itself.
+    const report = await syncOnce(this.#store, remote, passphrase, askOthers ? this.#tell('nearby') : undefined);
     if (!askOthers) return;
     if (!report.ok) {
       this.#record('nearby', report);
@@ -540,11 +572,17 @@ export class SyncControl implements SyncPort {
       });
       return;
     }
-    const files = await fetchNearbyFiles(this.#store, keys, peers, syncableTables(this.#store), this.#distrust, stop);
+    const tell = this.#tell('nearby');
+    const files = await fetchNearbyFiles(this.#store, keys, peers, syncableTables(this.#store), this.#distrust, stop, (done, total, bytes) =>
+      tell({ step: 'files', done, total, bytes }),
+    );
     const extra = [
       ...(files.downloaded > 0 ? [`${files.downloaded} file${files.downloaded === 1 ? '' : 's'} received`] : []),
+      ...(files.waiting > 0 ? [`${files.waiting} file${files.waiting === 1 ? '' : 's'} next time`] : []),
       ...(files.missing > 0 ? [`${files.missing} file${files.missing === 1 ? '' : 's'} not on the others yet`] : []),
     ];
+    // More files are waiting and some came: the next part starts in a few seconds, not at the next tick.
+    if (files.waiting > 0 && files.downloaded > 0 && !stop.aborted) this.#nearbySoon();
     const line = report.line === 'already up to date' && extra.length > 0 ? extra.join(', ') : [report.line, ...extra].join(', ');
     this.#record('nearby', { ok: true, line });
   }
@@ -574,10 +612,24 @@ export class SyncControl implements SyncPort {
               seenSecondsAgo: p.lastSeen > 0 ? Math.max(0, Math.round((now - p.lastSeen) / 1000)) : null,
             })),
             listening: this.#beacon?.listening ?? false,
+            otherGroups: this.#beacon?.otherGroups(now) ?? 0,
           }
         : null,
       everyMinutes: settings?.everyMinutes ?? DEFAULT_EVERY_MINUTES,
       running: this.#running !== null,
+      progress:
+        this.#running !== null && this.#progress
+          ? { ...this.#progress, seconds: Math.max(0, Math.round((now - this.#runSince) / 1000)) }
+          : null,
+      serving:
+        this.#served && now - this.#served.last < SERVING_QUIET_MS
+          ? {
+              batches: this.#served.batches,
+              files: this.#served.files,
+              bytes: this.#served.bytes,
+              seconds: Math.max(0, Math.round((now - this.#served.first) / 1000)),
+            }
+          : null,
       gitFound: gitFound(),
       here: { addresses: this.#exposed ? localAddresses() : [], port: this.#port },
       conflicts,
@@ -792,7 +844,9 @@ export class SyncControl implements SyncPort {
     batch: async (name: string): Promise<Uint8Array | null> => {
       if (parseBatchName(name) === null) return null;
       const got = await this.#outbox().get(name);
-      return isErr(got) ? null : got.value;
+      if (isErr(got)) return null;
+      this.#serve('batch', got.value.length);
+      return got.value;
     },
     file: async (name: string): Promise<Uint8Array | null> => {
       const keys = this.#keys;
@@ -801,7 +855,9 @@ export class SyncControl implements SyncPort {
       if (!this.#fileNames || Date.now() - this.#fileNames.at > 5 * 60_000) {
         this.#fileNames = { at: Date.now(), names: nearbyFileNames(this.#store, keys, syncableTables(this.#store)) };
       }
-      return sealNearbyFile(this.#store, keys, this.#fileNames.names, name);
+      const sealed = sealNearbyFile(this.#store, keys, this.#fileNames.names, name);
+      if (sealed) this.#serve('file', sealed.length);
+      return sealed;
     },
     answer: (requestMark: string, body: Uint8Array): string | null => {
       const keys = this.#keys;

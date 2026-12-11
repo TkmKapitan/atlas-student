@@ -200,8 +200,12 @@ describe('two computers on the same network', () => {
     expect(!isErr(kept) && kept.value.some((n) => { const r = parseBatchName(n); return r !== null && r.deviceId !== pulled.value.deviceId; })).toBe(true);
 
     expect(desktop.blobs.has(blob.value.hash)).toBe(false);
-    const files = await fetchNearbyFiles(desktop, keys, [peer], syncableTables(desktop));
+    const told: [number, number, number][] = [];
+    const files = await fetchNearbyFiles(desktop, keys, [peer], syncableTables(desktop), undefined, undefined, (done, total, bytes) => told.push([done, total, bytes]));
     expect(files.downloaded).toBe(1);
+    expect(files.waiting).toBe(0);
+    expect(told[0]).toEqual([0, 1, 0]);
+    expect(told.at(-1)).toEqual([1, 1, 20]);
     expect(desktop.blobs.has(blob.value.hash)).toBe(true);
   });
 

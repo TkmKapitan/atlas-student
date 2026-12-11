@@ -6,7 +6,7 @@
  */
 
 export { sync, deviceId, buildBatch, applyBatch, encodeBatch, decodeBatch, pickWinner } from './engine.ts';
-export type { SyncOptions, SyncResult, ApplyResult } from './engine.ts';
+export type { SyncOptions, SyncResult, ApplyResult, SyncProgress } from './engine.ts';
 
 export { FolderRemote, GitRemote } from './remote.ts';
 export { syncBlobs, blobKey, blobName, sealBlob, openBlob, referencedBlobs, UPLOAD_BUDGET_BYTES } from './blobs.ts';

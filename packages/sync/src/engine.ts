@@ -51,6 +51,22 @@ export interface SyncOptions {
   readonly passphrase: string;
   /** Batches larger than this many events are split. Keeps a single transfer bounded. */
   readonly maxEventsPerBatch?: number;
+  /** Told how far the run is, as it goes: so a screen can say something is happening. */
+  readonly onProgress?: (progress: SyncProgress) => void;
+}
+
+/**
+ * How far a run is. `look`: reading what the other side holds; `receive`: opening and merging
+ * the batches other computers sent (done/total batches); `send`: sealing and sending what was
+ * done here (done/total changes); `files`: the original files, both ways (done/total files).
+ */
+export interface SyncProgress {
+  readonly step: 'look' | 'receive' | 'send' | 'files';
+  readonly done: number;
+  /** Null while it is not known yet. */
+  readonly total: number | null;
+  /** Bytes moved so far in this step. */
+  readonly bytes: number;
 }
 
 export interface SyncResult {
@@ -545,6 +561,14 @@ export async function sync(
   const maxEvents = options.maxEventsPerBatch ?? DEFAULT_MAX_EVENTS;
   const warnings: string[] = [];
   const now = instant(Date.now());
+  const tell = (progress: SyncProgress): void => {
+    try {
+      options.onProgress?.(progress);
+    } catch {
+      /* a screen that cannot be told does not stop the run */
+    }
+  };
+  tell({ step: 'look', done: 0, total: null, bytes: 0 });
 
   if (remote.refresh) {
     const refreshed = await remote.refresh();
@@ -585,10 +609,26 @@ export async function sync(
     waiting.add(deviceId);
   };
 
+  // How many are new here, to say "3 of 25" while they are opened.
+  const pulledOf = new Map<string, number>();
+  const pulledFor = (device: string): number => {
+    let at = pulledOf.get(device);
+    if (at === undefined) {
+      at = readState(store, remote.name, device)?.pulled_seq ?? 0;
+      pulledOf.set(device, at);
+    }
+    return at;
+  };
+  const toRead = refs.filter((r) => r.toSeq > pulledFor(r.deviceId)).length;
+  let read = 0;
+  if (toRead > 0) tell({ step: 'receive', done: 0, total: toRead, bytes: 0 });
+
   for (const ref of refs) {
     const state = readState(store, remote.name, ref.deviceId);
     const pulledTo = state?.pulled_seq ?? 0;
     if (ref.toSeq <= pulledTo) continue; // already merged
+    tell({ step: 'receive', done: Math.min(read, toRead), total: toRead, bytes: bytesRead });
+    read++;
     if (ref.fromSeq > pulledTo + 1) {
       // One before it is not here (yet), or could not be merged: wait for it rather than skip it.
       // Said once per device, not once per batch left waiting behind it.
@@ -692,6 +732,10 @@ export async function sync(
   }
   let pushedBatches = 0;
   let pushedEvents = 0;
+  const toSend =
+    store.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM event_log WHERE seq > ? AND (device_id IS NULL OR device_id = ?)', [cursor, device])?.n ?? 0;
+  let bytesSent = 0;
+  if (toSend > 0) tell({ step: 'send', done: 0, total: toSend, bytes: 0 });
 
   for (;;) {
     const batch = buildBatch(store, device, cursor, maxEvents);
@@ -706,6 +750,8 @@ export async function sync(
 
     pushedBatches++;
     pushedEvents += batch.events.length;
+    bytesSent += encoded.value.length;
+    tell({ step: 'send', done: Math.min(pushedEvents, toSend), total: Math.max(toSend, pushedEvents), bytes: bytesSent });
     cursor = batch.toSeq;
     // A remote with no publish step has the file now; one with a publish step has it only once
     // the publish succeeds, and the cursor waits for that — a cursor moved past a batch that was
@@ -718,7 +764,9 @@ export async function sync(
   // --- the original files, both ways ---
   let files: BlobSyncResult = { uploaded: 0, downloaded: 0, waiting: 0, missing: 0, warnings: [] };
   if (remote.files) {
-    const exchanged = await syncBlobs(store, remote.files, options.passphrase, syncableTables(store));
+    const exchanged = await syncBlobs(store, remote.files, options.passphrase, syncableTables(store), undefined, (done, total, bytes) =>
+      tell({ step: 'files', done, total, bytes }),
+    );
     if (isErr(exchanged)) warnings.push(`files: ${exchanged.error.message}`);
     else {
       files = exchanged.value;

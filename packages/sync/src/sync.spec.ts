@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { instant, isErr } from '@atlas/contracts';
 import { Store, studentContext, SCHEMA_VERSION } from '@atlas/store';
-import { sync, deviceId, buildBatch, encodeBatch, decodeBatch, pickWinner, applyBatch, MAX_DECODE_FAILURES_PER_RUN } from './engine.ts';
+import { sync, deviceId, buildBatch, encodeBatch, decodeBatch, pickWinner, applyBatch, MAX_DECODE_FAILURES_PER_RUN, type SyncProgress } from './engine.ts';
 import { FolderRemote, GitRemote, type Remote } from './remote.ts';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -83,6 +83,73 @@ describe('device identity', () => {
     } finally {
       copy.close();
       again.close();
+    }
+  });
+});
+
+describe('a run says how far it is', () => {
+  it('step by step: looking, sending, the files, and on the other side receiving', async () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    const blob = laptop.blobs.put(new TextEncoder().encode('%PDF-1.4 lecture one'));
+    if (isErr(blob)) throw new Error(blob.error.message);
+    const doc = laptop.repo('document').insert(CTX, {
+      filename: 'notes.pdf', mime: 'application/pdf', byte_size: 20, blob_hash: blob.value.hash, page_count: 1, ingest_state: 'complete',
+    } as never);
+    if (isErr(doc)) throw new Error(doc.error.message);
+
+    const sent: SyncProgress[] = [];
+    const push = await sync(laptop, remote(), { passphrase: PASS, onProgress: (p) => sent.push(p) });
+    if (isErr(push)) throw new Error(push.error.message);
+    expect(sent[0]!.step).toBe('look');
+    const sending = sent.filter((p) => p.step === 'send');
+    expect(sending[0]).toMatchObject({ done: 0 });
+    expect(sending.at(-1)!.done).toBe(push.value.pushed.events);
+    expect(sending.at(-1)!.total).toBe(push.value.pushed.events);
+    expect(sending.at(-1)!.bytes).toBeGreaterThan(0);
+    expect(sent.filter((p) => p.step === 'files').at(-1)).toMatchObject({ done: 1, total: 1 });
+
+    const got: SyncProgress[] = [];
+    const pull = await sync(desktop, remote(), { passphrase: PASS, onProgress: (p) => got.push(p) });
+    if (isErr(pull)) throw new Error(pull.error.message);
+    expect(got.find((p) => p.step === 'receive')).toMatchObject({ done: 0, total: 1 });
+    expect(got.filter((p) => p.step === 'files').at(-1)).toMatchObject({ done: 1, total: 1 });
+    expect(got.filter((p) => p.step === 'files').at(-1)!.bytes).toBe(20);
+
+    // Nothing new: only the look, no steps that would show a bar for nothing.
+    const quiet: SyncProgress[] = [];
+    await sync(desktop, remote(), { passphrase: PASS, onProgress: (p) => quiet.push(p) });
+    expect(quiet.map((p) => p.step)).toEqual(['look']);
+  });
+
+  it('is not stopped by a screen that throws', async () => {
+    addCourse(laptop, 'Calculus I', 'MATH101');
+    const push = await sync(laptop, remote(), { passphrase: PASS, onProgress: () => { throw new Error('screen gone'); } });
+    expect(push.ok).toBe(true);
+  });
+});
+
+describe('two groups on one shared folder', () => {
+  it('stay apart: each passphrase syncs only its own computers', async () => {
+    const neighbourDir = join(root, 'neighbour');
+    const n = Store.open({ dataDir: neighbourDir, wal: false, skipGuard: true });
+    if (isErr(n)) throw new Error(n.error.message);
+    const neighbour = n.value;
+    try {
+      addCourse(laptop, 'Calculus I', 'MATH101');
+      addCourse(neighbour, 'Anayasa Hukuku', 'LAW101');
+      expect((await sync(laptop, remote(), { passphrase: PASS })).ok).toBe(true);
+      expect((await sync(neighbour, remote(), { passphrase: 'another-groups-passphrase' })).ok).toBe(true);
+
+      const mine = await sync(desktop, remote(), { passphrase: PASS });
+      expect(mine.ok).toBe(true);
+      expect(desktop.repo('course').findOrThrow({ code: 'MATH101' })).toHaveLength(1);
+      expect(desktop.repo('course').findOrThrow({ code: 'LAW101' })).toHaveLength(0);
+
+      const theirs = await sync(neighbour, remote(), { passphrase: 'another-groups-passphrase' });
+      expect(theirs.ok).toBe(true);
+      expect(neighbour.repo('course').findOrThrow({ code: 'MATH101' })).toHaveLength(0);
+    } finally {
+      neighbour.close();
     }
   });
 });

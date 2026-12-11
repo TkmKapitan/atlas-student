@@ -48,9 +48,13 @@ export interface SyncView {
   needsPassphrase?: boolean;
   folder?: { dir: string; last: SyncRun | null } | null;
   git?: { url: string; last: SyncRun | null } | null;
-  nearby?: { last: SyncRun | null; peers: { address: string; manual: boolean; seenSecondsAgo: number | null }[]; listening: boolean } | null;
+  nearby?: { last: SyncRun | null; peers: { address: string; manual: boolean; seenSecondsAgo: number | null }[]; listening: boolean; otherGroups?: number } | null;
   everyMinutes?: number;
   running?: boolean;
+  /** How far the run going now is (see the core's SyncProgressView). */
+  progress?: { way: 'folder' | 'git' | 'nearby'; step: 'look' | 'receive' | 'send' | 'files'; done: number; total: number | null; bytes: number; seconds: number } | null;
+  /** The other computers fetching from this one, while they are. */
+  serving?: { batches: number; files: number; bytes: number; seconds: number } | null;
   gitFound?: boolean;
   here?: { addresses: string[]; port: number };
   conflicts?: number;
