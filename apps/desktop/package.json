@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@atlas/kernel": "workspace:*",
-    "@fontsource-variable/bricolage-grotesque": "5.3.0",
+    "@fontsource-variable/bricolage-grotesque": "5.3.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
