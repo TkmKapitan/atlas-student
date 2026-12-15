@@ -4,6 +4,7 @@ import { api, type CardMark, type CardMask, type DocumentRow, type NoteRow } fro
 import { Card, Pill, Empty } from './ui.tsx';
 import { PdfPage, cropPagePng, findCardSpots, findInDocument, pageAspect, pageAspects, samePlace, scrollParent, type CardSpot, type LinkTarget } from './pdf.tsx';
 import { t, tp } from './i18n.ts';
+import { PomodoroButton } from './views/Pomodoro.tsx';
 
 /**
  * The page reader.
@@ -1215,6 +1216,7 @@ export function Reader({
         </span>
         {clipping && <Pill tone="ok">{t('reader.clipping')}</Pill>}
         <div className="spacer" />
+        <PomodoroButton />
         {isPdf && (
           <span className="find-box">
             <input

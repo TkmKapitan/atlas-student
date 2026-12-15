@@ -15,6 +15,7 @@ import { KnowledgeMap } from './views/Map.tsx';
 import { Progress } from './views/Progress.tsx';
 import { Day } from './views/Day.tsx';
 import { TimeGuardStrip } from './views/TimeGuard.tsx';
+import { PomodoroCorner } from './views/Pomodoro.tsx';
 import { Play, type PlayTab } from './views/Play.tsx';
 import { Focus } from './views/Focus.tsx';
 import { Inbox } from './views/Inbox.tsx';
@@ -458,6 +459,7 @@ export function App() {
 
       <main className="main">
         <TimeGuardStrip notify={notify} />
+        <PomodoroCorner />
         {dashboard.warnings.map((w) => (
           <div key={w} className="banner warn">{w}</div>
         ))}
