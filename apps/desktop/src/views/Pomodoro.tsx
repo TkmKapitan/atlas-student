@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { breakFor, clockFace } from '@atlas/kernel/time-guard';
+import { useEffect, useRef, useState } from 'react';
+import { clockFace } from '@atlas/kernel/time-guard';
 import { t } from '../i18n.ts';
 import { play } from '../sound.ts';
 
@@ -7,36 +7,56 @@ import { play } from '../sound.ts';
  * A plain Pomodoro clock that needs no focus session: started from the reader's toolbar, it keeps
  * running while the student moves between screens, and shows at the top of the other screens.
  *
+ * The student sets the work and the break to the minute and the second (or picks 25 + 5 or
+ * 50 + 10); a break of zero means the clock simply stops when the work time is up.
+ *
  * It is a clock and nothing more, as the Focus screen's timer is: it keeps the time in hand and is
- * never added to any result (its button says so). When a block ends it says so once, with the
- * quiet notify sound and, if allowed, a notification; the break that follows ends the same way and
- * the next block waits for the student to start it.
+ * never added to any result (its button says so). When the work time ends it says so once, with
+ * the quiet notify sound and, if allowed, a notification; the break that follows ends the same way
+ * and the next round waits for the student to start it.
  *
  * The state is this window's own, kept in localStorage so a reload or a screen change keeps it.
  */
 
 const KEY = 'atlas.pomodoro';
-const BLOCK_KEY = 'atlas.pomodoro.block';
+const LENGTHS_KEY = 'atlas.pomodoro.lengths';
 const EVENT = 'atlas-pomodoro';
-const BLOCKS = [25, 50] as const;
 
-interface State {
+/** Seconds. The work runs at least five seconds and at most four hours; a break at most one hour. */
+const WORK_MIN = 5;
+const WORK_MAX = 4 * 3600;
+const REST_MAX = 3600;
+const PRESETS: readonly Lengths[] = [
+  { work: 25 * 60, rest: 5 * 60 },
+  { work: 50 * 60, rest: 10 * 60 },
+];
+
+interface Lengths {
+  work: number;
+  rest: number;
+}
+
+interface State extends Lengths {
   phase: 'work' | 'break';
   /** When this phase ends; while paused, kept as it was and ignored. */
   endsAt: number;
-  block: number;
   /** Milliseconds that were left when it was paused. */
   pausedLeft?: number;
 }
+
+const whole = (n: unknown, lo: number, hi: number): number | null =>
+  typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi ? n : null;
 
 function read(): State | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as Partial<State>;
-    if ((s.phase !== 'work' && s.phase !== 'break') || !Number.isFinite(s.endsAt) || !(BLOCKS as readonly number[]).includes(s.block ?? 0)) return null;
-    const pausedLeft = Number.isFinite(s.pausedLeft) && (s.pausedLeft ?? 0) > 0 ? Math.min(s.pausedLeft!, 60 * 60_000) : undefined;
-    return { phase: s.phase, endsAt: s.endsAt!, block: s.block!, ...(pausedLeft ? { pausedLeft } : {}) };
+    const work = whole(s.work, WORK_MIN, WORK_MAX);
+    const rest = whole(s.rest, 0, REST_MAX);
+    if ((s.phase !== 'work' && s.phase !== 'break') || typeof s.endsAt !== 'number' || !Number.isFinite(s.endsAt) || work === null || rest === null) return null;
+    const pausedLeft = typeof s.pausedLeft === 'number' && Number.isFinite(s.pausedLeft) && s.pausedLeft > 0 ? Math.min(s.pausedLeft, WORK_MAX * 1000) : undefined;
+    return { phase: s.phase, endsAt: s.endsAt, work, rest, ...(pausedLeft ? { pausedLeft } : {}) };
   } catch {
     return null;
   }
@@ -52,13 +72,26 @@ function save(s: State | null): void {
   window.dispatchEvent(new Event(EVENT));
 }
 
-function readBlock(): number {
+function readLengths(): Lengths {
   try {
-    const n = Number(localStorage.getItem(BLOCK_KEY));
-    return (BLOCKS as readonly number[]).includes(n) ? n : 25;
+    const raw = localStorage.getItem(LENGTHS_KEY);
+    const l = raw ? (JSON.parse(raw) as Partial<Lengths>) : {};
+    const work = whole(l.work, WORK_MIN, WORK_MAX);
+    const rest = whole(l.rest, 0, REST_MAX);
+    if (work !== null && rest !== null) return { work, rest };
   } catch {
-    return 25;
+    /* fall through to the classic one */
   }
+  return PRESETS[0]!;
+}
+
+function saveLengths(l: Lengths): void {
+  try {
+    localStorage.setItem(LENGTHS_KEY, JSON.stringify(l));
+  } catch {
+    /* this screen only */
+  }
+  window.dispatchEvent(new Event(EVENT));
 }
 
 function notifyOnce(body: string): void {
@@ -79,14 +112,14 @@ function advance(now: number): void {
   if (!s || s.pausedLeft || now < s.endsAt) return;
   const late = now - s.endsAt > 2 * 60_000;
   if (s.phase === 'work') {
-    const rest = breakFor(s.block);
-    const breakEnds = s.endsAt + rest * 60_000;
-    if (breakEnds > now) {
-      save({ phase: 'break', endsAt: breakEnds, block: s.block });
-      if (!late) notifyOnce(t('pomodoro.workOver', { rest }));
+    const breakEnds = s.endsAt + s.rest * 1000;
+    if (s.rest > 0 && breakEnds > now) {
+      save({ phase: 'break', endsAt: breakEnds, work: s.work, rest: s.rest });
+      if (!late) notifyOnce(t('pomodoro.workOver', { rest: clockFace(s.rest) }));
       return;
     }
     save(null);
+    if (!late) notifyOnce(s.rest > 0 ? t('timeguard.breakOver') : t('pomodoro.timeUp'));
     return;
   }
   save(null);
@@ -94,18 +127,18 @@ function advance(now: number): void {
 }
 
 /** The clock's state, kept current: each second while it runs. */
-function usePomodoro(): { state: State | null; now: number; block: number } {
+function usePomodoro(): { state: State | null; now: number; lengths: Lengths } {
   const [state, setState] = useState<State | null>(read);
-  const [block, setBlock] = useState(readBlock);
+  const [lengths, setLengths] = useState(readLengths);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const follow = () => {
       setState(read());
-      setBlock(readBlock());
+      setLengths(readLengths());
       setNow(Date.now());
     };
     const fromOtherTab = (e: StorageEvent) => {
-      if (e.key === KEY || e.key === BLOCK_KEY) follow();
+      if (e.key === KEY || e.key === LENGTHS_KEY) follow();
     };
     window.addEventListener(EVENT, follow);
     window.addEventListener('storage', fromOtherTab);
@@ -120,11 +153,11 @@ function usePomodoro(): { state: State | null; now: number; block: number } {
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(tick);
   }, [running]);
-  return { state, now, block };
+  return { state, now, lengths };
 }
 
-async function start(block: number): Promise<void> {
-  save({ phase: 'work', endsAt: Date.now() + block * 60_000, block });
+async function start(l: Lengths): Promise<void> {
+  save({ phase: 'work', endsAt: Date.now() + l.work * 1000, work: l.work, rest: l.rest });
   try {
     if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
   } catch {
@@ -133,19 +166,11 @@ async function start(block: number): Promise<void> {
 }
 
 function pauseOrGoOn(s: State): void {
-  if (s.pausedLeft) save({ phase: s.phase, endsAt: Date.now() + s.pausedLeft, block: s.block });
+  if (s.pausedLeft) save({ phase: s.phase, endsAt: Date.now() + s.pausedLeft, work: s.work, rest: s.rest });
   else save({ ...s, pausedLeft: Math.max(1000, s.endsAt - Date.now()) });
 }
 
-function nextBlock(block: number): void {
-  const next = BLOCKS[(BLOCKS.indexOf(block as (typeof BLOCKS)[number]) + 1) % BLOCKS.length] ?? 25;
-  try {
-    localStorage.setItem(BLOCK_KEY, String(next));
-  } catch {
-    /* this screen only */
-  }
-  window.dispatchEvent(new Event(EVENT));
-}
+const lengthsFace = (l: Lengths): string => (l.rest > 0 ? `${clockFace(l.work)} + ${clockFace(l.rest)}` : clockFace(l.work));
 
 /** The running clock with its pause and stop buttons, wherever it is shown. */
 function Running({ state, now }: { state: State; now: number }) {
@@ -163,12 +188,76 @@ function Running({ state, now }: { state: State; now: number }) {
   );
 }
 
+/** Minutes and seconds, typed freely; the clock takes them once they make a valid length. */
+function TimeField({ label, seconds, min, max, onChange }: { label: string; seconds: number; min: number; max: number; onChange: (s: number) => void }) {
+  const [m, setM] = useState(String(Math.floor(seconds / 60)));
+  const [s, setS] = useState(String(seconds % 60));
+  const take = (mm: string, ss: string) => {
+    setM(mm);
+    setS(ss);
+    const mi = mm.trim() === '' ? 0 : Number(mm);
+    const se = ss.trim() === '' ? 0 : Number(ss);
+    if (!Number.isInteger(mi) || !Number.isInteger(se) || mi < 0 || se < 0 || se > 59) return;
+    const total = mi * 60 + se;
+    if (total >= min && total <= max) onChange(total);
+  };
+  return (
+    <div className="pomo-field">
+      <span>{label}</span>
+      <input className="input" type="number" inputMode="numeric" min={0} max={Math.floor(max / 60)} value={m} aria-label={`${label}: ${t('pomodoro.minutes')}`} onChange={(e) => take(e.target.value, s)} />
+      <span className="muted">{t('pomodoro.min')}</span>
+      <input className="input" type="number" inputMode="numeric" min={0} max={59} value={s} aria-label={`${label}: ${t('pomodoro.seconds')}`} onChange={(e) => take(m, e.target.value)} />
+      <span className="muted">{t('pomodoro.sec')}</span>
+    </div>
+  );
+}
+
+/** The lengths, set by hand or from the two classic ones. */
+function LengthsPanel({ lengths, onClose }: { lengths: Lengths; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  // A new key per preset, so picking one refills the fields.
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    const away = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) onClose();
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [onClose]);
+  return (
+    <div className="pomo-panel" ref={box} role="dialog" aria-label={t('pomodoro.length')}>
+      <div key={round} className="pomo-fields">
+        <TimeField label={t('pomodoro.work')} seconds={lengths.work} min={WORK_MIN} max={WORK_MAX} onChange={(work) => saveLengths({ ...readLengths(), work })} />
+        <TimeField label={t('timer.break')} seconds={lengths.rest} min={0} max={REST_MAX} onChange={(rest) => saveLengths({ ...readLengths(), rest })} />
+      </div>
+      <p className="small muted" style={{ margin: '6px 0' }}>{t('pomodoro.noBreak')}</p>
+      <div className="row" style={{ gap: 6 }}>
+        {PRESETS.map((p) => (
+          <button key={p.work} className={`btn small${p.work === lengths.work && p.rest === lengths.rest ? ' on' : ''}`} onClick={() => { saveLengths(p); setRound((r) => r + 1); }}>
+            {lengthsFace(p)}
+          </button>
+        ))}
+        <div className="spacer" />
+        <button className="btn small primary" onClick={onClose}>{t('pomodoro.done')}</button>
+      </div>
+    </div>
+  );
+}
+
 let shownInToolbars = 0;
 const TOOLBARS = 'atlas-pomodoro-toolbars';
 
-/** In the reader's toolbar: the start button, or the running clock. */
+/** In the reader's toolbar: the start button and the lengths, or the running clock. */
 export function PomodoroButton() {
-  const { state, now, block } = usePomodoro();
+  const { state, now, lengths } = usePomodoro();
+  const [setting, setSetting] = useState(false);
   useEffect(() => {
     shownInToolbars += 1;
     window.dispatchEvent(new Event(TOOLBARS));
@@ -178,15 +267,19 @@ export function PomodoroButton() {
     };
   }, []);
   if (state) return <Running state={state} now={now} />;
-  const rest = breakFor(block);
   return (
-    <span className="pomo">
-      <button className="btn small" title={`${t('pomodoro.startWhat', { work: block, rest })} ${t('timer.principle')}`} onClick={() => void start(block)}>
+    <span className="pomo pomo-anchor">
+      <button
+        className="btn small"
+        title={`${lengths.rest > 0 ? t('pomodoro.startWhat', { work: clockFace(lengths.work), rest: clockFace(lengths.rest) }) : t('pomodoro.startNoBreak', { work: clockFace(lengths.work) })} ${t('timer.principle')}`}
+        onClick={() => { setSetting(false); void start(lengths); }}
+      >
         ⏱ {t('pomodoro.start')}
       </button>
-      <button className="btn small mono" title={t('pomodoro.length')} onClick={() => nextBlock(block)}>
-        {block}+{rest}
+      <button className={`btn small mono${setting ? ' on' : ''}`} title={t('pomodoro.length')} aria-expanded={setting} onMouseDown={(e) => e.stopPropagation() /* the panel's click-away must not close it first */} onClick={() => setSetting((v) => !v)}>
+        {lengthsFace(lengths)}
       </button>
+      {setting && <LengthsPanel lengths={lengths} onClose={() => setSetting(false)} />}
     </span>
   );
 }
