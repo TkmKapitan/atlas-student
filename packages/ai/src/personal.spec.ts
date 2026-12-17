@@ -52,6 +52,45 @@ describe('taking personal details out', () => {
   });
 });
 
+describe('names as Turkish papers write them', () => {
+  it('finds the name in Turkish capitals, across a line break, with a case ending, and a surname first in capitals', () => {
+    const text = [
+      'ÖDEV 2 — ADI SOYADI: SELİN OKYANUSOĞLU', // privacy-scan: allow (made-up test name)
+      'Hazırlayan: SELİN', // privacy-scan: allow (made-up test name)
+      'OKYANUSOĞLU', // privacy-scan: allow (made-up test name)
+      'OKYANUSOĞLU Selin, Selinin defteri, Selin’e not, Okyanusoglu’nun sorusu.', // privacy-scan: allow (made-up test name)
+      'Bu zorlu bir soru: selinti hızı.',
+    ].join('\n');
+    const { text: out, back } = scrubPersonal(text, ['Selin Okyanusoğlu']); // privacy-scan: allow (made-up test name)
+    expect(out.replace('selinti', '')).not.toMatch(/sel[iİı]n|okyanus/i);
+    expect(out).toMatch(/Bu zorlu bir soru: selinti hızı\./);
+    // One person, one stand-in, however it was written.
+    expect([...back.keys()]).toEqual(['[PERSON_1]', '[PERSON_2]', '[PERSON_3]']);
+    expect(out).toMatch(/\[PERSON_1\]\n/);
+    expect(out).toMatch(/\[PERSON_3\]in defteri/);
+  });
+
+  it('takes a mobile number written in one run, and leaves an ordinary long number', () => {
+    const { text: out } = scrubPersonal('GSM 05321234567, 905321234567; sonuç 15321234567 olur.'); // privacy-scan: allow (made-up test values)
+    expect(out).toBe('GSM [phone], [phone]; sonuç 15321234567 olur.');
+  });
+
+  it('never takes Setup’s "Student" for a name', () => {
+    const { text: out, replaced } = scrubPersonal('Every student and öğrenci keeps the Student’s notes.', ['Student', 'Öğrenci']);
+    expect(out).toBe('Every student and öğrenci keeps the Student’s notes.');
+    expect(replaced).toBe(0);
+  });
+
+  it('keeps one stand-in per name across the messages of a call', () => {
+    const back = new Map<string, string>();
+    const a = scrubPersonal('Surname: Okyanusoğlu', ['Selin Okyanusoğlu'], back); // privacy-scan: allow (made-up test name)
+    const b = scrubPersonal('Hi Selin, and Okyanusoğlu again', ['Selin Okyanusoğlu'], back); // privacy-scan: allow (made-up test name)
+    expect(a.text).toBe('Surname: [PERSON_1]');
+    expect(b.text).toBe('Hi [PERSON_2], and [PERSON_1] again');
+    expect(restorePersonal('Hi [PERSON_2] [PERSON_1]', back)).toBe('Hi Selin Okyanusoğlu'); // privacy-scan: allow (made-up test name)
+  });
+});
+
 describe('keys in what a host writes back', () => {
   it('are taken out, the provider’s own and anything key-shaped', () => {
     const said = withoutKeys('Incorrect API key provided: my-secret-key-123456. Also sk-or-v1-abcdef0123456789abcdef and Bearer xyz.abc', 'my-secret-key-123456'); // privacy-scan: allow (made-up test values)

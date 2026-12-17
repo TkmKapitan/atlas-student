@@ -97,7 +97,8 @@ export function phoneAiConfig(app: AtlasApp): PhoneAiConfig {
     personalNames: app.store.db
       .all<{ display_name: string }>('SELECT display_name FROM student_profile WHERE deleted_at IS NULL')
       .map((r) => String(r.display_name))
-      .filter((n) => n.trim().length >= 3),
+      // Setup's stand-in for "no name given" is not a name (as on the desk, app.ts).
+      .filter((n) => n.trim().length >= 3 && !/^(student|test student|öğrenci|ogrenci)$/i.test(n.trim())),
   };
 }
 

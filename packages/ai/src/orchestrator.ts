@@ -326,8 +326,8 @@ export class Orchestrator {
       }
       const stands = new Map<string, string>();
       sent = messages.map((m) => {
-        const cleaned = scrubPersonal(m.content, names);
-        for (const [token, original] of cleaned.back) if (!stands.has(token)) stands.set(token, original);
+        // One map for all the messages: a name has the same stand-in in each of them.
+        const cleaned = scrubPersonal(m.content, names, stands);
         return cleaned.replaced > 0 ? { ...m, content: cleaned.text } : m;
       });
       back = stands;

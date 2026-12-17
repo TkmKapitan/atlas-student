@@ -10,8 +10,10 @@
  *
  * What is replaced:
  * - the names the app knows to be personal (the student's own, given by the caller), whole and
- *   word by word, in any case, with or without Turkish letters — by a stable stand-in such as
- *   [PERSON_1], put back into the answer when it returns;
+ *   word by word, with or without Turkish letters, in Turkish capitals too (ELİF, IŞIL), across a
+ *   line break, and with a Turkish case ending written without an apostrophe (Elifin, Elif'e) — by
+ *   a stable stand-in such as [PERSON_1], put back into the answer when it returns. A whole name is
+ *   found in any case; a single word of it only when it starts with a capital, as names do;
  * - e-mail addresses, phone numbers (Turkish mobile and landline, and any number written with a
  *   leading +), Turkish ID numbers (11 digits that pass the ID checksum), IBANs, and card numbers
  *   (13–19 digits that pass the Luhn check) — by [email], [phone], [id number], [iban], [card].
@@ -27,14 +29,36 @@ export interface PersonalScrub {
   readonly replaced: number;
 }
 
-const fold = (s: string): string =>
-  s
-    .replace(/[çÇ]/g, (c) => (c === 'ç' ? 'c' : 'C'))
-    .replace(/[ğĞ]/g, (c) => (c === 'ğ' ? 'g' : 'G'))
-    .replace(/[ıİ]/g, (c) => (c === 'ı' ? 'i' : 'I'))
-    .replace(/[öÖ]/g, (c) => (c === 'ö' ? 'o' : 'O'))
-    .replace(/[şŞ]/g, (c) => (c === 'ş' ? 's' : 'S'))
-    .replace(/[üÜ]/g, (c) => (c === 'ü' ? 'u' : 'U'));
+const TURKISH: Readonly<Record<string, string>> = {
+  İ: 'i', I: 'i', ı: 'i', i: 'i', Ş: 's', ş: 's', Ğ: 'g', ğ: 'g', Ç: 'c', ç: 'c', Ö: 'o', ö: 'o', Ü: 'u', ü: 'u',
+};
+
+/**
+ * One character for one: Turkish letters to plain ones (the dotted and the dotless i alike), then
+ * lower case. The result has exactly the length of the text, so a match found in it is the same
+ * span in the text. (JavaScript's own case folding keeps İ and i apart, and its lower case of İ is
+ * two characters long.)
+ */
+function fold(s: string): string {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]!;
+    const plain = TURKISH[c];
+    if (plain) {
+      out += plain;
+      continue;
+    }
+    const low = c.toLowerCase();
+    out += low.length === 1 ? low : c;
+  }
+  return out;
+}
+
+/** Names that stand for "no name given" (Setup's default): never looked for, or every "student" would go. */
+const PLACEHOLDER = /^(?:student|test student|öğrenci|ogrenci|ogrenci adi|öğrenci adı)$/i;
+
+/** Turkish case endings written straight onto a name (Elifin, Elife, Elifte, Elifle), folded. */
+const SUFFIX = '(?:n?[iu]n|y?[eaiu]|[dt][ea]n?|y?l[ea]|l[ea]r(?:[iu]n?)?)?';
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -54,30 +78,47 @@ const EVERYDAY = new Set(
 );
 
 interface Spelling {
-  readonly form: string;
-  /** A whole name is found in any case; one word of it only as written (capitalised, as names are). */
+  /** The folded words of the name, looked for in the folded text with any space between them. */
+  readonly words: readonly string[];
+  /** A whole name is found in any case; one word of it only when it starts with a capital, as names do. */
   readonly anyCase: boolean;
 }
 
-/** Every spelling of a name worth looking for: whole and each word, as written and without Turkish letters. */
+/** Every spelling of a name worth looking for: whole, and each word of it that is not an everyday word. */
 function spellings(names: readonly string[]): Spelling[] {
   const out = new Map<string, Spelling>();
   for (const raw of names) {
-    const name = raw.replace(/\s+/g, ' ').trim();
-    if (name.length < 3) continue;
-    const words = name.split(' ');
-    if (words.length > 1 || !EVERYDAY.has(fold(name).toLowerCase())) {
-      for (const form of [name, fold(name)]) out.set(form, { form, anyCase: true });
-    }
+    const name = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
+    if (name.length < 3 || PLACEHOLDER.test(name)) continue;
+    const words = fold(name).split(' ');
+    if (words.length > 1 || !EVERYDAY.has(words[0]!)) out.set(words.join(' '), { words, anyCase: true });
     if (words.length > 1) {
       for (const word of words) {
-        if (word.length < 3 || EVERYDAY.has(fold(word).toLowerCase())) continue;
-        for (const form of [word, fold(word)]) if (!out.has(form)) out.set(form, { form, anyCase: false });
+        if (word.length < 3 || EVERYDAY.has(word) || out.has(word)) continue;
+        out.set(word, { words: [word], anyCase: false });
       }
     }
   }
   // Longest first: "Ayşe Kaya" before "Ayşe".
-  return [...out.values()].sort((a, b) => b.form.length - a.form.length);
+  return [...out.values()].sort((a, b) => b.words.join(' ').length - a.words.join(' ').length);
+}
+
+/** Where the names are in the text: spans of the name itself (not its case ending), none overlapping. */
+function nameSpans(text: string, names: readonly string[]): { start: number; end: number }[] {
+  const folded = fold(text);
+  const taken: { start: number; end: number }[] = [];
+  const free = (start: number, end: number) => taken.every((t) => end <= t.start || start >= t.end);
+  for (const { words, anyCase } of spellings(names)) {
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(${words.map(escape).join('\\s+')})${SUFFIX}(?![\\p{L}\\p{N}])`, 'gu');
+    for (const m of folded.matchAll(pattern)) {
+      const start = m.index;
+      const end = start + m[1]!.length;
+      const first = text[start]!;
+      if (!anyCase && first === first.toLocaleLowerCase('tr')) continue; // "zorlu bir soru" is not a name
+      if (free(start, end)) taken.push({ start, end });
+    }
+  }
+  return taken.sort((a, b) => a.start - b.start);
 }
 
 const EMAIL = /[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,8}/gu;
@@ -118,30 +159,40 @@ function luhn(digits: string): boolean {
 function looksLikePhone(match: string): boolean {
   const digits = match.replace(/\D/g, '');
   if (match.trim().startsWith('+')) return digits.length >= 8 && digits.length <= 15;
-  // Turkish: ten digits after the trunk 0 (or 90), grouped as phones are.
+  // Turkish: ten digits after the trunk 0 (or 90), grouped as phones are — or written in one run
+  // when the trunk 0 or 90 is there (05321234567), which a number in mathematics hardly ever is.
   const national = digits.replace(/^90/, '').replace(/^0/, '');
-  return national.length === 10 && /[\s.()-]/.test(match);
+  if (national.length !== 10) return false;
+  return /[\s.()-]/.test(match) || /^(?:90|0)[2-5]\d{9}$/.test(digits);
 }
 
-export function scrubPersonal(text: string, names: readonly string[] = []): PersonalScrub {
-  const back = new Map<string, string>();
+/**
+ * The text with the personal details taken out. Pass the same `back` map for every message of one
+ * request, so a name has one stand-in across all of them and the answer gets the right name back.
+ */
+export function scrubPersonal(text: string, names: readonly string[] = [], back: Map<string, string> = new Map()): PersonalScrub {
   let replaced = 0;
-  let out = text;
+  let out = text.normalize('NFC');
 
-  spellings(names).forEach(({ form, anyCase }) => {
-    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escape(form)}(?![\\p{L}\\p{N}])`, anyCase ? 'giu' : 'gu');
-    out = out.replace(pattern, (found) => {
-      // One stand-in per name as first written, so the model still sees one person.
-      const key = fold(found).toLowerCase();
-      let token = [...back.entries()].find(([, original]) => fold(original).toLowerCase() === key)?.[0];
+  const spans = nameSpans(out, names);
+  if (spans.length > 0) {
+    const key = (s: string) => fold(s).replace(/\s+/g, ' ');
+    let rebuilt = '';
+    let at = 0;
+    for (const { start, end } of spans) {
+      const found = out.slice(start, end);
+      // One stand-in per name, however it was written, so the model still sees one person.
+      let token = [...back.entries()].find(([, original]) => key(original) === key(found))?.[0];
       if (!token) {
         token = `[PERSON_${back.size + 1}]`;
-        back.set(token, found);
+        back.set(token, found.replace(/\s+/g, ' '));
       }
+      rebuilt += out.slice(at, start) + token;
+      at = end;
       replaced++;
-      return token;
-    });
-  });
+    }
+    out = rebuilt + out.slice(at);
+  }
 
   const swap = (pattern: RegExp, label: string, keep: (m: string) => boolean = () => true) => {
     out = out.replace(pattern, (m) => {
