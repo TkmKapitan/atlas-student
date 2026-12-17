@@ -13,12 +13,17 @@ import { startStudy, askTutor, whyNoModel } from './study.ts';
 const NOW = instant('2030-10-03T15:00:00.000Z');
 const clock: Clock = { now: () => NOW, timeZone: () => 'UTC', today: () => calendarDate('2030-10-03') };
 
-/** Answers with one fixed reply, and remembers what it was asked. */
+/** Answers with one fixed reply (or fails the same way each time), and remembers what it was asked. */
 class Scripted {
-  readonly id = 'scripted';
+  readonly id: string;
   readonly local = true;
   readonly capabilities = new Set(['text', 'structured', 'long_context']);
   readonly asked: string[] = [];
+  readonly failWith: 'provider_timeout' | 'provider_error' | null;
+  constructor(id = 'scripted', failWith: 'provider_timeout' | 'provider_error' | null = null) {
+    this.id = id;
+    this.failWith = failWith;
+  }
   async listModels() {
     return { ok: true as const, value: [] };
   }
@@ -27,6 +32,7 @@ class Scripted {
   }
   async complete(req: { messages: { content: string }[] }) {
     this.asked.push(req.messages.map((m) => m.content).join('\n'));
+    if (this.failWith) return { ok: false as const, error: atlasError(this.failWith, `${this.id} failed`, { retryable: true }) };
     return {
       ok: true as const,
       value: { text: 'The integral adds up the pieces.', promptTokens: 5, completionTokens: 5, latencyMs: 1, model: 'scripted', finishReason: 'stop' as const },
@@ -40,14 +46,21 @@ class Scripted {
 let app: AtlasApp;
 afterEach(() => app?.close());
 
-async function sessionWith(quality: number | undefined) {
-  const model = new Scripted();
-  const registry = new ProviderRegistry(0);
+function add(registry: ProviderRegistry, model: Scripted, quality: number | undefined): void {
   registry.register(model as never).addModels({
-    provider: 'scripted', model: 'scripted', roles: ['reasoning', 'light'], capabilities: ['text', 'structured', 'long_context'],
+    provider: model.id, model: model.id, roles: ['reasoning', 'light'], capabilities: ['text', 'structured', 'long_context'],
     contextTokens: 32_768, local: true, costInPerMTok: 0, costOutPerMTok: 0, enabled: true,
     ...(quality === undefined ? {} : { quality: { reasoning: quality, light: quality } }),
   } as never);
+}
+
+async function sessionWith(quality: number | undefined) {
+  const registry = new ProviderRegistry(0);
+  add(registry, new Scripted(), quality);
+  return sessionOn(registry);
+}
+
+async function sessionOn(registry: ProviderRegistry) {
   const opened = AtlasApp.open({ dbPath: ':memory:', skipGuard: true, autoBackup: false, clock, registry });
   if (isErr(opened)) throw new Error(opened.error.message);
   app = opened.value;
@@ -82,6 +95,34 @@ describe('asking when the strongest models are busy', () => {
     const asked = await askTutor(app, { sessionId, question: 'Why is an integral a limit?' });
     if (isErr(asked)) throw new Error(asked.error.message);
     expect(asked.value.weaker).toBeUndefined();
+  });
+
+  it('asks only the weaker models the second time: the strong one that timed out is not asked again', async () => {
+    const registry = new ProviderRegistry(0);
+    const strong = new Scripted('strong', 'provider_timeout');
+    const weak = new Scripted('weak');
+    add(registry, strong, 0.9);
+    add(registry, weak, 0.5);
+    const sessionId = await sessionOn(registry);
+    const asked = await askTutor(app, { sessionId, question: 'Why is an integral a limit?' });
+    if (isErr(asked)) throw new Error(asked.error.message);
+    expect(asked.value.model).toBe('weak');
+    expect(asked.value.weaker).toBe(true);
+    const strongCalls = strong.asked.length;
+    expect(strongCalls).toBeGreaterThan(0);
+    // Asked once round (with its repair, if any), never a second time by the fallback.
+    const again = await askTutor(app, { sessionId, question: 'And a sum?' });
+    if (isErr(again)) throw new Error(again.error.message);
+    expect(strong.asked.length).toBe(strongCalls * 2);
+  });
+
+  it('falls back when the strong model’s server answers 5xx, and says the weak one’s own failure when it fails too', async () => {
+    const registry = new ProviderRegistry(0);
+    add(registry, new Scripted('strong', 'provider_error'), 0.9);
+    add(registry, new Scripted('weak', 'provider_timeout'), 0.5);
+    const sessionId = await sessionOn(registry);
+    const asked = await askTutor(app, { sessionId, question: 'Why is an integral a limit?' });
+    expect(isErr(asked) && asked.error.message).toMatch(/weak failed/);
   });
 
   it('says why no model could answer, in words', () => {

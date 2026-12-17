@@ -659,6 +659,9 @@ const NO_MODEL = {
 
 /** Failures after which a model below the quality bar is asked instead of leaving the question unanswered. */
 const BUSY = new Set<AtlasError['kind']>(['no_route_available', 'provider_rate_limited', 'provider_unavailable', 'provider_timeout']);
+/** A busy failure — or a server that answered 5xx ("overloaded"), which says to try again. */
+const busy = (e: AtlasError): boolean => BUSY.has(e.kind) || (e.kind === 'provider_error' && e.retryable === true);
+const TUTOR_BAR = 0.8;
 
 /** Why no model could answer, from the router's list of what it turned down and why. */
 export function whyNoModel(error: AtlasError): string {
@@ -795,22 +798,27 @@ export async function askTutor(
     requires: [],
   };
   // The student takes these answers as true: a model that measured well is asked first.
-  let answered = await app.ai.text('explain_concept', messages, { ...hints, minQuality: 0.8 });
+  let answered = await app.ai.text('explain_concept', messages, { ...hints, minQuality: TUTOR_BAR });
   let weaker = false;
   /*
    * None that measured well is free — the cloud's free allowance spent for the day, and the model
    * on this computer below the bar. A dead box ("it sends and comes straight back") helps nobody:
    * the best model that is free answers, and the answer says so, to be checked against the notes.
    */
-  if (isErr(answered) && BUSY.has(answered.error.kind)) {
+  if (isErr(answered) && busy(answered.error)) {
     const rejected = (answered.error.details as { rejected?: readonly { reason?: string }[] } | undefined)?.rejected ?? [];
     // Refused just now for the allowance (that provider rests from here on), or no route because the
-    // only free models are under the bar: either way a weaker model may still be free.
+    // only free models are under the bar: either way a weaker model may still be free. Only those
+    // are asked: the ones at the bar were just asked, and asking them again doubles the wait.
     if (answered.error.kind !== 'no_route_available' || rejected.some((r) => /below required/.test(String(r.reason ?? '')))) {
-      const again = await app.ai.text('explain_concept', messages, hints);
+      const again = await app.ai.text('explain_concept', messages, { ...hints, belowQuality: TUTOR_BAR });
       if (!isErr(again)) {
         answered = again;
         weaker = true;
+      } else if (again.error.kind !== 'no_route_available') {
+        // A weaker model was there and failed too: its reason is the one worth saying (Ollama
+        // timed out, its model is missing), not the first one's.
+        answered = again;
       }
     }
   }

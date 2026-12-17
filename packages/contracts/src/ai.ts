@@ -194,6 +194,11 @@ export interface RouteHints {
   readonly sensitivity: readonly DataSensitivity[];
   /** Minimum acceptable benchmark quality, 0..1. Escalates past local models when high. */
   readonly minQuality?: number;
+  /**
+   * Only models measured below this, 0..1: a second try after the models at or above it (and the
+   * unmeasured ones) were just asked and failed, so none of them is asked twice.
+   */
+  readonly belowQuality?: number;
   readonly preferLocal?: boolean;
   readonly estimatedTokens?: number;
   readonly deadline?: IsoInstant;

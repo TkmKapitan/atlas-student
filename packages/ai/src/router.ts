@@ -124,6 +124,10 @@ export class Router {
           });
           continue;
         }
+        if (hints.belowQuality !== undefined && !(quality !== undefined && quality < hints.belowQuality)) {
+          rejected.push({ model: label, reason: `asked already (not measured below ${hints.belowQuality})` });
+          continue;
+        }
 
         // 4. Budget.
         const tokens = hints.estimatedTokens ?? 2000;
