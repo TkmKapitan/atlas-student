@@ -277,14 +277,30 @@ function luhn(digits: string): boolean {
   return sum % 10 === 0;
 }
 
+/** The IBAN check digits (mod 97 is 1): "CE34 EXAM WILL COVER" is not one. */
+function ibanChecks(match: string): boolean {
+  const flat = match.replace(/ /g, '').toUpperCase();
+  const moved = flat.slice(4) + flat.slice(0, 4);
+  let rest = 0;
+  for (const ch of moved) {
+    const value = ch >= 'A' && ch <= 'Z' ? String(ch.charCodeAt(0) - 55) : ch;
+    for (const digit of value) rest = (rest * 10 + Number(digit)) % 97;
+  }
+  return rest === 1;
+}
+
 /** Whether a phone-shaped match is a phone number and not, say, a sum written with spaces. */
 function looksLikePhone(match: string): boolean {
   const digits = match.replace(/\D/g, '');
-  if (match.trim().startsWith('+')) return digits.length >= 8 && digits.length <= 15;
+  // "+12 500 000 TL" is money: a number written with + is a phone from ten digits on.
+  if (match.trim().startsWith('+')) return digits.length >= 10 && digits.length <= 15;
   // Turkish: ten digits after the trunk 0 (or 90), grouped as phones are — or written in one run
   // when the trunk 0 or 90 is there (0 5xx xxx xx xx with no spaces), which a number in mathematics hardly ever is.
   const national = digits.replace(/^90/, '').replace(/^0/, '');
   if (national.length !== 10) return false;
+  // With no trunk 0, no 90 and no (area code), only a mobile (5xx): "245 312 18 27" is a data list.
+  const marked = /^\s*(?:\+|\(|0|90)/.test(match);
+  if (!marked && !national.startsWith('5')) return false;
   return /[\s.()-]/.test(match) || /^(?:90|0)[2-5]\d{9}$/.test(digits);
 }
 
@@ -325,12 +341,13 @@ export function scrubPersonal(text: string, names: readonly string[] = [], back:
     });
   };
   swap(EMAIL, '[email]');
-  swap(IBAN, '[iban]', (m) => m.replace(/ /g, '').length >= 15);
+  swap(IBAN, '[iban]', (m) => m.replace(/ /g, '').length >= 15 && ibanChecks(m));
   swap(ELEVEN, '[id number]', isTurkishId);
   swap(CARDISH, '[card]', (m) => {
     const digits = m.replace(/\D/g, '');
-    // No card number starts with 0 or 1 (a binary number does), or is one digit over and over.
-    return digits.length >= 13 && digits.length <= 19 && /^[2-9]/.test(digits) && luhn(digits) && !/^(\d)\1+$/.test(digits);
+    // Cards start 2–6 (Mastercard, Amex, Visa, Discover, UnionPay) or 9792 (Troy): not 0 or 1 as a
+    // binary number does, nor 7 as 2^46 = 70368744177664 does; nor one digit over and over.
+    return digits.length >= 13 && digits.length <= 19 && /^(?:[2-6]|9792)/.test(digits) && luhn(digits) && !/^(\d)\1+$/.test(digits);
   });
   swap(PHONE_PLUS, '[phone]', looksLikePhone);
   swap(PHONE_TR, '[phone]', looksLikePhone);

@@ -156,6 +156,10 @@ describe('names in any order, on a form, and terms that only look like names', (
       'Convert 1001 1111 1111 1110 to hexadecimal',
       'Find the mean and median of: 9 1 6 4 9 6 2 7 2 5 3 6 7',
       'Data: 12 45 33 21 18 40 27 35',
+      'Data: 245 312 18 27 33 41',
+      'It costs +12 500 000 TL.',
+      '2^46 = 70368744177664',
+      'CE34 EXAM WILL COVER CHAPTERS 1 TO 4',
     ]) {
       expect(scrubPersonal(text).text, text).toBe(text);
     }
