@@ -212,6 +212,8 @@ export const SERVER_TR: ReadonlyMap<string, string> = new Map([
   ['something went wrong on this machine — try again, and if it keeps happening, restart ATLAS', 'bu bilgisayarda bir şeyler ters gitti — yeniden dene; sürerse ATLAS’ı yeniden başlat'],
   ['the AI took too long to answer — try again, or ask a shorter question (a smaller model on this computer answers sooner)', 'yapay zekâ cevap vermekte çok gecikti — yeniden dene ya da daha kısa sor (bu bilgisayardaki daha küçük bir model daha çabuk cevap verir)'],
   ['the server did not answer in time', 'sunucu zamanında cevap vermedi'],
+  ['the model needs more memory than this computer has free — close other programs, or choose a smaller model under AI', 'model, bu bilgisayarda boşta olandan fazla bellek istiyor — başka programları kapat ya da AI bölümünden daha küçük bir model seç'],
+  ['that model is not installed (or no longer offered) — choose another under AI', 'o model kurulu değil (ya da artık sunulmuyor) — AI bölümünden başka birini seç'],
   ['OpenRouter did not answer in time', 'OpenRouter zamanında cevap vermedi'],
   ['could not reach OpenRouter', 'OpenRouter’a ulaşılamadı'],
   ['spreadsheets are not supported yet — export it as PDF', 'tablolar henüz desteklenmiyor — PDF olarak dışa aktar'],

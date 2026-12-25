@@ -34,7 +34,7 @@ export {
 } from './redaction.ts';
 export type { DataPolicy, PolicyDecision, Pseudonyms } from './redaction.ts';
 export { scrubPersonal, restorePersonal, isTurkishId, type PersonalScrub } from './personal.ts';
-export { withoutKeys } from './providers/no-keys.ts';
+export { withoutKeys, withoutPaths } from './providers/no-keys.ts';
 
 export {
   PERSONA_PROMPT,

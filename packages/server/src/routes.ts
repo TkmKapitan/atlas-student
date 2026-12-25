@@ -9,7 +9,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { isErr, err, atlasError, LearningMethods, type AtlasError, type NodeId } from '@atlas/contracts';
-import { withoutKeys } from '@atlas/ai';
+import { withoutKeys, withoutPaths } from '@atlas/ai';
 import {
   AtlasApp,
   aiFailureText,
@@ -114,18 +114,6 @@ import { registerMobileMirror } from './mobile-mirror.ts';
 
 /** Failures of an AI to answer: their reason is the student's to read. */
 const AI_KINDS = new Set<AtlasError['kind']>(['provider_unavailable', 'provider_timeout', 'provider_error', 'no_route_available']);
-
-/**
- * Paths on this computer taken out of a text: a Windows path (a folder name in it may have spaces,
- * so everything up to a colon, a quote or the line's end goes), \\server\share\…, /home/….
- */
-export function withoutPaths(text: string): string {
-  return text
-    .replace(/(?<![\w])[A-Za-z]:[\\/][^:"'<>|\r\n]*/g, '[path]')
-    .replace(/(?<![\w\\])\\{2,}[^\\\s"'<>|:]+\\[^:"'<>|\r\n]*/g, '[path]')
-    .replace(/(?<![\w.:/])\/(?:Users|home|root|var|tmp|private|opt|etc|mnt|media|srv|Volumes)\/[^:"'<>|\r\n]*/g, '[path]')
-    .slice(0, 400);
-}
 
 const STATUS: Record<AtlasError['kind'], number> = {
   not_found: 404,

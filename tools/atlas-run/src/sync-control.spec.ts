@@ -169,6 +169,9 @@ describe('two computers and a shared folder', () => {
       const d = computer('arch');
       try {
         addCourse(d.store, 'Physics I', 'PHYS101');
+        const physics = String(d.store.repo('course').findAll()[0]!.id);
+        const note = d.store.repo('note').insert(CTX, { title: 'Kinematics', slug: 'kinematics', body: 'v = dx/dt', course_id: physics });
+        if (isErr(note)) throw new Error(note.error.message);
         const left = await d.control.setup({ passphrase: PASS, folder: shared, git: null, nearby: false, peers: [], replace: true });
         if (isErr(left)) throw new Error(left.error.message);
         await d.control.now();
@@ -176,6 +179,8 @@ describe('two computers and a shared folder', () => {
         // The others' courses (the mac kept its own Calculus beside the first one's), not this one's.
         expect(titles).toEqual(['Calculus I', 'Calculus I', 'Linear Algebra']);
         expect(d.store.repo('course').findAll({ includeDeleted: true }).some((r) => r.title === 'Physics I' && r.deleted_at !== null)).toBe(true);
+        // What was kept under it is left with it (and comes back with it), not left beside the others'.
+        expect(d.store.repo('note').findAll().some((r) => r.title === 'Kinematics')).toBe(false);
       } finally {
         await d.control.close();
         d.store.close();

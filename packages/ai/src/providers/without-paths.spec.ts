@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { withoutPaths } from './routes.ts';
+import { withoutPaths } from './no-keys.ts';
 
 describe('an AI error shown to the student', () => {
   it('has the paths on this computer taken out, spaces in folder names and server shares too', () => {

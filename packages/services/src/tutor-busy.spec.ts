@@ -8,7 +8,7 @@ import { isErr, instant, calendarDate, atlasError, type Clock } from '@atlas/con
 import { ProviderRegistry } from '@atlas/ai';
 import { AtlasApp } from './app.ts';
 import { ensureProfile, createInstitution, createTerm, createCourse, addTopic } from './setup.ts';
-import { startStudy, askTutor, whyNoModel } from './study.ts';
+import { startStudy, askTutor, whyNoModel, aiFailureText } from './study.ts';
 
 const NOW = instant('2030-10-03T15:00:00.000Z');
 const clock: Clock = { now: () => NOW, timeZone: () => 'UTC', today: () => calendarDate('2030-10-03') };
@@ -138,5 +138,17 @@ describe('asking when the strongest models are busy', () => {
       details: { rejected: [{ model: 'cloud/y', reason: 'payload contains personal_identity, which this provider may not receive' }] },
     });
     expect(whyNoModel(policy)).toMatch(/may not leave this computer/);
+  });
+});
+
+describe('what a student reads when an AI could not answer', () => {
+  it('is said in ATLAS’s own words, never a host’s status line or JSON', () => {
+    const same = (s: string) => s;
+    const memory = atlasError('provider_error', 'Ollama POST /api/chat failed: 500 {"error":"model requires more system memory (6.1 GiB) than is available (3.9 GiB)"}');
+    expect(aiFailureText(memory, same)).toMatch(/needs more memory/);
+    const missing = atlasError('provider_error', 'Ollama POST /api/chat failed: 404 {"error":"model \'fakebig:8b\' not found"}');
+    expect(aiFailureText(missing, same)).toMatch(/not installed/);
+    expect(aiFailureText(atlasError('provider_timeout', 'Ollama timed out after 120000ms'), same)).toMatch(/took too long/);
+    expect(aiFailureText(atlasError('provider_error', 'the tutor gave an empty answer — ask again'), same)).toBe('the tutor gave an empty answer — ask again');
   });
 });

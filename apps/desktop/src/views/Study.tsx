@@ -1420,6 +1420,19 @@ function TutorPane({
     };
   }, [session.nodeId]);
 
+  // A question that did not go, still in the box when the pane closes (another tab, another
+  // screen), is kept with its error: back here, the box and Try again are as they were.
+  const kept = useRef({ question: '', editing: null as number | null });
+  kept.current = { question, editing };
+  useEffect(() => {
+    const nodeId = session.nodeId;
+    return () => {
+      if (!failedWhy.has(nodeId) || pendingAsks.has(nodeId)) return;
+      if (kept.current.question.trim().length > 0) failedAsks.set(nodeId, kept.current.question);
+      if (kept.current.editing !== null) failedCut.set(nodeId, kept.current.editing);
+    };
+  }, [session.nodeId]);
+
   useEffect(() => toEnd(false), []);
 
   // The box grows with what is written, up to a few lines, then scrolls inside.

@@ -391,6 +391,7 @@ function ContextGame({ items, notify, onAgain, onBack }: { items: readonly GapIt
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState<UseTermAnswer | null>(null);
   const shown = useRef(Date.now());
+  const onBoard = useRef(0);
 
   if (at >= deck.length) {
     return <RoundEnd mode="context" score={right * 100} lines={[[t('games.score'), t('games.of', { a: right, b: deck.length })]]} onAgain={onAgain} onBack={onBack} />;
@@ -398,6 +399,8 @@ function ContextGame({ items, notify, onAgain, onBack }: { items: readonly GapIt
 
   const item = deck[at]!;
   const ok = chosen === item.term;
+  // The sentence on the board now: a verdict that comes back after Next belongs to the one before.
+  onBoard.current = at;
   const pick = (choice: string) => {
     if (chosen) return;
     setChosen(choice);
@@ -411,9 +414,11 @@ function ContextGame({ items, notify, onAgain, onBack }: { items: readonly GapIt
     if (own.trim().length < 3) return;
     setBusy(true);
     try {
+      const mine = at;
       const answer = await api.useTerm({ term: item.term, sentence: own.trim(), context: item.sentence.replace('___', item.term) });
-      setReply(answer);
       record('use', item, item.term, answer.verdict === 'right');
+      if (onBoard.current !== mine) return;
+      setReply(answer);
       if (answer.verdict === 'right') play('right');
       else if (answer.verdict === 'almost') play('partly');
     } catch (e) {

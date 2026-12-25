@@ -25,3 +25,15 @@ export function withoutKeys(text: string, ...keys: readonly (string | null | und
   for (const shape of KEY_SHAPES) out = out.replace(shape, '[key]');
   return out;
 }
+
+/**
+ * Paths on this computer taken out of a text: a Windows path (a folder name in it may have spaces,
+ * so everything up to a colon, a quote or the line's end goes), \\server\share\…, /home/….
+ */
+export function withoutPaths(text: string): string {
+  return text
+    .replace(/(?<![\w])[A-Za-z]:[\\/][^:"'<>|\r\n]*/g, '[path]')
+    .replace(/(?<![\w\\])\\{2,}[^\\\s"'<>|:]+\\[^:"'<>|\r\n]*/g, '[path]')
+    .replace(/(?<![\w.:/])\/(?:Users|home|root|var|tmp|private|opt|etc|mnt|media|srv|Volumes)\/[^:"'<>|\r\n]*/g, '[path]')
+    .slice(0, 400);
+}

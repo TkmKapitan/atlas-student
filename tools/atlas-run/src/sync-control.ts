@@ -316,6 +316,9 @@ async function opensWhatIsThere(remote: Remote, passphrase: string, me: string):
 
 // --- the controller ----------------------------------------------------------------------------
 
+/** What is kept under a course and brought back from Recently deleted with it. */
+const UNDER_A_COURSE = ['card', 'note', 'document', 'capture', 'assessment', 'class_meeting', 'past_question'] as const;
+
 type Way = 'folder' | 'git' | 'nearby';
 
 export interface SyncControlOptions {
@@ -854,11 +857,21 @@ export class SyncControl implements SyncPort {
 
   /**
    * This computer's own semester, left for the other computer's: its terms, courses and
-   * institutions are deleted the way the student deletes one (kept, marked deleted), in one go, so
-   * Recently deleted brings them all back with one press.
+   * institutions — and the cards, notes, files and the rest kept under those courses, or they
+   * would sit beside the other computer's as two of each — are deleted the way the student deletes
+   * one (kept, marked deleted), in one go, so Recently deleted brings them all back with one press.
    */
   #leaveOwnSemester(): Result<true, AtlasError> {
     const ctx = studentContext(new Date().toISOString() as never);
+    const courses = new Set(this.#store.repo('course').findAll().map((row) => String(row.id)));
+    for (const table of UNDER_A_COURSE) {
+      const repo = this.#store.repo(table);
+      for (const row of repo.findAll()) {
+        if (typeof row.course_id !== 'string' || !courses.has(row.course_id)) continue;
+        const gone = repo.softDelete(ctx, String(row.id), 'left for the other computer’s semester');
+        if (isErr(gone)) return gone;
+      }
+    }
     for (const table of ['course', 'academic_term', 'institution']) {
       const repo = this.#store.repo(table);
       for (const row of repo.findAll()) {

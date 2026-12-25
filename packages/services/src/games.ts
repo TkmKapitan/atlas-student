@@ -127,6 +127,9 @@ export function gamePack(app: AtlasApp, courseId: string | null = null): GamePac
          LEFT JOIN kg_node n ON n.id = b.node_id
          LEFT JOIN course c ON c.id = b.course_id
         WHERE b.deleted_at IS NULL AND b.kind = ? AND length(b.statement) > 0 AND (? IS NULL OR b.course_id = ?)
+          AND (b.course_id IS NULL OR c.deleted_at IS NULL)
+          -- Made from a card: only while that card is there and not set aside.
+          AND (b.source_card_id IS NULL OR EXISTS (SELECT 1 FROM card k WHERE k.id = b.source_card_id AND k.deleted_at IS NULL AND k.state <> 'suspended'))
         ORDER BY seen IS NOT NULL, seen, random()
         LIMIT ?`,
       [kind, course, course, limit],

@@ -44,6 +44,7 @@ import {
   type QuestionLevel,
 } from '@atlas/contracts';
 import { studentContext, systemContext } from '@atlas/store';
+import { withoutKeys, withoutPaths } from '@atlas/ai';
 import { commonWords, fold, locateReading, weekFileSpan, READING_FOUND_SCORE, type ReadingPage, type ReadingSpan, type ReadingSubject } from '@atlas/kernel';
 import { conceptsFor } from './concepts.ts';
 import type { AtlasApp } from './app.ts';
@@ -655,13 +656,16 @@ const NO_MODEL = {
   down: 'no AI is reachable right now — check the internet connection, or start Ollama on this computer',
   policy: 'this question may not leave this computer, and no model on it can answer — start Ollama',
   none: 'no AI model is set up to answer questions — add one under AI',
+  memory: 'the model needs more memory than this computer has free — close other programs, or choose a smaller model under AI',
+  missing: 'that model is not installed (or no longer offered) — choose another under AI',
   slow: 'the AI took too long to answer — try again, or ask a shorter question (a smaller model on this computer answers sooner)',
 } as const;
 
 /** Failures after which a model below the quality bar is asked instead of leaving the question unanswered. */
 const BUSY = new Set<AtlasError['kind']>(['no_route_available', 'provider_rate_limited', 'provider_unavailable', 'provider_timeout']);
 /** A busy failure — or a server that answered 5xx ("overloaded"), which says to try again. */
-const busy = (e: AtlasError): boolean => BUSY.has(e.kind) || (e.kind === 'provider_error' && e.retryable === true);
+const busy = (e: AtlasError): boolean =>
+  BUSY.has(e.kind) || (e.kind === 'provider_error' && e.retryable === true) || e.kind === 'not_found' || /\b404\b|not found/i.test(e.message);
 const TUTOR_BAR = 0.8;
 
 /**
@@ -682,6 +686,8 @@ export function aiFailureText(error: AtlasError, scrub: (text: string) => string
     default: {
       // Sentences ATLAS writes itself ("the tutor gave an empty answer — ask again") are kept.
       if (OWN_SENTENCE.test(error.message)) return error.message;
+      if (/more system memory|out of memory|insufficient memory|not enough memory/i.test(error.message)) return NO_MODEL.memory;
+      if (/model ['"]?[^'"\s]*['"]? not found|\b404\b|not a valid model|no such model/i.test(error.message)) return NO_MODEL.missing;
       const detail = scrub(error.message).replace(/\s+/g, ' ').trim().slice(0, 160);
       return 'the AI answered with an error ({detail}) — try again, or choose another model under AI'.replace('{detail}', detail || error.kind);
     }
@@ -850,11 +856,10 @@ export async function askTutor(
     }
   }
   if (isErr(answered)) {
-    if (answered.error.kind === 'no_route_available') return err(atlasError('no_route_available', whyNoModel(answered.error), { retryable: true }));
-    if (answered.error.kind === 'provider_rate_limited') return err(atlasError('provider_rate_limited', NO_MODEL.resting, { retryable: true }));
-    if (answered.error.kind === 'provider_timeout') return err(atlasError('provider_timeout', NO_MODEL.slow, { retryable: true }));
-    if (answered.error.kind === 'provider_unavailable') return err(atlasError('provider_unavailable', NO_MODEL.down, { retryable: true }));
-    return answered;
+    // Said in ATLAS's own words (each has Turkish): never a host's status line or JSON. A model
+    // missing on the host is a provider's failure, not "no such page" (a 404 would echo as is).
+    const kind = answered.error.kind === 'not_found' ? 'provider_error' : answered.error.kind;
+    return err(atlasError(kind, aiFailureText(answered.error, (text) => withoutPaths(withoutKeys(text))), { retryable: true }));
   }
 
   const { answer, pointsAt } = tidyTutorText(answered.value.text);
