@@ -13,7 +13,7 @@ const KEY_SHAPES: readonly RegExp[] = [
   /\bsk-[A-Za-z0-9_*.-]{8,}/g, // OpenAI, OpenRouter (sk-or-v1-…), Anthropic (sk-ant-…), DeepSeek
   /\b(?:gsk|xai|pplx|csk|nvapi|hf|ghp|gho|glpat|AKIA)[_-][A-Za-z0-9_*.-]{12,}/g,
   /\bAIza[0-9A-Za-z_-]{20,}/g, // Google
-  /\b(?:api[_-]?key|token|secret|authorization)\s*[:=]\s*["']?[^\s"',;]{8,}/gi,
+  /\b(?:api[_-]?key|key|token|secret|authorization|password|passwd)\s*[:=]\s*["']?[^\s"',;]{8,}/gi,
 ];
 
 export function withoutKeys(text: string, ...keys: readonly (string | null | undefined)[]): string {

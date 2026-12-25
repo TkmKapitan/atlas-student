@@ -91,13 +91,30 @@ const EVERYDAY = new Set(
     'mehtap hulya ruya ozlem hilal emel ulku feza huzur nese sefa safa kartal ' +
     'young white black brown green gray grey king long short hill wood stone bell page cook miller ' +
     'baker mason park lane hall summer dawn eve joy iris lily violet amber ruby pearl jade river ' +
-    'brook forest rain storm frank pat sue chase drew hunter miles grant lance wade rob pierce rich'
+    'brook forest rain storm frank pat sue chase drew hunter miles grant lance wade rob pierce rich ' +
+    // Surnames and given names that are everyday Turkish words ("Yıldırım nasıl oluşur?", "Kara delik").
+    'yildirim kara sen sari simsek keskin avci cetin korkmaz gunduz yuksel bozkurt uysal cakir durmaz ' +
+    'yavuz altun acar guler kalkan bayram temiz sonmez parlak demirci ilke gizem bilge hande oya nil ' +
+    'ezgi sila eda naz umit mert yigit baran berk kutlu kerem gurur kadir kemal irfan hikmet nimet nazli'
   ).split(' '),
 );
 
-/** Words that, after a name's word, make it a term rather than a person ("Taylor series", "Ege Bölgesi"), folded. */
+/**
+ * Words that, after a name's word, make it a term rather than a person, folded: "Taylor series",
+ * "Stokes' theorem", "Newton's second law", "Newton–Raphson method", "Taylor and Maclaurin series",
+ * "Ege Bölgesi", "Arf değişmezi".
+ */
 const TERM = new RegExp(
-  "^(?:['’]s)?\\s+(?:" +
+  "^(?:['’]s?)?(?:(?:\\s*[-–—]\\s*|\\s+(?:and|ve|&)\\s+)\\p{L}+(?:['’]s?)?)*\\s+" +
+    '(?:(?:first|second|third|fourth|zeroth|1st|2nd|3rd|4th|birinci|ikinci|ucuncu|dorduncu)\\s+)?(?:' +
+    'theory|theories|hypothesis|chain|chains|machine|machines|multiplier|multipliers|sequence|sequences|' +
+    'sum|sums|structure|structures|form|forms|correlation|exact|apparatus|syndrome|disease|invariant|' +
+    'invariants|bound|bounds|graph|graphs|plot|interpolation|transformation|index|rank|algebra|algebras|' +
+    'group|groups|ring|rings|norm|norms|measure|stability|code|codes|bracket|brackets|cell|cells|reaction|' +
+    'reagent|rearrangement|synthesis|mechanism|cipher|surface|' +
+    'degismezi|zinciri|zincirleri|makinesi|carpani|carpanlari|dizisi|dizileri|toplami|toplamlari|yapisi|' +
+    'formu|korelasyonu|hipotezi|kurami|teorisi|sendromu|hastaligi|aygiti|cismi|grafigi|indeksi|cebiri|' +
+    'grubu|halkasi|normu|olcusu|tepkimesi|reaksiyonu|sentezi|mekanizmasi|sifresi|yuzeyi|' +
     'series|theorem|law|laws|effect|modulus|rule|equation|equations|principle|constant|number|numbers|method|' +
     'function|distribution|test|transform|expansion|approximation|polynomial|polynomials|formula|inequality|' +
     'identity|lemma|conjecture|paradox|problem|algorithm|model|scale|coefficient|ratio|curve|space|matrix|' +
@@ -128,7 +145,18 @@ function spellings(names: readonly string[]): Spelling[] {
     const name = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
     if (name.length < 3 || PLACEHOLDER.test(name)) continue;
     const words = fold(name).split(' ');
-    out.set(words.join(' '), { words, written: name.split(' ') });
+    const written = name.split(' ');
+    out.set(words.join(' '), { words, written });
+    // Two given names, and a paper that writes one of them ("Ali Kaya" for Ali Rıza Kaya, "M. Ali
+    // Yılmaz"): every two of the name's words are the name too.
+    if (words.length >= 3 && words.length <= 4) {
+      for (let i = 0; i < words.length; i++) {
+        for (let j = i + 1; j < words.length; j++) {
+          const pair = [words[i]!, words[j]!];
+          if (!out.has(pair.join(' '))) out.set(pair.join(' '), { words: pair, written: [written[i]!, written[j]!] });
+        }
+      }
+    }
   }
   // Longest first: "Ayşe Kaya" before "Ayşe".
   return [...out.values()].sort((a, b) => b.words.join(' ').length - a.words.join(' ').length);
@@ -168,6 +196,8 @@ function nameSpans(text: string, names: readonly string[]): { start: number; end
       ),
     ].map((m) => ({ start: m.index, end: m.index + m[1]!.length }));
   const all = spellings(names);
+  // A term rather than a person: a term's head follows, or a second name with a dash ("Cauchy–Schwarz").
+  const termAfter = (end: number) => TERM.test(folded.slice(end, end + 60)) || /^\s?[-–—]\s?\p{Lu}/u.test(text.slice(end, end + 4));
 
   // The whole name, in any case, its words in any order, with spaces or a comma between them.
   for (const { words } of all) {
@@ -182,7 +212,7 @@ function nameSpans(text: string, names: readonly string[]): { start: number; end
   for (const { words } of all) {
     if (words.length < 2) continue;
     const hits = words.map((w) =>
-      find([w], '').filter((h) => capital(h.start) && free(h.start, h.end) && !TERM.test(folded.slice(h.end, h.end + 40))),
+      find([w], '').filter((h) => capital(h.start) && free(h.start, h.end) && !termAfter(h.end)),
     );
     if (hits.some((h) => h.length === 0)) continue;
     for (const first of hits[0]!) {
@@ -194,16 +224,17 @@ function nameSpans(text: string, names: readonly string[]): { start: number; end
     }
   }
 
-  // One word of it alone (a one-word name in any case, a word of a longer one with a capital):
+  // One word of it alone (a one-word name too), with a capital:
   // spelt as in the name or more plainly, not an everyday word, not the start of a term.
   for (const { words, written } of all) {
     words.forEach((word, i) => {
       if (word.length < 3 || EVERYDAY.has(word)) return;
       for (const hit of find([word], '')) {
         if (!free(hit.start, hit.end)) continue;
-        if (words.length > 1 && !capital(hit.start)) continue; // "zorlu bir soru" is not a name
+        // "zorlu bir soru", "elif x > 0:", "bu ilke" are not names: a name is written with a capital.
+        if (!capital(hit.start)) continue;
         if (!plainerOrSame(text.slice(hit.start, hit.end), written[i]!)) continue;
-        if (TERM.test(folded.slice(hit.end, hit.end + 40))) continue;
+        if (termAfter(hit.end)) continue;
         taken.push(hit);
       }
     });

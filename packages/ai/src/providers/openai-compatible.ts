@@ -39,6 +39,7 @@ import {
 import { readJsonCapped, readJsonObjectCapped } from './read-capped.ts';
 import { withoutKeys } from './no-keys.ts';
 import { tokenCount } from './usage.ts';
+import { runsElsewhere } from './elsewhere.ts';
 import { isChatOrEmbeddingModel, strengthTier } from '../model-strength.ts';
 
 /** Without its trailing slashes — a loop, as /\/+$/ is quadratic on a long run of them. */
@@ -107,7 +108,8 @@ export function describeEndpointModel(provider: string, model: string, local: bo
     : isVision
       ? ['text', 'structured', 'vision', 'long_context']
       : ['text', 'structured', 'long_context'];
-  return { provider, model, roles, capabilities, contextTokens: 32_768, local, costInPerMTok: 0, costOutPerMTok: 0 };
+  // Ollama's own /v1 lists its cloud models ("…-cloud") too: answered elsewhere, so not local.
+  return { provider, model, roles, capabilities, contextTokens: 32_768, local: local && !runsElsewhere({ name: model }), costInPerMTok: 0, costOutPerMTok: 0 };
 }
 
 /**

@@ -96,6 +96,8 @@ export class Router {
       for (const role of list) {
         for (const entry of this.#registry.candidatesFor(role, requires)) {
           const label = `${entry.provider}/${entry.model}`;
+          // One model, one place in the plan: a model holding several roles is asked once.
+          if (viable.some((v) => v.providerId === entry.provider && v.model === entry.model)) continue;
           const registered = this.#registry.get(entry.provider);
           if (!registered) {
             rejected.push({ model: label, reason: 'provider not registered' });
@@ -119,13 +121,20 @@ export class Router {
             continue;
           }
 
-          // 3. Quality bar, where one was measured.
-          const quality = entry.quality?.[role];
+          // 3. Quality bar, where one was measured. A model standing in is judged by what it
+          //    measured for the task's own role (or for anything), not for the role it stands in.
+          const quality = standingIn ? (entry.quality?.[routing.role] ?? entry.quality?.[role] ?? measuredAny(entry)) : entry.quality?.[role];
           if (hints.minQuality !== undefined && quality !== undefined && quality < hints.minQuality) {
             rejected.push({
               model: label,
               reason: `benchmark quality ${quality.toFixed(2)} below required ${hints.minQuality}`,
             });
+            continue;
+          }
+          // A stand-in nobody measured does not pass a bar: it is asked on the retry below the bar,
+          // where the answer is marked as from a weaker model.
+          if (standingIn && hints.minQuality !== undefined && quality === undefined) {
+            rejected.push({ model: label, reason: `not measured, so below required ${hints.minQuality} until it is` });
             continue;
           }
           if (hints.belowQuality !== undefined && !(quality !== undefined && quality < hints.belowQuality) && !(standingIn && quality === undefined)) {
@@ -163,7 +172,10 @@ export class Router {
     // None of the role's own models can take it now — the cloud resting or down, or not allowed
     // this data — while a small model on this computer could: a nearby role stands in, as when
     // nothing holds the role at all.
-    if (viable.length === 0) {
+    // Only the bar turned them down: that is for the caller's retry below the bar, not for a
+    // stand-in that would answer unmarked.
+    const onlyTheBar = rejected.length > 0 && rejected.every((r) => /below required/.test(r.reason));
+    if (viable.length === 0 && !onlyTheBar) {
       const more = (STAND_INS[routing.role] ?? []).filter((role) => !roles.includes(role));
       if (more.length > 0) await consider(more, true);
     }
@@ -190,6 +202,12 @@ export class Router {
  * two cases where an 8 GB ceiling genuinely bites (AI_ARCHITECTURE §2).
  */
 /** Who may do a role's work when no model holds the role. Reading a picture has no stand-in: it needs eyes. */
+/** The best a model measured, for any role: what a model standing in is judged by when its own role has no measure. */
+function measuredAny(entry: ModelEntry): number | undefined {
+  const values = Object.values(entry.quality ?? {}).filter((q): q is number => typeof q === 'number' && Number.isFinite(q));
+  return values.length > 0 ? Math.max(...values) : undefined;
+}
+
 const STAND_INS: Partial<Record<ModelRole, readonly ModelRole[]>> = {
   light: ['reasoning', 'vision_ocr'],
   reasoning: ['light', 'vision_ocr'],

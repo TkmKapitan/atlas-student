@@ -104,3 +104,21 @@ describe('a cloud model that cannot take it now', () => {
     expect(plan.ok && plan.value.primary.model).toBe('big-cloud');
   });
 });
+
+describe('a stand-in and the quality bar', () => {
+  const big: ModelEntry = { ...model('qwen3:8b', ['reasoning']), quality: { reasoning: 0.6 } };
+  const small = model('qwen3:1.7b', ['light']);
+
+  it('does not let an unmeasured stand-in answer past a bar the measured model missed', async () => {
+    const plan = await routerWith(big, small).route('explain_concept', { requires: [], sensitivity: ['coursework'], minQuality: 0.8 }, NOW);
+    expect(plan.ok).toBe(false);
+  });
+
+  it('leaves it to the retry below the bar, the measured model first, each model once', async () => {
+    const vision: ModelEntry = { ...model('gemma3:4b', ['vision_ocr', 'reasoning', 'light'], true), quality: { reasoning: 0.5 } };
+    const plan = await routerWith(big, small, vision).route('explain_concept', { requires: [], sensitivity: ['coursework'], belowQuality: 0.8 }, NOW);
+    expect(plan.ok && plan.value.primary.model).toBe('qwen3:8b');
+    const asked = plan.ok ? [plan.value.primary, ...plan.value.fallbacks].map((r) => r.model) : [];
+    expect(new Set(asked).size).toBe(asked.length);
+  });
+});

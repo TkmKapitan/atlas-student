@@ -100,6 +100,8 @@ export class BudgetGovernor {
     const base = { estimateUsd, remainingDailyUsd, remainingMonthlyUsd };
 
     if (this.#limits.monthlyUsd <= 0) {
+      // "Free models only" (0 TL): a model that costs nothing is still asked; nothing is spent.
+      if (estimateUsd === 0) return { ...base, allowed: true, reason: 'a free model — nothing is spent' };
       return {
         ...base,
         allowed: false,

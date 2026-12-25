@@ -18,7 +18,7 @@ describe('taking personal details out', () => {
       'Homework 3 — Ayşe Yılmaz Kara (ayse.kara@ogr.example.edu.tr), tel 0532 123 45 67, +44 20 7946 0958', // privacy-scan: allow (made-up test values)
       'TC 10000000146, IBAN TR33 0006 1005 1978 6457 8413 26, card 4111 1111 1111 1111', // privacy-scan: allow (made-up test values)
       'Ayse wrote: solve 12345678901 + 2 and x^2 - 5x + 6 = 0 for x in 3 4 5 6 7 8 9 10 11 12 13 14 15.', // privacy-scan: allow (made-up test values)
-      'We can see demir oksit forms; Kara is the student.',
+      'We can see demir oksit forms; Ayşe Kara is the student.',
     ].join('\n');
     const { text: out, back, replaced } = scrubPersonal(text, ['Ayşe Yılmaz Kara']);
     expect(out).not.toMatch(/Ayşe|Ayse|Kara|ayse\.kara|0532|7946|10000000146|TR33|4111/); // privacy-scan: allow (made-up test values)
@@ -122,6 +122,30 @@ describe('names in any order, on a form, and terms that only look like names', (
     for (const [text, name] of cases) expect(scrubPersonal(text, [name]).text, text).toBe(text);
     // Written more plainly than in the name, it is still the name.
     expect(scrubPersonal('Okyanusoglu wrote', ['Selin Okyanusoğlu']).text).toBe('[PERSON_1] wrote'); // privacy-scan: allow (made-up test name)
+  });
+
+  it('takes two of three names, as papers often write them', () => {
+    for (const [text, name] of [
+      ['Ödev 3 - Ali Kaya', 'Ali Rıza Kaya'],
+      ['Adı: Ali\nSoyadı: Kaya', 'Ali Rıza Kaya'],
+      ['M. Ali Yılmaz', 'Mehmet Ali Yılmaz'],
+      ['Ayşe Demir', 'Ayşe Nur Demir'],
+    ] as const) {
+      expect(scrubPersonal(text, [name]).text, text).not.toMatch(/Ali|Kaya|Yılmaz|Ayşe|Demir/);
+    }
+  });
+
+  it('leaves everyday words, eponyms and code that share a word with the name', () => {
+    const cases = [
+      ['Yıldırım nasıl oluşur? Kara cisim ışıması ve kara delik. Sen de dene. Sarı ışık.', 'Ayşe Yıldırım'],
+      ["Stokes' theorem, Bayes' theorem, Newton's second law, the Newton–Raphson method.", 'Isaac Newton Stokes'],
+      ['Taylor and Maclaurin Series; Lagrange multipliers; a Markov chain; a Turing machine.', 'Alan Turing Markov'],
+      ['Cauchy sequence, Riemann sum, Lewis structure, Jordan form, Pearson correlation.', 'Pearson'],
+      ["Fisher's exact test, the Golgi apparatus, Parkinson's disease, Arf değişmezi.", 'Arf Fisher'],
+      ['if x:\n    pass\nelif x > 0:\n    pass', 'Elif'],
+      ['Bu ilke önemli; ilkenin özü; gizemi çöz.', 'İlke Gizem'],
+    ] as const;
+    for (const [text, name] of cases) expect(scrubPersonal(text, [name]).text, text).toBe(text);
   });
 
   it('takes a card number only as cards print it, and leaves binaries and data lists', () => {

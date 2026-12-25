@@ -664,6 +664,32 @@ const BUSY = new Set<AtlasError['kind']>(['no_route_available', 'provider_rate_l
 const busy = (e: AtlasError): boolean => BUSY.has(e.kind) || (e.kind === 'provider_error' && e.retryable === true);
 const TUTOR_BAR = 0.8;
 
+/**
+ * What to tell the student when an AI could not answer, for any feature: ATLAS's own sentence
+ * (each has Turkish), and for an error the host sent back, a short piece of it, scrubbed by the
+ * caller. Ask has its own retry first; the rest come straight here.
+ */
+export function aiFailureText(error: AtlasError, scrub: (text: string) => string): string {
+  switch (error.kind) {
+    case 'no_route_available':
+      return whyNoModel(error);
+    case 'provider_timeout':
+      return NO_MODEL.slow;
+    case 'provider_unavailable':
+      return NO_MODEL.down;
+    case 'provider_rate_limited':
+      return NO_MODEL.resting;
+    default: {
+      // Sentences ATLAS writes itself ("the tutor gave an empty answer — ask again") are kept.
+      if (OWN_SENTENCE.test(error.message)) return error.message;
+      const detail = scrub(error.message).replace(/\s+/g, ' ').trim().slice(0, 160);
+      return 'the AI answered with an error ({detail}) — try again, or choose another model under AI'.replace('{detail}', detail || error.kind);
+    }
+  }
+}
+/** A sentence of ATLAS's own: lower-case words with a dash, no host's status line or JSON. */
+const OWN_SENTENCE = /^[a-z][a-z ’',]+ — [a-z][a-z ’',]+$/;
+
 /** Why no model could answer, from the router's list of what it turned down and why. */
 export function whyNoModel(error: AtlasError): string {
   const details = error.details as { rejected?: readonly { reason?: string }[] } | undefined;

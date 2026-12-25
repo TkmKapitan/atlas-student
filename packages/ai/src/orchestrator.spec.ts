@@ -281,7 +281,7 @@ describe('data egress policy', () => {
 });
 
 describe('budget governance', () => {
-  it('blocks cloud dispatch entirely when the budget is $0 (the default)', async () => {
+  it('blocks a paid cloud model when the budget is $0 (the default: free models only)', async () => {
     const cloud = new MockProvider({ id: 'cloud', local: false }).always({
       kind: 'json',
       value: VALID,
@@ -297,7 +297,9 @@ describe('budget governance', () => {
   it('never meters local inference', () => {
     const budget = new BudgetGovernor({ monthlyUsd: 0 });
     expect(budget.check(0, NOW, true).allowed).toBe(true);
-    expect(budget.check(0, NOW, false).allowed).toBe(false);
+    // At $0 ("free models only") a free cloud model is asked; anything that costs is not.
+    expect(budget.check(0, NOW, false).allowed).toBe(true);
+    expect(budget.check(0.0001, NOW, false).allowed).toBe(false);
   });
 
   it('records local calls too, with zero cost but real latency', async () => {

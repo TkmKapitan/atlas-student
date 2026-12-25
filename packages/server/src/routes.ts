@@ -12,6 +12,7 @@ import { isErr, err, atlasError, LearningMethods, type AtlasError, type NodeId }
 import { withoutKeys } from '@atlas/ai';
 import {
   AtlasApp,
+  aiFailureText,
   profileInput,
   institutionInput,
   termInput,
@@ -114,11 +115,15 @@ import { registerMobileMirror } from './mobile-mirror.ts';
 /** Failures of an AI to answer: their reason is the student's to read. */
 const AI_KINDS = new Set<AtlasError['kind']>(['provider_unavailable', 'provider_timeout', 'provider_error', 'no_route_available']);
 
-/** Paths on this computer taken out of a text (C:\Users\…, /home/…), and its length kept short. */
-function withoutPaths(text: string): string {
+/**
+ * Paths on this computer taken out of a text: a Windows path (a folder name in it may have spaces,
+ * so everything up to a colon, a quote or the line's end goes), \\server\share\…, /home/….
+ */
+export function withoutPaths(text: string): string {
   return text
-    .replace(/(?<![\w])[A-Za-z]:[\\/][^\s"'<>|]*/g, '[path]')
-    .replace(/(?<![\w.:/])\/(?:Users|home|root|var|tmp|private|opt|etc|mnt|Volumes)\/[^\s"'<>|]*/g, '[path]')
+    .replace(/(?<![\w])[A-Za-z]:[\\/][^:"'<>|\r\n]*/g, '[path]')
+    .replace(/(?<![\w\\])\\{2,}[^\\\s"'<>|:]+\\[^:"'<>|\r\n]*/g, '[path]')
+    .replace(/(?<![\w.:/])\/(?:Users|home|root|var|tmp|private|opt|etc|mnt|media|srv|Volumes)\/[^:"'<>|\r\n]*/g, '[path]')
     .slice(0, 400);
 }
 
@@ -186,7 +191,7 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
         // An AI that could not answer says why — the reasons are ATLAS's own (no model free, too
         // slow, unreachable) or the host's, with any key and any path on this computer taken out.
         // Everything else stays general: storage errors carry paths and SQL text.
-        const said = AI_KINDS.has(result.error.kind) ? withoutPaths(withoutKeys(result.error.message)) : '';
+        const said = AI_KINDS.has(result.error.kind) ? aiFailureText(result.error, (text) => withoutPaths(withoutKeys(text))) : '';
         return reply.code(status).send({
           error: result.error.kind,
           message: said || 'something went wrong on this machine — try again, and if it keeps happening, restart ATLAS',

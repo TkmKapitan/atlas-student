@@ -47,6 +47,7 @@ export type { Persona } from './prompts.ts';
 
 export { MockProvider, estimateTokens } from './providers/mock.ts';
 export { OllamaProvider, describeModel } from './providers/ollama.ts';
+export { runsElsewhere } from './providers/elsewhere.ts';
 export { OpenRouterProvider, isFreeModel } from './providers/openrouter.ts';
 export type { OpenRouterOptions } from './providers/openrouter.ts';
 export type { OllamaOptions } from './providers/ollama.ts';

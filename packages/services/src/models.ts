@@ -19,7 +19,7 @@
 
 import { ok, isErr, type Result, type AtlasError, type ModelRole, type Capability } from '@atlas/contracts';
 import { systemContext } from '@atlas/store';
-import { strengthScore, type ModelEntry } from '@atlas/ai';
+import { strengthScore, runsElsewhere, type ModelEntry } from '@atlas/ai';
 import type { AtlasApp } from './app.ts';
 import { num, parseJson } from './util.ts';
 
@@ -159,7 +159,9 @@ function rememberedModels(app: AtlasApp): ModelEntry[] {
       roles: parseJson<ModelRole[]>(row.roles_json, []),
       capabilities: parseJson<Capability[]>(row.capabilities_json, []),
       contextTokens: num(row.context_tokens, 8192),
-      local: num(row.local, 1) === 1,
+      // Not taken on trust: 0.1.7 and 0.1.8 kept Ollama's cloud models ("…-cloud") as local, and a
+      // remembered row is all there is while Ollama is not up yet.
+      local: num(row.local, 1) === 1 && !runsElsewhere({ name: String(row.model) }),
       costInPerMTok: num(row.cost_in_per_mtok, 0),
       costOutPerMTok: num(row.cost_out_per_mtok, 0),
       enabled: true,

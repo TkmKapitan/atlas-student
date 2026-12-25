@@ -14,6 +14,7 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['could not bind {host}:{port} — is ATLAS already running?', '{host}:{port} adresine bağlanılamadı — ATLAS zaten çalışıyor mu?'],
   ['rate limited; retry in {sec}s', 'hız sınırına takıldın; {sec} sn sonra tekrar dene'],
   ['Ollama timed out after {ms}ms', 'Ollama {ms} ms içinde cevap vermedi'],
+  ['the AI answered with an error ({detail}) — try again, or choose another model under AI', 'yapay zekâ bir hatayla cevap verdi ({detail}) — yeniden dene ya da AI bölümünden başka bir model seç'],
   ['could not reach {url}', '{url} adresine ulaşılamadı'],
   // notes.ts — the line over the notes' map.
   ['{n} note, {m} link.', '{n} not, {m} bağlantı.'],
