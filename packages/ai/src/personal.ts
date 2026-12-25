@@ -13,10 +13,15 @@
  *   word by word, with or without Turkish letters, in Turkish capitals too (ELİF, IŞIL), across a
  *   line break, and with a Turkish case ending written without an apostrophe (Elifin, Elif'e) — by
  *   a stable stand-in such as [PERSON_1], put back into the answer when it returns. A whole name is
- *   found in any case; a single word of it only when it starts with a capital, as names do;
+ *   found in any case and its words in any order (KAYA Ali, "Kaya, Ali"); its words near one another
+ *   with capitals, as a form writes them (Adı: Ali / Soyadı: Kaya), even when they are everyday
+ *   words; and one word of it alone only when it starts with a capital, is spelt as in the name or
+ *   more plainly (Okyanusoglu, never Şema for Sema), is not an everyday word, and does not start a
+ *   term ("Taylor series", "Young's modulus", "Ege Bölgesi");
  * - e-mail addresses, phone numbers (Turkish mobile and landline, and any number written with a
  *   leading +), Turkish ID numbers (11 digits that pass the ID checksum), IBANs, and card numbers
- *   (13–19 digits that pass the Luhn check) — by [email], [phone], [id number], [iban], [card].
+ *   (13–19 digits in one run or in groups as cards print them, passing the Luhn check) — by
+ *   [email], [phone], [id number], [iban], [card].
  *
  * Numbers in mathematics are left alone: only digits shaped like these, and passing their checks
  * where there is one, are replaced.
@@ -31,7 +36,11 @@ export interface PersonalScrub {
 
 const TURKISH: Readonly<Record<string, string>> = {
   İ: 'i', I: 'i', ı: 'i', i: 'i', Ş: 's', ş: 's', Ğ: 'g', ğ: 'g', Ç: 'c', ç: 'c', Ö: 'o', ö: 'o', Ü: 'u', ü: 'u',
+  Â: 'a', â: 'a', Î: 'i', î: 'i', Û: 'u', û: 'u',
 };
+
+/** Letters with a mark a plain spelling leaves off: Okyanusoglu may be Okyanusoğlu, Şema is not Sema. */
+const MARKED = new Set([...'ŞşĞğÇçÖöÜüÂâÎîÛû']);
 
 /**
  * One character for one: Turkish letters to plain ones (the dotted and the dotless i alike), then
@@ -73,34 +82,74 @@ const EVERYDAY = new Set(
     'deniz umut isik su ay yildiz bahar kaya demir gunes toprak celik dogan aydin arslan aslan ozturk ' +
     'kurt kilic tas koc yilmaz polat sahin ozdemir erdem ilker cicek nehir dere irmak bulut ruzgar ' +
     'yagmur kar dag orman ates hayat sevgi mutlu ' +
-    'ada ali ela nur zeki akin barıs baris onur ozgur kader sevda yasemin lale gul'
+    'ada ali ela nur zeki akin barıs baris onur ozgur kader sevda yasemin lale gul ' +
+    // Months, places and words that are names too.
+    'ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik ' +
+    'asya avrupa afrika ege akdeniz karadeniz marmara anadolu trakya firat dicle ceyhan seyhan tuna ' +
+    'derin doga tan savas volkan kaplan ceylan mercan inci elmas zumrut yakut pinar damla serap ufuk ' +
+    'evren ozan sultan gonul sevinc cagri tunc altin gumus cinar meltem simge imge oyku sarp dilek ' +
+    'mehtap hulya ruya ozlem hilal emel ulku feza huzur nese sefa safa kartal ' +
+    'young white black brown green gray grey king long short hill wood stone bell page cook miller ' +
+    'baker mason park lane hall summer dawn eve joy iris lily violet amber ruby pearl jade river ' +
+    'brook forest rain storm frank pat sue chase drew hunter miles grant lance wade rob pierce rich'
   ).split(' '),
 );
 
+/** Words that, after a name's word, make it a term rather than a person ("Taylor series", "Ege Bölgesi"), folded. */
+const TERM = new RegExp(
+  "^(?:['’]s)?\\s+(?:" +
+    'series|theorem|law|laws|effect|modulus|rule|equation|equations|principle|constant|number|numbers|method|' +
+    'function|distribution|test|transform|expansion|approximation|polynomial|polynomials|formula|inequality|' +
+    'identity|lemma|conjecture|paradox|problem|algorithm|model|scale|coefficient|ratio|curve|space|matrix|' +
+    'integral|limit|cycle|diagram|table|criterion|process|operator|condition|conditions|field|system|' +
+    'serisi|acilimi|polinomu|teoremi|yasasi|yasalari|kanunu|kurali|denklemi|esitsizligi|formulu|ilkesi|' +
+    'sabiti|yontemi|metodu|fonksiyonu|dagilimi|testi|donusumu|etkisi|modulu|katsayisi|orani|egrisi|uzayi|' +
+    'matrisi|integrali|cevrimi|dongusu|diyagrami|tablosu|modeli|algoritmasi|problemi|paradoksu|lemmasi|' +
+    'sanisi|sayisi|sayilari|olcegi|kriteri|sureci|operatoru|kosulu|ogrenme|ogrenmesi|bolgesi|nehri|dagi|' +
+    'golu|denizi|korfezi|ovasi|havzasi|adasi|bogazi|bilimleri|bilimi' +
+    ')(?![\\p{L}\\p{N}])',
+  'u',
+);
+
+/** How close (in characters) the words of a name are to be read as the name when not side by side. */
+const NEAR = 40;
+
 interface Spelling {
-  /** The folded words of the name, looked for in the folded text with any space between them. */
+  /** The folded words of the name, in its own order. */
   readonly words: readonly string[];
-  /** A whole name is found in any case; one word of it only when it starts with a capital, as names do. */
-  readonly anyCase: boolean;
+  /** Its words as written, to tell a word spelt as in the name from one that only folds to it. */
+  readonly written: readonly string[];
 }
 
-/** Every spelling of a name worth looking for: whole, and each word of it that is not an everyday word. */
+/** The names worth looking for: not too short, not Setup's placeholder. */
 function spellings(names: readonly string[]): Spelling[] {
   const out = new Map<string, Spelling>();
   for (const raw of names) {
     const name = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
     if (name.length < 3 || PLACEHOLDER.test(name)) continue;
     const words = fold(name).split(' ');
-    if (words.length > 1 || !EVERYDAY.has(words[0]!)) out.set(words.join(' '), { words, anyCase: true });
-    if (words.length > 1) {
-      for (const word of words) {
-        if (word.length < 3 || EVERYDAY.has(word) || out.has(word)) continue;
-        out.set(word, { words: [word], anyCase: false });
-      }
-    }
+    out.set(words.join(' '), { words, written: name.split(' ') });
   }
   // Longest first: "Ayşe Kaya" before "Ayşe".
   return [...out.values()].sort((a, b) => b.words.join(' ').length - a.words.join(' ').length);
+}
+
+/** Every order of a name's words (up to three of them): KAYA Ali is Ali Kaya. */
+function orders(words: readonly string[]): (readonly string[])[] {
+  if (words.length < 2 || words.length > 3) return [words];
+  if (words.length === 2) return [words, [words[1]!, words[0]!]];
+  const [a, b, c] = words as [string, string, string];
+  return [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]];
+}
+
+/** Whether a word found in the text is spelt as in the name, or more plainly (no mark the name lacks). */
+function plainerOrSame(found: string, own: string): boolean {
+  if (found.length !== own.length) return false;
+  for (let i = 0; i < found.length; i++) {
+    const f = found[i]!;
+    if (MARKED.has(f) && f.toLocaleLowerCase('tr') !== own[i]!.toLocaleLowerCase('tr')) return false;
+  }
+  return true;
 }
 
 /** Where the names are in the text: spans of the name itself (not its case ending), none overlapping. */
@@ -108,15 +157,56 @@ function nameSpans(text: string, names: readonly string[]): { start: number; end
   const folded = fold(text);
   const taken: { start: number; end: number }[] = [];
   const free = (start: number, end: number) => taken.every((t) => end <= t.start || start >= t.end);
-  for (const { words, anyCase } of spellings(names)) {
-    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(${words.map(escape).join('\\s+')})${SUFFIX}(?![\\p{L}\\p{N}])`, 'gu');
-    for (const m of folded.matchAll(pattern)) {
-      const start = m.index;
-      const end = start + m[1]!.length;
-      const first = text[start]!;
-      if (!anyCase && first === first.toLocaleLowerCase('tr')) continue; // "zorlu bir soru" is not a name
-      if (free(start, end)) taken.push({ start, end });
+  const capital = (at: number) => {
+    const c = text[at]!;
+    return c !== c.toLocaleLowerCase('tr');
+  };
+  const find = (words: readonly string[], between: string) =>
+    [
+      ...folded.matchAll(
+        new RegExp(`(?<![\\p{L}\\p{N}])(${words.map(escape).join(between)})${SUFFIX}(?![\\p{L}\\p{N}])`, 'gu'),
+      ),
+    ].map((m) => ({ start: m.index, end: m.index + m[1]!.length }));
+  const all = spellings(names);
+
+  // The whole name, in any case, its words in any order, with spaces or a comma between them.
+  for (const { words } of all) {
+    if (words.length < 2) continue;
+    for (const order of orders(words)) {
+      for (const hit of find(order, '(?:\\s*,\\s*|\\s+)')) if (free(hit.start, hit.end)) taken.push(hit);
     }
+  }
+
+  // Its words near one another, each with a capital as names are written (a form's "Adı: Ali" over
+  // "Soyadı: Kaya"): together they are the name, everyday words or not.
+  for (const { words } of all) {
+    if (words.length < 2) continue;
+    const hits = words.map((w) =>
+      find([w], '').filter((h) => capital(h.start) && free(h.start, h.end) && !TERM.test(folded.slice(h.end, h.end + 40))),
+    );
+    if (hits.some((h) => h.length === 0)) continue;
+    for (const first of hits[0]!) {
+      const near = hits.slice(1).map((list) => list.find((h) => Math.abs(h.start - first.start) <= NEAR));
+      if (near.some((h) => h === undefined)) continue;
+      for (const hit of [first, ...(near as { start: number; end: number }[])]) {
+        if (free(hit.start, hit.end)) taken.push(hit);
+      }
+    }
+  }
+
+  // One word of it alone (a one-word name in any case, a word of a longer one with a capital):
+  // spelt as in the name or more plainly, not an everyday word, not the start of a term.
+  for (const { words, written } of all) {
+    words.forEach((word, i) => {
+      if (word.length < 3 || EVERYDAY.has(word)) return;
+      for (const hit of find([word], '')) {
+        if (!free(hit.start, hit.end)) continue;
+        if (words.length > 1 && !capital(hit.start)) continue; // "zorlu bir soru" is not a name
+        if (!plainerOrSame(text.slice(hit.start, hit.end), written[i]!)) continue;
+        if (TERM.test(folded.slice(hit.end, hit.end + 40))) continue;
+        taken.push(hit);
+      }
+    });
   }
   return taken.sort((a, b) => a.start - b.start);
 }
@@ -127,7 +217,8 @@ const PHONE_TR = /(?<![\p{N}+])(?:\+?90[\s.-]?)?\(?0?[2-5]\d{2}\)?[\s.-]?\d{3}[\
 const PHONE_PLUS = /(?<![\p{N}])\+\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,4}(?!\p{N})/gu;
 const IBAN = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,4})?\b/g;
 const ELEVEN = /(?<!\p{N})\d{11}(?!\p{N})/gu;
-const CARDISH = /(?<!\p{N})\d(?:[ -]?\d){12,18}(?!\p{N})/gu;
+/** A card number as cards print it: one run of digits, groups of four (the same mark between them), or 4-6-5. */
+const CARDISH = /(?<![\p{N}.,])(?:\d{13,19}|\d{4}([ -])\d{4}\1\d{4}\1\d{1,4}(?:\1\d{1,3})?|\d{4}([ -])\d{6}\2\d{4,5})(?![\p{N}]|[.,]\d)/gu;
 
 /** The Turkish ID number checksum: an 11-digit number that is not one is left alone. */
 export function isTurkishId(digits: string): boolean {
@@ -176,7 +267,8 @@ export function scrubPersonal(text: string, names: readonly string[] = [], back:
 
   const spans = nameSpans(out, names);
   if (spans.length > 0) {
-    const key = (s: string) => fold(s).replace(/\s+/g, ' ');
+    // The same name in any order or spelling is one key: "Kaya, Ali" and "Ali Kaya".
+    const key = (s: string) => fold(s).split(/[\s,]+/).filter(Boolean).sort().join(' ');
     let rebuilt = '';
     let at = 0;
     for (const { start, end } of spans) {
@@ -206,7 +298,8 @@ export function scrubPersonal(text: string, names: readonly string[] = [], back:
   swap(ELEVEN, '[id number]', isTurkishId);
   swap(CARDISH, '[card]', (m) => {
     const digits = m.replace(/\D/g, '');
-    return digits.length >= 13 && digits.length <= 19 && luhn(digits) && !/^(\d)\1+$/.test(digits);
+    // No card number starts with 0 or 1 (a binary number does), or is one digit over and over.
+    return digits.length >= 13 && digits.length <= 19 && /^[2-9]/.test(digits) && luhn(digits) && !/^(\d)\1+$/.test(digits);
   });
   swap(PHONE_PLUS, '[phone]', looksLikePhone);
   swap(PHONE_TR, '[phone]', looksLikePhone);

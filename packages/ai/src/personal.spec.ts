@@ -67,7 +67,7 @@ describe('names as Turkish papers write them', () => {
     // One person, one stand-in, however it was written.
     expect([...back.keys()]).toEqual(['[PERSON_1]', '[PERSON_2]', '[PERSON_3]']);
     expect(out).toMatch(/\[PERSON_1\]\n/);
-    expect(out).toMatch(/\[PERSON_3\]in defteri/);
+    expect(out).toMatch(/\[PERSON_2\]in defteri/);
   });
 
   it('takes a mobile number written in one run, and leaves an ordinary long number', () => {
@@ -88,6 +88,53 @@ describe('names as Turkish papers write them', () => {
     expect(a.text).toBe('Surname: [PERSON_1]');
     expect(b.text).toBe('Hi [PERSON_2], and [PERSON_1] again');
     expect(restorePersonal('Hi [PERSON_2] [PERSON_1]', back)).toBe('Hi Selin Okyanusoğlu'); // privacy-scan: allow (made-up test name)
+  });
+});
+
+describe('names in any order, on a form, and terms that only look like names', () => {
+  it('takes a name written surname first, with a comma, or over two lines of a form, everyday words or not', () => {
+    for (const [text, name] of [
+      ['Öğrenci: KAYA Ali', 'Ali Kaya'],
+      ['Kaya, Ali', 'Ali Kaya'],
+      ['Adı: Ali\nSoyadı: Kaya', 'Ali Kaya'],
+      ['DEMİR Onur', 'Onur Demir'],
+      ['ÖZTÜRK, Can', 'Can Öztürk'],
+      ['YILMAZ Elif', 'Elif Yılmaz'],
+      ['KAMİL ERTUĞRUL', 'Kâmil Ertuğrul'],
+    ] as const) {
+      const { text: out } = scrubPersonal(text, [name]);
+      expect(out, text).not.toMatch(/kaya|ali\b|demir|onur|öztürk|can\b|yılmaz|elif|kamil|ertuğrul/i);
+    }
+    const back = new Map<string, string>();
+    scrubPersonal('Ali Kaya', ['Ali Kaya'], back);
+    expect(scrubPersonal('KAYA, Ali', ['Ali Kaya'], back).text).toBe('[PERSON_1]');
+  });
+
+  it('leaves terms, months and places that share a word with the name', () => {
+    const cases = [
+      ['Explain the Taylor series and the Taylor expansion of sin x.', 'Taylor Brooks'],
+      ["Young's modulus and Henry's law", 'Henry Young'],
+      ['Derin öğrenme nedir?', 'Derin Okyanusoğlu'], // privacy-scan: allow (made-up test name)
+      ["Asya'nın en uzun nehri; Ege Bölgesi; Fırat ve Dicle.", 'Fırat Okyanusoğlu'], // privacy-scan: allow (made-up test name)
+      ["Sınav 15 Eylül'de, ödev 12 Nisan'da.", 'Eylül Okyanusoğlu'], // privacy-scan: allow (made-up test name)
+      ['Şemaya bakın.', 'Sema Okyanusoğlu'], // privacy-scan: allow (made-up test name)
+    ] as const;
+    for (const [text, name] of cases) expect(scrubPersonal(text, [name]).text, text).toBe(text);
+    // Written more plainly than in the name, it is still the name.
+    expect(scrubPersonal('Okyanusoglu wrote', ['Selin Okyanusoğlu']).text).toBe('[PERSON_1] wrote'); // privacy-scan: allow (made-up test name)
+  });
+
+  it('takes a card number only as cards print it, and leaves binaries and data lists', () => {
+    expect(scrubPersonal('card 4111 1111 1111 1111 and 4111-1111-1111-1111 and 4111111111111111').text).toBe( // privacy-scan: allow (made-up test values)
+      'card [card] and [card] and [card]',
+    );
+    for (const text of [
+      'Convert 1001 1111 1111 1110 to hexadecimal',
+      'Find the mean and median of: 9 1 6 4 9 6 2 7 2 5 3 6 7',
+      'Data: 12 45 33 21 18 40 27 35',
+    ]) {
+      expect(scrubPersonal(text).text, text).toBe(text);
+    }
   });
 });
 
