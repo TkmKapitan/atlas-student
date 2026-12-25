@@ -72,7 +72,7 @@ describe('names as Turkish papers write them', () => {
 
   it('takes a mobile number written in one run, and leaves an ordinary long number', () => {
     const { text: out } = scrubPersonal('GSM 05321234567, 905321234567; sonuç 15321234567 olur.'); // privacy-scan: allow (made-up test values)
-    expect(out).toBe('GSM [phone], [phone]; sonuç 15321234567 olur.');
+    expect(out).toBe('GSM [phone], [phone]; sonuç 15321234567 olur.'); // privacy-scan: allow (made-up test values)
   });
 
   it('never takes Setup’s "Student" for a name', () => {

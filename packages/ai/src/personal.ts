@@ -160,7 +160,7 @@ function looksLikePhone(match: string): boolean {
   const digits = match.replace(/\D/g, '');
   if (match.trim().startsWith('+')) return digits.length >= 8 && digits.length <= 15;
   // Turkish: ten digits after the trunk 0 (or 90), grouped as phones are — or written in one run
-  // when the trunk 0 or 90 is there (05321234567), which a number in mathematics hardly ever is.
+  // when the trunk 0 or 90 is there (0 5xx xxx xx xx with no spaces), which a number in mathematics hardly ever is.
   const national = digits.replace(/^90/, '').replace(/^0/, '');
   if (national.length !== 10) return false;
   return /[\s.()-]/.test(match) || /^(?:90|0)[2-5]\d{9}$/.test(digits);
