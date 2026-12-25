@@ -91,70 +91,81 @@ export class Router {
     const rejected: { model: string; reason: string }[] = [];
     const viable: ResolvedRoute[] = [];
 
-    for (const role of roles) {
-      for (const entry of this.#registry.candidatesFor(role, requires)) {
-        const label = `${entry.provider}/${entry.model}`;
-        const registered = this.#registry.get(entry.provider);
-        if (!registered) {
-          rejected.push({ model: label, reason: 'provider not registered' });
-          continue;
-        }
+    /** Every model of these roles, checked: viable ones kept, the others with why. */
+    const consider = async (list: readonly ModelRole[], standingIn: boolean): Promise<void> => {
+      for (const role of list) {
+        for (const entry of this.#registry.candidatesFor(role, requires)) {
+          const label = `${entry.provider}/${entry.model}`;
+          const registered = this.#registry.get(entry.provider);
+          if (!registered) {
+            rejected.push({ model: label, reason: 'provider not registered' });
+            continue;
+          }
 
-        // 1. Data policy — the hardest veto. A payload that may not leave the machine is
-        //    refused regardless of health, budget or quality.
-        // A model that runs elsewhere is a cloud model even when the provider that lists it is on
-        // this computer (Ollama's cloud models): the cloud policy, not the provider's local one.
-        const policy = checkPolicy(!entry.local && registered.provider.local ? DEFAULT_CLOUD_POLICY : registered.policy, stillGuarded(hints));
-        if (!policy.allowed) {
-          rejected.push({ model: label, reason: policy.reason });
-          continue;
-        }
+          // 1. Data policy — the hardest veto. A payload that may not leave the machine is
+          //    refused regardless of health, budget or quality.
+          // A model that runs elsewhere is a cloud model even when the provider that lists it is on
+          // this computer (Ollama's cloud models): the cloud policy, not the provider's local one.
+          const policy = checkPolicy(!entry.local && registered.provider.local ? DEFAULT_CLOUD_POLICY : registered.policy, stillGuarded(hints));
+          if (!policy.allowed) {
+            rejected.push({ model: label, reason: policy.reason });
+            continue;
+          }
 
-        // 2. Health.
-        const health = await this.#registry.healthOf(entry.provider, now);
-        if (health.status === 'down') {
-          rejected.push({ model: label, reason: `provider down: ${health.reason}` });
-          continue;
-        }
+          // 2. Health.
+          const health = await this.#registry.healthOf(entry.provider, now);
+          if (health.status === 'down') {
+            rejected.push({ model: label, reason: `provider down: ${health.reason}` });
+            continue;
+          }
 
-        // 3. Quality bar, where one was measured.
-        const quality = entry.quality?.[role];
-        if (hints.minQuality !== undefined && quality !== undefined && quality < hints.minQuality) {
-          rejected.push({
-            model: label,
-            reason: `benchmark quality ${quality.toFixed(2)} below required ${hints.minQuality}`,
+          // 3. Quality bar, where one was measured.
+          const quality = entry.quality?.[role];
+          if (hints.minQuality !== undefined && quality !== undefined && quality < hints.minQuality) {
+            rejected.push({
+              model: label,
+              reason: `benchmark quality ${quality.toFixed(2)} below required ${hints.minQuality}`,
+            });
+            continue;
+          }
+          if (hints.belowQuality !== undefined && !(quality !== undefined && quality < hints.belowQuality) && !(standingIn && quality === undefined)) {
+            rejected.push({ model: label, reason: `asked already (not measured below ${hints.belowQuality})` });
+            continue;
+          }
+
+          // 4. Budget.
+          const tokens = hints.estimatedTokens ?? 2000;
+          const estimate = BudgetGovernor.estimate(
+            tokens,
+            Math.ceil(tokens / 3),
+            entry.costInPerMTok,
+            entry.costOutPerMTok,
+          );
+          const verdict = this.#budget.check(estimate, now, entry.local);
+          if (!verdict.allowed) {
+            rejected.push({ model: label, reason: verdict.reason });
+            continue;
+          }
+
+          viable.push({
+            providerId: entry.provider,
+            model: entry.model,
+            role,
+            local: entry.local,
+            estimatedCostUsd: estimate,
+            entry,
+            why: describe(entry, role, quality, hints),
           });
-          continue;
         }
-        if (hints.belowQuality !== undefined && !(quality !== undefined && quality < hints.belowQuality)) {
-          rejected.push({ model: label, reason: `asked already (not measured below ${hints.belowQuality})` });
-          continue;
-        }
-
-        // 4. Budget.
-        const tokens = hints.estimatedTokens ?? 2000;
-        const estimate = BudgetGovernor.estimate(
-          tokens,
-          Math.ceil(tokens / 3),
-          entry.costInPerMTok,
-          entry.costOutPerMTok,
-        );
-        const verdict = this.#budget.check(estimate, now, entry.local);
-        if (!verdict.allowed) {
-          rejected.push({ model: label, reason: verdict.reason });
-          continue;
-        }
-
-        viable.push({
-          providerId: entry.provider,
-          model: entry.model,
-          role,
-          local: entry.local,
-          estimatedCostUsd: estimate,
-          entry,
-          why: describe(entry, role, quality, hints),
-        });
       }
+    };
+    await consider(roles, false);
+    // None of the role's own models can take it now — the cloud resting or down, or not allowed
+    // this data — while a small model on this computer could: a nearby role stands in, as when
+    // nothing holds the role at all.
+    if (viable.length === 0) {
+      const more = (STAND_INS[routing.role] ?? []).filter((role) => !roles.includes(role));
+      if (more.length > 0) await consider(more, true);
     }
 
     if (viable.length === 0) {

@@ -78,3 +78,29 @@ describe('a hosted model guessed from its name', () => {
     expect(sorted).toEqual(['gpt-5', 'gpt-4.1', 'gpt-4o', 'gpt-4o-mini', 'gpt-3.5-turbo']);
   });
 });
+
+describe('a cloud model that cannot take it now', () => {
+  const cloud: ModelEntry = { ...model('big-cloud', ['reasoning', 'light']), provider: 'cloud', local: false, costInPerMTok: 0, costOutPerMTok: 0 };
+  const small = model('qwen3:1.7b', ['light']);
+  const both = (): Router => {
+    const registry = new ProviderRegistry(0);
+    registry.register(new MockProvider({ id: 'cloud', local: false })).addModels(cloud);
+    registry.register(new MockProvider({ id: 'local' })).addModels(small);
+    return new Router(registry, new BudgetGovernor({ monthlyUsd: 5, dailyUsd: 1 }));
+  };
+
+  it('lets the small model on this computer stand in when the cloud may not have this data', async () => {
+    const plan = await both().route('explain_concept', { requires: [], sensitivity: ['learning_history', 'coursework'] }, NOW);
+    expect(plan.ok && plan.value.primary.model).toBe('qwen3:1.7b');
+  });
+
+  it('lets it stand in on the second try, when the stronger cloud model was asked already', async () => {
+    const plan = await both().route('explain_concept', { requires: [], sensitivity: ['coursework'], belowQuality: 0.8 }, NOW);
+    expect(plan.ok && plan.value.primary.model).toBe('qwen3:1.7b');
+  });
+
+  it('still prefers the cloud model that holds the role when it can take it', async () => {
+    const plan = await both().route('explain_concept', { requires: [], sensitivity: ['coursework'] }, NOW);
+    expect(plan.ok && plan.value.primary.model).toBe('big-cloud');
+  });
+});
