@@ -1286,8 +1286,10 @@ function saveTurns(nodeId: string, turns: readonly TutorTurn[]): void {
  * Questions on their way to the tutor, kept outside the pane: switching to Notes while the answer
  * is being written unmounts the pane, and the answer must still arrive and be kept when it does.
  */
-const pendingAsks = new Map<string, { q: string; page: number; token: number }>();
+const pendingAsks = new Map<string, { q: string; page: number; token: number; cut?: number }>();
 const failedAsks = new Map<string, string>();
+/** Where an edited question that did not go was to cut the conversation, so a retry still replaces. */
+const failedCut = new Map<string, number>();
 /** Why the last question did not go: said in the conversation, beside a way to send it again. */
 const failedWhy = new Map<string, string>();
 const askListeners = new Set<() => void>();
@@ -1300,31 +1302,39 @@ function cancelAsk(nodeId: string): void {
   if (!pending) return;
   pendingAsks.delete(nodeId);
   failedAsks.set(nodeId, pending.q);
+  if (pending.cut !== undefined) failedCut.set(nodeId, pending.cut);
   failedWhy.delete(nodeId);
   askChanged();
 }
 
-function sendAsk(sessionId: string, nodeId: string, q: string, page: number): void {
+/**
+ * Sends a question. `cut`, for an edited question, is the turn it replaces: that turn and the ones
+ * after it are left out of what the tutor reads, and taken away only once the answer is here.
+ */
+function sendAsk(sessionId: string, nodeId: string, q: string, page: number, cut?: number): void {
   if (pendingAsks.has(nodeId)) return;
   const token = ++askToken;
-  pendingAsks.set(nodeId, { q, page, token });
+  pendingAsks.set(nodeId, { q, page, token, ...(cut === undefined ? {} : { cut }) });
   failedAsks.delete(nodeId);
+  failedCut.delete(nodeId);
   failedWhy.delete(nodeId);
   askChanged();
   const current = () => pendingAsks.get(nodeId)?.token === token;
   // Cut to what the tutor reads of each turn anyway: a long answer must never make the next
   // question too big to send.
-  const history = loadTurns(nodeId).slice(-6).map((t) => ({ q: t.q.slice(0, 2000), a: t.a.answer.slice(0, 4000) }));
+  const before = (turns: TutorTurn[]) => (cut === undefined ? turns : turns.slice(0, cut));
+  const history = before(loadTurns(nodeId)).slice(-6).map((t) => ({ q: t.q.slice(0, 2000), a: t.a.answer.slice(0, 4000) }));
   void api
     .askTutor(sessionId, q, page, history)
     .then((answer) => {
       if (!current()) return; // stopped: the student no longer wants it
       // Read again: the list may have changed (cleared, another topic) while this was waiting.
-      saveTurns(nodeId, [...loadTurns(nodeId), { q, a: answer, page, at: new Date().toISOString() }]);
+      saveTurns(nodeId, [...before(loadTurns(nodeId)), { q, a: answer, page, at: new Date().toISOString() }]);
     })
     .catch((e: unknown) => {
       if (!current()) return;
       failedAsks.set(nodeId, q);
+      if (cut !== undefined) failedCut.set(nodeId, cut);
       failedWhy.set(nodeId, e instanceof ApiError ? serverText(e.message) : e instanceof Error ? e.message : String(e));
     })
     .finally(() => {
@@ -1394,6 +1404,12 @@ function TutorPane({
       if (failed !== undefined) {
         failedAsks.delete(session.nodeId);
         setQuestion((current) => current || failed);
+        // An edit that did not go is still an edit: Try again replaces, as sending it would have.
+        const cut = failedCut.get(session.nodeId);
+        if (cut !== undefined) {
+          failedCut.delete(session.nodeId);
+          setEditing(cut);
+        }
       }
       setWhy(failedWhy.get(session.nodeId) ?? null);
     };
@@ -1418,14 +1434,11 @@ function TutorPane({
     const q = text.trim();
     if (q.length === 0 || asking) return;
     setQuestion('');
-    if (editing !== null) {
-      // An edited question takes the place of the old one, and the answers after it go with it.
-      const kept = loadTurns(session.nodeId).slice(0, editing);
-      saveTurns(session.nodeId, kept);
-      setTurns(kept);
-      setEditing(null);
-    }
-    sendAsk(session.id, session.nodeId, q, page);
+    // An edited question takes the place of the old one, and the answers after it go with it, once
+    // its answer is here (a failed or stopped edit leaves the conversation as it was).
+    const cut = editing ?? undefined;
+    setEditing(null);
+    sendAsk(session.id, session.nodeId, q, page, cut);
   };
 
   const startEdit = (i: number, q: string) => {
@@ -1452,6 +1465,10 @@ function TutorPane({
 
   const plainAnswer = (answer: string) => answer.replace(FULL_SOLUTION, '\n\n').trim();
 
+  // While an edited question is on its way, the turns it replaces are already out of view.
+  const pendingCut = asking !== null ? pendingAsks.get(session.nodeId)?.cut : undefined;
+  const shownTurns = pendingCut === undefined ? turns : turns.slice(0, pendingCut);
+
   return (
     <div className="chat">
       <div className="chat-thread" ref={threadRef}>
@@ -1469,11 +1486,11 @@ function TutorPane({
             </div>
           </div>
         ) : (
-          turns.map((turn, i) => {
+          shownTurns.map((turn, i) => {
             const id = `${turn.at}-${i}`;
             return (
               <div key={id} className="chat-turn">
-                {(i === 0 || turns[i - 1]?.page !== turn.page) && (
+                {(i === 0 || shownTurns[i - 1]?.page !== turn.page) && (
                   <div className="chat-divider">
                     <span>{t('tutor.page', { n: turn.page })}</span>
                   </div>

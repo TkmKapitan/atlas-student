@@ -87,12 +87,15 @@ export function Cards({
   const courses = [...new Map(shown.map((d) => [d.courseId ?? 'none', d.courseLabel])).entries()];
   const scopeLabel = scope ? shown[0]?.courseLabel ?? null : null;
   const waiting = (d: CardDeck) => d.due + Math.min(d.fresh, summary.newLeft);
+  // The count and the button follow the choice: a course with no decks has nothing due.
+  const dueShown = scope ? shown.reduce((n, d) => n + d.due, 0) : summary.dueNow;
+  const waitingShown = scope ? shown.reduce((n, d) => n + waiting(d), 0) : summary.dueNow + summary.newLeft;
 
   return (
     <div className="grid" style={{ gap: 14 }}>
       <div className="row wrap" style={{ gap: 8 }}>
         <h2 style={{ margin: 0 }}>{t('cards.cards')}</h2>
-        <Pill tone={summary.dueNow > 0 ? 'ok' : undefined}>{t('cards.due_2', { dueNow: summary.dueNow })}</Pill>
+        <Pill tone={dueShown > 0 ? 'ok' : undefined}>{t('cards.due_2', { dueNow: dueShown })}</Pill>
         <span className="small muted">{t('cards.new_left_today', { newLeft: summary.newLeft })}</span>
         <div className="spacer" />
         <div className="seg" role="tablist">
@@ -100,7 +103,7 @@ export function Cards({
           <button role="tab" aria-selected={tab === 'browse'} className={`btn small${tab === 'browse' ? ' on' : ''}`} onClick={() => setTab('browse')}>{t('cards.browse')}</button>
         </div>
         <button className="btn small" onClick={() => setMaking(true)}>{t('cards.new_card')}</button>
-        <button className="btn small primary" disabled={summary.dueNow + summary.newLeft === 0 || decks.length === 0} onClick={() => setReviewing(scope && scopeLabel ? { courseId: scope, label: scopeLabel } : { labelKey: 'cards.allCards' })}>
+        <button className="btn small primary" disabled={waitingShown === 0 || shown.length === 0} onClick={() => setReviewing(scope ? { courseId: scope, label: scopeLabel ?? '' } : { labelKey: 'cards.allCards' })}>
           {t('cards.review_all')}
         </button>
       </div>

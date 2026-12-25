@@ -762,7 +762,10 @@ export function reflexDrill(skill: ReflexSkill, level: 1 | 2 | 3, seed: number, 
 export function reflexCorrect(item: ReflexItem, response: string): boolean {
   if (item.kind === 'choice') return response.trim() === item.answer;
   const cleaned = response.trim().replace(/^[−–]/, '-').replace(',', '.');
-  return cleaned.length > 0 && Number(cleaned) === Number(item.answer);
+  // A plain decimal number only: JavaScript would also read 0xA6 or 0b101, which in the
+  // number-base drill is the question typed back, not an answer.
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(cleaned)) return false;
+  return Number(cleaned) === Number(item.answer);
 }
 
 /**

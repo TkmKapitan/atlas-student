@@ -283,7 +283,8 @@ function BlitzGame({ items, onAgain, onBack }: { items: readonly BlitzItem[]; on
       record('statement', item, item.statement, ok, Date.now() - shown.current);
       shown.current = Date.now();
       if (ok) {
-        play('right', { pitch: runPitch(combo + 1) });
+        // The last card's right answer is said by the round's own end sound.
+        if (at + 1 < deck.length) play('right', { pitch: runPitch(combo + 1) });
         setScore((s) => s + 10 * multiplier);
         setCombo((c) => c + 1);
         setRight((r) => r + 1);

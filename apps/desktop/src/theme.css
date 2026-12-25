@@ -532,6 +532,8 @@ select, label.field select, label.field input { max-width: 100%; min-width: 0; }
 .pomo-fields { display: grid; gap: 8px; }
 .pomo-field { display: grid; grid-template-columns: 5.5em 4.5em auto 4.5em auto; align-items: center; gap: 6px; }
 .pomo-field .input { width: 100%; padding: 4px 6px; font-variant-numeric: tabular-nums; text-align: right; }
+.pomo-field .input[aria-invalid="true"] { border-color: var(--danger); }
+.pomo-bad { grid-column: 1 / -1; color: var(--danger); font-size: 12px; }
 
 /* On paper: a tap a problem, answered at once (in the time guard's strip). */
 .paper { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; position: relative; color: var(--text); }

@@ -188,26 +188,49 @@ function Running({ state, now }: { state: State; now: number }) {
   );
 }
 
-/** Minutes and seconds, typed freely; the clock takes them once they make a valid length. */
+/**
+ * Minutes and seconds, typed freely. A length the clock can take is kept as it is typed; one it
+ * cannot (75 seconds, 2.5 minutes, past the range) is marked with the range, and on leaving the
+ * field it goes back to the length that is kept, so what the box shows is always what is kept.
+ */
 function TimeField({ label, seconds, min, max, onChange }: { label: string; seconds: number; min: number; max: number; onChange: (s: number) => void }) {
   const [m, setM] = useState(String(Math.floor(seconds / 60)));
   const [s, setS] = useState(String(seconds % 60));
+  const [bad, setBad] = useState(false);
+  const parse = (mm: string, ss: string): number | null => {
+    if (!/^\d{0,4}$/.test(mm.trim()) || !/^\d{0,2}$/.test(ss.trim())) return null;
+    const mi = mm.trim() === '' ? 0 : Number(mm);
+    const se = ss.trim() === '' ? 0 : Number(ss);
+    if (se > 59) return null;
+    const total = mi * 60 + se;
+    return total >= min && total <= max ? total : null;
+  };
   const take = (mm: string, ss: string) => {
     setM(mm);
     setS(ss);
-    const mi = mm.trim() === '' ? 0 : Number(mm);
-    const se = ss.trim() === '' ? 0 : Number(ss);
-    if (!Number.isInteger(mi) || !Number.isInteger(se) || mi < 0 || se < 0 || se > 59) return;
-    const total = mi * 60 + se;
-    if (total >= min && total <= max) onChange(total);
+    const total = parse(mm, ss);
+    setBad(total === null);
+    if (total !== null) onChange(total);
+  };
+  const putBack = () => {
+    if (!bad) return;
+    setM(String(Math.floor(seconds / 60)));
+    setS(String(seconds % 60));
+    setBad(false);
   };
   return (
-    <div className="pomo-field">
+    <div
+      className="pomo-field"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) putBack();
+      }}
+    >
       <span>{label}</span>
-      <input className="input" type="number" inputMode="numeric" min={0} max={Math.floor(max / 60)} value={m} aria-label={`${label}: ${t('pomodoro.minutes')}`} onChange={(e) => take(e.target.value, s)} />
+      <input className="input" type="text" inputMode="numeric" value={m} aria-invalid={bad} aria-label={`${label}: ${t('pomodoro.minutes')}`} onChange={(e) => take(e.target.value, s)} />
       <span className="muted">{t('pomodoro.min')}</span>
-      <input className="input" type="number" inputMode="numeric" min={0} max={59} value={s} aria-label={`${label}: ${t('pomodoro.seconds')}`} onChange={(e) => take(m, e.target.value)} />
+      <input className="input" type="text" inputMode="numeric" value={s} aria-invalid={bad} aria-label={`${label}: ${t('pomodoro.seconds')}`} onChange={(e) => take(m, e.target.value)} />
       <span className="muted">{t('pomodoro.sec')}</span>
+      {bad && <span className="pomo-bad" role="status">{t('pomodoro.range', { min: clockFace(min), max: clockFace(max) })}</span>}
     </div>
   );
 }

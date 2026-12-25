@@ -115,5 +115,12 @@ describe('drills beyond maths', () => {
     for (const i of each('big-o', 3)) expect(i.options).toContain(i.answer);
     for (const i of each('boolean-value', 3)) expect(['0', '1']).toContain(i.answer);
     for (const i of each('molar-mass', 3)) expect(reflexCorrect(i, i.answer.replace('.', ','))).toBe(true);
+    // The question typed back is not the answer: only a plain decimal number counts.
+    for (const i of each('number-base', 2)) {
+      expect(reflexCorrect(i, i.expression)).toBe(false);
+      expect(reflexCorrect(i, `0x${Number(i.answer).toString(16)}`)).toBe(false);
+      expect(reflexCorrect(i, i.answer)).toBe(true);
+    }
+    for (const i of each('number-base', 1)) expect(reflexCorrect(i, `0b${i.expression.replace('₂', '')}`)).toBe(false);
   });
 });

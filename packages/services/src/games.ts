@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { ok, err, isErr, atlasError, type Result, type AtlasError, type AiTask } from '@atlas/contracts';
 import { systemContext } from '@atlas/store';
 import { leaked, mendLatex } from '@atlas/kernel/model-text';
+import { hasCloze } from '@atlas/kernel/cloze';
 import type { AtlasApp } from './app.ts';
 import { MATH_NOTATION } from './notation.ts';
 import { GUIDE_FEEDBACK } from './pedagogy.ts';
@@ -106,9 +107,14 @@ export function gamePack(app: AtlasApp, courseId: string | null = null): GamePac
       // Short, text-only, and told apart from the others: a pair is joined at a glance.
       if (prompt.length === 0 || prompt.length > 140 || answer.length === 0 || answer.length > 160) return [];
       if (PICTURE.test(prompt) || PICTURE.test(answer) || leaked(prompt) || leaked(answer)) return [];
-      const key = answer.toLowerCase();
-      if (seen.has(key)) return [];
+      // A fill-in-the-blank card shows its own answer on the front: not a pair to join.
+      if (hasCloze(prompt)) return [];
+      // Two cards with the same answer, or the same question, cannot be told apart on the board.
+      const key = 'a:' + answer.toLowerCase().replace(/\s+/g, ' ');
+      const ask = 'q:' + prompt.toLowerCase().replace(/\s+/g, ' ');
+      if (seen.has(key) || seen.has(ask)) return [];
       seen.add(key);
+      seen.add(ask);
       return [{ id: r.id, prompt: mendLatex(prompt), answer: mendLatex(answer), nodeId: r.node_id, course: r.course }];
     })
     .slice(0, 30);
