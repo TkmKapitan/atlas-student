@@ -1620,13 +1620,25 @@ function TutorPane({
           </span>
           <div className="spacer" />
           {asking !== null ? (
-            <button type="button" className="chat-send stop" onClick={() => cancelAsk(session.nodeId)} aria-label={t('tutor.stop')} title={t('tutor.stop')}>
+            // Its own key, and no default: React would otherwise reuse one button for Stop and Send,
+            // and the click would submit the question again as the button turned back into Send.
+            <button
+              key="stop"
+              type="button"
+              className="chat-send stop"
+              onClick={(e) => {
+                e.preventDefault();
+                cancelAsk(session.nodeId);
+              }}
+              aria-label={t('tutor.stop')}
+              title={t('tutor.stop')}
+            >
               <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                 <rect x="3.5" y="3.5" width="9" height="9" rx="1.6" fill="currentColor" />
               </svg>
             </button>
           ) : (
-            <button type="submit" className="chat-send" disabled={question.trim().length === 0} aria-label={t('tutor.send')} title={t('tutor.send')}>
+            <button key="send" type="submit" className="chat-send" disabled={question.trim().length === 0} aria-label={t('tutor.send')} title={t('tutor.send')}>
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                 <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
               </svg>

@@ -13,6 +13,8 @@ import { Card } from '../ui.tsx';
 
 /** Said once something is back, so the screen showing it can load it again. */
 export const RESTORED_EVENT = 'atlas:restored';
+/** A screen brought back what it had just deleted with its own Undo: the Undo bar here goes. */
+export const UNDONE_EVENT = 'atlas:undone';
 
 const kindKey = (kind: string): Key => `trash.kind.${kind}` as Key;
 
@@ -45,9 +47,12 @@ export function UndoDelete({ notify }: { notify: (text: string, danger?: boolean
         })
         .catch(() => undefined);
     };
+    const undone = () => setEntry(null);
     window.addEventListener('atlas:deleted', deleted);
+    window.addEventListener(UNDONE_EVENT, undone);
     return () => {
       window.removeEventListener('atlas:deleted', deleted);
+      window.removeEventListener(UNDONE_EVENT, undone);
       window.clearTimeout(timer);
     };
   }, []);

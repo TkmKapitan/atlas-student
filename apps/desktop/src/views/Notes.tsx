@@ -17,6 +17,7 @@ import { CardEditor } from '../card-editor.tsx';
 import type { CardDraft } from '../api.ts';
 import { t, tp, serverSentences } from '../i18n.ts';
 import { shareThis } from '../share-handoff.ts';
+import { UNDONE_EVENT } from './Trash.tsx';
 
 /**
  * Notes: a notebook, the book being read, and the map of what connects to what.
@@ -168,6 +169,8 @@ export function Notes({ notify, open: jumpTo }: { notify: (text: string, danger?
     try {
       await api.restoreNote(deleted.id);
       setDeleted(null);
+      // Brought back here: the desk's own Undo bar for the same deletion has nothing left to undo.
+      window.dispatchEvent(new CustomEvent(UNDONE_EVENT));
       await loadNotes();
       await open(deleted.id);
     } catch (e) {

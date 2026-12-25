@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clockFace } from '@atlas/kernel/time-guard';
 import { t } from '../i18n.ts';
 import { play } from '../sound.ts';
@@ -244,8 +244,11 @@ function LengthsPanel({ lengths, onClose }: { lengths: Lengths; onClose: () => v
     const away = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) onClose();
     };
+    // Esc closes this panel only: the reader or full screen around it stays open.
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
     };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', esc);
@@ -254,6 +257,17 @@ function LengthsPanel({ lengths, onClose }: { lengths: Lengths; onClose: () => v
       document.removeEventListener('keydown', esc);
     };
   }, [onClose]);
+  // Opened from a button near the left (the reader's toolbar wraps it there), it would reach under
+  // the sidebar: then it opens to the right of its button.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const edge = el.closest('main')?.getBoundingClientRect().left ?? 0;
+    if (el.getBoundingClientRect().left < edge + 8) {
+      el.style.right = 'auto';
+      el.style.left = '0';
+    }
+  }, []);
   return (
     <div className="pomo-panel" ref={box} role="dialog" aria-label={t('pomodoro.length')}>
       <div key={round} className="pomo-fields">

@@ -9,6 +9,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { isErr, err, atlasError, LearningMethods, type AtlasError, type NodeId } from '@atlas/contracts';
+import { withoutKeys } from '@atlas/ai';
 import {
   AtlasApp,
   profileInput,
@@ -110,6 +111,17 @@ import { registerLearnRoutes } from './learn-routes.ts';
 import { registerPhoneActivity } from './phone-activity.ts';
 import { registerMobileMirror } from './mobile-mirror.ts';
 
+/** Failures of an AI to answer: their reason is the student's to read. */
+const AI_KINDS = new Set<AtlasError['kind']>(['provider_unavailable', 'provider_timeout', 'provider_error', 'no_route_available']);
+
+/** Paths on this computer taken out of a text (C:\Users\…, /home/…), and its length kept short. */
+function withoutPaths(text: string): string {
+  return text
+    .replace(/(?<![\w])[A-Za-z]:[\\/][^\s"'<>|]*/g, '[path]')
+    .replace(/(?<![\w.:/])\/(?:Users|home|root|var|tmp|private|opt|etc|mnt|Volumes)\/[^\s"'<>|]*/g, '[path]')
+    .slice(0, 400);
+}
+
 const STATUS: Record<AtlasError['kind'], number> = {
   not_found: 404,
   conflict: 409,
@@ -170,11 +182,14 @@ export function registerRoutes(server: FastifyInstance, app: AtlasApp): void {
     if (isErr(result)) {
       const status = STATUS[result.error.kind] ?? 500;
       if (status >= 500) {
-        // Logged locally so the student can still diagnose it from the console.
         server.log.error({ err: result.error }, 'request failed');
+        // An AI that could not answer says why — the reasons are ATLAS's own (no model free, too
+        // slow, unreachable) or the host's, with any key and any path on this computer taken out.
+        // Everything else stays general: storage errors carry paths and SQL text.
+        const said = AI_KINDS.has(result.error.kind) ? withoutPaths(withoutKeys(result.error.message)) : '';
         return reply.code(status).send({
           error: result.error.kind,
-          message: 'something went wrong on this machine — see the ATLAS console for detail',
+          message: said || 'something went wrong on this machine — try again, and if it keeps happening, restart ATLAS',
           details: null,
         });
       }

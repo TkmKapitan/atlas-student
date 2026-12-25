@@ -13,6 +13,8 @@ export const SERVER_TR_TEMPLATES: ReadonlyArray<readonly [en: string, tr: string
   ['file is larger than the {mb} MB limit', 'dosya {mb} MB sınırından büyük'],
   ['could not bind {host}:{port} — is ATLAS already running?', '{host}:{port} adresine bağlanılamadı — ATLAS zaten çalışıyor mu?'],
   ['rate limited; retry in {sec}s', 'hız sınırına takıldın; {sec} sn sonra tekrar dene'],
+  ['Ollama timed out after {ms}ms', 'Ollama {ms} ms içinde cevap vermedi'],
+  ['could not reach {url}', '{url} adresine ulaşılamadı'],
   // notes.ts — the line over the notes' map.
   ['{n} note, {m} link.', '{n} not, {m} bağlantı.'],
   ['{n} note, {m} links.', '{n} not, {m} bağlantı.'],

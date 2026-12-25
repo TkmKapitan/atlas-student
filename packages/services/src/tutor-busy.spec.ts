@@ -122,7 +122,9 @@ describe('asking when the strongest models are busy', () => {
     add(registry, new Scripted('weak', 'provider_timeout'), 0.5);
     const sessionId = await sessionOn(registry);
     const asked = await askTutor(app, { sessionId, question: 'Why is an integral a limit?' });
-    expect(isErr(asked) && asked.error.message).toMatch(/weak failed/);
+    // The weak one's failure (it took too long), said in words the student can act on.
+    expect(isErr(asked) && asked.error.kind).toBe('provider_timeout');
+    expect(isErr(asked) && asked.error.message).toMatch(/took too long/);
   });
 
   it('says why no model could answer, in words', () => {

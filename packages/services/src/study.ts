@@ -655,6 +655,7 @@ const NO_MODEL = {
   down: 'no AI is reachable right now — check the internet connection, or start Ollama on this computer',
   policy: 'this question may not leave this computer, and no model on it can answer — start Ollama',
   none: 'no AI model is set up to answer questions — add one under AI',
+  slow: 'the AI took too long to answer — try again, or ask a shorter question (a smaller model on this computer answers sooner)',
 } as const;
 
 /** Failures after which a model below the quality bar is asked instead of leaving the question unanswered. */
@@ -825,6 +826,8 @@ export async function askTutor(
   if (isErr(answered)) {
     if (answered.error.kind === 'no_route_available') return err(atlasError('no_route_available', whyNoModel(answered.error), { retryable: true }));
     if (answered.error.kind === 'provider_rate_limited') return err(atlasError('provider_rate_limited', NO_MODEL.resting, { retryable: true }));
+    if (answered.error.kind === 'provider_timeout') return err(atlasError('provider_timeout', NO_MODEL.slow, { retryable: true }));
+    if (answered.error.kind === 'provider_unavailable') return err(atlasError('provider_unavailable', NO_MODEL.down, { retryable: true }));
     return answered;
   }
 
