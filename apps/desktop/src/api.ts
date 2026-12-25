@@ -2490,7 +2490,7 @@ export const api = {
   },
   createCard: (card: CardDraft & { front: string; masks?: CardMask[] | null }) => post<CardRow>('/api/cards', card),
   undoCardReview: (cardId: string) => post<CardRow>('/api/cards/undo', { cardId }),
-  cardStats: () => get<CardStats>('/api/cards/stats'),
+  cardStats: (course: string | null = null) => get<CardStats>(scoped('/api/cards/stats', course)),
   harvest: () => get<HarvestView>('/api/cards/harvest'),
   runHarvest: (scope: 'week' | 'all') => post<{ line: string }>('/api/cards/harvest', { scope }),
   harvestTopic: (nodeId: string) => post<{ made: number; outcome: string }>(`/api/cards/harvest/${nodeId}`),

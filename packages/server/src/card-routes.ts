@@ -17,6 +17,7 @@ import {
   cardMarks,
   cardView,
   cardStats,
+  scopeOf,
   undoReview,
   harvestView,
   harvestPending,
@@ -53,7 +54,7 @@ export function registerCardRoutes(server: FastifyInstance, app: AtlasApp, send:
 
   // Desk only: taking an answer back, and how the deck is doing.
   server.post('/api/cards/undo', async (request, reply) => send(reply, undoReview(app, request.body)));
-  server.get('/api/cards/stats', async () => cardStats(app));
+  server.get('/api/cards/stats', async (request) => cardStats(app, scopeOf(request.query)));
 
   /** Cards ATLAS makes from the week's material: what is done, what is waiting. */
   server.get('/api/cards/harvest', async () => harvestView(app));

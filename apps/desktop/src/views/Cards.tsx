@@ -57,13 +57,13 @@ export function Cards({
   const load = useCallback(async () => {
     try {
       const d = await api.cardDecks();
-      void api.cardStats().then(setStats).catch(() => undefined);
+      void api.cardStats(scope).then(setStats).catch(() => undefined);
       setDecks(d.decks);
       setSummary({ dueNow: d.dueNow, newLeft: d.newLeft });
     } catch (e) {
       fail(e);
     }
-  }, [fail]);
+  }, [fail, scope]);
   useEffect(() => {
     void load();
   }, [load]);

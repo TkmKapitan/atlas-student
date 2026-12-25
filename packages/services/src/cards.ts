@@ -515,7 +515,8 @@ export interface CardStats {
 
 const LEECH_LAPSES = 4;
 
-export function cardStats(app: AtlasApp): CardStats {
+/** How the deck is doing; with a course, that course's cards only (the streak is the student's own, kept whole). */
+export function cardStats(app: AtlasApp, courseId: string | null = null): CardStats {
   const zone = app.clock.timeZone();
   const dayOf = (iso: string): string => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(iso));
   const today = dayOf(app.now);
@@ -523,7 +524,8 @@ export function cardStats(app: AtlasApp): CardStats {
 
   const cards = app.store.db.all<{ id: string; front: string; state: string; due_at: string | null; lapses: number; course_code: string | null }>(
     `SELECT c.id, c.front, c.state, c.due_at, c.lapses, co.code AS course_code
-       FROM card c LEFT JOIN course co ON co.id = c.course_id WHERE c.deleted_at IS NULL`,
+       FROM card c LEFT JOIN course co ON co.id = c.course_id WHERE c.deleted_at IS NULL${courseId ? ' AND c.course_id = ?' : ''}`,
+    courseId ? [courseId] : [],
   );
   const byState: Record<string, number> = {};
   for (const c of cards) byState[c.state] = (byState[c.state] ?? 0) + 1;
@@ -537,11 +539,13 @@ export function cardStats(app: AtlasApp): CardStats {
   }
 
   const since = instant(now - 30 * DAY_MS);
-  const answers = app.store.db.all<{ rating: string; state_before: string; reviewed_at: string }>(
-    `SELECT rating, state_before, reviewed_at FROM card_review WHERE deleted_at IS NULL AND reviewed_at >= ? ORDER BY reviewed_at`,
+  const answers = app.store.db.all<{ rating: string; state_before: string; reviewed_at: string; card_id: string }>(
+    `SELECT rating, state_before, reviewed_at, card_id FROM card_review WHERE deleted_at IS NULL AND reviewed_at >= ? ORDER BY reviewed_at`,
     [since],
   );
-  const mature = answers.filter((a) => a.state_before === 'review');
+  const inScope = new Set(cards.map((c) => c.id));
+  const scoped = courseId ? answers.filter((a) => inScope.has(a.card_id)) : answers;
+  const mature = scoped.filter((a) => a.state_before === 'review');
   const remembered = mature.filter((a) => a.rating !== 'again').length;
 
   const active = new Set(answers.map((a) => dayOf(a.reviewed_at)));
@@ -558,7 +562,7 @@ export function cardStats(app: AtlasApp): CardStats {
     byState,
     forecast: days.map((date) => ({ date, due: due.get(date) ?? 0 })),
     retention: { remembered, answers: mature.length, pct: mature.length >= 5 ? Math.round((remembered / mature.length) * 100) : null },
-    reviewedToday: answers.filter((a) => dayOf(a.reviewed_at) === today).length,
+    reviewedToday: scoped.filter((a) => dayOf(a.reviewed_at) === today).length,
     streakDays,
     leeches: cards
       .filter((c) => c.lapses >= LEECH_LAPSES && c.state !== 'suspended')

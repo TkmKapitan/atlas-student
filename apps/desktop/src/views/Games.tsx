@@ -71,6 +71,9 @@ export function Games({ notify }: { notify: Notify }) {
   }, [course, notify]);
 
   useEffect(load, [load]);
+  // Another course chosen mid-round: its cards are another board, so the round ends here rather
+  // than going on with the old one's progress (or ending at once with a best it never earned).
+  useEffect(() => setMode('menu'), [course]);
 
   const play = (next: Mode) => {
     setRound((r) => r + 1);
