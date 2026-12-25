@@ -106,10 +106,19 @@ function removals(app: AtlasApp, sinceIso: string, at?: string): RemovalRow[] {
   });
 }
 
-/** The row, when it is still deleted (restored since, or gone, is not offered again). */
-function stillDeleted(app: AtlasApp, kind: string, id: string): Record<string, unknown> | null {
-  const row = app.store.repo(kind).findById(id, { includeDeleted: true }) as Record<string, unknown> | null | undefined;
-  return row && row.deleted_at !== null && row.deleted_at !== undefined ? row : null;
+/**
+ * The row, when it is still deleted by this removal: restored since, gone, or deleted again later
+ * (removed, brought back, removed again — the later removal is the one that holds it now) is not
+ * offered or brought back under this one.
+ */
+function stillDeleted(app: AtlasApp, r: RemovalRow): Record<string, unknown> | null {
+  const row = app.store.repo(r.entity_kind).findById(r.entity_id, { includeDeleted: true }) as Record<string, unknown> | null | undefined;
+  if (!row || row.deleted_at === null || row.deleted_at === undefined) return null;
+  const later = app.store.db.all<{ seq: number }>(
+    `SELECT seq FROM event_log WHERE entity_kind = ? AND entity_id = ? AND event_kind = ? AND seq > ? LIMIT 1`,
+    [r.entity_kind, r.entity_id, `${r.entity_kind}.soft_deleted`, r.seq],
+  );
+  return later.length > 0 ? null : row;
 }
 
 /** What the student removed lately, newest first. `since` narrows it (to show an Undo for one just made). */
@@ -125,7 +134,7 @@ export function listDeleted(app: AtlasApp, options: { since?: string } = {}): De
   const out: DeletedEntry[] = [];
   for (const [at, rows] of groups) {
     const live = rows
-      .map((r) => ({ r, row: stillDeleted(app, r.entity_kind, r.entity_id) }))
+      .map((r) => ({ r, row: stillDeleted(app, r) }))
       .filter((x) => x.row !== null)
       .sort((a, b) => a.r.seq - b.r.seq);
     const first = live[0];
@@ -151,7 +160,7 @@ export function restoreDeleted(app: AtlasApp, key: string): Result<{ restored: n
   let head: DeletedItem | null = null;
   const failed: string[] = [];
   for (const r of rows) {
-    const row = stillDeleted(app, r.entity_kind, r.entity_id);
+    const row = stillDeleted(app, r);
     if (!row) continue;
     const back = app.store.repo(r.entity_kind).restore(ctx, r.entity_id);
     if (back.ok) {

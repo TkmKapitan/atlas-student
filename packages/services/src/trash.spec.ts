@@ -58,6 +58,24 @@ describe('recently deleted', () => {
     expect(restoreDeleted(app, listed[0]!.key).ok).toBe(false);
   });
 
+  it('lists a course removed, brought back and removed again once, under its latest removal', () => {
+    const courseId = open();
+    tick();
+    expect(deleteCourse(app, courseId).ok).toBe(true);
+    const first = listDeleted(app)[0]!.key;
+    tick();
+    expect(restoreDeleted(app, first).ok).toBe(true);
+    tick();
+    expect(deleteCourse(app, courseId).ok).toBe(true);
+    const listed = listDeleted(app);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]!.key).not.toBe(first);
+    // The old removal no longer holds it: only the latest brings it back.
+    expect(restoreDeleted(app, first).ok).toBe(false);
+    expect(restoreDeleted(app, listed[0]!.key).ok).toBe(true);
+    expect(listCourses(app).map((c) => String(c.id))).toContain(courseId);
+  });
+
   it('keeps removals apart, newest first, and narrows to the ones since a moment', () => {
     const courseId = open();
     const note = createNote(app, { title: 'Limits', body: 'epsilon and delta', courseId } as never);
