@@ -241,3 +241,12 @@ describe('model role inference', () => {
     expect(m.costOutPerMTok).toBe(0);
   });
 });
+
+describe("Ollama's cloud models", () => {
+  it('are cloud models, though the daemon that lists them is on this computer', () => {
+    expect(describeModel('ollama', { name: 'qwen3:8b' }, true).local).toBe(true);
+    expect(describeModel('ollama', { name: 'gpt-oss:120b-cloud' }, true).local).toBe(false);
+    expect(describeModel('ollama', { name: 'some-model:cloud' }, true).local).toBe(false);
+    expect(describeModel('ollama', { name: 'big', remote_host: 'https://ollama.com:443', remote_model: 'big' } as never, true).local).toBe(false);
+  });
+});

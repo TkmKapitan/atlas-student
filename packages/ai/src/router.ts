@@ -20,7 +20,7 @@ import {
   type Capability,
 } from '@atlas/contracts';
 import { ProviderRegistry, type ModelEntry } from './registry.ts';
-import { checkPolicy } from './redaction.ts';
+import { checkPolicy, DEFAULT_CLOUD_POLICY } from './redaction.ts';
 import { BudgetGovernor } from './budget.ts';
 
 /** Which model role each task wants by default, and what it fundamentally requires. */
@@ -102,7 +102,9 @@ export class Router {
 
         // 1. Data policy — the hardest veto. A payload that may not leave the machine is
         //    refused regardless of health, budget or quality.
-        const policy = checkPolicy(registered.policy, stillGuarded(hints));
+        // A model that runs elsewhere is a cloud model even when the provider that lists it is on
+        // this computer (Ollama's cloud models): the cloud policy, not the provider's local one.
+        const policy = checkPolicy(!entry.local && registered.provider.local ? DEFAULT_CLOUD_POLICY : registered.policy, stillGuarded(hints));
         if (!policy.allowed) {
           rejected.push({ model: label, reason: policy.reason });
           continue;

@@ -46,6 +46,21 @@ interface OllamaTag {
   name: string;
   size?: number;
   details?: { parameter_size?: string; quantization_level?: string; family?: string };
+  /** Set for Ollama's cloud models: listed by this daemon, run on another machine (ollama.com). */
+  remote_host?: string;
+  remote_model?: string;
+}
+
+/**
+ * Whether a listed model runs somewhere else: Ollama's cloud models ("gpt-oss:120b-cloud") are
+ * listed by the daemon on this computer but answered on ollama.com, so what is sent leaves it.
+ */
+export function runsElsewhere(tag: OllamaTag): boolean {
+  return (
+    (typeof tag.remote_host === 'string' && tag.remote_host.trim() !== '') ||
+    (typeof tag.remote_model === 'string' && tag.remote_model.trim() !== '') ||
+    /[-:]cloud$/i.test(tag.name)
+  );
 }
 
 export class OllamaProvider implements Provider {
@@ -291,7 +306,7 @@ export function describeModel(provider: string, tag: OllamaTag, local = true): M
     roles,
     capabilities,
     contextTokens: 32_768,
-    local,
+    local: local && !runsElsewhere(tag),
     costInPerMTok: 0,
     costOutPerMTok: 0,
   };

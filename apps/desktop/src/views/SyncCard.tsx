@@ -50,6 +50,8 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
   const [kicked, setKicked] = useState(false);
   /** Both computers set up a semester of their own: what the core said, until kept or cancelled. */
   const [both, setBoth] = useState<string | null>(null);
+  /** The other computer did not answer: whether it has a semester is not known, so no "use the other's". */
+  const [bothUnsure, setBothUnsure] = useState(false);
   const [suggestions, setSuggestions] = useState<{ label: string; path: string }[]>([]);
   const poll = useRef<number | null>(null);
 
@@ -130,7 +132,10 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
       if (join) setJoining(true);
     } catch (e) {
       // Both computers set up a semester of their own: said here, with the way on, not as a toast.
-      if (e instanceof ApiError && e.kind === 'conflict' && !together) setBoth(e.message);
+      if (e instanceof ApiError && e.kind === 'conflict' && !together) {
+        setBoth(e.message);
+        setBothUnsure(e.raw.startsWith('could not ask every computer'));
+      }
       else notify(e instanceof ApiError ? e.message : String(e), true);
     } finally {
       setBusy(false);
@@ -294,11 +299,13 @@ export function SyncCard({ notify, join = false }: { notify: (text: string, dang
               {t('sync.both.cancel')}
             </button>
             <button className="btn" disabled={busy} onClick={() => void save('together')}>
-              {t('sync.both.keep')}
+              {bothUnsure ? t('sync.both.anyway') : t('sync.both.keep')}
             </button>
-            <button className="btn primary" disabled={busy} onClick={() => void save('replace')}>
-              {t('sync.both.replace')}
-            </button>
+            {!bothUnsure && (
+              <button className="btn primary" disabled={busy} onClick={() => void save('replace')}>
+                {t('sync.both.replace')}
+              </button>
+            )}
           </div>
         </div>
       )}

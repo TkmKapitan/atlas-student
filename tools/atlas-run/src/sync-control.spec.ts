@@ -213,7 +213,11 @@ describe('two computers and a shared folder', () => {
     const a = computer('laptop');
     try {
       addCourse(a.store, 'Calculus I', 'MATH101');
-      const set = await a.control.setup({ passphrase: PASS, folder: shared, git: null, nearby: true, peers: ['192.168.1.50'] });
+      // A typed-in computer that does not answer: whether it has a semester is not known, so it is said.
+      const unsure = await a.control.setup({ passphrase: PASS, folder: shared, git: null, nearby: true, peers: ['192.168.1.50'] });
+      expect(isErr(unsure) && unsure.error.message).toMatch(/one did not answer/);
+      // The typed-in computer is not there: "join anyway" (together), as the card offers when it does not answer.
+      const set = await a.control.setup({ passphrase: PASS, folder: shared, git: null, nearby: true, peers: ['192.168.1.50'], together: true });
       if (isErr(set)) throw new Error(set.error.message);
       expect(set.value.nearby?.peers.map((p) => p.address)).toEqual(['192.168.1.50']);
       // Setting up again does not wait out a run still asking a computer that is not there.

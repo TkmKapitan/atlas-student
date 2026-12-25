@@ -754,8 +754,11 @@ export class SyncControl implements SyncPort {
      * what they hold. A computer that is off cannot be asked; with one that is on — and Nearby needs
      * both on to work at all — the two-of-each case is seen before it happens.
      */
-    if (nearby && firstJoin && others === 0 && ownSemester()) {
-      others = Math.max(others, await this.#othersNearby(passphrase, me, nearby.peers));
+    let unsure = false;
+    if (nearby && firstJoin && others === 0 && ownSemester() && input.together !== true) {
+      const look = await this.#othersNearby(passphrase, me, nearby.peers);
+      others = Math.max(others, look.others);
+      unsure = look.unsure;
     }
 
     // Two computers that each set up a semester of their own, joined, hold two of everything: two
@@ -771,6 +774,12 @@ export class SyncControl implements SyncPort {
         if (git && git.name !== old?.git?.name) this.#removeClone(git.name);
         return err(atlasError('conflict', "this computer already has its own semester, and your other computer has one too: joined, you would have two of each. Leave this computer’s semester and use the other one’s (what is left goes to Recently deleted, and can be brought back), or keep both"));
       }
+    }
+    // A computer of the group did not answer: whether it has a semester is not known. Said, and
+    // joining waits for the student (the card offers "join anyway"), rather than taken for "none".
+    if (unsure && others === 0) {
+      if (git && git.name !== old?.git?.name) this.#removeClone(git.name);
+      return err(atlasError('conflict', 'could not ask every computer of this group on the network whether it already has a semester: one did not answer. If it has one, joining now would give two of each. Make sure ATLAS is open on it and try again, or join anyway'));
     }
 
     const kept = this.#store.secrets.set(SECRET, passphrase);
@@ -808,8 +817,11 @@ export class SyncControl implements SyncPort {
     return ok(this.view());
   }
 
-  /** How many other computers of the group, on this network, have left work: 0 when none answered. */
-  async #othersNearby(passphrase: string, me: string, typed: readonly string[]): Promise<number> {
+  /**
+   * How many other computers of the group, on this network, have left work; and whether one of
+   * them could not be asked (it did not answer), so "none" is not known for sure.
+   */
+  async #othersNearby(passphrase: string, me: string, typed: readonly string[]): Promise<{ others: number; unsure: boolean }> {
     const keys = nearbyKeys(passphrase);
     const heard = this.#announce ? await askWhoIsHere(keys, me) : [];
     const peers = new Map<string, Pick<Peer, 'host' | 'port'>>();
@@ -818,8 +830,7 @@ export class SyncControl implements SyncPort {
       const parsed = parsePeerAddress(t, this.#port);
       if (parsed) peers.set(`${parsed.host}:${parsed.port}`, parsed);
     }
-    if (peers.size === 0) return 0;
-    const list = [...peers.values()];
+    if (peers.size === 0) return { others: 0, unsure: false };
     // Their outboxes only: nothing of this computer's is offered, and nothing is kept.
     const nothing: Remote = {
       name: 'nearby-look',
@@ -827,9 +838,18 @@ export class SyncControl implements SyncPort {
       get: async () => err(atlasError('not_found', 'not here')),
       put: async () => err(atlasError('unsupported', 'looking only')),
     };
-    const stop = AbortSignal.timeout(8000);
-    const opened = await opensWhatIsThere(new NearbyRemote({ outbox: nothing, peers: () => list, auth: keys.auth, name: 'nearby-look', stop }), passphrase, me);
-    return isErr(opened) ? 0 : opened.value;
+    // Each computer is asked on its own, with its own time: one that never answers (an old
+    // address, a stranger that takes the question and says nothing) cannot use up the time of the
+    // one that would.
+    const looks = await Promise.all(
+      [...peers.values()].map(async (peer) => {
+        const remote = new NearbyRemote({ outbox: nothing, peers: () => [peer], auth: keys.auth, name: 'nearby-look', stop: AbortSignal.timeout(6000) });
+        const opened = await opensWhatIsThere(remote, passphrase, me);
+        return { others: isErr(opened) ? 0 : opened.value, answered: remote.reached.answered > 0 };
+      }),
+    );
+    const others = Math.max(0, ...looks.map((l) => l.others));
+    return { others, unsure: others === 0 && looks.some((l) => !l.answered) };
   }
 
   /**

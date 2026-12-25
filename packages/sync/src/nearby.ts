@@ -390,6 +390,9 @@ export async function askWhoIsHere(keys: Pick<NearbyKeys, 'tag' | 'device'>, dev
       if (message.atlas !== 'nearby/1' || message.tag !== keys.tag || message.device === me) return;
       const port = Number(message.port);
       if (!Number.isInteger(port) || port < 1024 || port > 65535 || found.size >= 32) return;
+      // One address fills two places at most: one computer answering for many ports would crowd
+      // out the others.
+      if ([...found.values()].filter((p) => p.host === from.address).length >= 2 && !found.has(`${from.address}:${port}`)) return;
       found.set(`${from.address}:${port}`, { host: from.address, port, lastSeen: Date.now(), manual: false });
     });
     const question = Buffer.from(JSON.stringify({ atlas: 'nearby/1', ask: keys.tag } satisfies Question));
